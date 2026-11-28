@@ -412,6 +412,24 @@ export const deleteSshKey = defineAction({
   run: async (actor, { id }) =>
     db.transaction(async (tx) => {
       await lockKeys(tx, actor.userId)
+      // A key on for a service means the member chose for it. Code before
+      // ssh_service_choices left such keys without a choice row; write it
+      // now, or deleting the key would hand the service the member's first
+      // key, which they never turned on for it.
+      await tx
+        .insert(sshServiceChoices)
+        .select(
+          tx
+            .select({
+              serviceId: sshKeyServices.serviceId,
+              userId: sshKeys.userId,
+              createdAt: sql`now()`.as("created_at"),
+            })
+            .from(sshKeyServices)
+            .innerJoin(sshKeys, eq(sshKeys.id, sshKeyServices.keyId))
+            .where(and(eq(sshKeys.id, id), eq(sshKeys.userId, actor.userId)))
+        )
+        .onConflictDoNothing()
       const [deleted] = await tx
         .delete(sshKeys)
         .where(and(eq(sshKeys.id, id), eq(sshKeys.userId, actor.userId)))
