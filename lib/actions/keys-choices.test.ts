@@ -26,6 +26,10 @@ const keys = await import("@/lib/actions/keys")
 
 const token = `wkk_${randomBytes(32).toString("base64url")}`
 const slug = `svc-${randomBytes(3).toString("hex")}`
+// A service that is not open: the member reads it only through a grant.
+const restrictedToken = `wkk_${randomBytes(32).toString("base64url")}`
+const restrictedSlug = `svc-${randomBytes(3).toString("hex")}`
+let restrictedId = ""
 let userId = ""
 let second = ""
 
@@ -57,24 +61,44 @@ beforeAll(async () => {
         (${userId}, 'first', 'ssh-ed25519', 'AAAAfirst', ${`fp1-${SUB}`},
           'paste', now() - interval '1 minute'),
         (${userId}, 'second', 'ssh-ed25519', 'AAAAsecond', ${`fp2-${SUB}`},
+          'paste', now()),
+        (${userId}, 'third', 'ssh-ed25519', 'AAAAthird', ${`fp3-${SUB}`},
           'paste', now())
       returning id, label`)
   ).rows as { id: string; label: string }[]
   second = inserted.find((row) => row.label === "second")!.id
+  const third = inserted.find((row) => row.label === "third")!.id
   // What code before PR 305 left: the second key on, and no choice row.
   await db.execute(sql`
     insert into ssh_key_services (key_id, service_id)
     values (${second}, ${service.id})`)
+  const [restricted] = (
+    await db.execute(sql`
+      insert into ssh_services (slug, name, open, token_hash, prefix)
+      values (${restrictedSlug}, 'Keys test restricted', false,
+        ${createHash("sha256").update(restrictedToken).digest("hex")}, 'wkk_')
+      returning id`)
+  ).rows as { id: string }[]
+  restrictedId = restricted.id
+  // The same legacy state on a granted service: the third key on, no
+  // choice row.
+  await db.execute(sql`
+    insert into ssh_service_grants (service_id, user_id, granted_by)
+    values (${restrictedId}, ${userId}, ${userId})`)
+  await db.execute(sql`
+    insert into ssh_key_services (key_id, service_id)
+    values (${third}, ${restrictedId})`)
 })
 
 afterAll(async () => {
   if (!url) return
   await db.execute(sql`delete from ssh_services where slug = ${slug}`)
+  await db.execute(sql`delete from ssh_services where slug = ${restrictedSlug}`)
   await db.execute(sql`delete from users where id = ${userId}`)
 })
 
-const read = async () => {
-  const result = await keys.readServiceKeys(token, slug, USERNAME)
+const read = async (key = token, service = slug) => {
+  const result = await keys.readServiceKeys(key, service, USERNAME)
   if ("refused" in result) throw new Error(`refused ${result.refused}`)
   return result.members
 }
@@ -93,5 +117,26 @@ test.skipIf(!url)(
   async () => {
     await keys.deleteSshKey.run({ userId, via: "web" }, { id: second })
     expect(await read()).toEqual([])
+  }
+)
+
+test.skipIf(!url)(
+  "a revoke and a new grant leave the service with none, not the first key",
+  async () => {
+    const readRestricted = () => read(restrictedToken, restrictedSlug)
+    expect(await readRestricted()).toEqual([
+      { username: USERNAME, keys: [`ssh-ed25519 AAAAthird ${USERNAME}`] },
+    ])
+    const admin = { userId, via: "web" as const }
+    await keys.revokeSshServiceGrant.run(admin, {
+      id: restrictedId,
+      user_id: userId,
+    })
+    expect(await readRestricted()).toEqual([])
+    await keys.grantSshService.run(admin, {
+      id: restrictedId,
+      user_id: userId,
+    })
+    expect(await readRestricted()).toEqual([])
   }
 )

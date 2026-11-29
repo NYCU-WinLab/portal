@@ -71,6 +71,43 @@ const lockKeys = (tx: Tx, userId: string) =>
 const record = (tx: Tx, actor: Actor, change: Change) =>
   tx.insert(sshKeyChanges).values({ actorId: actor.userId, ...change })
 
+/**
+ * Takes a member's keys out of one service. A key on for a service means
+ * the member chose for it, but code before ssh_service_choices left such
+ * keys without a choice row; write it first, or the service would be read
+ * the member's first key, which they never turned on for it.
+ */
+const clearServiceKeys = async (tx: Tx, serviceId: string, userId: string) => {
+  await tx
+    .insert(sshServiceChoices)
+    .select(
+      tx
+        .select({
+          serviceId: sshKeyServices.serviceId,
+          userId: sshKeys.userId,
+          createdAt: sql`now()`.as("created_at"),
+        })
+        .from(sshKeyServices)
+        .innerJoin(sshKeys, eq(sshKeys.id, sshKeyServices.keyId))
+        .where(
+          and(
+            eq(sshKeyServices.serviceId, serviceId),
+            eq(sshKeys.userId, userId)
+          )
+        )
+        .limit(1)
+    )
+    .onConflictDoNothing()
+  await tx
+    .delete(sshKeyServices)
+    .where(
+      and(
+        eq(sshKeyServices.serviceId, serviceId),
+        sql`${sshKeyServices.keyId} in (select id from ssh_keys where user_id = ${userId})`
+      )
+    )
+}
+
 /** The line a machine puts in authorized_keys: the key and whose it is. */
 const line = (key: { type: string; blob: string }, username: string) =>
   `${key.type} ${key.blob} ${username}`
@@ -709,14 +746,7 @@ export const grantSshService = defineAction({
         // otherwise come back with this one. A member who chose before
         // stays chosen, so a key they turned off does not come back as the
         // default either: they turn one on again themselves.
-        await tx
-          .delete(sshKeyServices)
-          .where(
-            and(
-              eq(sshKeyServices.serviceId, id),
-              sql`${sshKeyServices.keyId} in (select id from ssh_keys where user_id = ${user_id})`
-            )
-          )
+        await clearServiceKeys(tx, id, user_id)
         await record(tx, actor, {
           action: "grant",
           userId: user_id,
@@ -749,15 +779,9 @@ export const revokeSshServiceGrant = defineAction({
         )
         .returning({ serviceId: sshServiceGrants.serviceId })
       if (!revoked) throw new Refusal("這個成員沒有這個服務")
-      // Their keys leave with the grant.
-      await tx
-        .delete(sshKeyServices)
-        .where(
-          and(
-            eq(sshKeyServices.serviceId, id),
-            sql`${sshKeyServices.keyId} in (select id from ssh_keys where user_id = ${user_id})`
-          )
-        )
+      // Their keys leave with the grant, and they stay chosen: a new grant
+      // starts with none of their keys, not their first key.
+      await clearServiceKeys(tx, id, user_id)
       const [service] = await tx
         .select({ slug: sshServices.slug })
         .from(sshServices)
