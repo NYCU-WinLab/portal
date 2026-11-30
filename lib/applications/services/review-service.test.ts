@@ -8,6 +8,7 @@ import {
   RetryPolicy,
 } from "../domain/policies"
 import { ProvisioningRun } from "../domain/provisioning-run"
+import { Refusal } from "@/lib/refusal"
 import { ApplicationRefusal } from "../domain/refusal"
 import { Email } from "../domain/values"
 import {
@@ -986,6 +987,62 @@ describe("retryProvisioning", () => {
         )
       ).field
     ).toBe("cohort")
+  })
+
+  describe("once Keycloak has the account, the username stays", () => {
+    // A blocked create_account rolled back setKeycloakId, so the run still
+    // shows it undone although Keycloak has the user for this application.
+    const createdInKeycloak = async (h: H, app: Application) => {
+      const made = await h.keycloak.createUser({
+        username: "xmwang",
+        email: app.email!.value,
+        firstName: "A",
+        lastName: "B",
+        attributes: { portal_application_id: [app.id] },
+        groups: [],
+      })
+      if (!made.ok) throw new Error(made.reason)
+    }
+
+    test("a new username is refused", async () => {
+      const h = await setup()
+      const app = await provisioning(h)
+      await createdInKeycloak(h, app)
+      await block(h, app.id, [])
+      const error = await h.service
+        .retryProvisioning(ACCOUNTS, app.id, { username: "newname3" })
+        .catch((e: unknown) => e)
+      expect(error).toBeInstanceOf(Refusal)
+      expect((error as Error).message).toContain("不能再改帳號名稱")
+      expect((await item(h, app.id)).assignment?.username).toBe("xmwang")
+    })
+
+    test("a retry with the same username still works", async () => {
+      const h = await setup()
+      const app = await provisioning(h)
+      await createdInKeycloak(h, app)
+      await block(h, app.id, [])
+      expect(
+        await h.service.retryProvisioning(ACCOUNTS, app.id, {
+          username: "xmwang",
+        })
+      ).toEqual({ ok: true })
+      expect(await h.service.retryProvisioning(ACCOUNTS, app.id)).toEqual({
+        ok: true,
+      })
+    })
+
+    test("with no account in Keycloak the username may change", async () => {
+      const h = await setup()
+      const app = await provisioning(h)
+      await block(h, app.id, [])
+      expect(
+        await h.service.retryProvisioning(ACCOUNTS, app.id, {
+          username: "newname4",
+        })
+      ).toEqual({ ok: true })
+      expect((await item(h, app.id)).assignment?.username).toBe("newname4")
+    })
   })
 
   describe("a changed value is checked first, as accept does", () => {

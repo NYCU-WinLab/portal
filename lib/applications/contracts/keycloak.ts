@@ -133,7 +133,9 @@ export function keycloakContract(make: () => Promise<KeycloakSubject>) {
 
     test("directory reads what was created", async () => {
       const s = await make()
-      await created(s)
+      const id = await created(s)
+      expect(await s.directory.findByApplicationId("app-1")).toBe(id)
+      expect(await s.directory.findByApplicationId("other")).toBeNull()
       expect(
         await s.directory.emailExists(Email.parse("XMWANG@example.com"))
       ).toBe(true)
