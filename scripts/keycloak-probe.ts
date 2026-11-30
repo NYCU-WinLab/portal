@@ -889,6 +889,31 @@ async function replay() {
     },
   ])
   cases.push([
+    // As on production when /provisioning's permission is taken away: the
+    // DELETE gets 403 and the reader still sees the user in the group. A
+    // group never granted stands in, so the realm's own permissions stay.
+    "leaveGroup is forbidden while the user stays in a group the provisioner may not change",
+    async () => {
+      const id = await made("j")
+      const gid = idOf(
+        must(
+          await admin("POST", `/${realm}/groups`, {
+            name: `unleavable-${rand}`,
+          }),
+          [201],
+          "unleavable group"
+        )
+      )
+      trackedGroups.push(gid)
+      must(
+        await admin("PUT", `/${realm}/users/${id}/groups/${gid}`),
+        [204],
+        "admin join"
+      )
+      eq(await kc.leaveGroup(id, `/unleavable-${rand}`), "forbidden")
+    },
+  ])
+  cases.push([
     "setEnabled and executeActionsEmail report user_gone",
     async () => {
       const id = await made("f")
