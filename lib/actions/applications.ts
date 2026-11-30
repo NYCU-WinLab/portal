@@ -34,7 +34,7 @@ export const applicationActions = (get: () => Applications) => ({
     name: "submit_lab_application",
     title: "送出帳號申請",
     description:
-      "Apply site only: starts an account application and mails the applicant a link to verify the email. The answer is the same whether the email is new, already applying or already has an account. In profile, Exactly one of lineUrl (default; a personal LINE friend-invite link https://line.me/ti/p/…) or lineId.",
+      "Apply site only: starts an account application and mails the applicant a link to verify the email. The answer is the same whether the email is new, already applying or already has an account. The profile takes exactly one of lineUrl (default; a personal LINE friend-invite link https://line.me/ti/p/…) or lineId.",
     kind: "mutation",
     quiet: true,
     input: z.object({ email, requestedStatus, profile }),
@@ -101,7 +101,7 @@ export const applicationActions = (get: () => Applications) => ({
     name: "resubmit_lab_application",
     title: "重新送出申請",
     description:
-      "Apply site only: sends back an application whose changes were requested, with the corrected profile. The email cannot change. In profile, Exactly one of lineUrl (default; a personal LINE friend-invite link https://line.me/ti/p/…) or lineId.",
+      "Apply site only: sends back an application whose changes were requested, with the corrected profile. The email cannot change. The profile takes exactly one of lineUrl (default; a personal LINE friend-invite link https://line.me/ti/p/…) or lineId.",
     kind: "mutation",
     input: z.object({ token, requestedStatus, profile }),
     run: async (actor, { token, ...patch }) =>
