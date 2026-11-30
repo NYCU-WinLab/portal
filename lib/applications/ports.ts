@@ -259,7 +259,8 @@ export interface KeycloakProvisioner {
   >
   readUser(id: string): Promise<{
     username: string
-    email: string
+    /** Keycloak leaves it out of a user that has none. */
+    email?: string
     enabled: boolean
     attributes: Record<string, string[]>
   } | null>

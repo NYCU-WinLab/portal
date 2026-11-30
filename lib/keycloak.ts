@@ -592,7 +592,7 @@ export class KeycloakAdmin implements KeycloakDirectory, KeycloakProvisioner {
     if (this.config.reader) return this.config.reader.readUser(id)
     const u = await this.get<{
       username: string
-      email: string
+      email?: string
       enabled: boolean
       attributes?: Record<string, string[]>
     }>(`/users/${encodeURIComponent(id)}`, undefined, true)

@@ -113,6 +113,7 @@ export class CreateAccountStep implements ProvisioningStep {
     const expected = assignmentOf(app).username.value
     const same =
       user.username === expected &&
+      user.email !== undefined &&
       user.email.toLowerCase() === app.email?.value.toLowerCase() &&
       user.attributes.portal_application_id?.includes(app.id) === true
     if (!same) {
