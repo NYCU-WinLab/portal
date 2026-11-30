@@ -224,9 +224,7 @@ describe("create_account", () => {
         if (p !== "readUser") return Reflect.get(t, p, t) as unknown
         return async (id: string) => {
           const u = await t.readUser(id)
-          if (!u) return u
-          const { email: _email, ...rest } = u
-          return rest
+          return u && { ...u, email: undefined }
         }
       },
     })
