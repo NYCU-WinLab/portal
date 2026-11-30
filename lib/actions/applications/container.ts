@@ -42,6 +42,7 @@ import { db } from "@/lib/db"
 import {
   keycloakProvisioner,
   keycloakReader,
+  resetPasswordUrl,
   systemAccountUsernames,
 } from "@/lib/keycloak"
 import { emitErrorLog, traced } from "@/lib/otel"
@@ -114,7 +115,7 @@ export function productionDeps(): Deps {
         return value.replace(/\/$/, "")
       },
       get resetPasswordUrl() {
-        return `${process.env.KEYCLOAK_ISSUER}/login-actions/reset-credentials?client_id=${process.env.KEYCLOAK_CLIENT_ID}`
+        return resetPasswordUrl()
       },
     }),
     tokens: new CryptoTokens(),

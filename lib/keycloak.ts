@@ -98,6 +98,18 @@ export async function findKeycloakUser(
 /** Where a member edits their own Keycloak account. */
 export const accountConsoleUrl = () => `${issuer()}/account`
 
+/**
+ * Keycloak's forgot-password page, which returns to the portal client.
+ * Throws when the issuer or the client id is unset.
+ */
+export function resetPasswordUrl(): string {
+  const base = issuer() as string | undefined
+  const clientId = process.env.KEYCLOAK_CLIENT_ID
+  if (!base || !clientId)
+    throw new Error("KEYCLOAK_ISSUER and KEYCLOAK_CLIENT_ID must be set")
+  return `${base.replace(/\/$/, "")}/login-actions/reset-credentials?client_id=${encodeURIComponent(clientId)}`
+}
+
 export const labStatuses = [
   "teacher",
   "assistant",
