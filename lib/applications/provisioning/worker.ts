@@ -1,6 +1,7 @@
 import { SYSTEM } from "../domain/application"
 import { STEP_NAMES } from "../domain/constants"
 import type { RetryPolicy } from "../domain/policies"
+import type { ProvisioningRun } from "../domain/provisioning-run"
 import type {
   ApplicationStore,
   ChangeNotifier,
@@ -55,20 +56,20 @@ export class ProvisioningWorker {
 
   /** Did one round of work. */
   async tick(): Promise<boolean> {
-    const claim: { id: string | null } = { id: null }
+    const claim: { id: string; run: ProvisioningRun }[] = []
     try {
       return await this.d.store.transaction((uow) =>
-        this.round(uow, (id) => (claim.id = id))
+        this.round(uow, (id, run) => claim.push({ id, run }))
       )
     } catch (error) {
-      const applicationId = claim.id
-      if (applicationId === null) throw error
+      const claimed = claim[0]
+      if (!claimed) throw error
       const report = this.d.reportError ?? reportToConsole
-      report(error, { application: applicationId })
+      report(error, { application: claimed.id })
       // A second failure here is thrown: drain() backs off as for any
       // store error.
       await this.d.store.transaction((uow) =>
-        this.recordBroken(uow, applicationId)
+        this.recordBroken(uow, claimed.id, claimed.run)
       )
       return true
     }
@@ -106,13 +107,19 @@ export class ProvisioningWorker {
     }
   }
 
-  /** Fails the run whose round broke, as a retry with a generic reason. */
+  /**
+   * Fails the run whose round broke, as a retry with a generic reason.
+   * Another worker (a deploy overlap) may have claimed the run between the
+   * rollback and this transaction; a run that is no longer as claimed is
+   * left to that worker's result.
+   */
   private async recordBroken(
     uow: UnitOfWork,
-    applicationId: string
+    applicationId: string,
+    claimed: ProvisioningRun
   ): Promise<void> {
     const run = await uow.lockRun(applicationId)
-    if (!run) return
+    if (!run || !unchanged(run, claimed)) return
     const now = this.d.clock.now()
     const step = run.nextStep(STEP_NAMES) ?? "finish"
     const next = run.fail(StepError.retry(RECORD_FAILED), this.d.retry, now)
@@ -128,14 +135,14 @@ export class ProvisioningWorker {
 
   private async round(
     uow: UnitOfWork,
-    onClaim: (applicationId: string) => void
+    onClaim: (applicationId: string, run: ProvisioningRun) => void
   ): Promise<boolean> {
     const { clock, retry } = this.d
     const now = clock.now()
     const claimed = await uow.claimDue(now)
     if (!claimed) return false
     const { application, run } = claimed
-    onClaim(application.id)
+    onClaim(application.id, run)
 
     const name = run.nextStep(STEP_NAMES)
     if (name === null) {
@@ -222,4 +229,15 @@ export class ProvisioningWorker {
       }
     }
   }
+}
+
+/** The run is still in the state it was claimed in. */
+function unchanged(run: ProvisioningRun, claimed: ProvisioningRun): boolean {
+  return (
+    !run.blocked &&
+    !run.finished &&
+    run.attempts === claimed.attempts &&
+    run.nextAt.getTime() === claimed.nextAt.getTime() &&
+    run.snapshot.completed.length === claimed.snapshot.completed.length
+  )
 }
