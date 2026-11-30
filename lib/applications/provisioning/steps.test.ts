@@ -494,6 +494,24 @@ describe("finish", () => {
     expect((await reload(h)).status).toBe("accepted")
   })
 
+  test("a leave the provisioner may not make blocks and accepts nothing", async () => {
+    const { h, step } = await ready()
+    h.keycloak.withholdGroupPermission("/provisioning")
+    const reason = await blockedReason(exec(h, step))
+    expect(reason).toBe(
+      "portal-provisioner 無法把帳號移出 /provisioning，請到 Keycloak 確認它的權限"
+    )
+    expect((await reload(h)).status).toBe("provisioning")
+    expect(outbox(h)).toEqual([])
+  })
+
+  test("an account already out of /provisioning finishes", async () => {
+    const { h, step } = await ready()
+    h.keycloak.moveOutsideBoundary(h.keycloakId)
+    expect(await exec(h, step)).toEqual({ kind: "done" })
+    expect((await reload(h)).status).toBe("accepted")
+  })
+
   test("running it on an accepted application changes nothing more", async () => {
     const { h, step } = await ready()
     await exec(h, step)

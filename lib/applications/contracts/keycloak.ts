@@ -94,6 +94,21 @@ export function keycloakContract(make: () => Promise<KeycloakSubject>) {
       expect(await s.provisioner.leaveGroup(id, "/provisioning")).toBe("gone")
     })
 
+    test("leaveGroup is forbidden while the user stays in a group the provisioner may not change", async () => {
+      const s = await make()
+      const id = await created(s)
+      await s.withholdGroupPermission("/provisioning")
+      expect(await s.provisioner.leaveGroup(id, "/provisioning")).toBe(
+        "forbidden"
+      )
+    })
+
+    test("leaveGroup of a group that does not exist throws", async () => {
+      const s = await make()
+      const id = await created(s)
+      await expect(s.provisioner.leaveGroup(id, "/nope")).rejects.toThrow()
+    })
+
     test("setEnabled and executeActionsEmail report user_gone", async () => {
       const s = await make()
       const id = await created(s)
@@ -126,7 +141,8 @@ export function keycloakContract(make: () => Promise<KeycloakSubject>) {
       expect(await s.provisioner.executeActionsEmail(id, opts)).toBe(
         "forbidden"
       )
-      expect(await s.provisioner.leaveGroup(id, "/provisioning")).toBe("gone")
+      // Outside the boundary means out of /provisioning: already left.
+      expect(await s.provisioner.leaveGroup(id, "/provisioning")).toBe("ok")
       expect((await s.provisioner.readUser(id))?.username).toBe("xmwang")
       expect(await s.provisioner.findByApplicationId("app-1")).toBe(id)
     })

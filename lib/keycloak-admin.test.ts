@@ -305,15 +305,13 @@ test("createUser maps 400 to invalid", async () => {
   })
 })
 
-test("leaveGroup treats 403 and 404 as gone", async () => {
-  for (const status of [403, 404]) {
-    const h = harness((url, init) =>
-      url.pathname.includes("/group-by-path/")
-        ? Response.json({ id: "g1" })
-        : new Response("", { status: init.method === "DELETE" ? status : 500 })
-    )
-    expect(await h.make().leaveGroup("u1", "/provisioning")).toBe("gone")
-  }
+test("leaveGroup treats 404 as gone", async () => {
+  const h = harness((url, init) =>
+    url.pathname.includes("/group-by-path/")
+      ? Response.json({ id: "g1" })
+      : new Response("", { status: init.method === "DELETE" ? 404 : 500 })
+  )
+  expect(await h.make().leaveGroup("u1", "/provisioning")).toBe("gone")
   const ok = harness((url) =>
     url.pathname.includes("/group-by-path/")
       ? Response.json({ id: "g1" })
@@ -553,6 +551,42 @@ test("a join answered 403 names the group only while the user is still in /provi
     const admin = harness(() => status(403)).make({ reader: reader.make() })
     expect(await admin.joinGroup("u1", "/lab-member/118")).toBe(want)
   }
+})
+
+test("a leave answered 403 asks the reader whether the user is still in the group", async () => {
+  for (const [reading, want] of [
+    [{ user: 404 }, "gone"],
+    [{ user: 200, groups: ["/provisioning"] }, "forbidden"],
+    [{ user: 200, groups: ["/lab-member/master"] }, "ok"],
+  ] as const) {
+    const reader = harness((url) => {
+      if (url.pathname.includes("/group-by-path/"))
+        return Response.json({ id: "g1" })
+      if (reading.user === 404) return status(404)
+      if (url.pathname.endsWith("/groups"))
+        return Response.json(
+          ("groups" in reading ? reading.groups : []).map((path) => ({
+            path,
+          }))
+        )
+      return Response.json({ username: "x", email: "x@y.co", enabled: true })
+    })
+    const admin = harness(() => status(403)).make({ reader: reader.make() })
+    expect([reading, await admin.leaveGroup("u1", "/provisioning")]).toEqual([
+      reading,
+      want,
+    ])
+  }
+})
+
+test("leaving a group that does not exist is missing setup, not gone", async () => {
+  const reader = harness(() => status(404))
+  const admin = harness(() => status(204)).make({ reader: reader.make() })
+  const error = await admin
+    .leaveGroup("u1", "/provisioning")
+    .catch((e: unknown) => e)
+  expect(error).toBeInstanceOf(Error)
+  expect(error).not.toBeInstanceOf(KeycloakUnavailable)
 })
 
 test("a group the provisioner cannot see is found through the reader", async () => {
