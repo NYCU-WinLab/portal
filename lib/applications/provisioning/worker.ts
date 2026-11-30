@@ -15,6 +15,7 @@ import { STEP_TIMEOUT_MS, type ProvisioningStep } from "./steps"
 
 const BASE_PAUSE_MS = 5_000
 const MAX_PAUSE_MS = 300_000
+const RECORD_FAILED = "記錄步驟結果時出錯，稍後自動重試"
 
 export type ProvisioningWorkerDeps = {
   store: ApplicationStore
@@ -26,8 +27,16 @@ export type ProvisioningWorkerDeps = {
   /** For `close_has_account`: the mails to the applicant and the processors. */
   composer: MailComposer
   authority: ProcessorAuthority
+  /**
+   * Hears an error that broke recording a step's result (a bug or a broken
+   * database); production sends it to the error log so it alerts.
+   */
+  reportError?: (error: unknown, attrs: Record<string, string>) => void
   sleep?: (ms: number) => Promise<void>
 }
+
+const reportToConsole = (error: unknown, attrs: Record<string, string>) =>
+  console.error("[applications] provisioning record failed", attrs, error)
 
 const defaultSleep = (ms: number) =>
   new Promise<void>((resolve) => setTimeout(resolve, ms))
@@ -35,7 +44,9 @@ const defaultSleep = (ms: number) =>
 /**
  * Claims one due provisioning run per transaction and runs its next step.
  * A step that throws rolls back only its savepoint; the failure event and
- * the run's new state are written in the same transaction.
+ * the run's new state are written in the same transaction. When recording
+ * the result throws instead, the whole transaction rolls back and a second
+ * one records a retry failure, so the run backs off and the queue moves on.
  */
 export class ProvisioningWorker {
   private running = false
@@ -43,8 +54,24 @@ export class ProvisioningWorker {
   constructor(private readonly d: ProvisioningWorkerDeps) {}
 
   /** Did one round of work. */
-  tick(): Promise<boolean> {
-    return this.d.store.transaction((uow) => this.round(uow))
+  async tick(): Promise<boolean> {
+    const claim: { id: string | null } = { id: null }
+    try {
+      return await this.d.store.transaction((uow) =>
+        this.round(uow, (id) => (claim.id = id))
+      )
+    } catch (error) {
+      const applicationId = claim.id
+      if (applicationId === null) throw error
+      const report = this.d.reportError ?? reportToConsole
+      report(error, { application: applicationId })
+      // A second failure here is thrown: drain() backs off as for any
+      // store error.
+      await this.d.store.transaction((uow) =>
+        this.recordBroken(uow, applicationId)
+      )
+      return true
+    }
   }
 
   /** Works until nothing is due; a second call while one runs returns at once. */
@@ -79,12 +106,36 @@ export class ProvisioningWorker {
     }
   }
 
-  private async round(uow: UnitOfWork): Promise<boolean> {
+  /** Fails the run whose round broke, as a retry with a generic reason. */
+  private async recordBroken(
+    uow: UnitOfWork,
+    applicationId: string
+  ): Promise<void> {
+    const run = await uow.lockRun(applicationId)
+    if (!run) return
+    const now = this.d.clock.now()
+    const step = run.nextStep(STEP_NAMES) ?? "finish"
+    const next = run.fail(StepError.retry(RECORD_FAILED), this.d.retry, now)
+    await uow.saveRun(next)
+    await uow.appendEvent(
+      applicationId,
+      next.blocked ? "provision_blocked" : "provision_failed",
+      { step, error: RECORD_FAILED },
+      SYSTEM,
+      now
+    )
+  }
+
+  private async round(
+    uow: UnitOfWork,
+    onClaim: (applicationId: string) => void
+  ): Promise<boolean> {
     const { clock, retry } = this.d
     const now = clock.now()
     const claimed = await uow.claimDue(now)
     if (!claimed) return false
     const { application, run } = claimed
+    onClaim(application.id)
 
     const name = run.nextStep(STEP_NAMES)
     if (name === null) {

@@ -169,6 +169,7 @@ export function startApplicationProvisioner(): void {
     notifier: notifier("lab_application_provisioning"),
     composer: d.mail,
     authority: d.authority,
+    reportError: (error, attrs) => emitErrorLog(error, attrs),
   })
   // drain() guards itself against overlapping runs.
   const wake = () => void worker.drain().catch((e) => emitErrorLog(e, {}))
