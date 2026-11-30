@@ -10,7 +10,7 @@ import { FixedClock } from "../testing/clock"
 import { FakeAuthority, NoopTracer, RecordingNotifier } from "../testing/fakes"
 import { ADMIN, NOW, assignment, pending } from "../testing/fixtures"
 import { InMemoryApplicationStore } from "../testing/memory-store"
-import type { Tracer } from "../ports"
+import type { Tracer, UnitOfWork } from "../ports"
 import { StepError } from "./step-error"
 import type { ProvisioningStep, StepContext, StepResult } from "./steps"
 import { ProvisioningWorker } from "./worker"
@@ -34,25 +34,44 @@ class FakeStep implements ProvisioningStep {
   }
 }
 
-async function setup(
-  scripts: Partial<Record<StepName, Script[]>> = {},
-  opts: { store?: InMemoryApplicationStore; tracer?: Tracer } = {}
+/** An accepted application in the store with a run due at NOW. */
+async function provisioning(
+  store: InMemoryApplicationStore,
+  username = "xmwang"
 ) {
-  const store = opts.store ?? (await InMemoryApplicationStore.create())
   const base = await pending()
-  const accepted = base.accept(assignment(), base.version, ADMIN, NOW)
+  const accepted = base.accept(
+    assignment({ username: Username.restore(username) }),
+    base.version,
+    ADMIN,
+    NOW
+  )
   if (accepted.kind !== "changed") throw new Error("accept did not change")
   const app = accepted.next
   await store.transaction(async (uow) => {
-    await uow.save({
+    const saved = await uow.save({
       kind: "changed",
       previous: null,
       next: app,
       events: [],
       at: NOW,
     })
+    if (saved !== "ok") throw new Error(saved)
     await uow.saveRun(ProvisioningRun.start(app.id, NOW))
   })
+  return app
+}
+
+async function setup(
+  scripts: Partial<Record<StepName, Script[]>> = {},
+  opts: {
+    store?: InMemoryApplicationStore
+    tracer?: Tracer
+    reportError?: (error: unknown, attrs: Record<string, string>) => void
+  } = {}
+) {
+  const store = opts.store ?? (await InMemoryApplicationStore.create())
+  const app = await provisioning(store)
   const clock = new FixedClock()
   const steps = STEP_NAMES.map((n) => new FakeStep(n, scripts[n]))
   const notifier = new RecordingNotifier()
@@ -72,6 +91,7 @@ async function setup(
       resetPasswordUrl: "https://id.example.test/reset",
     }),
     authority,
+    reportError: opts.reportError,
     sleep: async (ms) => {
       sleeps.push(ms)
     },
@@ -281,6 +301,100 @@ describe("tick", () => {
     })
     await h.worker.tick()
     expect(seen).toEqual(["xmwang", "newname"])
+  })
+})
+
+describe("a run whose result cannot be recorded", () => {
+  /**
+   * Wraps each transaction's unit of work: `appendEvent` calls `broken`
+   * first, which may throw as a broken connection would.
+   */
+  function breakAppendEvent(
+    store: InMemoryApplicationStore,
+    broken: (...a: Parameters<UnitOfWork["appendEvent"]>) => void
+  ) {
+    const realTx = store.transaction.bind(store)
+    store.transaction = (<T>(work: (uow: UnitOfWork) => Promise<T>) =>
+      realTx((uow) =>
+        work(
+          new Proxy(uow, {
+            get(t, p) {
+              const v = Reflect.get(t, p, t) as unknown
+              if (p !== "appendEvent") return v
+              return async (...a: Parameters<UnitOfWork["appendEvent"]>) => {
+                broken(...a)
+                return uow.appendEvent(...a)
+              }
+            },
+          })
+        )
+      )) as typeof store.transaction
+  }
+
+  test("is failed in a new transaction, so the queue moves on", async () => {
+    const store = await InMemoryApplicationStore.create()
+    const reported: unknown[] = []
+    const h = await setup({}, { store, reportError: (e) => reported.push(e) })
+    const other = await provisioning(store, "other1")
+    const brokenFor: string[] = []
+    breakAppendEvent(store, (id) => {
+      if (brokenFor.length > 0) return
+      brokenFor.push(id)
+      throw new Error("connection reset")
+    })
+
+    expect(await h.worker.tick()).toBe(true)
+    expect(brokenFor).toHaveLength(1)
+    const rowOf = async (id: string) =>
+      (await store.reader.list({ closed: false })).find(
+        (r) => r.application.id === id
+      )!
+    const failed = await rowOf(brokenFor[0])
+    expect(failed.run!.attempts).toBe(1)
+    expect(failed.run!.nextAt.getTime()).toBeGreaterThan(
+      h.clock.now().getTime()
+    )
+    expect(failed.run!.snapshot.completed).toEqual([])
+    const last = failed.events.at(-1)!
+    expect(last.kind).toBe("provision_failed")
+    expect(last.changes).toMatchObject({ step: "create_account" })
+    expect(JSON.stringify(last.changes)).not.toContain("connection reset")
+    expect(reported).toHaveLength(1)
+
+    // The other due run comes next, not the broken one again.
+    expect(await h.worker.tick()).toBe(true)
+    const nextId = brokenFor[0] === h.app.id ? other.id : h.app.id
+    const next = await rowOf(nextId)
+    expect(next.run!.snapshot.completed.map((c) => c.step)).toEqual([
+      "create_account",
+    ])
+  })
+
+  test("blocks after the 6th failure like any other", async () => {
+    const store = await InMemoryApplicationStore.create()
+    const h = await setup({}, { store, reportError: () => {} })
+    // Every step result fails to record; only the failure record lands.
+    breakAppendEvent(store, (_id, kind) => {
+      if (kind === "provision_step") throw new Error("broken")
+    })
+    for (let i = 0; i < 6; i++) {
+      expect(await h.worker.tick()).toBe(true)
+      h.clock.advance(60 * MIN)
+    }
+    const r = await row(h)
+    expect(r.run!.blocked).toBe(true)
+    expect(r.run!.attempts).toBe(6)
+    expect(r.events.at(-1)!.kind).toBe("provision_blocked")
+  })
+
+  test("a failure of the second transaction too is thrown", async () => {
+    const store = await InMemoryApplicationStore.create()
+    const h = await setup({}, { store, reportError: () => {} })
+    breakAppendEvent(store, () => {
+      throw new Error("db down")
+    })
+    await expect(h.worker.tick()).rejects.toThrow("db down")
+    expect((await row(h)).run!.attempts).toBe(0)
   })
 })
 
