@@ -150,6 +150,8 @@ describe("ApplicantProfile", () => {
       studentId: null,
       phone: "0912345678",
       nycuEmail: "x@nycu.edu.tw",
+      lineUrl: null,
+      lineId: "xmwang",
     })
   })
   test.each([

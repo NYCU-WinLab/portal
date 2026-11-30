@@ -17,6 +17,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { USERNAME_PATTERN_CLIENT } from "@/lib/applications/domain/constants"
 import {
   LAB_STATUS_LABELS,
+  LINE_HINT,
   PROFILE_FIELDS,
   REQUESTED_STATUS_LABELS,
   profilePatch,
@@ -96,13 +97,18 @@ export function EditDialog({
         </Select>
       </FormField>
       {PROFILE_FIELDS.map(({ key, label, optional }) => (
-        <FormField key={key} label={label} required={!optional}>
-          <Input
-            name={key}
-            defaultValue={profile[key] ?? ""}
-            type={key === "birthday" ? "date" : "text"}
-          />
-        </FormField>
+        <React.Fragment key={key}>
+          {key === "lineUrl" && (
+            <p className="text-muted-foreground">{LINE_HINT}</p>
+          )}
+          <FormField label={label} required={!optional}>
+            <Input
+              name={key}
+              defaultValue={profile[key] ?? ""}
+              type={key === "birthday" ? "date" : "text"}
+            />
+          </FormField>
+        </React.Fragment>
       ))}
     </FormDialog>
   )

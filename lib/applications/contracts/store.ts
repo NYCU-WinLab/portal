@@ -174,6 +174,40 @@ export function applicationStoreContract(
       expect(restored?.changeRequest).toBeNull()
     })
 
+    test("a LINE link or a LINE ID round-trips, and switching clears the other", async () => {
+      const s = await subject()
+      const admin = { kind: "admin" as const, id: s.adminId }
+      const a = await seedPending(s.store)
+      const linked = (await lock(s.store, a.id))?.profile?.fields
+      expect(linked?.lineUrl).toBe("https://line.me/ti/p/Xm3Wang7")
+      expect(linked?.lineId).toBeNull()
+
+      const edited = await saveOk(
+        s.store,
+        a.edit(
+          {
+            profile: await profile({ lineUrl: null, lineId: "XMWang" }),
+            requestedStatus: a.requestedStatus,
+          },
+          a.version,
+          admin,
+          at(HOUR)
+        )
+      )
+      const byId = await lock(s.store, a.id)
+      expect(byId?.snapshot).toEqual(edited.snapshot)
+      expect(byId?.profile?.fields.lineUrl).toBeNull()
+      expect(byId?.profile?.fields.lineId).toBe("xmwang")
+      const rows = await s.store.reader.list({ closed: false })
+      const ev = rows
+        .find((r) => r.application.id === a.id)
+        ?.events.find((e) => e.kind === "edited")
+      expect(ev?.changes).toEqual({
+        line_url: { from: "https://line.me/ti/p/Xm3Wang7", to: null },
+        line_id: { from: null, to: "xmwang" },
+      })
+    })
+
     test("a refused transaction leaves nothing behind", async () => {
       const s = await subject()
       const t = App.submit(await submitInput(), NOW)
@@ -879,7 +913,7 @@ export function applicationStoreContract(
         s.store,
         a.edit(
           {
-            profile: await profile({ lineId: "newline" }),
+            profile: await profile({ lineUrl: null, lineId: "newline" }),
             requestedStatus: "master",
           },
           a.version,
@@ -900,7 +934,7 @@ export function applicationStoreContract(
         s.store,
         a.resubmit(
           {
-            profile: await profile({ lineId: "newer" }),
+            profile: await profile({ lineUrl: null, lineId: "newer" }),
             requestedStatus: "master",
           },
           at(3)
@@ -966,7 +1000,10 @@ export function applicationStoreContract(
         expect(Object.keys(e.changes!).length).toBeGreaterThan(0)
         expect(Object.values(e.changes!).every((v) => v === null)).toBe(true)
       }
-      expect(Object.keys(withChanges[0].changes!)).toEqual(["line_id"])
+      expect(Object.keys(withChanges[0].changes!)).toEqual([
+        "line_url",
+        "line_id",
+      ])
     })
 
     test("list separates open and closed applications", async () => {

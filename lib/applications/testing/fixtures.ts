@@ -33,7 +33,8 @@ export function profileInput(overrides?: Partial<ProfileInput>): ProfileInput {
     phone: "0912345678",
     nycuEmail: "xmwang@nycu.edu.tw",
     department: "資工",
-    lineId: "xmwang",
+    lineUrl: "https://line.me/ti/p/Xm3Wang7",
+    lineId: null,
     ...overrides,
   }
 }

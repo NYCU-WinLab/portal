@@ -2557,7 +2557,24 @@
             "type": "string"
           },
           "lineId": {
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "lineUrl": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
           },
           "nycuEmail": {
             "anyOf": [
@@ -2596,6 +2613,7 @@
           "phone",
           "nycuEmail",
           "department",
+          "lineUrl",
           "lineId"
         ],
         "type": "object"
@@ -6616,7 +6634,24 @@
                   "type": "string"
                 },
                 "lineId": {
-                  "type": "string"
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "lineUrl": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
                 },
                 "nycuEmail": {
                   "anyOf": [
@@ -6655,6 +6690,7 @@
                 "phone",
                 "nycuEmail",
                 "department",
+                "lineUrl",
                 "lineId"
               ],
               "type": "object"

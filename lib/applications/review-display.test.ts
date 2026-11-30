@@ -232,9 +232,7 @@ describe("profileRows", () => {
     profileRows(p).filter((r) => r.key === "lineUrl" || r.key === "lineId")
 
   test("a friend-invite link is a link, and LINE ID is left out", () => {
-    expect(
-      line({ ...base, lineUrl: "https://line.me/ti/p/AbC123" })
-    ).toEqual([
+    expect(line({ ...base, lineUrl: "https://line.me/ti/p/AbC123" })).toEqual([
       {
         key: "lineUrl",
         label: "LINE 好友邀請連結",

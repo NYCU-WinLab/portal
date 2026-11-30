@@ -161,7 +161,11 @@ export class MailComposer {
     })
   }
 
-  /** For the LINE group's owner, who needs the name and LINE ID to add the member. */
+  /**
+   * For the LINE group's owner, who needs the name and the LINE contact to
+   * add the member: the friend-invite link or the LINE ID, whichever is set,
+   * as plain text.
+   */
   notifiee(app: Application, to: string): ComposedMail {
     if (!app.profile) throw new Error("application has no profile")
     return this.compose("notifiee", to, "有新成員需要加入 LINE 群組", {
@@ -169,7 +173,9 @@ export class MailComposer {
       paragraphs: ["有一位新成員的帳號申請通過了，請把他加進 LINE 群組。"],
       rows: [
         ["姓名", app.profile.fields.chineseName],
-        ["LINE ID", app.profile.fields.lineId],
+        app.profile.fields.lineUrl !== null
+          ? ["LINE 好友邀請連結", app.profile.fields.lineUrl]
+          : ["LINE ID", app.profile.fields.lineId ?? ""],
       ],
     })
   }

@@ -159,7 +159,9 @@ export const labApplicationProfiles = pgTable(
     phone: text().notNull(),
     nycuEmail: text(),
     department: text().notNull(),
-    lineId: text().notNull(),
+    // Exactly one: a personal friend-invite link (the default) or a LINE ID.
+    lineUrl: text(),
+    lineId: text(),
     updatedAt: timestamp({ withTimezone: true }).notNull(),
   },
   () => [
@@ -201,8 +203,18 @@ export const labApplicationProfiles = pgTable(
       lengthBetween("department", LIMITS.department)
     ),
     check(
+      "lab_application_profiles_line_url",
+      sql.raw(
+        `line_url like 'https://line.me/ti/p/%' and char_length(line_url) <= ${LIMITS.lineUrl}`
+      )
+    ),
+    check(
       "lab_application_profiles_line_id",
       lengthBetween("line_id", LIMITS.lineId)
+    ),
+    check(
+      "lab_application_profiles_line_contact",
+      sql`num_nonnulls(line_url, line_id) = 1`
     ),
   ]
 )

@@ -34,7 +34,7 @@ export const applicationActions = (get: () => Applications) => ({
     name: "submit_lab_application",
     title: "送出帳號申請",
     description:
-      "Apply site only: starts an account application and mails the applicant a link to verify the email. The answer is the same whether the email is new, already applying or already has an account.",
+      "Apply site only: starts an account application and mails the applicant a link to verify the email. The answer is the same whether the email is new, already applying or already has an account. In profile, Exactly one of lineUrl (default; a personal LINE friend-invite link https://line.me/ti/p/…) or lineId.",
     kind: "mutation",
     quiet: true,
     input: z.object({ email, requestedStatus, profile }),
@@ -92,7 +92,7 @@ export const applicationActions = (get: () => Applications) => ({
     name: "get_lab_application_for_edit",
     title: "查看要修改的申請",
     description:
-      "Apply site only: the profile an applicant may edit while changes are requested, found by the access token.",
+      "Apply site only: the profile an applicant may edit while changes are requested, found by the access token. Its lineUrl or lineId is set, the other null.",
     kind: "query",
     input: z.object({ token }),
     run: async (actor, { token }) => applicant(actor, get).getForEdit(token),
@@ -101,7 +101,7 @@ export const applicationActions = (get: () => Applications) => ({
     name: "resubmit_lab_application",
     title: "重新送出申請",
     description:
-      "Apply site only: sends back an application whose changes were requested, with the corrected profile. The email cannot change.",
+      "Apply site only: sends back an application whose changes were requested, with the corrected profile. The email cannot change. In profile, Exactly one of lineUrl (default; a personal LINE friend-invite link https://line.me/ti/p/…) or lineId.",
     kind: "mutation",
     input: z.object({ token, requestedStatus, profile }),
     run: async (actor, { token, ...patch }) =>
@@ -179,7 +179,7 @@ export const applicationReviewActions = (get: () => Applications) => ({
     name: "update_lab_application",
     title: "修改帳號申請資料",
     description:
-      "Corrects an application's profile fields or requested status while it is pending. Pass the application's current version; a stale version is refused. patch.profile holds only the fields to change (null clears an optional one). Refused when the application cannot be edited in its state, the version is stale or a value is invalid. Sending the same values again with the current version changes nothing; a stale version is refused with version_conflict even if the values are the same, so read the application again first.",
+      "Corrects an application's profile fields or requested status while it is pending. Pass the application's current version; a stale version is refused. patch.profile holds only the fields to change (null clears an optional one). Exactly one of lineUrl (default; a personal LINE friend-invite link https://line.me/ti/p/…) or lineId. To switch, send the new one and null for the other in the same patch. Refused when the application cannot be edited in its state, the version is stale or a value is invalid. Sending the same values again with the current version changes nothing; a stale version is refused with version_conflict even if the values are the same, so read the application again first.",
     admin: "accounts",
     kind: "mutation",
     idempotent: true,

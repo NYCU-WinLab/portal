@@ -488,7 +488,58 @@ Keycloak 會另外寄一封設定密碼的信給你，信中的連結 7 天內�
 }
 `;
 
-exports[`notifiee carries the Chinese name and LINE ID 1`] = `
+exports[`notifiee carries the Chinese name and the friend-invite link 1`] = `
+{
+  "html": 
+"<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<style>
+@media (prefers-color-scheme: dark) {
+  body, .page { background: #0a0a0a !important; color: #fafafa !important; }
+  .muted { color: #a1a1a1 !important; }
+  .rule { border-color: #262626 !important; }
+  .link { color: #fafafa !important; }
+  .action { background: #5e94ff !important; color: #0a0a0a !important; }
+  .secondary { color: #fafafa !important; border-color: #262626 !important; }
+}
+</style>
+</head>
+<body style="margin:0;padding:0;background:#ffffff;color:#0a0a0a">
+<div class="page" style="background:#ffffff;color:#0a0a0a;font-family:Inter, "Noto Sans TC", -apple-system, BlinkMacSystemFont, "PingFang TC", "Microsoft JhengHei", sans-serif;font-size:16px;line-height:1.6">
+<div style="max-width:560px;margin:0 auto;padding:40px 24px">
+<h1 style="margin:0 0 24px;font-size:24px;line-height:1.3;font-weight:600">有新成員需要加入 LINE 群組</h1>
+<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;margin:0 0 24px">
+<tr><td class="muted rule" style="padding:8px 16px 8px 0;border-top:1px solid #e5e5e5;color:#737373;white-space:nowrap;vertical-align:top;width:1%">姓名</td><td class="rule" style="padding:8px 0;border-top:1px solid #e5e5e5;vertical-align:top">王小明</td></tr>
+<tr><td class="muted rule" style="padding:8px 16px 8px 0;border-top:1px solid #e5e5e5;color:#737373;white-space:nowrap;vertical-align:top;width:1%">LINE 好友邀請連結</td><td class="rule" style="padding:8px 0;border-top:1px solid #e5e5e5;vertical-align:top">https://line.me/ti/p/Xm3Wang7</td></tr>
+</table>
+<p style="margin:0 0 16px">有一位新成員的帳號申請通過了，請把他加進 LINE 群組。</p>
+
+<p class="muted rule" style="margin:40px 0 0;padding-top:16px;border-top:1px solid #e5e5e5;color:#737373"><a class="muted" href="https://portal.example.test" style="color:#737373;text-decoration:none">WinLab Portal</a></p>
+</div>
+</div>
+</body>
+</html>"
+,
+  "kind": "notifiee",
+  "subject": "有新成員需要加入 LINE 群組",
+  "text": 
+"有新成員需要加入 LINE 群組
+
+姓名：王小明
+LINE 好友邀請連結：https://line.me/ti/p/Xm3Wang7
+
+有一位新成員的帳號申請通過了，請把他加進 LINE 群組。"
+,
+  "to": "owner@example.com",
+}
+`;
+
+exports[`notifiee carries a LINE ID when that is what the applicant gave 1`] = `
 {
   "html": 
 "<!doctype html>

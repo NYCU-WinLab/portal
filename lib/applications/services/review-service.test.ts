@@ -388,7 +388,7 @@ describe("list", () => {
     const h = await setup()
     const app = await seed(h)
     await h.service.update(ACCOUNTS, app.id, app.version, {
-      profile: { lineId: "newline" },
+      profile: { lineUrl: "https://line.me/ti/p/NewLine" },
     })
     h.store.forgetAdmin(ACCOUNTS)
     const view = await item(h, app.id)
@@ -404,19 +404,22 @@ describe("update", () => {
     const app = await seed(h)
     const r = await h.service.update(ACCOUNTS, app.id, app.version, {
       requestedStatus: "doctoral",
-      profile: { lineId: "newline" },
+      profile: { lineUrl: "https://line.me/ti/p/NewLine" },
     })
     expect(r).toEqual({ ok: true, version: app.version + 1 })
     const view = await item(h, app.id)
     expect(view.requestedStatus).toBe("doctoral")
-    expect(view.profile?.lineId).toBe("newline")
+    expect(view.profile?.lineUrl).toBe("https://line.me/ti/p/NewLine")
     expect(view.events[0]).toMatchObject({
       kind: "edited",
       actorKind: "admin",
       actorId: ACCOUNTS,
     })
     expect(view.events[0].changes).toMatchObject({
-      line_id: { from: "xmwang", to: "newline" },
+      line_url: {
+        from: "https://line.me/ti/p/Xm3Wang7",
+        to: "https://line.me/ti/p/NewLine",
+      },
       requested_status: { from: "master", to: "doctoral" },
     })
     expect(mails(h)).toEqual([])
@@ -426,7 +429,7 @@ describe("update", () => {
     const h = await setup()
     const app = await seed(h)
     const r = await h.service.update(ACCOUNTS, app.id, app.version, {
-      profile: { lineId: "xmwang" },
+      profile: { lineUrl: "https://line.me/ti/p/Xm3Wang7" },
     })
     expect(r).toEqual({ ok: true, version: app.version })
     expect((await item(h, app.id)).events).toEqual([])
@@ -441,7 +444,10 @@ describe("update", () => {
     const h = await setup({ reserved: down })
     const app = await seed(h)
     const r = await h.service.update(ACCOUNTS, app.id, app.version, {
-      profile: { username: app.profile!.fields.username, lineId: "newline" },
+      profile: {
+        username: app.profile!.fields.username,
+        lineUrl: "https://line.me/ti/p/NewLine",
+      },
     })
     expect(r).toEqual({ ok: true, version: app.version + 1 })
     await expect(
@@ -467,6 +473,24 @@ describe("update", () => {
     ).toBe("invalid_input")
   })
 
+  test("switching to a LINE ID clears the link in the same patch", async () => {
+    const h = await setup()
+    const app = await seed(h)
+    const both = await refusal(
+      h.service.update(ACCOUNTS, app.id, app.version, {
+        profile: { lineId: "xmwang" },
+      })
+    )
+    expect([both.code, both.field]).toEqual(["invalid_input", "line_url"])
+    const r = await h.service.update(ACCOUNTS, app.id, app.version, {
+      profile: { lineUrl: null, lineId: "xmwang" },
+    })
+    expect(r).toEqual({ ok: true, version: app.version + 1 })
+    const view = await item(h, app.id)
+    expect(view.profile?.lineUrl).toBeNull()
+    expect(view.profile?.lineId).toBe("xmwang")
+  })
+
   test("a field name from the prototype is invalid input", async () => {
     const h = await setup()
     const app = await seed(h)
@@ -484,7 +508,7 @@ describe("update", () => {
     expect(
       await code(
         h.service.update(ACCOUNTS, app.id, app.version + 1, {
-          profile: { lineId: "x" },
+          profile: { department: "x" },
         })
       )
     ).toBe("version_conflict")
@@ -499,7 +523,7 @@ describe("update", () => {
     expect(
       await code(
         h.service.update(ACCOUNTS, app.id, rejected.version, {
-          profile: { lineId: "x" },
+          profile: { department: "x" },
         })
       )
     ).toBe("wrong_state")

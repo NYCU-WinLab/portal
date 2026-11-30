@@ -4,6 +4,8 @@ import {
   COHORT_RANGE,
   LAB_STATUSES,
   LIMITS,
+  LINE_CODE_PATTERN,
+  LINE_ID_PATTERN,
   PHONE_PATTERN,
   REQUESTED_STATUSES,
   TOKEN_HASH_PATTERN,
@@ -129,7 +131,9 @@ export type ProfileInput = {
   phone: string
   nycuEmail?: string | null
   department: string
-  lineId: string
+  /** Exactly one of lineUrl (the default) and lineId is given. */
+  lineUrl?: string | null
+  lineId?: string | null
 }
 
 export type ProfileFields = {
@@ -142,7 +146,8 @@ export type ProfileFields = {
   phone: string
   nycuEmail: string | null
   department: string
-  lineId: string
+  lineUrl: string | null
+  lineId: string | null
 }
 
 const SNAKE: Record<keyof ProfileFields, string> = {
@@ -155,6 +160,7 @@ const SNAKE: Record<keyof ProfileFields, string> = {
   phone: "phone",
   nycuEmail: "nycu_email",
   department: "department",
+  lineUrl: "line_url",
   lineId: "line_id",
 }
 
@@ -194,6 +200,50 @@ function birthday(raw: string): string {
   return s
 }
 
+/**
+ * A personal LINE friend-invite link, stored as https://line.me/ti/p/<code>.
+ * The /R/ti/p/ form LINE also hands out is the same link. lin.ee short links
+ * and official accounts (an `@` code) are refused.
+ */
+function lineUrl(raw: string): string {
+  const field = "line_url"
+  // An empty "?" or "#" leaves url.search and url.hash empty.
+  if (raw.includes("?") || raw.includes("#") || length(raw) > LIMITS.lineUrl)
+    throw invalid(field)
+  let url: URL
+  try {
+    url = new URL(raw)
+  } catch {
+    throw invalid(field)
+  }
+  const m = /^(?:\/R)?\/ti\/p\/([^/]+)\/?$/.exec(url.pathname)
+  if (
+    url.protocol !== "https:" ||
+    url.hostname !== "line.me" ||
+    url.username !== "" ||
+    url.password !== "" ||
+    url.port !== "" ||
+    url.search !== "" ||
+    url.hash !== "" ||
+    !m ||
+    !new RegExp(LINE_CODE_PATTERN).test(m[1])
+  )
+    throw invalid(field)
+  return `https://line.me/ti/p/${m[1]}`
+}
+
+/** Exactly one of the two; neither or both is refused as line_url. */
+function lineContact(
+  input: ProfileInput
+): Pick<ProfileFields, "lineUrl" | "lineId"> {
+  const url = (input.lineUrl ?? "").trim()
+  const id = (input.lineId ?? "").trim().toLowerCase()
+  if ((url === "") === (id === "")) throw invalid("line_url")
+  if (url !== "") return { lineUrl: lineUrl(url), lineId: null }
+  if (!new RegExp(LINE_ID_PATTERN).test(id)) throw invalid("line_id")
+  return { lineUrl: null, lineId: id }
+}
+
 export class ApplicantProfile {
   readonly fields: Readonly<ProfileFields>
 
@@ -220,7 +270,7 @@ export class ApplicantProfile {
       phone,
       nycuEmail: nycu === "" ? null : Email.parse(nycu, "nycu_email").value,
       department: text(input.department, "department", LIMITS.department),
-      lineId: text(input.lineId, "line_id", LIMITS.lineId),
+      ...lineContact(input),
     })
   }
 

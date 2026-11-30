@@ -32,6 +32,7 @@ export const FIELD_NAMES: Readonly<Record<string, string>> = {
   phone: "電話",
   nycu_email: "交大 Email",
   department: "系所",
+  line_url: "LINE 好友邀請連結",
   line_id: "LINE ID",
   requested_status: "申請身分",
   status: "身分",
