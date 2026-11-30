@@ -281,8 +281,13 @@ export class FinishStep implements ProvisioningStep {
   async run(ctx: StepContext): Promise<StepResult> {
     const { application: app, uow, now } = ctx
     const id = keycloakIdOf(app)
-    // "gone" counts as left: a rerun after the first leave finds nothing.
-    await this.keycloak.leaveGroup(id, PROVISIONING_GROUP)
+    // "gone" counts as left: the account was deleted after it was made.
+    const left = await this.keycloak.leaveGroup(id, PROVISIONING_GROUP)
+    if (left === "forbidden") {
+      throw StepError.blocked(
+        "portal-provisioner 無法把帳號移出 /provisioning，請到 Keycloak 確認它的權限"
+      )
+    }
 
     // Accepted by an earlier attempt whose run was not marked finished.
     if (app.status === "accepted") return DONE

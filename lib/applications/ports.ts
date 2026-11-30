@@ -274,7 +274,12 @@ export interface KeycloakProvisioner {
   ): Promise<
     "ok" | "user_gone" | "group_missing" | "group_forbidden" | "forbidden"
   >
-  leaveGroup(id: string, path: string): Promise<"ok" | "gone">
+  /**
+   * "ok" also when the user is no longer in the group; "gone": the user
+   * was deleted; "forbidden": the user is still in the group but the
+   * provisioner may not take them out. A group that does not exist throws.
+   */
+  leaveGroup(id: string, path: string): Promise<"ok" | "gone" | "forbidden">
   /**
    * "forbidden": the account exists but is outside what the provisioner may
    * change (it left /provisioning); "user_gone": it was deleted.

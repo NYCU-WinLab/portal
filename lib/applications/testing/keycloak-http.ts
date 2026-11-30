@@ -103,6 +103,8 @@ export function fakeKeycloakFetch(state: FakeKeycloak): typeof fetch {
         const r = await state.joinGroup(id, path)
         return empty(r === "ok" ? 204 : 404)
       }
+      // No permission on the group: 403, as for a join.
+      if (scoped && state.isGroupWithheld(path)) return forbidden()
       const r = await state.leaveGroup(id, path)
       return empty(r === "ok" ? 204 : 403)
     }

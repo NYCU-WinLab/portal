@@ -608,17 +608,37 @@ export class KeycloakAdmin implements KeycloakDirectory, KeycloakProvisioner {
 
   async leaveGroup(id: string, path: string) {
     const groupId = await this.groupId(path)
-    if (!groupId) return "gone" as const
+    if (!groupId) throw new Error(`Keycloak has no group ${path}`)
     const response = await this.send(
       "DELETE",
       `/users/${encodeURIComponent(id)}/groups/${encodeURIComponent(groupId)}`
     )
-    // Once the user left /provisioning the client can no longer see them,
-    // and Keycloak answers 403 where it would have answered 404.
-    if (response.status === 403 || response.status === 404)
-      return "gone" as const
+    if (response.status === 404) return "gone" as const
+    if (response.status === 403) return this.whyLeaveForbidden(id, path)
     if (!response.ok) throw new Error(`Keycloak leave group ${response.status}`)
     return "ok" as const
+  }
+
+  /**
+   * A leave answered 403: once the user left /provisioning the provisioner
+   * can no longer see them, so a rerun after the first leave lands here,
+   * and so does a provisioner whose permission was taken away. The reader
+   * tells them apart by whether the user is still in the group.
+   */
+  private async whyLeaveForbidden(
+    id: string,
+    path: string
+  ): Promise<"ok" | "gone" | "forbidden"> {
+    const reader = this.config.reader
+    if (!reader) return "forbidden"
+    if ((await reader.readUser(id)) === null) return "gone"
+    const memberOf = await reader.get<{ path: string }[]>(
+      `/users/${encodeURIComponent(id)}/groups`,
+      undefined,
+      true
+    )
+    if (memberOf === null) return "gone"
+    return memberOf.some((g) => g.path === path) ? "forbidden" : "ok"
   }
 
   async setEnabled(id: string, enabled: boolean) {

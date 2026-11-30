@@ -180,8 +180,13 @@ export class FakeKeycloak implements KeycloakDirectory, KeycloakProvisioner {
   }
   async leaveGroup(id: string, path: string) {
     this.gate("leaveGroup")
+    if (!this.groups.has(path)) throw new Error(`no group ${path}`)
     const u = this.users.get(id)
-    if (!u || this.outside.has(id)) return "gone" as const
+    if (!u) return "gone" as const
+    // Outside the boundary means already out of /provisioning.
+    if (this.outside.has(id)) return "ok" as const
+    if (this.ungranted.has(path) && u.groups.has(path))
+      return "forbidden" as const
     u.groups.delete(path)
     this.lateGate("leaveGroup")
     return "ok" as const

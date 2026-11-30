@@ -599,7 +599,7 @@ async function item7() {
     403
   )
   const again = await kc.leaveGroup(user, "/provisioning")
-  record("7", "leaveGroup after leaving maps to gone", again === "gone", again)
+  record("7", "leaveGroup after leaving maps to ok", again === "ok", again)
   try {
     const stranger = await kc.readUser(user)
     record(
@@ -919,7 +919,7 @@ async function replay() {
       eq(await kc.setEnabled(id, true), "forbidden")
       eq(await kc.joinGroup(id, "/mail"), "forbidden")
       eq(await kc.executeActionsEmail(id, opts), "forbidden")
-      eq(await kc.leaveGroup(id, "/provisioning"), "gone")
+      eq(await kc.leaveGroup(id, "/provisioning"), "ok")
       eq((await kc.readUser(id))?.username, names.user("r-h"))
       eq(await kc.findByApplicationId(`app-r-h-${rand}`), id)
     },
