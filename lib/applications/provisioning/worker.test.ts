@@ -387,6 +387,44 @@ describe("a run whose result cannot be recorded", () => {
     expect(r.events.at(-1)!.kind).toBe("provision_blocked")
   })
 
+  test("a run another worker moved on meanwhile is left alone", async () => {
+    const store = await InMemoryApplicationStore.create()
+    const h = await setup({}, { store, reportError: () => {} })
+    let broke = false
+    breakAppendEvent(store, () => {
+      if (broke) return
+      broke = true
+      throw new Error("connection reset")
+    })
+    // Between the rollback and the recovery, a second worker (a deploy
+    // overlap) claims the run and blocks it with its own reason.
+    const brokenTx = store.transaction.bind(store)
+    let calls = 0
+    store.transaction = (async <T>(work: (uow: UnitOfWork) => Promise<T>) => {
+      calls += 1
+      if (calls === 2) {
+        await brokenTx(async (uow) => {
+          const run = (await uow.lockRun(h.app.id))!
+          await uow.saveRun(
+            run.fail(
+              StepError.blocked("改派"),
+              new RetryPolicy(),
+              h.clock.now()
+            )
+          )
+        })
+      }
+      return brokenTx(work)
+    }) as typeof store.transaction
+
+    expect(await h.worker.tick()).toBe(true)
+    const r = await row(h)
+    expect(r.run!.blocked).toBe(true)
+    expect(r.run!.error).toBe("改派")
+    expect(r.run!.attempts).toBe(1)
+    expect(r.events.some((e) => e.kind === "provision_blocked")).toBe(false)
+  })
+
   test("a failure of the second transaction too is thrown", async () => {
     const store = await InMemoryApplicationStore.create()
     const h = await setup({}, { store, reportError: () => {} })
