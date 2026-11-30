@@ -139,6 +139,7 @@ describe("ApplicantProfile", () => {
     phone: "0912-345 678",
     nycuEmail: " X@NYCU.edu.tw ",
     department: "資工",
+    lineUrl: null,
     lineId: "xmwang",
   }
   test("normalizes whitespace, phone, empty optionals and nycu email", async () => {
@@ -158,7 +159,7 @@ describe("ApplicantProfile", () => {
     ["phone", "0812345678"],
     ["chinese_name", "王".repeat(33)],
     ["first_name", ""],
-    ["line_id", "x".repeat(65)],
+    ["line_id", "x".repeat(21)],
   ])("rejects %p = %p", async (field, value) => {
     const key = {
       birthday: "birthday",
@@ -183,7 +184,6 @@ describe("ApplicantProfile", () => {
       ["firstName", "first_name"],
       ["lastName", "last_name"],
       ["department", "department"],
-      ["lineId", "line_id"],
     ] as const) {
       await expect(
         ApplicantProfile.parse({ ...input, [key]: `a${ch}b` }, reserved)
@@ -215,6 +215,100 @@ describe("ApplicantProfile", () => {
     expect(a.diff(b)).toEqual({
       phone: { from: "0912345678", to: "0987654321" },
     })
+  })
+})
+
+describe("ApplicantProfile LINE contact", () => {
+  const base: ProfileInput = {
+    username: "xmwang",
+    chineseName: "王小明",
+    firstName: "Xiao-Ming",
+    lastName: "Wang",
+    birthday: "2001-02-03",
+    phone: "0912345678",
+    department: "資工",
+  }
+  const parse = (line: Partial<ProfileInput>) =>
+    ApplicantProfile.parse({ ...base, ...line }, reserved)
+
+  test.each([
+    ["https://line.me/ti/p/AbC_12.-x", "https://line.me/ti/p/AbC_12.-x"],
+    ["https://line.me/ti/p/~xmwang", "https://line.me/ti/p/~xmwang"],
+    [" https://line.me/ti/p/AbC123/ ", "https://line.me/ti/p/AbC123"],
+    ["https://line.me/R/ti/p/AbC123", "https://line.me/ti/p/AbC123"],
+    ["https://line.me/R/ti/p/~xmwang/", "https://line.me/ti/p/~xmwang"],
+    ["https://LINE.ME/ti/p/AbC123", "https://line.me/ti/p/AbC123"],
+  ])("accepts the link %p as %p", async (raw, stored) => {
+    const p = await parse({ lineUrl: raw })
+    expect(p.fields.lineUrl).toBe(stored)
+    expect(p.fields.lineId).toBeNull()
+  })
+  test.each([
+    "http://line.me/ti/p/AbC123",
+    "https://lin.ee/AbC123",
+    "https://line.me.evil.tw/ti/p/AbC123",
+    "https://user@line.me/ti/p/AbC123",
+    "https://line.me:8443/ti/p/AbC123",
+    "https://line.me/ti/p/AbC123?x=1",
+    "https://line.me/ti/p/AbC123?",
+    "https://line.me/ti/p/AbC123#x",
+    "https://line.me/ti/p/%40shop",
+    "https://line.me/ti/p/@shop",
+    "https://line.me/R/ti/p/%40shop",
+    "https://line.me/ti/g/AbC123",
+    "https://line.me/ti/p/",
+    "https://line.me/ti/p/AbC123//",
+    "https://line.me/ti/p/a/b",
+    `https://line.me/ti/p/${"a".repeat(65)}`,
+    "line.me/ti/p/AbC123",
+    "not a url",
+  ])("refuses the link %p", async (raw) => {
+    await expect(parse({ lineUrl: raw })).rejects.toThrow(
+      refusal("invalid_input", "line_url")
+    )
+  })
+  test("lower-cases a LINE ID", async () => {
+    const p = await parse({ lineId: " XM.Wang_1-2 " })
+    expect(p.fields.lineId).toBe("xm.wang_1-2")
+    expect(p.fields.lineUrl).toBeNull()
+  })
+  test.each(["abc", "a".repeat(21), "xm wang", "xm@wang", "王小明ab"])(
+    "refuses the LINE ID %p",
+    async (raw) => {
+      await expect(parse({ lineId: raw })).rejects.toThrow(
+        refusal("invalid_input", "line_id")
+      )
+    }
+  )
+  test("accepts a LINE ID of 4 and of 20 characters", async () => {
+    expect((await parse({ lineId: "abcd" })).fields.lineId).toBe("abcd")
+    expect((await parse({ lineId: "a".repeat(20) })).fields.lineId).toBe(
+      "a".repeat(20)
+    )
+  })
+  test.each([
+    [{}],
+    [{ lineUrl: null, lineId: null }],
+    [{ lineUrl: " ", lineId: "" }],
+    [{ lineUrl: "https://line.me/ti/p/AbC123", lineId: "xmwang" }],
+  ])("refuses %p: exactly one is needed", async (line) => {
+    await expect(parse(line)).rejects.toThrow(
+      refusal("invalid_input", "line_url")
+    )
+  })
+  test("diff covers both LINE fields", async () => {
+    const a = await parse({ lineId: "xmwang" })
+    const b = await parse({ lineUrl: "https://line.me/ti/p/AbC123" })
+    expect(a.diff(b)).toEqual({
+      line_url: { from: null, to: "https://line.me/ti/p/AbC123" },
+      line_id: { from: "xmwang", to: null },
+    })
+  })
+  test("the field names are Chinese", () => {
+    expect(refusal("invalid_input", "line_url").chinese).toBe(
+      "LINE 好友邀請連結格式不對"
+    )
+    expect(refusal("invalid_input", "line_id").chinese).toBe("LINE ID格式不對")
   })
 })
 
