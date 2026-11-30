@@ -208,6 +208,32 @@ describe("create_account", () => {
     await blockedReason(exec(h, new CreateAccountStep(h.keycloak)))
   })
 
+  test("a found account without an email is blocked as a mismatch", async () => {
+    const h = await setup()
+    await h.keycloak.createUser({
+      username: "xmwang",
+      email: h.app.email!.value,
+      firstName: "A",
+      lastName: "B",
+      attributes: { portal_application_id: [h.app.id] },
+      groups: [],
+    })
+    // Keycloak leaves `email` out of a user that has none.
+    const noEmail = new Proxy(h.keycloak, {
+      get(t, p) {
+        if (p !== "readUser") return Reflect.get(t, p, t) as unknown
+        return async (id: string) => {
+          const u = await t.readUser(id)
+          if (!u) return u
+          const { email: _email, ...rest } = u
+          return rest
+        }
+      },
+    })
+    const reason = await blockedReason(exec(h, new CreateAccountStep(noEmail)))
+    expect(reason).toContain("不符")
+  })
+
   test("a saved account that was deleted restarts the run", async () => {
     const h = await setup()
     const step = new CreateAccountStep(h.keycloak)
