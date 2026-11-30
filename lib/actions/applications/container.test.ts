@@ -5,6 +5,12 @@ import {
   startApplicationProvisioner,
   startApplicationRetention,
 } from "@/lib/actions/applications/container"
+import {
+  ADMIN,
+  NOW,
+  assignment,
+  pending,
+} from "@/lib/applications/testing/fixtures"
 
 describe("productionDeps", () => {
   test("builds without the Keycloak setting", () => {
@@ -15,6 +21,55 @@ describe("productionDeps", () => {
     } finally {
       if (saved !== undefined) process.env.KEYCLOAK_ISSUER = saved
     }
+  })
+
+  describe("the forgot-password link in the approved mail", () => {
+    const KEYS = [
+      "KEYCLOAK_ISSUER",
+      "KEYCLOAK_CLIENT_ID",
+      "BETTER_AUTH_URL",
+    ] as const
+    async function approvedWith(env: Partial<Record<string, string>>) {
+      const saved = KEYS.map((k) => [k, process.env[k]] as const)
+      for (const k of KEYS) {
+        if (env[k] === undefined) delete process.env[k]
+        else process.env[k] = env[k]
+      }
+      try {
+        const base = await pending()
+        const t = base.accept(assignment(), base.version, ADMIN, NOW)
+        if (t.kind !== "changed") throw new Error("accept did not change")
+        return productionDeps().mail.approved(t.next, "a@example.com")
+      } finally {
+        for (const [k, v] of saved) {
+          if (v === undefined) delete process.env[k]
+          else process.env[k] = v
+        }
+      }
+    }
+    const site = { BETTER_AUTH_URL: "https://portal.example.test" }
+
+    test("is built from the issuer without its trailing slash, the client id encoded", async () => {
+      const mail = await approvedWith({
+        ...site,
+        KEYCLOAK_ISSUER: "https://sso.example.test/realms/lab/",
+        KEYCLOAK_CLIENT_ID: "portal app&x",
+      })
+      expect(mail.text).toContain(
+        "https://sso.example.test/realms/lab/login-actions/reset-credentials?client_id=portal%20app%26x"
+      )
+    })
+
+    test("is missing setup without the issuer or the client id", async () => {
+      for (const env of [
+        { ...site, KEYCLOAK_CLIENT_ID: "portal" },
+        { ...site, KEYCLOAK_ISSUER: "https://sso.example.test/realms/lab" },
+      ]) {
+        await expect(approvedWith(env)).rejects.toThrow(
+          "KEYCLOAK_ISSUER and KEYCLOAK_CLIENT_ID must be set"
+        )
+      }
+    })
   })
 })
 
