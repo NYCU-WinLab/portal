@@ -82,6 +82,7 @@ export function build(deps: Deps): Applications {
 function lazyDirectory(): KeycloakDirectory {
   return {
     emailExists: (email) => keycloakReader().emailExists(email),
+    findByApplicationId: (id) => keycloakReader().findByApplicationId(id),
     usernamesTaken: (names) => keycloakReader().usernamesTaken(names),
     groupExists: (path) => keycloakReader().groupExists(path),
     forgetCaches: () => keycloakReader().forgetCaches(),

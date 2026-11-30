@@ -241,6 +241,8 @@ export type NewKeycloakUser = {
 
 export interface KeycloakDirectory {
   emailExists(email: Email): Promise<boolean>
+  /** The user whose attributes.portal_application_id is this id, or null. */
+  findByApplicationId(id: string): Promise<string | null>
   usernamesTaken(names: readonly Username[]): Promise<Set<string>>
   groupExists(path: string): Promise<boolean>
   forgetCaches(): void

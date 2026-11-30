@@ -15,6 +15,7 @@ import {
   type RetentionPolicy,
 } from "../domain/policies"
 import { ProvisioningRun } from "../domain/provisioning-run"
+import { Refusal } from "@/lib/refusal"
 import { ApplicationRefusal } from "../domain/refusal"
 import {
   ApplicantProfile,
@@ -361,6 +362,13 @@ export class ReviewService {
           const taken = await this.d.directory.usernamesTaken([username])
           if (claimed.size > 0 || taken.size > 0)
             throw new ApplicationRefusal("username_unavailable")
+          // A blocked create_account may have made the user and rolled back
+          // only its own record of it; the next attempt finds that user by
+          // application id and would block on the old name for good.
+          if ((await this.d.directory.findByApplicationId(id)) !== null)
+            throw new Refusal(
+              "這個申請的 Keycloak 帳號已經建立，不能再改帳號名稱；請到 Keycloak 確認"
+            )
         }
         if (
           cohort &&
