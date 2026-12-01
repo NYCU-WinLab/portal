@@ -7,7 +7,7 @@ import { KeycloakUnavailable } from "../ports"
 import { MailComposer } from "../services/mail-composer"
 import { FakeKeycloak } from "../testing/fake-keycloak"
 import { FakeAuthority, FakeMailGroups } from "../testing/fakes"
-import { ADMIN, NOW, assignment, pending } from "../testing/fixtures"
+import { ADMIN, NOW, assignment, pending, profile } from "../testing/fixtures"
 import {
   InMemoryApplicationStore,
   InMemorySettingsStore,
@@ -28,6 +28,8 @@ const GROUP_LAB = "g-lab"
 
 type Seed = {
   assignment?: Partial<Assignment>
+  /** Applicant profile fields that differ from the fixture's. */
+  profile?: Parameters<typeof profile>[0]
   /** Null as after the reviewing admin's member row was deleted. */
   reviewedBy?: null
 }
@@ -38,7 +40,10 @@ async function setup(seed: Seed = {}) {
   keycloak.addGroup("/provisioning")
   keycloak.addGroup("/lab-member/master")
   keycloak.addGroup("/lab-member/116")
-  const base = await pending()
+  const base = await pending(
+    NOW,
+    seed.profile ? { profile: await profile(seed.profile) } : undefined
+  )
   const accepted = base.accept(
     assignment({ mailGroups: [GROUP_ALL, GROUP_LAB], ...seed.assignment }),
     base.version,
@@ -104,11 +109,24 @@ describe("create_account", () => {
     expect(user.attributes.birthday).toEqual(["2001-02-03"])
     expect(user.attributes.nycu_email).toEqual(["xmwang@nycu.edu.tw"])
     expect(user.attributes.department).toEqual(["資工"])
+    expect(user.attributes.chinese_name).toEqual(["王小明"])
+    expect(user.attributes.phone).toEqual(["0912345678"])
+    expect(user.attributes.student_id).toEqual(["312551000"])
     expect([...user.groups].sort()).toEqual([
       "/lab-member/116",
       "/lab-member/master",
       "/provisioning",
     ])
+  })
+
+  test("leaves out the optional student id and NYCU email when not given", async () => {
+    const h = await setup({ profile: { studentId: null, nycuEmail: null } })
+    await exec(h, new CreateAccountStep(h.keycloak))
+    const user = h.keycloak.user((await reload(h)).keycloakId!)!
+    expect(user.attributes.student_id).toBeUndefined()
+    expect(user.attributes.nycu_email).toBeUndefined()
+    expect(user.attributes.chinese_name).toEqual(["王小明"])
+    expect(user.attributes.phone).toEqual(["0912345678"])
   })
 
   test("running it again creates no second account", async () => {
