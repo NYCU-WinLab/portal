@@ -234,7 +234,13 @@ export async function panelGreetings() {
     phrases,
     member_phrases: memberPhrases,
     voice,
-    voices,
+    // Only the voices a member is greeted in now: an unlisted or private
+    // voice's clips stay stored but are not handed to the door.
+    voices: Object.fromEntries(
+      Object.entries(voices).filter(([name]) =>
+        Object.values(memberVoice).includes(name)
+      )
+    ),
     member_voice: memberVoice,
   }
 }

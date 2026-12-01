@@ -52,50 +52,59 @@ const SAY_AS: [string, string][] = [
 const sayAs = (text: string) =>
   SAY_AS.reduce((said, [from, to]) => said.replaceAll(from, to), text)
 
-// The voices members may pick, as tts.winlab.tw last listed them. null
-// until the first list succeeds: then nobody's choice is dropped, and no
-// clip is pruned for a voice that only looks gone.
+// The voices members may pick, as tts.winlab.tw last listed them. A list
+// counts only while it is fresh: past VERIFIED_MS without a successful
+// read, nobody is greeted in a member's voice (the owner may have made it
+// private since), and nothing new is spoken in one.
 type VoiceList = { username: string; name: string }[]
 const VOICES_TTL_MS = 5 * 60_000
+const VERIFIED_MS = 15 * 60_000
 const voiceCache = ((
-  globalThis as { doorVoiceList?: { list: VoiceList | null; at: number } }
-).doorVoiceList ??= { list: null, at: 0 })
+  globalThis as {
+    doorVoiceList?: { list: VoiceList | null; okAt: number; triedAt: number }
+  }
+).doorVoiceList ??= { list: null, okAt: 0, triedAt: 0 })
 
+/** The voices every member may use, or null when tts.winlab.tw has not
+ * answered lately. */
 export async function availableVoices(): Promise<VoiceList | null> {
   if (!ttsConfigured()) return null
-  if (Date.now() - voiceCache.at < VOICES_TTL_MS) return voiceCache.list
-  // A failed list keeps the last one and waits out the TTL too, so a page
-  // never waits on a service that is down.
-  voiceCache.at = Date.now()
-  try {
-    voiceCache.list = await ttsVoices()
-  } catch (error) {
-    emitErrorLog(error, { job: "door_voice" })
+  // A failed read waits out the TTL too, so a page never waits on a
+  // service that is down more than once every few minutes.
+  if (Date.now() - voiceCache.triedAt >= VOICES_TTL_MS) {
+    voiceCache.triedAt = Date.now()
+    try {
+      voiceCache.list = await ttsVoices()
+      voiceCache.okAt = Date.now()
+    } catch (error) {
+      emitErrorLog(error, { job: "door_voice" })
+    }
   }
-  return voiceCache.list
+  return Date.now() - voiceCache.okAt < VERIFIED_MS ? voiceCache.list : null
 }
 
-/** The voice a member is greeted in: the one they chose while it is still
- * shared, else the lab's. */
+/** The voice a member is greeted in: the one they chose while tts.winlab.tw
+ * still lists it as shared, else the lab's. */
 function resolveVoice(chosen: string | null, available: VoiceList | null) {
-  if (!chosen) return LAB_VOICE
-  if (!available) return chosen
+  if (!chosen || !available) return LAB_VOICE
   return available.some((v) => v.username === chosen) ? chosen : LAB_VOICE
 }
 
-/** Each member's voice by user id, only those not greeted in the lab's. */
-export async function memberVoices() {
+/** Each member's voice by user id, only those not greeted in the lab's.
+ * saved: every stored choice, checked or not, for keeping its clips while
+ * the voice is briefly unlisted. */
+export async function memberVoices({ saved = false } = {}) {
   const [rows, available] = await Promise.all([
     db
       .select({ userId: doorGreetings.userId, voice: doorGreetings.voice })
       .from(doorGreetings)
       .where(sql`${doorGreetings.voice} is not null`),
-    availableVoices(),
+    saved ? null : availableVoices(),
   ])
   const voices = new Map<string, string>()
   for (const row of rows) {
-    const voice = resolveVoice(row.voice, available)
-    if (voice !== LAB_VOICE) voices.set(row.userId, voice)
+    const voice = saved ? row.voice : resolveVoice(row.voice, available)
+    if (voice && voice !== LAB_VOICE) voices.set(row.userId, voice)
   }
   return voices
 }
@@ -104,11 +113,12 @@ export type VoiceText = { voice: string; text: string }
 const key = (item: VoiceText) => `${item.voice}\n${item.text}`
 
 /** Every clip the door may speak: each name with the default "Hi，", the
- * defaults' parts and the member's own phrases' parts, in the member's
- * voice, and the meeting reminder in the lab's. The name ends in "。" and,
- * when some rule says more after it, in "，". paused also counts paused
- * rules and members who turned the spoken Hi off, whose clips are kept for
- * when they return. */
+ * defaults' parts and the member's own phrases' parts, in the lab's voice
+ * for everyone (the fallback while a member's voice is missing a part) and
+ * in the member's own voice too, and the meeting reminder in the lab's.
+ * The name ends in "。" and, when some rule says more after it, in "，".
+ * paused also counts paused rules, members who turned the spoken Hi off and
+ * every saved voice choice, listed or not: what prune keeps. */
 export async function voiceTexts({ paused = false } = {}) {
   const [phrases, members, cards, greetings, voices] = await Promise.all([
     db
@@ -130,7 +140,7 @@ export async function voiceTexts({ paused = false } = {}) {
         speakName: doorGreetings.speakName,
       })
       .from(doorGreetings),
-    memberVoices(),
+    memberVoices({ saved: paused }),
   ])
   const byUser = new Map(greetings.map((row) => [row.userId, row]))
   const defaults = [
@@ -143,11 +153,12 @@ export async function voiceTexts({ paused = false } = {}) {
     const greeting = userId ? byUser.get(userId) : undefined
     if (!label || (!paused && greeting?.speakName === false)) return
     const name = spokenName(label, greeting?.suffix ?? null)
-    const voice = (userId && voices.get(userId)) || LAB_VOICE
     const own = userId ? phrases.filter((rule) => rule.userId === userId) : []
-    for (const rule of [...defaults, ...own])
-      for (const text of voiceParts(name, rule.before, rule.after))
-        put({ voice, text })
+    const chosen = userId ? voices.get(userId) : undefined
+    for (const voice of chosen ? [LAB_VOICE, chosen] : [LAB_VOICE])
+      for (const rule of [...defaults, ...own])
+        for (const text of voiceParts(name, rule.before, rule.after))
+          put({ voice, text })
   }
   for (const member of members) add(panelName(member.name), member.id)
   for (const card of cards) add(panelName(card.name), card.holderId)
@@ -187,8 +198,9 @@ export async function panelVoice() {
 }
 
 /** Deletes the clips the door can no longer say: a deleted rule, a renamed
- * member, a voice nobody is greeted in any more. A paused rule or a member
- * who turned the spoken Hi off keeps theirs. */
+ * member, a voice nobody has chosen any more. A paused rule, a member who
+ * turned the spoken Hi off and a chosen voice tts.winlab.tw does not list
+ * right now keep theirs. */
 export async function pruneVoiceClips() {
   const needed = new Set((await voiceTexts({ paused: true })).map(key))
   // voiceTexts always holds the default "Hi，" parts; an empty list means

@@ -114,19 +114,16 @@ function VoiceSelect({
   voice: string
   voices: { lab: string; voices: { username: string; name: string }[] }
 }) {
+  const lab = voices.voices.find((v) => v.username === voices.lab)
   const items = [
-    ...voices.voices
-      .filter((v) => v.username === voices.lab)
-      .map((v) => ({ value: v.username, label: `${v.name}（預設）` })),
+    { value: voices.lab, label: lab ? `${lab.name}（預設）` : "預設" },
     ...voices.voices
       .filter((v) => v.username !== voices.lab)
       .map((v) => ({ value: v.username, label: v.name })),
   ]
+  // A saved voice tts.winlab.tw does not list now stays visible as chosen.
   if (!items.some((item) => item.value === voice))
-    items.unshift({
-      value: voice,
-      label: voice === voices.lab ? "預設" : voice,
-    })
+    items.push({ value: voice, label: voice })
   return (
     <Select
       value={voice}
