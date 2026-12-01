@@ -40,6 +40,7 @@ export const STANNY_ACTIONS = [
   "search_music",
   "add_song",
   "skip_song",
+  "set_autoplay",
   // Lunch orders.
   "list_bento_orders",
   "get_bento_order",
