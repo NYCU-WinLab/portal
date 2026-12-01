@@ -7,13 +7,7 @@ import { KeycloakUnavailable } from "../ports"
 import { MailComposer } from "../services/mail-composer"
 import { FakeKeycloak } from "../testing/fake-keycloak"
 import { FakeAuthority, FakeMailGroups } from "../testing/fakes"
-import {
-  ADMIN,
-  NOW,
-  assignment,
-  pending,
-  profile,
-} from "../testing/fixtures"
+import { ADMIN, NOW, assignment, pending, profile } from "../testing/fixtures"
 import {
   InMemoryApplicationStore,
   InMemorySettingsStore,

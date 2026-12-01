@@ -134,9 +134,12 @@ export class CreateAccountStep implements ProvisioningStep {
     const f = profile.fields
     const attributes: Record<string, string[]> = {
       portal_application_id: [app.id],
+      chinese_name: [f.chineseName],
+      phone: [f.phone],
       birthday: [f.birthday],
       department: [f.department],
     }
+    if (f.studentId) attributes.student_id = [f.studentId]
     if (f.nycuEmail) attributes.nycu_email = [f.nycuEmail]
     const result = await this.keycloak.createUser({
       username,
