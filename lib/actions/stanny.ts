@@ -75,6 +75,8 @@ export const startStannySession = defineAction({
   description:
     "Opens a voice room with Stanny for the signed-in member and returns the browser join token. Stanny gets a one-hour credential limited to a fixed list of actions; any earlier Stanny session of the member is revoked.",
   kind: "mutation",
+  // Nobody else's page changes, and a call is nobody else's business.
+  quiet: true,
   mcpExcludedBecause:
     "it mints a credential that acts as the member; only the /stanny page opens it, so it never passes through another agent",
   input: z.object({}),

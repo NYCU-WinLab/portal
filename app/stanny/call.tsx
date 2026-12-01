@@ -143,8 +143,15 @@ export function StannyCall() {
         setCaption(text)
       }
     })
+    // Set when the page itself ends the call, so its own reason stays shown.
+    let ended = false
+    let busy: ReturnType<typeof setTimeout> | undefined
+    const end = () => {
+      ended = true
+      room.disconnect()
+    }
     room.on(RoomEvent.Disconnected, () => {
-      if (gone) return
+      if (gone || ended) return
       setOrb("idle")
       setLabel("已斷線，重新整理再試")
     })
@@ -160,24 +167,29 @@ export function StannyCall() {
       const { url, token } = started
       if (gone) return
       await room.connect(url, token)
+      if (gone) return void room.disconnect()
       room.startAudio().catch(() => {})
       ctx.resume().catch(() => {})
       await room.localParticipant.setMicrophoneEnabled(true)
+      if (gone) return void room.disconnect()
       const mic = room.localParticipant.getTrackPublication(
         Track.Source.Microphone
       )?.track?.mediaStreamTrack
       if (mic) levels.current.mic = analyse(mic)
-      setLabel("等 Stanny 來")
+      const here = () =>
+        [...room.remoteParticipants.values()].some((p) => p.isAgent)
+      if (!here()) setLabel("等 Stanny 來")
       // Every session slot is taken when no agent joins: say so instead of waiting forever.
-      setTimeout(() => {
-        if (![...room.remoteParticipants.values()].some((p) => p.isAgent)) {
+      busy = setTimeout(() => {
+        if (!here()) {
           setOrb("idle")
           setLabel("Stanny 現在太多人在用，等一下再試")
-          room.disconnect()
+          end()
         }
       }, 15000)
     })().catch((e) => {
-      room.disconnect()
+      if (gone) return
+      end()
       setOrb("idle")
       setLabel(
         e?.name === "NotAllowedError"
@@ -193,6 +205,7 @@ export function StannyCall() {
     document.addEventListener("pointerdown", unlock)
     return () => {
       gone = true
+      clearTimeout(busy)
       document.removeEventListener("pointerdown", unlock)
       room.disconnect()
       ctx.close()
