@@ -33,7 +33,7 @@ export const dayLabel = (days: number[]) =>
         : `週${days.map((day) => WEEKDAYS[day - 1]).join("、")}`
 
 /** The time slot a new phrase starts in: its group's, or empty for a new one. */
-/** A phrase still waiting for CC's voice: the step it is at, or why not. */
+/** A phrase still waiting for its voice clips: the step it is at, or why not. */
 export type Recording = { step: number; steps: number } | string
 
 type Slot = Pick<DoorPhrase, "starts_at" | "ends_at" | "days" | "first_visit">
@@ -269,7 +269,7 @@ export function PhraseList({
   phrases: DoorPhrase[]
   now: string[]
   sample: string
-  /** Phrase id to how far its clips in CC's voice are. */
+  /** Phrase id to how far its voice clips are. */
   recording: Record<string, Recording>
   lab: boolean
   editable: boolean

@@ -926,10 +926,14 @@
       },
       "text": {
         "type": "string"
+      },
+      "voice": {
+        "type": "string"
       }
     },
     "required": [
       "id",
+      "voice",
       "text"
     ],
     "type": "object"
@@ -3445,11 +3449,15 @@
             "type": "string"
           }
         ]
+      },
+      "voice": {
+        "type": "string"
       }
     },
     "required": [
       "suffix",
       "speak_name",
+      "voice",
       "playlist"
     ],
     "type": "object"
@@ -6023,10 +6031,14 @@
             },
             "text": {
               "type": "string"
+            },
+            "voice": {
+              "type": "string"
             }
           },
           "required": [
             "id",
+            "voice",
             "text",
             "createdAt"
           ],
@@ -6055,10 +6067,21 @@
                 "type": "string"
               }
             ]
+          },
+          "voice": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
           }
         },
         "required": [
           "online",
+          "voice",
           "text",
           "step",
           "steps"
@@ -6067,15 +6090,68 @@
       },
       "missing": {
         "items": {
-          "type": "string"
+          "additionalProperties": false,
+          "properties": {
+            "text": {
+              "type": "string"
+            },
+            "voice": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "voice",
+            "text"
+          ],
+          "type": "object"
         },
         "type": "array"
+      },
+      "voice_names": {
+        "additionalProperties": {
+          "type": "string"
+        },
+        "properties": {},
+        "type": "object"
       }
     },
     "required": [
       "clips",
       "missing",
-      "job"
+      "job",
+      "voice_names"
+    ],
+    "type": "object"
+  },
+  "list_door_voices": {
+    "additionalProperties": false,
+    "properties": {
+      "lab": {
+        "type": "string"
+      },
+      "voices": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "username": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "username",
+            "name"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "lab",
+      "voices"
     ],
     "type": "object"
   },
@@ -11260,6 +11336,18 @@
     },
     "required": [
       "suffix"
+    ],
+    "type": "object"
+  },
+  "set_door_voice": {
+    "additionalProperties": false,
+    "properties": {
+      "voice": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "voice"
     ],
     "type": "object"
   },

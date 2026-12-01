@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache"
 
 import { errorMessage, runAction } from "@/lib/actions/define"
-import { deleteDoorVoiceClip } from "@/lib/actions/door-phrases"
+import { deleteDoorVoiceClip } from "@/lib/actions/door-voice"
 import { requireActor } from "@/lib/auth/session"
 
 // Re-recording a clip: the same action MCP runs, then a refresh.

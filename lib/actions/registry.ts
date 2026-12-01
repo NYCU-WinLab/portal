@@ -111,12 +111,16 @@ import {
 import {
   createDoorPhrase,
   deleteDoorPhrase,
-  deleteDoorVoiceClip,
-  getDoorVoiceClip,
   listDoorPhrases,
-  listDoorVoiceClips,
   updateDoorPhrase,
 } from "@/lib/actions/door-phrases"
+import {
+  deleteDoorVoiceClip,
+  getDoorVoiceClip,
+  listDoorVoiceClips,
+  listDoorVoices,
+  setDoorVoice,
+} from "@/lib/actions/door-voice"
 import { createApiKey, listApiKeys, revokeApiKey } from "@/lib/actions/api-keys"
 import {
   createServiceKey,
@@ -401,6 +405,8 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       getMyDoorGreeting,
       setDoorSuffix,
       setDoorSpeakName,
+      listDoorVoices,
+      setDoorVoice,
       listDoorSounds,
       getDoorSound,
       uploadDoorSound,
