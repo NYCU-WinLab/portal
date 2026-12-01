@@ -540,6 +540,13 @@
       "when": 1796142296548,
       "tag": "0076_funny_sunspot",
       "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1796146297886,
+      "tag": "0077_bent_devos",
+      "breakpoints": true
     }
   ]
 }

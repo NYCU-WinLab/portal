@@ -1,19 +1,12 @@
-import { sql } from "drizzle-orm"
-import {
-  index,
-  pgTable,
-  text,
-  timestamp,
-  uniqueIndex,
-  uuid,
-} from "drizzle-orm/pg-core"
+import { index, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core"
 
 import { user } from "@/lib/db/auth-schema"
 
 // The credential Stanny (the lab voice assistant) acts with while a member
 // talks to it: the member's own rights, but only for the actions in
-// STANNY_ACTIONS (lib/actions/stanny.ts) and only for an hour. A member has
-// at most one live session; opening /stanny again revokes the last one.
+// STANNY_ACTIONS (lib/actions/stanny.ts) and only for an hour. Opening
+// /stanny again revokes the member's older sessions, but only once the new
+// room has started, so two live rows overlap briefly.
 // Only the SHA-256 of the "wst_" token is kept. Kept apart from api_keys so
 // a session never counts toward a member's key limit or shows on /api-keys.
 export const stannySessions = pgTable(
@@ -29,11 +22,5 @@ export const stannySessions = pgTable(
     expiresAt: timestamp({ withTimezone: true }).notNull(),
     revokedAt: timestamp({ withTimezone: true }),
   },
-  (table) => [
-    index().on(table.userId),
-    // At most one live (unrevoked) session per member.
-    uniqueIndex("stanny_sessions_one_live")
-      .on(table.userId)
-      .where(sql`${table.revokedAt} is null`),
-  ]
+  (table) => [index().on(table.userId)]
 )

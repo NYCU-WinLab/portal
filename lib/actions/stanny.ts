@@ -85,7 +85,7 @@ export const startStannySession = defineAction({
   name: "start_stanny_session",
   title: "開始跟 Stanny 聊天",
   description:
-    "Opens a voice room with Stanny for the signed-in member and returns the browser join token. Stanny gets a one-hour credential limited to a fixed list of actions; any earlier Stanny session of the member is revoked.",
+    "Opens a voice room with Stanny for the signed-in member and returns the browser join token. Stanny gets a one-hour credential limited to a fixed list of actions; the member's earlier Stanny sessions are revoked once the new room has started.",
   kind: "mutation",
   // Nobody else's page changes, and a call is nobody else's business.
   quiet: true,
@@ -105,8 +105,9 @@ export const startStannySession = defineAction({
     const credential = PREFIX + randomBytes(32).toString("base64url")
     const room = stannyRoomName()
     // Committed before LiveKit hears of the credential, so the agent can use
-    // it from its first call. One live session per member: the lock orders
-    // two pages opening at once, and the index refuses a second live row.
+    // it from its first call. The member's older sessions stay live until
+    // the room has started, so a failed opening never ends a working call;
+    // the lock orders two pages opening at once.
     const [session] = await db.transaction(async (tx) => {
       await tx.execute(
         sql`select pg_advisory_xact_lock(hashtext('stanny_sessions'), hashtext(${actor.userId}))`
@@ -136,21 +137,15 @@ export const startStannySession = defineAction({
         )
       if (!mayStartStannySession(recent))
         throw new Refusal("開太多次了，請稍後幾分鐘再試")
-      await tx
-        .update(stannySessions)
-        .set({ revokedAt: sql`now()` })
-        .where(
-          and(
-            eq(stannySessions.userId, actor.userId),
-            isNull(stannySessions.revokedAt)
-          )
-        )
       return tx
         .insert(stannySessions)
         .values({
           userId: actor.userId,
           tokenHash: hash(credential),
           room,
+          // The clock inside the lock, not the transaction start, so a later
+          // opening always has a later created_at (see the revoke below).
+          createdAt: sql`clock_timestamp()`,
           expiresAt: sql`now() + make_interval(mins => ${LIFETIME_MINUTES})`,
         })
         .returning({ id: stannySessions.id })
@@ -168,6 +163,22 @@ export const startStannySession = defineAction({
       await revokeStannySession(session.id)
       throw error
     }
+    // The new room runs: now the member's older sessions can end. Only
+    // older ones: a page opened after this one may already have started, and
+    // finishing late must not end it.
+    await db
+      .update(stannySessions)
+      .set({ revokedAt: sql`now()` })
+      .where(
+        and(
+          eq(stannySessions.userId, actor.userId),
+          lt(
+            stannySessions.createdAt,
+            sql`(select created_at from stanny_sessions where id = ${session.id})`
+          ),
+          isNull(stannySessions.revokedAt)
+        )
+      )
     return { url: opened.url, token: opened.token }
   },
 })
