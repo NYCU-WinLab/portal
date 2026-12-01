@@ -121,10 +121,6 @@ export const doorGreetings = pgTable("door_greetings", {
   suffix: text(),
   // false: the door plays only the sound, without "Hi <name>" before it.
   speakName: boolean().default(true).notNull(),
-  // No longer read: the voice is chosen per phrase (door_phrases.voice).
-  // Kept one release so a container of the last one can still write the
-  // row; drop it in the next migration.
-  voice: text(),
   updatedAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
 })
 

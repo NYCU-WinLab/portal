@@ -533,6 +533,13 @@
       "when": 1796106229071,
       "tag": "0075_lonely_the_captain",
       "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1796108602065,
+      "tag": "0076_tearful_doctor_faustus",
+      "breakpoints": true
     }
   ]
 }

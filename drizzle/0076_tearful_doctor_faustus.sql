@@ -1,0 +1,1 @@
+ALTER TABLE "door_greetings" DROP COLUMN "voice";
