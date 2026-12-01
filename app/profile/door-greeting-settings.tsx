@@ -131,9 +131,7 @@ function VoiceSelect({
     <Select
       value={voice}
       onValueChange={(next) =>
-        report(saveDoorVoice(String(next)), "已儲存，錄好前先用預設聲音").catch(
-          () => {}
-        )
+        report(saveDoorVoice(String(next)), "已儲存").catch(() => {})
       }
       items={items}
     >
