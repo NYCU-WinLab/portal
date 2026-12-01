@@ -37,7 +37,8 @@ const nextConfig: NextConfig = {
         headers: [
           {
             key: "Content-Security-Policy",
-            value: "img-src 'self' data: blob:; font-src 'self' data:",
+            value:
+              "frame-ancestors 'none'; img-src 'self' data: blob:; font-src 'self' data:",
           },
         ],
       },
