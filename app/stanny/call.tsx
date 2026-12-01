@@ -371,6 +371,22 @@ function Drawing({ panel }: { panel: Panel }) {
         mermaid.initialize({
           startOnLoad: false,
           securityLevel: "strict",
+          // An init directive in a chart may change none of this, least of
+          // all its CSS, which mermaid writes into the page before cleaning.
+          secure: [
+            "secure",
+            "securityLevel",
+            "startOnLoad",
+            "maxTextSize",
+            "maxEdges",
+            "theme",
+            "themeCSS",
+            "themeVariables",
+            "fontFamily",
+            "look",
+            "flowchart",
+            "htmlLabels",
+          ],
           theme: "base",
           // Flat: no hand-drawn or "neo" light and shade.
           look: "classic",
@@ -402,7 +418,11 @@ function Drawing({ panel }: { panel: Panel }) {
           .replace(/^(\s*(?:flowchart|graph))\s+(LR|RL)\b/m, "$1 TD")
         // Image and icon nodes, links and URLs make mermaid fetch while it
         // renders, before any cleaning: such a chart shows as text instead.
-        if (/\b(?:img|icon|href|click|url)\b|:\/\//i.test(src))
+        if (
+          /%%\{|@\{[^}]*\b(?:img|icon)\s*:|^\s*(?:click|style|classDef|linkStyle)\s|\bhref\b|\/\//im.test(
+            src
+          )
+        )
           throw new Error("external reference")
         const { svg } = await mermaid.render(`m${panel.id}`, src)
         if (live) setDrawn(cleanSvg(roundNodes(svg)))

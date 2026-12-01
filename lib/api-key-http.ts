@@ -2,7 +2,7 @@ import { z } from "zod"
 
 import { adminAppsOf } from "@/lib/actions/authz"
 import { ApiRefusal, checkApiKey } from "@/lib/actions/api-keys"
-import { stannySessionLive } from "@/lib/actions/stanny"
+import { stannySessionUsable } from "@/lib/actions/stanny"
 import { type Action, errorMessage, runAction } from "@/lib/actions/define"
 import { actions, appOfAction } from "@/lib/actions/registry"
 import { apiApps } from "@/lib/api-apps"
@@ -121,9 +121,14 @@ export async function runWithKey(
   const ip =
     request.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim() ||
     undefined
-  // The body may have arrived after the session expired or was replaced.
-  if (holder.agent && !(await stannySessionLive(holder.keyId)))
-    return refuse(401, "invalid or revoked key", who)
+  // The body may have arrived after the session expired, was replaced or
+  // its member left the lab.
+  if (holder.agent) {
+    const usable = await stannySessionUsable(holder.keyId, holder.userId)
+    if (usable === "unknown")
+      return refuse(503, "cannot confirm membership now", who)
+    if (usable === "gone") return refuse(401, "invalid or revoked key", who)
+  }
   try {
     const result = await runAction(
       action,

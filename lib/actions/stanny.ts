@@ -162,10 +162,25 @@ export async function revokeStannySession(id: string) {
     .where(and(eq(stannySessions.id, id), isNull(stannySessions.revokedAt)))
 }
 
-/** Whether a session is still live, asked again right before an action
- * runs: the request body may have arrived after it expired or was
- * replaced. */
-export async function stannySessionLive(id: string) {
+/** Asked again right before an action runs, since the request body may
+ * arrive minutes after the key was checked: the session is still live and
+ * Keycloak still calls its member a member. "unknown" when Keycloak cannot
+ * say; the caller refuses then too. */
+export async function stannySessionUsable(
+  id: string,
+  userId: string
+): Promise<"ok" | "gone" | "unknown"> {
+  if (!(await stannySessionLive(id))) return "gone"
+  try {
+    if (await isLabMemberNow(userId)) return "ok"
+  } catch {
+    return "unknown"
+  }
+  await revokeStannySession(id)
+  return "gone"
+}
+
+async function stannySessionLive(id: string) {
   const [row] = await db
     .select({ id: stannySessions.id })
     .from(stannySessions)
