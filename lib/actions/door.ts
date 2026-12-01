@@ -67,7 +67,7 @@ export const openDoor = defineAction({
     // The relay may have fired even when its answer was lost, so a failure
     // never claims the door stayed shut.
     if (error) throw new Error(`開門的請求失敗（${error}），門不一定有開`)
-    void greet(name)
+    void greet(name, actor.userId)
     return { opened: true }
   },
 })
@@ -246,6 +246,7 @@ export async function recordCardSwipes(
         .values(rows)
         .onConflictDoNothing({ target: doorEvents.sourceEventId })
         .returning({
+          userId: doorEvents.userId,
           name: doorEvents.name,
           ok: doorEvents.ok,
           receivedAt: doorEvents.receivedAt,
@@ -259,7 +260,7 @@ export async function recordCardSwipes(
             event.receivedAt &&
             Math.abs(Date.now() - event.receivedAt.getTime()) < GREET_WITHIN_MS
           )
-            void greet(event.name)
+            void greet(event.name, event.userId)
       return events.map((event) => event.event_id)
     }
   )
