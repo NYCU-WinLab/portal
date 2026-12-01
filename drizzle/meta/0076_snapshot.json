@@ -1,5 +1,5 @@
 {
-  "id": "573851dd-a420-4a56-8d03-5ef72cd2bf04",
+  "id": "abd62150-cf57-4fbf-bbef-bf7f2ade18ec",
   "prevId": "3ae23882-a12c-4d92-9aee-fe150c86cb77",
   "version": "7",
   "dialect": "postgresql",
@@ -10522,6 +10522,22 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "stanny_sessions_one_live": {
+          "name": "stanny_sessions_one_live",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"stanny_sessions\".\"revoked_at\" is null",
           "concurrently": false,
           "method": "btree",
           "with": {}

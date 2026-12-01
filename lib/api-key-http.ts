@@ -2,6 +2,7 @@ import { z } from "zod"
 
 import { adminAppsOf } from "@/lib/actions/authz"
 import { ApiRefusal, checkApiKey } from "@/lib/actions/api-keys"
+import { stannySessionLive } from "@/lib/actions/stanny"
 import { type Action, errorMessage, runAction } from "@/lib/actions/define"
 import { actions, appOfAction } from "@/lib/actions/registry"
 import { apiApps } from "@/lib/api-apps"
@@ -50,19 +51,23 @@ type KeyHolder = {
   service?: string
   // Set for a Stanny session: the only actions it may call.
   actions?: Set<string>
+  agent?: "stanny"
 }
 
 /** The key in the Authorization header, or the response refusing it.
  * touch: false checks it without counting as a use (the change stream's
- * periodic recheck). */
+ * periodic recheck). A Stanny session is refused unless the route opts in
+ * with stanny: true; only listing and running actions do. */
 export async function authenticate(
   request: Request,
-  { touch = true }: { touch?: boolean } = {}
+  { touch = true, stanny = false }: { touch?: boolean; stanny?: boolean } = {}
 ): Promise<KeyHolder | Response> {
   const token = /^Bearer (\S{1,256})$/i.exec(
     request.headers.get("authorization") ?? ""
   )?.[1]
   if (!token) return refuse(401, "missing bearer key")
+  if (token.startsWith("wst_") && !stanny)
+    return refuse(403, "a Stanny session cannot be used here")
   const check = await checkApiKey(token, { touch })
   if (!check.ok) return refuse(check.status, check.error)
   return {
@@ -71,6 +76,7 @@ export async function authenticate(
     apps: new Set(check.apps),
     service: check.service,
     actions: check.actions ? new Set(check.actions) : undefined,
+    agent: check.agent,
   }
 }
 
@@ -115,6 +121,9 @@ export async function runWithKey(
   const ip =
     request.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim() ||
     undefined
+  // The body may have arrived after the session expired or was replaced.
+  if (holder.agent && !(await stannySessionLive(holder.keyId)))
+    return refuse(401, "invalid or revoked key", who)
   try {
     const result = await runAction(
       action,
@@ -124,6 +133,7 @@ export async function runWithKey(
         tokenId: holder.keyId,
         ip,
         service: holder.service,
+        agent: holder.agent,
       },
       input
     )
@@ -179,7 +189,11 @@ const contractOf = new Map(
 /** The actions this key can call, with their input and output as JSON
  * Schema and a hash that changes when either does. */
 export async function listForKey(holder: KeyHolder) {
-  const adminOf = await adminAppsOf({ userId: holder.userId, via: "api" })
+  const adminOf = await adminAppsOf({
+    userId: holder.userId,
+    via: "api",
+    agent: holder.agent,
+  })
   return actions
     .filter((action) => reachable(action, holder))
     .filter((action) => !action.admin || adminOf.has(action.admin))

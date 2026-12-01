@@ -20,6 +20,9 @@ export type Actor = {
   // Set when a service key runs the action: the service's name. userId is
   // then the key's id, not a member.
   service?: string
+  // Set when Stanny runs the action for the member (lib/actions/stanny.ts):
+  // the member's own rights, never their admin rights.
+  agent?: "stanny"
 }
 
 /**

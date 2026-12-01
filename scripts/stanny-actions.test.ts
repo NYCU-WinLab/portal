@@ -34,3 +34,20 @@ describe("Stanny sessions", () => {
     expect(appOfAction.get("start_stanny_session")).toBeNull()
   })
 })
+
+describe("Stanny acting for an admin", () => {
+  test("holds no admin rights, whoever the member is", async () => {
+    const { isAdmin, adminAppsOf } = await import("@/lib/actions/authz")
+    // Returns before asking the database: the actor kind alone decides.
+    const actor = { userId: "x", via: "api", agent: "stanny" } as const
+    expect(await isAdmin(actor, "portal")).toBe(false)
+    expect(await isAdmin(actor, "bento")).toBe(false)
+    expect((await adminAppsOf(actor)).size).toBe(0)
+  })
+
+  test("never reads the calendar, whose feed URL outlives the session", () => {
+    expect(STANNY_ACTIONS as readonly string[]).not.toContain(
+      "get_member_calendar"
+    )
+  })
+})

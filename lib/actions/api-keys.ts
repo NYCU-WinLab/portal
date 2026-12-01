@@ -10,6 +10,7 @@ import { memberApiAppKeys, type ApiApp } from "@/lib/api-apps"
 import { checkServiceKey } from "@/lib/actions/service-keys"
 import {
   checkStannySession,
+  revokeStannySession,
   STANNY_ACTIONS,
   STANNY_APPS,
 } from "@/lib/actions/stanny"
@@ -147,8 +148,10 @@ export type ApiKeyCheck =
       apps: ApiApp[]
       // A service key's service; its userId is then the key's id.
       service?: string
-      // A Stanny session: only these actions, whatever the apps allow.
+      // A Stanny session: only these actions, whatever the apps allow,
+      // and never the member's admin rights.
       actions?: readonly string[]
+      agent?: "stanny"
     }
   | { ok: false; status: 401 | 403 | 503; error: string }
 
@@ -179,9 +182,12 @@ export async function checkApiKey(
   if (token.startsWith("wst_")) {
     const session = await checkStannySession(token)
     if (!session) return unauthorized
+    // Asked of Keycloak every time, as for the door: no cache, no grace.
     try {
-      if (!(await isLabMember(session.userId)))
+      if (!(await isLabMemberNow(session.userId))) {
+        await revokeStannySession(session.id)
         return { ok: false, status: 403, error: "not a lab member" }
+      }
     } catch {
       return { ok: false, status: 503, error: "cannot confirm membership now" }
     }
@@ -191,6 +197,7 @@ export async function checkApiKey(
       keyId: session.id,
       apps: [...STANNY_APPS],
       actions: STANNY_ACTIONS,
+      agent: "stanny",
     }
   }
   if (!TOKEN.test(token)) return unauthorized

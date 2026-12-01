@@ -15,8 +15,12 @@ const url = () => process.env.LIVEKIT_URL ?? "wss://livekit.winlab.tw"
 
 export const STANNY_AGENT = "stanny"
 
-/** A fresh room with Stanny in it; the browser joins with the token. */
+/** A new room's name; the session row records it before the room exists. */
+export const stannyRoomName = () => `stanny-${randomUUID()}`
+
+/** Stanny sent into the room; the browser joins with the token. */
 export async function openStannyRoom(member: {
+  room: string
   identity: string
   name: string
   credential: string
@@ -24,7 +28,7 @@ export async function openStannyRoom(member: {
   const key = process.env.LIVEKIT_API_KEY
   const secret = process.env.LIVEKIT_API_SECRET
   if (!key || !secret) throw new Error("LiveKit is not configured")
-  const room = `stanny-${randomUUID()}`
+  const { room } = member
   const dispatch = new AgentDispatchClient(
     url().replace(/^ws/, "http"),
     key,

@@ -150,6 +150,11 @@ export function StannyCall() {
     })
 
     ;(async () => {
+      // Ask for the mic before opening a session: a member who says no
+      // never starts one, so Stanny is not left waiting in an empty room.
+      const ask = await navigator.mediaDevices.getUserMedia({ audio: true })
+      ask.getTracks().forEach((t) => t.stop())
+      if (gone) return
       const started = await startStannyAction()
       if ("error" in started) throw new Error(started.error)
       const { url, token } = started
@@ -172,6 +177,7 @@ export function StannyCall() {
         }
       }, 15000)
     })().catch((e) => {
+      room.disconnect()
       setOrb("idle")
       setLabel(
         e?.name === "NotAllowedError"
@@ -302,13 +308,17 @@ function Streaming({ text }: { text: string }) {
   return <Markdown>{text.slice(0, shown)}</Markdown>
 }
 
-// A diagram: mermaid is rendered here, svg is cleaned; then its lines draw
-// themselves in (see .drawing in globals.css).
+// A diagram: mermaid is rendered here and cleaned, then its lines draw
+// themselves in (see .drawing in stanny.css). Nothing in it may load from
+// elsewhere.
 const cleanSvg = (s: string) =>
   DOMPurify.sanitize(s, {
     USE_PROFILES: { svg: true, svgFilters: true },
     ADD_TAGS: ["foreignObject"],
+    FORBID_TAGS: ["image", "use", "a", "feImage"],
   })
+    .replace(/url\(\s*(?!['"]?#)[^)]*\)/gi, "none")
+    .replace(/@import[^;]*;?/gi, "")
 
 /** A theme color as #rrggbb: mermaid cannot read oklch. */
 function token(name: string) {
@@ -377,6 +387,10 @@ function Drawing({ panel }: { panel: Panel }) {
         const src = panel.content
           .replace(/^```(mermaid)?\s*|```\s*$/g, "")
           .replace(/^(\s*(?:flowchart|graph))\s+(LR|RL)\b/m, "$1 TD")
+        // Image and icon nodes, links and URLs make mermaid fetch while it
+        // renders, before any cleaning: such a chart shows as text instead.
+        if (/\b(?:img|icon|href|click|url)\b|:\/\//i.test(src))
+          throw new Error("external reference")
         const { svg } = await mermaid.render(`m${panel.id}`, src)
         if (live) setDrawn(cleanSvg(roundNodes(svg)))
       })
@@ -385,7 +399,21 @@ function Drawing({ panel }: { panel: Panel }) {
       live = false
     }
   }, [panel])
-  const svg = panel.format === "svg" ? cleanSvg(panel.content) : drawn
+  // An SVG Stanny wrote itself goes in as an image: the browser loads
+  // nothing it links to and its styles cannot reach the page.
+  if (panel.format === "svg")
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        alt={panel.title}
+        src={
+          "data:image/svg+xml;charset=utf-8," +
+          encodeURIComponent(panel.content)
+        }
+        className="max-h-full max-w-full animate-rise self-center"
+      />
+    )
+  const svg = drawn
   if (failed) return <Streaming text={"```\n" + panel.content + "\n```"} />
   if (!svg) return <p className="text-muted-foreground">畫圖中…</p>
   return (

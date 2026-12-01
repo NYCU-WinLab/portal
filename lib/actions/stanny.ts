@@ -5,10 +5,14 @@ import { z } from "zod"
 
 import { defineAction, Refusal } from "@/lib/actions/define"
 import type { ApiApp } from "@/lib/api-apps"
-import { isLabMember } from "@/lib/auth/member"
+import { isLabMemberNow } from "@/lib/auth/member"
 import { db } from "@/lib/db"
 import { stannySessions, user } from "@/lib/db/schema"
-import { livekitConfigured, openStannyRoom } from "@/lib/livekit"
+import {
+  livekitConfigured,
+  openStannyRoom,
+  stannyRoomName,
+} from "@/lib/livekit"
 
 // Stanny, the lab voice assistant, acts for the member who is talking to
 // it. Opening /stanny makes a "wst_" credential that runs as that member,
@@ -24,8 +28,8 @@ export const STANNY_ACTIONS = [
   "get_next_lab_meeting",
   "list_lab_meetings",
   "list_presenters",
-  // Their calendar and the rooms.
-  "get_member_calendar",
+  // The rooms. get_member_calendar stays off: it returns the member's
+  // signed feed URL, which outlives the session.
   "list_room_availability",
   "list_meetings",
   "book_meeting",
@@ -54,7 +58,6 @@ export const STANNY_APPS = [
   "profile",
   "bulletin",
   "meetings",
-  "calendar",
   "music",
   "bento",
   "leave",
@@ -77,7 +80,7 @@ export const startStannySession = defineAction({
   input: z.object({}),
   run: async (actor) => {
     if (!livekitConfigured()) throw new Error("LiveKit is not configured")
-    if (!(await isLabMember(actor.userId)))
+    if (!(await isLabMemberNow(actor.userId)))
       throw new Refusal("只有實驗室成員可以跟 Stanny 聊天")
     const [member] = await db
       .select({ username: user.username, name: user.name })
@@ -86,7 +89,14 @@ export const startStannySession = defineAction({
       .limit(1)
     if (!member?.username) throw new Refusal("你的帳號還沒有使用者名稱")
     const credential = PREFIX + randomBytes(32).toString("base64url")
-    const opened = await db.transaction(async (tx) => {
+    const room = stannyRoomName()
+    // Committed before LiveKit hears of the credential, so the agent can use
+    // it from its first call. One live session per member: the lock orders
+    // two pages opening at once, and the index refuses a second live row.
+    const [session] = await db.transaction(async (tx) => {
+      await tx.execute(
+        sql`select pg_advisory_xact_lock(hashtext('stanny_sessions'), hashtext(${actor.userId}))`
+      )
       await tx
         .update(stannySessions)
         .set({ revokedAt: sql`now()` })
@@ -96,20 +106,29 @@ export const startStannySession = defineAction({
             isNull(stannySessions.revokedAt)
           )
         )
-      // Dispatch inside the transaction: if LiveKit fails, no credential is left behind.
-      const room = await openStannyRoom({
-        identity: member.username!,
+      return tx
+        .insert(stannySessions)
+        .values({
+          userId: actor.userId,
+          tokenHash: hash(credential),
+          room,
+          expiresAt: sql`now() + make_interval(mins => ${LIFETIME_MINUTES})`,
+        })
+        .returning({ id: stannySessions.id })
+    })
+    let opened
+    try {
+      opened = await openStannyRoom({
+        room,
+        identity: member.username,
         name: member.name,
         credential,
       })
-      await tx.insert(stannySessions).values({
-        userId: actor.userId,
-        tokenHash: hash(credential),
-        room: room.room,
-        expiresAt: sql`now() + make_interval(mins => ${LIFETIME_MINUTES})`,
-      })
-      return room
-    })
+    } catch (error) {
+      // LiveKit may or may not have the credential now: end it either way.
+      await revokeStannySession(session.id)
+      throw error
+    }
     return { url: opened.url, token: opened.token }
   },
 })
@@ -130,4 +149,31 @@ export async function checkStannySession(token: string) {
     )
     .limit(1)
   return row ?? null
+}
+
+/** Ends one session now; used when its room could not be opened and when
+ * its member has left the lab. */
+export async function revokeStannySession(id: string) {
+  await db
+    .update(stannySessions)
+    .set({ revokedAt: sql`now()` })
+    .where(and(eq(stannySessions.id, id), isNull(stannySessions.revokedAt)))
+}
+
+/** Whether a session is still live, asked again right before an action
+ * runs: the request body may have arrived after it expired or was
+ * replaced. */
+export async function stannySessionLive(id: string) {
+  const [row] = await db
+    .select({ id: stannySessions.id })
+    .from(stannySessions)
+    .where(
+      and(
+        eq(stannySessions.id, id),
+        isNull(stannySessions.revokedAt),
+        gt(stannySessions.expiresAt, sql`now()`)
+      )
+    )
+    .limit(1)
+  return Boolean(row)
 }
