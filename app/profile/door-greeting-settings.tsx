@@ -6,33 +6,21 @@ import Link from "next/link"
 import { FieldList, FieldRow } from "@/components/field-list"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
 import { report } from "@/lib/report"
 
 import { PlayButton, soundSrc } from "../door/sounds/play-button"
-import { saveDoorSpeakName, saveDoorSuffix, saveDoorVoice } from "./actions"
+import { saveDoorSpeakName, saveDoorSuffix } from "./actions"
 
 // What the door says when the member comes in: the panel's suffix after
-// their name, whether the door says "Hi <name>" first and in whose voice,
-// and the playlist it picks a sound from (kept on /door/sounds).
+// their name, whether the door says "Hi <name>" first, and the playlist it picks a sound from (kept on /door/sounds).
 export function DoorGreetingSettings({
   suffix,
   speakName,
-  voice,
-  voices,
   playlist,
 }: {
   suffix: string | null
   speakName: boolean
-  voice: string
-  voices: { lab: string; voices: { username: string; name: string }[] }
   playlist: { id: string; version: string; label: string }[]
 }) {
   const [text, setText] = React.useState(suffix ?? "")
@@ -71,11 +59,6 @@ export function DoorGreetingSettings({
           }
         />
       </FieldRow>
-      {speakName && (
-        <FieldRow label="念的聲音">
-          <VoiceSelect voice={voice} voices={voices} />
-        </FieldRow>
-      )}
       <FieldRow label="開門音效">
         <div className="flex flex-col gap-2">
           {playlist.length === 0 ? (
@@ -103,45 +86,5 @@ export function DoorGreetingSettings({
         </div>
       </FieldRow>
     </FieldList>
-  )
-}
-
-// The lab's voice first, then every member's shared voice on tts.winlab.tw.
-function VoiceSelect({
-  voice,
-  voices,
-}: {
-  voice: string
-  voices: { lab: string; voices: { username: string; name: string }[] }
-}) {
-  const lab = voices.voices.find((v) => v.username === voices.lab)
-  const items = [
-    { value: voices.lab, label: lab ? `${lab.name}（預設）` : "預設" },
-    ...voices.voices
-      .filter((v) => v.username !== voices.lab)
-      .map((v) => ({ value: v.username, label: v.name })),
-  ]
-  // A saved voice tts.winlab.tw does not list now stays visible as chosen.
-  if (!items.some((item) => item.value === voice))
-    items.push({ value: voice, label: voice })
-  return (
-    <Select
-      value={voice}
-      onValueChange={(next) =>
-        report(saveDoorVoice(String(next)), "已儲存").catch(() => {})
-      }
-      items={items}
-    >
-      <SelectTrigger aria-label="念的聲音" className="w-48">
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {items.map((item) => (
-          <SelectItem key={item.value} value={item.value}>
-            {item.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
   )
 }

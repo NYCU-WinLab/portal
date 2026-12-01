@@ -11,6 +11,13 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
 import type { DoorPhrase } from "@/lib/actions/door-phrases"
 import { report } from "@/lib/report"
@@ -36,6 +43,15 @@ export const dayLabel = (days: number[]) =>
 /** A phrase still waiting for its voice clips: the step it is at, or why not. */
 export type Recording = { step: number; steps: number } | string
 
+/** The voices a phrase may name: lab is the one used when it names none. */
+export type Voices = {
+  lab: string
+  voices: { username: string; name: string }[]
+}
+
+const voiceName = (voices: Voices, voice: string) =>
+  voices.voices.find((v) => v.username === voice)?.name ?? voice
+
 type Slot = Pick<DoorPhrase, "starts_at" | "ends_at" | "days" | "first_visit">
 
 // First-visit phrases sort first ("0"), then slots by start time.
@@ -47,6 +63,7 @@ function PhraseForm({
   slot,
   lab,
   sample,
+  voices,
   trigger,
 }: {
   phrase?: DoorPhrase
@@ -54,6 +71,7 @@ function PhraseForm({
   /** A lab default rather than the member's own phrase. */
   lab: boolean
   sample: string
+  voices: Voices
   trigger: React.ReactElement
 }) {
   const start = phrase ?? slot
@@ -61,6 +79,7 @@ function PhraseForm({
   const [first, setFirst] = React.useState(start?.first_visit ?? false)
   const [before, setBefore] = React.useState(phrase?.before ?? "")
   const [after, setAfter] = React.useState(phrase?.after ?? "")
+  const [voice, setVoice] = React.useState(phrase?.voice ?? voices.lab)
 
   async function submit(data: FormData) {
     const input = {
@@ -71,6 +90,7 @@ function PhraseForm({
       days,
       enabled: phrase?.enabled ?? true,
       first_visit: first,
+      voice,
       default: lab,
     }
     await report(
@@ -88,6 +108,7 @@ function PhraseForm({
           setFirst(start?.first_visit ?? false)
           setBefore(phrase?.before ?? "")
           setAfter(phrase?.after ?? "")
+          setVoice(phrase?.voice ?? voices.lab)
         }
       }}
       title={`${phrase ? "修改" : "新增"}${lab ? "預設" : ""}問候語`}
@@ -117,6 +138,9 @@ function PhraseForm({
         {sample}
         {after || "。"}
       </p>
+      <FormField label="聲音">
+        <VoiceSelect voices={voices} value={voice} onChange={setVoice} />
+      </FormField>
       <div className="grid grid-cols-2 gap-4">
         <FormField label="開始" required>
           <Input
@@ -164,29 +188,79 @@ function PhraseForm({
   )
 }
 
+// The lab's voice first, then every member's shared voice on tts.winlab.tw;
+// a voice no longer listed stays visible while a phrase names it.
+function VoiceSelect({
+  voices,
+  value,
+  onChange,
+}: {
+  voices: Voices
+  value: string
+  onChange: (voice: string) => void
+}) {
+  const items = [
+    { value: voices.lab, label: `${voiceName(voices, voices.lab)}（預設）` },
+    ...voices.voices
+      .filter((v) => v.username !== voices.lab)
+      .map((v) => ({ value: v.username, label: v.name })),
+  ]
+  if (!items.some((item) => item.value === value))
+    items.push({ value, label: value })
+  return (
+    <Select
+      value={value}
+      onValueChange={(next) => onChange(String(next))}
+      items={items}
+    >
+      <SelectTrigger aria-label="聲音" className="w-full">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {items.map((item) => (
+          <SelectItem key={item.value} value={item.value}>
+            {item.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  )
+}
+
 export function AddPhrase({
   lab = false,
   sample,
+  voices,
   trigger = <Button>新增</Button>,
 }: {
   lab?: boolean
   sample: string
+  voices: Voices
   trigger?: React.ReactElement
 }) {
-  return <PhraseForm lab={lab} sample={sample} trigger={trigger} />
+  return (
+    <PhraseForm lab={lab} sample={sample} voices={voices} trigger={trigger} />
+  )
 }
 
 function PhraseRow({
   phrase,
   sample,
+  voices,
   recording,
   editable,
 }: {
   phrase: DoorPhrase
   sample: string
+  voices: Voices
   recording?: Recording
   editable: boolean
 }) {
+  const voice = phrase.voice !== voices.lab && (
+    <span className="shrink-0 text-muted-foreground">
+      {voiceName(voices, phrase.voice)}
+    </span>
+  )
   if (!editable)
     return (
       <li className="flex min-h-14 items-center gap-4 border-b border-border py-2">
@@ -195,6 +269,7 @@ function PhraseRow({
           {sample}
           {phrase.after || "。"}
         </span>
+        {voice}
         {typeof recording === "string" ? (
           <Badge variant="muted">{recording}</Badge>
         ) : (
@@ -210,6 +285,7 @@ function PhraseRow({
         {sample}
         {phrase.after || "。"}
       </span>
+      {voice}
       {typeof recording === "string" ? (
         <Badge variant="muted">{recording}</Badge>
       ) : (
@@ -232,6 +308,7 @@ function PhraseRow({
           phrase={phrase}
           lab={phrase.default}
           sample={sample}
+          voices={voices}
           trigger={
             <Button variant="ghost" size="icon" aria-label="修改">
               <PencilIcon />
@@ -262,6 +339,7 @@ export function PhraseList({
   phrases,
   now,
   sample,
+  voices,
   recording,
   lab,
   editable,
@@ -269,6 +347,7 @@ export function PhraseList({
   phrases: DoorPhrase[]
   now: string[]
   sample: string
+  voices: Voices
   /** Phrase id to how far its voice clips are. */
   recording: Record<string, Recording>
   lab: boolean
@@ -301,6 +380,7 @@ export function PhraseList({
                     slot={slot}
                     lab={lab}
                     sample={sample}
+                    voices={voices}
                     trigger={
                       <Button variant="ghost" size="icon" aria-label="加一句">
                         <PlusIcon />
@@ -316,6 +396,7 @@ export function PhraseList({
                   key={phrase.id}
                   phrase={phrase}
                   sample={sample}
+                  voices={voices}
                   recording={recording[phrase.id]}
                   editable={editable}
                 />

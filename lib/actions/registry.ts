@@ -119,7 +119,6 @@ import {
   getDoorVoiceClip,
   listDoorVoiceClips,
   listDoorVoices,
-  setDoorVoice,
 } from "@/lib/actions/door-voice"
 import { createApiKey, listApiKeys, revokeApiKey } from "@/lib/actions/api-keys"
 import {
@@ -406,7 +405,6 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       setDoorSuffix,
       setDoorSpeakName,
       listDoorVoices,
-      setDoorVoice,
       listDoorSounds,
       getDoorSound,
       uploadDoorSound,

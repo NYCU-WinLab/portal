@@ -15,6 +15,7 @@ import {
   weekRanges,
 } from "@/lib/door-greeting"
 import { taipeiToday } from "@/lib/leave-dates"
+import { availableVoices, LAB_VOICE } from "@/lib/tts"
 
 // The door's spoken greeting by the time of day: each member's own phrases,
 // the lab's defaults that door admins keep, and the voice clips the door
@@ -61,8 +62,30 @@ const fields = z.object({
     .describe(
       "Say it only on the member's first opening of the day (the day starts at 06:00 Asia/Taipei); first-visit phrases in force win over the others then."
     ),
+  voice: z
+    .string()
+    .max(100)
+    .nullable()
+    .default(null)
+    .describe(
+      "The WinLab TTS voice the door says it in, a username from list_door_voices; null (or cctseng) for the lab's, CC's."
+    ),
   default: lab,
 })
+
+/** A phrase's voice as stored: null for the lab's. A voice must be one
+ * tts.winlab.tw lists as shared, unless the phrase already had it (an
+ * edit that leaves the voice alone never fails on it). */
+async function checkVoice(voice: string | null, previous: string | null) {
+  const value = voice?.trim() || null
+  if (!value || value === LAB_VOICE || value === previous)
+    return value === LAB_VOICE ? null : value
+  const available = await availableVoices()
+  if (!available) throw new Refusal("語音服務暫時連不上，請稍後再試")
+  if (!available.some((v) => v.username === value))
+    throw new Refusal("找不到這個聲音")
+  return value
+}
 
 const mask = (days: number[]) =>
   days.reduce((bits, day) => bits | (1 << (day - 1)), 0)
@@ -79,6 +102,7 @@ const shape = (row: Row) => ({
   days: dayList(row.days),
   enabled: row.enabled,
   first_visit: row.firstVisit,
+  voice: row.voice ?? LAB_VOICE,
   default: row.userId === null,
 })
 export type DoorPhrase = ReturnType<typeof shape>
@@ -143,6 +167,7 @@ const values = (input: z.infer<typeof fields>, userId: string) => ({
   days: mask(input.days),
   enabled: input.enabled,
   firstVisit: input.first_visit,
+  voice: input.voice,
   updatedBy: userId,
 })
 
@@ -185,14 +210,15 @@ export const createDoorPhrase = defineAction({
   refreshesDoorPanel: true,
   title: "新增門口問候語",
   description:
-    "Adds one of your own phrases to what the door says when you open it, or with default true one of the lab's defaults (door admins). The door speaks it in the member's chosen voice (CC's by default) once the voice job has made its clips, and in the stock voice until then.",
+    "Adds one of your own phrases to what the door says when you open it, or with default true one of the lab's defaults (door admins). The door speaks it in voice (CC's by default) once the voice job has made its clips, and in the lab's or the stock voice until then.",
   kind: "mutation",
   input: fields,
   run: async (actor, input) => {
     await scope(actor, input.default)
+    const voice = await checkVoice(input.voice, null)
     const row = await db.transaction((tx) =>
       save(tx, {
-        ...values(input, actor.userId),
+        ...values({ ...input, voice }, actor.userId),
         userId: input.default ? null : actor.userId,
         createdBy: actor.userId,
       })
@@ -211,8 +237,14 @@ export const updateDoorPhrase = defineAction({
   input: fields.extend({ id: z.uuid("找不到這條問候語") }),
   run: async (actor, { id, ...input }) => {
     const where = { id, scope: await scope(actor, input.default) }
+    const [stored] = await db
+      .select({ voice: doorPhrases.voice })
+      .from(doorPhrases)
+      .where(and(eq(doorPhrases.id, id), where.scope))
+    if (!stored) throw new Refusal("找不到這條問候語")
+    const voice = await checkVoice(input.voice, stored.voice)
     const row = await db.transaction((tx) =>
-      save(tx, values(input, actor.userId), where)
+      save(tx, values({ ...input, voice }, actor.userId), where)
     )
     return shape(row)
   },
@@ -247,6 +279,8 @@ export type PanelRule = {
   end: number
   days: number
   first: boolean
+  /** The voice the phrase names, as stored; the panel resolves it. */
+  voice: string | null
 }
 
 /** The enabled rules, as the door evaluates them at open time: the lab's
@@ -267,6 +301,7 @@ export async function panelPhrases() {
       end: row.endsAt,
       days: row.days,
       first: row.firstVisit,
+      voice: row.voice,
     }
     if (row.userId === null) defaults.push(rule)
     else members.set(row.userId, [...(members.get(row.userId) ?? []), rule])
