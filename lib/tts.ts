@@ -104,17 +104,17 @@ export async function ttsScore(audio: Buffer, expected: string) {
   return typeof body.expected_score === "number" ? body.expected_score : 0
 }
 
-// The voices a phrase may use, as tts.winlab.tw last listed them. A list
-// counts only while it is fresh: past VERIFIED_MS without a successful
-// read, every phrase is spoken in the lab's voice (an owner may have made
-// theirs private since), and nothing new is spoken in another.
+// The voices a phrase may use, as tts.winlab.tw last listed them, read
+// again every VOICES_TTL_MS. A list counts only while its last read
+// succeeded: when a read fails, every phrase is spoken in the lab's voice
+// (an owner may have made theirs private since) and nothing new is spoken
+// in another, until a read succeeds again.
 const VOICES_TTL_MS = 5 * 60_000
-const VERIFIED_MS = 15 * 60_000
 const voiceCache = ((
   globalThis as {
-    ttsVoiceList?: { list: TtsVoice[] | null; okAt: number; triedAt: number }
+    ttsVoiceList?: { list: TtsVoice[] | null; triedAt: number }
   }
-).ttsVoiceList ??= { list: null, okAt: 0, triedAt: 0 })
+).ttsVoiceList ??= { list: null, triedAt: 0 })
 
 /** Every member's shared voice, or null when tts.winlab.tw has not
  * answered lately. A failed read waits out the TTL too, so a page never
@@ -125,12 +125,12 @@ export async function availableVoices(): Promise<TtsVoice[] | null> {
     voiceCache.triedAt = Date.now()
     try {
       voiceCache.list = await ttsVoices()
-      voiceCache.okAt = Date.now()
     } catch (error) {
+      voiceCache.list = null
       emitErrorLog(error, { job: "door_voice" })
     }
   }
-  return Date.now() - voiceCache.okAt < VERIFIED_MS ? voiceCache.list : null
+  return voiceCache.list
 }
 
 /** The voice a phrase is spoken in: the one it names while tts.winlab.tw
