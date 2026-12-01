@@ -257,6 +257,11 @@ const GOOD_ENOUGH = 0.98
 const TICK_MS = 10_000
 const ONLINE_MS = 60_000
 const RETRY_AFTER_MS = 60 * 60_000
+// After PAUSE_AFTER failures in a row (any clip) the job stops calling
+// tts.winlab.tw: 5 minutes, doubling per further failure up to an hour.
+const PAUSE_AFTER = 5
+const PAUSE_MS = 5 * 60_000
+const PAUSE_MAX_MS = 60 * 60_000
 type VoiceJob = {
   voice: string | null
   text: string | null
@@ -266,6 +271,9 @@ type VoiceJob = {
   running: boolean
   // voice\ntext -> failures and the last one's time
   failed: Map<string, { count: number; at: number }>
+  // failures in a row across all clips, and when the pause ends
+  streak: number
+  pausedUntil: number
 }
 const voiceJob = ((globalThis as { doorVoiceJob?: VoiceJob }).doorVoiceJob ??= {
   voice: null,
@@ -275,7 +283,15 @@ const voiceJob = ((globalThis as { doorVoiceJob?: VoiceJob }).doorVoiceJob ??= {
   seenAt: 0,
   running: false,
   failed: new Map(),
+  streak: 0,
+  pausedUntil: 0,
 })
+
+/** How long to stop calling TTS after this many failures in a row. */
+export function pauseFor(streak: number) {
+  if (streak < PAUSE_AFTER) return 0
+  return Math.min(PAUSE_MS * 2 ** (streak - PAUSE_AFTER), PAUSE_MAX_MS)
+}
 
 async function progress(item: VoiceText | null, step = 0) {
   Object.assign(voiceJob, {
@@ -345,6 +361,7 @@ async function tick() {
     await pruneVoiceClips()
     for (;;) {
       const now = Date.now()
+      if (now < voiceJob.pausedUntil) break
       const next = (await missingVoiceTexts()).find((item) => {
         const failed = voiceJob.failed.get(key(item))
         return !failed || failed.count < 3 || now - failed.at > RETRY_AFTER_MS
@@ -353,7 +370,11 @@ async function tick() {
       try {
         await make(next)
         voiceJob.failed.delete(key(next))
+        voiceJob.streak = 0
+        voiceJob.pausedUntil = 0
       } catch (error) {
+        voiceJob.streak++
+        voiceJob.pausedUntil = Date.now() + pauseFor(voiceJob.streak)
         const failed = voiceJob.failed.get(key(next))
         voiceJob.failed.set(key(next), {
           count: (failed?.count ?? 0) + 1,
