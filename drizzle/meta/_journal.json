@@ -519,6 +519,13 @@
       "when": 1795784770612,
       "tag": "0073_clear_nightshade",
       "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1796104396015,
+      "tag": "0074_smiling_tenebrous",
+      "breakpoints": true
     }
   ]
 }

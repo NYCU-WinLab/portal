@@ -1,5 +1,5 @@
 import { runAction } from "@/lib/actions/define"
-import { getDoorVoiceClip } from "@/lib/actions/door-phrases"
+import { getDoorVoiceClip } from "@/lib/actions/door-voice"
 import { getSession } from "@/lib/auth/session"
 
 // A voice clip, for door admins signed in; the players on /door/voice load

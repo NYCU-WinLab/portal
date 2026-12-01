@@ -20,6 +20,8 @@ export async function register() {
     startMeetingMailScheduler()
     const { startDoorCardsScheduler } = await import("@/lib/actions/door-cards")
     startDoorCardsScheduler()
+    const { startDoorVoiceJob } = await import("@/lib/actions/door-voice")
+    startDoorVoiceJob()
     const { startApplicationProvisioner, startApplicationRetention } =
       await import("@/lib/actions/applications/container")
     startApplicationProvisioner()

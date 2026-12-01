@@ -1501,7 +1501,7 @@
   {
     "name": "create_door_phrase",
     "title": "新增門口問候語",
-    "description": "Adds one of your own phrases to what the door says when you open it, or with default true one of the lab's defaults (door admins). The door speaks it in CC's cloned voice once the voice job has made its clips, and in the stock voice until then.",
+    "description": "Adds one of your own phrases to what the door says when you open it, or with default true one of the lab's defaults (door admins). The door speaks it in the member's chosen voice (CC's by default) once the voice job has made its clips, and in the stock voice until then.",
     "kind": "mutation",
     "app": "greetings",
     "hash": "2ee4c5640c992956",
@@ -2043,7 +2043,7 @@
     "kind": "mutation",
     "app": "greetings",
     "admin": "door",
-    "hash": "9b2ad96108f902d7",
+    "hash": "36fe1b6b7dfeeeaf",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -2066,10 +2066,14 @@
         },
         "text": {
           "type": "string"
+        },
+        "voice": {
+          "type": "string"
         }
       },
       "required": [
         "id",
+        "voice",
         "text"
       ],
       "type": "object"
@@ -5094,10 +5098,10 @@
   {
     "name": "get_my_door_greeting",
     "title": "我的門口歡迎",
-    "description": "How the lab door greets the signed-in member: suffix (shown after their name on the LED panel, null for the default ！！), speak_name (whether the door says \"Hi <given name>\" before the sound) and their playlist, the pool sounds the door picks from at random (empty plays one of the lab's defaults).",
+    "description": "How the lab door greets the signed-in member: suffix (shown after their name on the LED panel, null for the default ！！), speak_name (whether the door says \"Hi <given name>\" before the sound), voice (the WinLab TTS voice it speaks in, cctseng for the lab's, see set_door_voice) and their playlist, the pool sounds the door picks from at random (empty plays one of the lab's defaults).",
     "kind": "query",
     "app": "greetings",
-    "hash": "615d56c923e69bd4",
+    "hash": "7a4d187c964589af",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {},
@@ -5141,11 +5145,15 @@
               "type": "string"
             }
           ]
+        },
+        "voice": {
+          "type": "string"
         }
       },
       "required": [
         "suffix",
         "speak_name",
+        "voice",
         "playlist"
       ],
       "type": "object"
@@ -7480,11 +7488,11 @@
   {
     "name": "list_door_voice_clips",
     "title": "門口語音",
-    "description": "The clips in CC's cloned voice that the door speaks greetings with, one per text (\"晚安，\", \"詠翔，\", \"詠翔。\"), and missing: the texts the door needs that have no clip yet, in the order the voice job on furnace makes them. job is that job: online when it asked within the last minute, text the one it is making now, step of steps done. Door admins only.",
+    "description": "The clips the door speaks greetings with, one per voice and text (\"晚安，\", \"詠翔，\", \"詠翔。\"); voice is a WinLab TTS username, cctseng (CC's) for the lab. missing lists the ones the door needs and has no clip for, in the order the voice job makes them through tts.winlab.tw. job is that job: online while it runs, voice and text the clip it is making now, step of steps done. Door admins only.",
     "kind": "query",
     "app": "greetings",
     "admin": "door",
-    "hash": "ad14675a0f701a55",
+    "hash": "6e80b25824f249d6",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {},
@@ -7506,10 +7514,14 @@
               },
               "text": {
                 "type": "string"
+              },
+              "voice": {
+                "type": "string"
               }
             },
             "required": [
               "id",
+              "voice",
               "text",
               "createdAt"
             ],
@@ -7538,10 +7550,21 @@
                   "type": "string"
                 }
               ]
+            },
+            "voice": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
             }
           },
           "required": [
             "online",
+            "voice",
             "text",
             "step",
             "steps"
@@ -7550,15 +7573,81 @@
         },
         "missing": {
           "items": {
-            "type": "string"
+            "additionalProperties": false,
+            "properties": {
+              "text": {
+                "type": "string"
+              },
+              "voice": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "voice",
+              "text"
+            ],
+            "type": "object"
           },
           "type": "array"
+        },
+        "voice_names": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "properties": {},
+          "type": "object"
         }
       },
       "required": [
         "clips",
         "missing",
-        "job"
+        "job",
+        "voice_names"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "list_door_voices",
+    "title": "門口聲音選項",
+    "description": "The WinLab TTS voices the door can greet a member in: every member's shared voice on tts.winlab.tw, by username, and lab, the lab's voice (CC's) used when a member chose none. Empty when tts.winlab.tw cannot be reached.",
+    "kind": "query",
+    "app": "greetings",
+    "hash": "23f2e45d99126990",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {},
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "lab": {
+          "type": "string"
+        },
+        "voices": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "username": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "username",
+              "name"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "lab",
+        "voices"
       ],
       "type": "object"
     }
@@ -13388,6 +13477,46 @@
       },
       "required": [
         "suffix"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "set_door_voice",
+    "title": "設定門口聲音",
+    "description": "Sets the voice the lab door greets the signed-in member in, by a username from list_door_voices; null goes back to the lab's voice. The door speaks in it once its clips are made, usually within a few minutes, and in the lab's voice until then. Self only.",
+    "kind": "mutation",
+    "app": "greetings",
+    "hash": "ed4927037615bbb9",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "voice": {
+          "anyOf": [
+            {
+              "maxLength": 100,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "voice"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "voice": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "voice"
       ],
       "type": "object"
     }

@@ -1,4 +1,4 @@
-import { panelVoiceClip } from "@/lib/actions/door-phrases"
+import { panelVoiceClip } from "@/lib/actions/door-voice"
 import { voiceLinkValid } from "@/lib/door-greeting"
 
 // A voice clip, by the signed link in /api/door/greetings.

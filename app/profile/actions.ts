@@ -9,6 +9,7 @@ import {
 } from "@/lib/actions/avatars"
 import { type Action, errorMessage, runAction } from "@/lib/actions/define"
 import { setDoorSpeakName, setDoorSuffix } from "@/lib/actions/door-greetings"
+import { setDoorVoice } from "@/lib/actions/door-voice"
 import { setMySignature, setSignatureSettings } from "@/lib/actions/signature"
 import { requireActor } from "@/lib/auth/session"
 
@@ -33,6 +34,9 @@ export const saveDoorSuffix = async (suffix: string) =>
 
 export const saveDoorSpeakName = async (speak: boolean) =>
   call(setDoorSpeakName, { speak })
+
+export const saveDoorVoice = async (voice: string) =>
+  call(setDoorVoice, { voice })
 
 export const saveAvatar = async (base64: string) =>
   call(setMyAvatar, { base64 })

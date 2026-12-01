@@ -11,6 +11,7 @@ import {
   smallint,
   text,
   timestamp,
+  unique,
   uuid,
 } from "drizzle-orm/pg-core"
 
@@ -120,6 +121,9 @@ export const doorGreetings = pgTable("door_greetings", {
   suffix: text(),
   // false: the door plays only the sound, without "Hi <name>" before it.
   speakName: boolean().default(true).notNull(),
+  // The WinLab TTS voice the door greets the member in, by its owner's lab
+  // account name; null for the lab's (cctseng).
+  voice: text(),
   updatedAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
 })
 
@@ -211,18 +215,27 @@ export const doorPhrases = pgTable(
   ]
 )
 
-// The door's spoken parts in CC's cloned voice, one clip per text ("晚安，",
-// "詠翔，", "詠翔。"). The voice job on furnace lists the texts the door
-// needs, makes the missing ones and uploads them; idm-display splices the
-// parts of a greeting when every one has a clip. A clip's bytes never
-// change, so its id is the version the door caches it by.
-export const doorVoiceClips = pgTable("door_voice_clips", {
-  id: uuid().defaultRandom().primaryKey(),
-  text: text().notNull().unique(),
-  audio: bytea().notNull(),
-  audioType: text().notNull(),
-  createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
-})
+// The door's spoken parts, one clip per voice and text ("晚安，", "詠翔，",
+// "詠翔。"). voice is a WinLab TTS voice by its owner's lab account name
+// (cctseng, CC's cloned voice, is the lab's). The portal's voice job speaks
+// the missing ones through tts.winlab.tw; idm-display splices the parts of a
+// greeting when every one has a clip in the member's voice. leveled: the
+// clip is already loudness-levelled (the old furnace job did it); the door
+// levels the others when it fetches them. A clip's bytes never change, so
+// its id is the version the door caches it by.
+export const doorVoiceClips = pgTable(
+  "door_voice_clips",
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    voice: text().default("cctseng").notNull(),
+    text: text().notNull(),
+    audio: bytea().notNull(),
+    audioType: text().notNull(),
+    leveled: boolean().default(false).notNull(),
+    createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [unique().on(table.voice, table.text)]
+)
 
 // The lab's door sounds by the time of day, for members whose playlist is
 // empty: when a rule is in force the door picks one of its sounds at random,
