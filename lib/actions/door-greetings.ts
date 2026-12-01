@@ -191,6 +191,18 @@ export async function panelGreetings() {
   const owners = new Map<string, string>()
   const playlist: Record<string, string[]> = {}
   const memberPhrases: Record<string, ReturnType<typeof spoken>[]> = {}
+  const byMember: Record<
+    string,
+    {
+      name: string
+      suffix: string | null
+      color: null
+      playlist: string[]
+      quiet: boolean
+      voice: string | null
+      phrases: ReturnType<typeof spoken>[]
+    }
+  > = {}
   const pool: Record<string, { url: string; version: string }> = {}
   const link = (soundId: string) =>
     (pool[soundId] ??= {
@@ -207,6 +219,19 @@ export async function panelGreetings() {
     const own = suffixes.get(userId)
     const list = playlists.get(userId) ?? []
     const rules = ownPhrases.get(userId)
+    // Keyed by member id, so labels that shorten alike never share state.
+    const spokenRules = rules ? rules.map(spoken) : []
+    byMember[userId] = {
+      name: panelName(name),
+      suffix: own ?? null,
+      color: null,
+      playlist: list,
+      quiet: silent.has(userId),
+      // A voice only when the member's own phrases name one; else the lab's.
+      voice: spokenRules.find((rule) => "voice" in rule)?.voice ?? null,
+      phrases: spokenRules,
+    }
+    list.forEach(link)
     for (const label of labels) {
       // The first member to claim a name keeps it.
       if (!label) continue
@@ -228,6 +253,8 @@ export async function panelGreetings() {
   return {
     suffix,
     color: {},
+    // Additive: the same per-member data keyed by member id.
+    members: byMember,
     playlist,
     pool,
     default: defaults,
