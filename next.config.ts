@@ -30,6 +30,18 @@ const nextConfig: NextConfig = {
           { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
         ],
       },
+      // Stanny draws what a model wrote: whatever slips past the cleaning
+      // still loads nothing from elsewhere.
+      {
+        source: "/stanny",
+        headers: [
+          {
+            key: "Content-Security-Policy",
+            value:
+              "frame-ancestors 'none'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob:; object-src 'none'",
+          },
+        ],
+      },
     ]
   },
   turbopack: {

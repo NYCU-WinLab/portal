@@ -121,6 +121,7 @@ import {
   listDoorVoices,
 } from "@/lib/actions/door-voice"
 import { createApiKey, listApiKeys, revokeApiKey } from "@/lib/actions/api-keys"
+import { startStannySession } from "@/lib/actions/stanny"
 import {
   createServiceKey,
   listServiceKeys,
@@ -618,6 +619,7 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       revokeAdmin,
       listApiKeys,
       createApiKey,
+      startStannySession,
       revokeApiKey,
       listServiceKeys,
       createServiceKey,

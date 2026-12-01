@@ -8,6 +8,12 @@ import { isAdmin } from "@/lib/actions/authz"
 import { type Actor, defineAction } from "@/lib/actions/define"
 import { memberApiAppKeys, type ApiApp } from "@/lib/api-apps"
 import { checkServiceKey } from "@/lib/actions/service-keys"
+import {
+  checkStannySession,
+  revokeStannySession,
+  STANNY_ACTIONS,
+  STANNY_APPS,
+} from "@/lib/actions/stanny"
 import { isLabMember, isLabMemberNow } from "@/lib/auth/member"
 import { db } from "@/lib/db"
 import { apiKeys, user } from "@/lib/db/schema"
@@ -142,6 +148,10 @@ export type ApiKeyCheck =
       apps: ApiApp[]
       // A service key's service; its userId is then the key's id.
       service?: string
+      // A Stanny session: only these actions, whatever the apps allow,
+      // and never the member's admin rights.
+      actions?: readonly string[]
+      agent?: "stanny"
     }
   | { ok: false; status: 401 | 403 | 503; error: string }
 
@@ -167,6 +177,27 @@ export async function checkApiKey(
       keyId: key.id,
       apps: key.apps,
       service: key.service,
+    }
+  }
+  if (token.startsWith("wst_")) {
+    const session = await checkStannySession(token)
+    if (!session) return unauthorized
+    // Asked of Keycloak every time, as for the door: no cache, no grace.
+    try {
+      if (!(await isLabMemberNow(session.userId))) {
+        await revokeStannySession(session.id)
+        return { ok: false, status: 403, error: "not a lab member" }
+      }
+    } catch {
+      return { ok: false, status: 503, error: "cannot confirm membership now" }
+    }
+    return {
+      ok: true,
+      userId: session.userId,
+      keyId: session.id,
+      apps: [...STANNY_APPS],
+      actions: STANNY_ACTIONS,
+      agent: "stanny",
     }
   }
   if (!TOKEN.test(token)) return unauthorized
