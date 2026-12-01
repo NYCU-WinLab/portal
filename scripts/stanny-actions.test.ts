@@ -1,7 +1,12 @@
 import { describe, expect, test } from "bun:test"
 
 import { actions, appOfAction } from "@/lib/actions/registry"
-import { STANNY_ACTIONS, STANNY_APPS } from "@/lib/actions/stanny"
+import {
+  mayStartStannySession,
+  START_LIMIT,
+  STANNY_ACTIONS,
+  STANNY_APPS,
+} from "@/lib/actions/stanny"
 
 // A Stanny session acts as the member who is talking, for an hour. The
 // actions it may call are pinned here: each must exist, be reachable with a
@@ -49,5 +54,15 @@ describe("Stanny acting for an admin", () => {
     expect(STANNY_ACTIONS as readonly string[]).not.toContain(
       "get_member_calendar"
     )
+  })
+})
+
+describe("Stanny start rate limit", () => {
+  test("allows starts below the limit and refuses at it", () => {
+    expect(START_LIMIT).toBe(6)
+    expect(mayStartStannySession(0)).toBe(true)
+    expect(mayStartStannySession(START_LIMIT - 1)).toBe(true)
+    expect(mayStartStannySession(START_LIMIT)).toBe(false)
+    expect(mayStartStannySession(START_LIMIT + 3)).toBe(false)
   })
 })

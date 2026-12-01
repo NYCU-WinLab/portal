@@ -1,11 +1,12 @@
-import { afterAll, beforeAll, expect, mock, test } from "bun:test"
+import { afterAll, beforeAll, beforeEach, expect, mock, test } from "bun:test"
 import { randomBytes, randomUUID } from "node:crypto"
 
 // Runs against a real, migrated Postgres named by STANNY_TEST_DATABASE_URL
 // and is skipped without one. Keycloak and LiveKit are stubbed.
 //
 // Opening a second Stanny room must keep the first credential until the new
-// room has started (issue 398).
+// room has started (issue 398), and a late finisher must never end a newer
+// session.
 const url = process.env.STANNY_TEST_DATABASE_URL
 const SUB = randomUUID()
 const USERNAME = `stanny${randomBytes(3).toString("hex")}`
@@ -17,15 +18,19 @@ process.env.LIVEKIT_API_SECRET ??= "secret"
 const keycloak = await import("@/lib/keycloak")
 mock.module("@/lib/keycloak", () => ({
   ...keycloak,
-  realmAccounts: async () => [{ id: SUB, username: USERNAME, attributes: {} }],
-  labDirectory: async () => new Map([[SUB, { status: "student" }]]),
+  // isLabMemberNow asks Keycloak for the member by sub.
+  findKeycloakUser: async (sub: string) =>
+    sub === SUB ? { id: SUB, username: USERNAME, enabled: true } : null,
 }))
 let fail = false
+// Each dispatch waits on this first, so a test can hold one open.
+let gate: () => Promise<void> = async () => {}
 const livekit = await import("@/lib/livekit")
 mock.module("@/lib/livekit", () => ({
   ...livekit,
   livekitConfigured: () => true,
   openStannyRoom: async () => {
+    await gate()
     if (fail) throw new Error("dispatch failed")
     return { url: "wss://livekit.test", token: "t" }
   },
@@ -56,11 +61,19 @@ afterAll(async () => {
   await db.execute(sql`delete from users where id = ${userId}`)
 })
 
+beforeEach(async () => {
+  fail = false
+  gate = async () => {}
+  if (url)
+    await db.execute(sql`delete from stanny_sessions where user_id = ${userId}`)
+})
+
 const live = async () =>
   (
     await db.execute(sql`
       select id from stanny_sessions
-      where user_id = ${userId} and revoked_at is null`)
+      where user_id = ${userId} and revoked_at is null
+      order by created_at`)
   ).rows as { id: string }[]
 
 const open = () => stanny.startStannySession.run({ userId, via: "web" }, {})
@@ -77,10 +90,32 @@ test.skipIf(!url)(
 )
 
 test.skipIf(!url)("a successful dispatch revokes the old session", async () => {
+  await open()
   const [old] = await live()
-  fail = false
   await open()
   const now = await live()
   expect(now).toHaveLength(1)
   expect(now[0].id).not.toBe(old.id)
 })
+
+test.skipIf(!url)(
+  "an older opening that finishes late keeps the newer session",
+  async () => {
+    // A's dispatch is held; B opens and finishes; then A finishes.
+    let release = () => {}
+    const held = new Promise<void>((resolve) => (release = resolve))
+    gate = () => held
+    const a = open()
+    // Wait until A's row is committed, so B is the newer one.
+    while ((await live()).length === 0) await Bun.sleep(5)
+    const [rowA] = await live()
+    gate = async () => {}
+    await open()
+    const afterB = await live()
+    expect(afterB).toHaveLength(1)
+    expect(afterB[0].id).not.toBe(rowA.id)
+    release()
+    await a
+    expect(await live()).toEqual(afterB)
+  }
+)
