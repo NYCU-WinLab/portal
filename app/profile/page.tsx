@@ -14,7 +14,6 @@ import { getMemberAvatar } from "@/lib/actions/avatars"
 import { errorMessage, runAction } from "@/lib/actions/define"
 import { getBentoStats } from "@/lib/actions/bento"
 import { getMyDoorGreeting } from "@/lib/actions/door-greetings"
-import { listDoorVoices } from "@/lib/actions/door-voice"
 import { getProfile } from "@/lib/actions/profile"
 import { getReimburseStats } from "@/lib/actions/reimburse"
 import { getMySignature, getMySignatureImage } from "@/lib/actions/signature"
@@ -59,31 +58,20 @@ function groupLabel(group: string) {
 
 export default async function ProfilePage() {
   const actor = await requireActor("/profile")
-  const [
-    profile,
-    stats,
-    bento,
-    ledger,
-    signature,
-    image,
-    trips,
-    door,
-    avatar,
-    voices,
-  ] = await Promise.all([
-    runAction(getProfile, actor, {}).catch((error: unknown) => ({
-      error: errorMessage(error),
-    })),
-    runAction(listLabMeetingStats, actor, {}),
-    runAction(getBentoStats, actor, {}),
-    runAction(getReimburseStats, actor, {}),
-    runAction(getMySignature, actor, {}),
-    runAction(getMySignatureImage, actor, {}),
-    runAction(getTripStats, actor, {}),
-    runAction(getMyDoorGreeting, actor, {}),
-    runAction(getMemberAvatar, actor, { user_id: actor.userId }),
-    runAction(listDoorVoices, actor, {}),
-  ])
+  const [profile, stats, bento, ledger, signature, image, trips, door, avatar] =
+    await Promise.all([
+      runAction(getProfile, actor, {}).catch((error: unknown) => ({
+        error: errorMessage(error),
+      })),
+      runAction(listLabMeetingStats, actor, {}),
+      runAction(getBentoStats, actor, {}),
+      runAction(getReimburseStats, actor, {}),
+      runAction(getMySignature, actor, {}),
+      runAction(getMySignatureImage, actor, {}),
+      runAction(getTripStats, actor, {}),
+      runAction(getMyDoorGreeting, actor, {}),
+      runAction(getMemberAvatar, actor, { user_id: actor.userId }),
+    ])
   const travel = trips.members.find((row) => row.userId === actor.userId)
   const paid = ledger.applicants.find((row) => row.applicantId === actor.userId)
   const lunch = bento.members.find((row) => row.userId === actor.userId)
@@ -175,8 +163,6 @@ export default async function ProfilePage() {
           <DoorGreetingSettings
             suffix={door.suffix}
             speakName={door.speak_name}
-            voice={door.voice}
-            voices={voices}
             playlist={door.playlist}
           />
         </section>

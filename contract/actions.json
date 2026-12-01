@@ -1501,10 +1501,10 @@
   {
     "name": "create_door_phrase",
     "title": "新增門口問候語",
-    "description": "Adds one of your own phrases to what the door says when you open it, or with default true one of the lab's defaults (door admins). The door speaks it in the member's chosen voice (CC's by default) once the voice job has made its clips, and in the stock voice until then.",
+    "description": "Adds one of your own phrases to what the door says when you open it, or with default true one of the lab's defaults (door admins). The door speaks it in voice (CC's by default) once the voice job has made its clips, and in the lab's or the stock voice until then.",
     "kind": "mutation",
     "app": "greetings",
-    "hash": "2ee4c5640c992956",
+    "hash": "ea3a63618277ccb4",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -1561,6 +1561,19 @@
           "description": "HH:MM, Asia/Taipei.",
           "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
           "type": "string"
+        },
+        "voice": {
+          "anyOf": [
+            {
+              "maxLength": 100,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The WinLab TTS voice the door says it in, a username from list_door_voices; null (or cctseng) for the lab's, CC's."
         }
       },
       "required": [
@@ -1603,6 +1616,9 @@
         },
         "starts_at": {
           "type": "string"
+        },
+        "voice": {
+          "type": "string"
         }
       },
       "required": [
@@ -1614,6 +1630,7 @@
         "days",
         "enabled",
         "first_visit",
+        "voice",
         "default"
       ],
       "type": "object"
@@ -5098,10 +5115,10 @@
   {
     "name": "get_my_door_greeting",
     "title": "我的門口歡迎",
-    "description": "How the lab door greets the signed-in member: suffix (shown after their name on the LED panel, null for the default ！！), speak_name (whether the door says \"Hi <given name>\" before the sound), voice (the WinLab TTS voice it speaks in, cctseng for the lab's, see set_door_voice) and their playlist, the pool sounds the door picks from at random (empty plays one of the lab's defaults).",
+    "description": "How the lab door greets the signed-in member: suffix (shown after their name on the LED panel, null for the default ！！), speak_name (whether the door says \"Hi <given name>\" before the sound) and their playlist, the pool sounds the door picks from at random (empty plays one of the lab's defaults).",
     "kind": "query",
     "app": "greetings",
-    "hash": "7a4d187c964589af",
+    "hash": "615d56c923e69bd4",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {},
@@ -5145,15 +5162,11 @@
               "type": "string"
             }
           ]
-        },
-        "voice": {
-          "type": "string"
         }
       },
       "required": [
         "suffix",
         "speak_name",
-        "voice",
         "playlist"
       ],
       "type": "object"
@@ -7161,7 +7174,7 @@
     "description": "What the door says when you open it, by the time of day: mine is your own phrases, defaults the lab's (door admins keep them). Each phrase says before + your name + after (e.g. \"晚安，\" name \"這麼晚來，很認真喔。\") from starts_at to ends_at (HH:MM, Asia/Taipei, past midnight when ends_at <= starts_at) on the listed weekdays (1 Monday to 7 Sunday, the day the range starts). At each opening the door picks at random one of your enabled phrases in force, else one of the enabled defaults in force, else says \"Hi <name>\". first_visit phrases are said only on a member's first opening of the day (from 06:00) and win over the others then. now lists the ids the door picks from for you right now; can_edit_defaults tells whether you may change the defaults.",
     "kind": "query",
     "app": "greetings",
-    "hash": "058147080c25993d",
+    "hash": "fcb20fbedf967d67",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {},
@@ -7206,6 +7219,9 @@
               },
               "starts_at": {
                 "type": "string"
+              },
+              "voice": {
+                "type": "string"
               }
             },
             "required": [
@@ -7217,6 +7233,7 @@
               "days",
               "enabled",
               "first_visit",
+              "voice",
               "default"
             ],
             "type": "object"
@@ -7256,6 +7273,9 @@
               },
               "starts_at": {
                 "type": "string"
+              },
+              "voice": {
+                "type": "string"
               }
             },
             "required": [
@@ -7267,6 +7287,7 @@
               "days",
               "enabled",
               "first_visit",
+              "voice",
               "default"
             ],
             "type": "object"
@@ -7610,7 +7631,7 @@
   {
     "name": "list_door_voices",
     "title": "門口聲音選項",
-    "description": "The WinLab TTS voices the door can greet a member in: every member's shared voice on tts.winlab.tw, by username, and lab, the lab's voice (CC's) used when a member chose none. Empty when tts.winlab.tw cannot be reached.",
+    "description": "The WinLab TTS voices a door phrase can be said in: every member's shared voice on tts.winlab.tw, by username, and lab, the lab's voice (CC's) used when a phrase names none. Empty when tts.winlab.tw cannot be reached.",
     "kind": "query",
     "app": "greetings",
     "hash": "23f2e45d99126990",
@@ -13482,46 +13503,6 @@
     }
   },
   {
-    "name": "set_door_voice",
-    "title": "設定門口聲音",
-    "description": "Sets the voice the lab door greets the signed-in member in, by a username from list_door_voices; null goes back to the lab's voice. The door speaks in it once its clips are made, usually within a few minutes, and in the lab's voice until then. Self only.",
-    "kind": "mutation",
-    "app": "greetings",
-    "hash": "ed4927037615bbb9",
-    "input": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "properties": {
-        "voice": {
-          "anyOf": [
-            {
-              "maxLength": 100,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        }
-      },
-      "required": [
-        "voice"
-      ],
-      "type": "object"
-    },
-    "output": {
-      "additionalProperties": false,
-      "properties": {
-        "voice": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "voice"
-      ],
-      "type": "object"
-    }
-  },
-  {
     "name": "set_home_pin",
     "title": "置頂服務",
     "description": "Stars (pinned=true) or unstars (pinned=false) one service on the signed-in member's own portal home page; starred services show first, in a 置頂 group. Setting the state a service already has is a no-op.",
@@ -14234,7 +14215,7 @@
     "description": "Replaces one of your own phrases, or with default true one of the lab's defaults (door admins); send every field back as list_door_phrases returns it, since a field left out goes back to its default. Set enabled false to pause it without deleting it.",
     "kind": "mutation",
     "app": "greetings",
-    "hash": "1dcf310d1fc30ab3",
+    "hash": "659900860af45ee6",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -14296,6 +14277,19 @@
           "description": "HH:MM, Asia/Taipei.",
           "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
           "type": "string"
+        },
+        "voice": {
+          "anyOf": [
+            {
+              "maxLength": 100,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The WinLab TTS voice the door says it in, a username from list_door_voices; null (or cctseng) for the lab's, CC's."
         }
       },
       "required": [
@@ -14339,6 +14333,9 @@
         },
         "starts_at": {
           "type": "string"
+        },
+        "voice": {
+          "type": "string"
         }
       },
       "required": [
@@ -14350,6 +14347,7 @@
         "days",
         "enabled",
         "first_visit",
+        "voice",
         "default"
       ],
       "type": "object"

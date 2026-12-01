@@ -4,7 +4,7 @@ import { z } from "zod"
 
 import { defineAction } from "@/lib/actions/define"
 import { type PanelRule, panelPhrases } from "@/lib/actions/door-phrases"
-import { LAB_VOICE, memberVoices, panelVoice } from "@/lib/actions/door-voice"
+import { panelVoice } from "@/lib/actions/door-voice"
 import { panelSoundRules } from "@/lib/actions/door-sound-rules"
 import { panelPlaylists } from "@/lib/actions/door-sounds"
 import { readSchedule } from "@/lib/actions/meetings-shared"
@@ -25,6 +25,7 @@ import {
   suffixProblem,
 } from "@/lib/door-greeting"
 import { taipeiToday } from "@/lib/leave-dates"
+import { availableVoices, LAB_VOICE, resolveVoice } from "@/lib/tts"
 
 async function upsert(
   userId: string,
@@ -43,7 +44,7 @@ export const getMyDoorGreeting = defineAction({
   name: "get_my_door_greeting",
   title: "我的門口歡迎",
   description:
-    "How the lab door greets the signed-in member: suffix (shown after their name on the LED panel, null for the default ！！), speak_name (whether the door says \"Hi <given name>\" before the sound), voice (the WinLab TTS voice it speaks in, cctseng for the lab's, see set_door_voice) and their playlist, the pool sounds the door picks from at random (empty plays one of the lab's defaults).",
+    'How the lab door greets the signed-in member: suffix (shown after their name on the LED panel, null for the default ！！), speak_name (whether the door says "Hi <given name>" before the sound) and their playlist, the pool sounds the door picks from at random (empty plays one of the lab\'s defaults).',
   kind: "query",
   input: z.object({}),
   run: async (actor) => {
@@ -52,7 +53,6 @@ export const getMyDoorGreeting = defineAction({
         .select({
           suffix: doorGreetings.suffix,
           speakName: doorGreetings.speakName,
-          voice: doorGreetings.voice,
         })
         .from(doorGreetings)
         .where(eq(doorGreetings.userId, actor.userId)),
@@ -70,7 +70,6 @@ export const getMyDoorGreeting = defineAction({
     return {
       suffix: row?.suffix ?? null,
       speak_name: row?.speakName ?? true,
-      voice: row?.voice ?? LAB_VOICE,
       playlist,
     }
   },
@@ -119,9 +118,9 @@ export const setDoorSpeakName = defineAction({
  * saying "Hi <name>". phrases is the lab's default spoken greeting
  * schedule the door picks from at open time, member_phrases each member's
  * own by name, which win over the defaults while one is in force; voice
- * links the clips in the lab's voice (CC's) by text, voices the clips in
- * every other voice, and member_voice names the voice of each member who
- * chose one; a clip with level true still needs loudness levelling. sound_rules is the lab's door
+ * links the clips in the lab's voice (CC's) by text and voices the clips in
+ * every other voice a rule names (a rule's voice, absent for the lab's); a
+ * clip with level true still needs loudness levelling. sound_rules is the lab's door
  * sound schedule: for a member with no playlist, one of the sounds of the
  * rules in force, before default.
  */
@@ -132,7 +131,7 @@ export async function panelGreetings() {
     { defaults: phrases, members: ownPhrases },
     { voice, voices },
     soundRules,
-    chosenVoices,
+    available,
   ] = await Promise.all([
     db
       .select({
@@ -148,8 +147,16 @@ export async function panelGreetings() {
     panelPhrases(),
     panelVoice(),
     panelSoundRules(),
-    memberVoices(),
+    availableVoices(),
   ])
+  // Each rule names its voice only when it is one the door may use now.
+  const used = new Set<string>()
+  const spoken = ({ voice: stored, ...rule }: PanelRule) => {
+    const voice = resolveVoice(stored, available)
+    if (voice === LAB_VOICE) return rule
+    used.add(voice)
+    return { ...rule, voice }
+  }
   const suffixes = new Map(
     suffixRows.flatMap((row) =>
       row.suffix ? [[row.userId, row.suffix] as const] : []
@@ -164,7 +171,6 @@ export async function panelGreetings() {
       ...silent,
       ...playlists.keys(),
       ...ownPhrases.keys(),
-      ...chosenVoices.keys(),
     ]),
   ].sort()
   const [members, cards] = ids.length
@@ -184,8 +190,7 @@ export async function panelGreetings() {
   const quiet = new Set<string>()
   const owners = new Map<string, string>()
   const playlist: Record<string, string[]> = {}
-  const memberPhrases: Record<string, PanelRule[]> = {}
-  const memberVoice: Record<string, string> = {}
+  const memberPhrases: Record<string, ReturnType<typeof spoken>[]> = {}
   const pool: Record<string, { url: string; version: string }> = {}
   const link = (soundId: string) =>
     (pool[soundId] ??= {
@@ -202,7 +207,6 @@ export async function panelGreetings() {
     const own = suffixes.get(userId)
     const list = playlists.get(userId) ?? []
     const rules = ownPhrases.get(userId)
-    const spoken = chosenVoices.get(userId)
     for (const label of labels) {
       // The first member to claim a name keeps it.
       if (!label) continue
@@ -215,8 +219,8 @@ export async function panelGreetings() {
         playlist[label] = list
         list.forEach(link)
       }
-      if (rules && !(label in memberPhrases)) memberPhrases[label] = rules
-      if (spoken && !(label in memberVoice)) memberVoice[label] = spoken
+      if (rules && !(label in memberPhrases))
+        memberPhrases[label] = rules.map(spoken)
     }
   }
   for (const soundId of defaults) link(soundId)
@@ -231,17 +235,14 @@ export async function panelGreetings() {
     // pools the sounds of the rules in force at open time.
     sound_rules: soundRules,
     quiet: [...quiet].sort(),
-    phrases,
+    phrases: phrases.map(spoken),
     member_phrases: memberPhrases,
     voice,
-    // Only the voices a member is greeted in now: an unlisted or private
-    // voice's clips stay stored but are not handed to the door.
+    // Only the voices some rule names now: an unlisted or private voice's
+    // clips stay stored but are not handed to the door.
     voices: Object.fromEntries(
-      Object.entries(voices).filter(([name]) =>
-        Object.values(memberVoice).includes(name)
-      )
+      Object.entries(voices).filter(([name]) => used.has(name))
     ),
-    member_voice: memberVoice,
   }
 }
 

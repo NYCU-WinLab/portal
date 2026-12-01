@@ -758,6 +758,9 @@
       },
       "starts_at": {
         "type": "string"
+      },
+      "voice": {
+        "type": "string"
       }
     },
     "required": [
@@ -769,6 +772,7 @@
       "days",
       "enabled",
       "first_visit",
+      "voice",
       "default"
     ],
     "type": "object"
@@ -3449,15 +3453,11 @@
             "type": "string"
           }
         ]
-      },
-      "voice": {
-        "type": "string"
       }
     },
     "required": [
       "suffix",
       "speak_name",
-      "voice",
       "playlist"
     ],
     "type": "object"
@@ -5763,6 +5763,9 @@
             },
             "starts_at": {
               "type": "string"
+            },
+            "voice": {
+              "type": "string"
             }
           },
           "required": [
@@ -5774,6 +5777,7 @@
             "days",
             "enabled",
             "first_visit",
+            "voice",
             "default"
           ],
           "type": "object"
@@ -5813,6 +5817,9 @@
             },
             "starts_at": {
               "type": "string"
+            },
+            "voice": {
+              "type": "string"
             }
           },
           "required": [
@@ -5824,6 +5831,7 @@
             "days",
             "enabled",
             "first_visit",
+            "voice",
             "default"
           ],
           "type": "object"
@@ -11339,18 +11347,6 @@
     ],
     "type": "object"
   },
-  "set_door_voice": {
-    "additionalProperties": false,
-    "properties": {
-      "voice": {
-        "type": "string"
-      }
-    },
-    "required": [
-      "voice"
-    ],
-    "type": "object"
-  },
   "set_home_pin": {
     "additionalProperties": false,
     "properties": {
@@ -11674,6 +11670,9 @@
       },
       "starts_at": {
         "type": "string"
+      },
+      "voice": {
+        "type": "string"
       }
     },
     "required": [
@@ -11685,6 +11684,7 @@
       "days",
       "enabled",
       "first_visit",
+      "voice",
       "default"
     ],
     "type": "object"

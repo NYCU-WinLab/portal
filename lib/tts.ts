@@ -9,7 +9,13 @@
 const TIMEOUT_MS = 120_000
 const LIST_TIMEOUT_MS = 5_000
 
+import { emitErrorLog } from "@/lib/otel"
+
 export type TtsVoice = { username: string; name: string }
+
+/** The lab's voice: CC's, for phrases that name none and the meeting
+ * reminder. */
+export const LAB_VOICE = "cctseng"
 
 function config() {
   const key = process.env.TTS_API_KEY
@@ -96,4 +102,43 @@ export async function ttsScore(audio: Buffer, expected: string) {
   })
   const body = (await response.json()) as { expected_score?: number }
   return typeof body.expected_score === "number" ? body.expected_score : 0
+}
+
+// The voices a phrase may use, as tts.winlab.tw last listed them. A list
+// counts only while it is fresh: past VERIFIED_MS without a successful
+// read, every phrase is spoken in the lab's voice (an owner may have made
+// theirs private since), and nothing new is spoken in another.
+const VOICES_TTL_MS = 5 * 60_000
+const VERIFIED_MS = 15 * 60_000
+const voiceCache = ((
+  globalThis as {
+    ttsVoiceList?: { list: TtsVoice[] | null; okAt: number; triedAt: number }
+  }
+).ttsVoiceList ??= { list: null, okAt: 0, triedAt: 0 })
+
+/** Every member's shared voice, or null when tts.winlab.tw has not
+ * answered lately. A failed read waits out the TTL too, so a page never
+ * waits on a service that is down more than once every few minutes. */
+export async function availableVoices(): Promise<TtsVoice[] | null> {
+  if (!ttsConfigured()) return null
+  if (Date.now() - voiceCache.triedAt >= VOICES_TTL_MS) {
+    voiceCache.triedAt = Date.now()
+    try {
+      voiceCache.list = await ttsVoices()
+      voiceCache.okAt = Date.now()
+    } catch (error) {
+      emitErrorLog(error, { job: "door_voice" })
+    }
+  }
+  return Date.now() - voiceCache.okAt < VERIFIED_MS ? voiceCache.list : null
+}
+
+/** The voice a phrase is spoken in: the one it names while tts.winlab.tw
+ * still lists it as shared, else the lab's. */
+export function resolveVoice(
+  chosen: string | null,
+  available: TtsVoice[] | null
+) {
+  if (!chosen || !available) return LAB_VOICE
+  return available.some((v) => v.username === chosen) ? chosen : LAB_VOICE
 }

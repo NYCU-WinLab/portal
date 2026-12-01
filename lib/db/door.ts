@@ -121,8 +121,9 @@ export const doorGreetings = pgTable("door_greetings", {
   suffix: text(),
   // false: the door plays only the sound, without "Hi <name>" before it.
   speakName: boolean().default(true).notNull(),
-  // The WinLab TTS voice the door greets the member in, by its owner's lab
-  // account name; null for the lab's (cctseng).
+  // No longer read: the voice is chosen per phrase (door_phrases.voice).
+  // Kept one release so a container of the last one can still write the
+  // row; drop it in the next migration.
   voice: text(),
   updatedAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
 })
@@ -193,6 +194,9 @@ export const doorPhrases = pgTable(
     days: smallint().default(127).notNull(),
     enabled: boolean().default(true).notNull(),
     firstVisit: boolean().default(false).notNull(),
+    // The WinLab TTS voice the door says it in, by its owner's lab account
+    // name; null for the lab's (cctseng).
+    voice: text(),
     // The member whose own phrase this is; null for the lab's defaults,
     // which the door says to a member none of their own phrases covers.
     userId: uuid().references(() => user.id, { onDelete: "cascade" }),

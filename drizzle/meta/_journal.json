@@ -526,6 +526,13 @@
       "when": 1796104396015,
       "tag": "0074_smiling_tenebrous",
       "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1796106229071,
+      "tag": "0075_lonely_the_captain",
+      "breakpoints": true
     }
   ]
 }
