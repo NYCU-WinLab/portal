@@ -48,6 +48,8 @@ type KeyHolder = {
   keyId: string
   apps: Set<string>
   service?: string
+  // Set for a Stanny session: the only actions it may call.
+  actions?: Set<string>
 }
 
 /** The key in the Authorization header, or the response refusing it.
@@ -68,14 +70,21 @@ export async function authenticate(
     keyId: check.keyId,
     apps: new Set(check.apps),
     service: check.service,
+    actions: check.actions ? new Set(check.actions) : undefined,
   }
 }
 
-/** Whether the key may call this action at all: on MCP, in an app, and in
- * one of the key's apps. Admin rights are runAction's to check. */
-function reachable(action: Action, apps: Set<string>) {
+/** Whether the key may call this action at all: on MCP, in an app, in
+ * one of the key's apps, and on a Stanny session's list. Admin rights are
+ * runAction's to check. */
+function reachable(action: Action, holder: KeyHolder) {
   const app = appOfAction.get(action.name)
-  return !action.mcpExcludedBecause && !!app && apps.has(app)
+  return (
+    !action.mcpExcludedBecause &&
+    !!app &&
+    holder.apps.has(app) &&
+    (!holder.actions || holder.actions.has(action.name))
+  )
 }
 
 /** Runs one action with the key, answering the way an HTTP client expects:
@@ -93,7 +102,7 @@ export async function runWithKey(
   if (!action || action.mcpExcludedBecause)
     return refuse(404, `no action ${name}`, who)
   const app = appOfAction.get(name)
-  if (!reachable(action, holder.apps))
+  if (!reachable(action, holder))
     return refuse(
       403,
       app
@@ -172,7 +181,7 @@ const contractOf = new Map(
 export async function listForKey(holder: KeyHolder) {
   const adminOf = await adminAppsOf({ userId: holder.userId, via: "api" })
   return actions
-    .filter((action) => reachable(action, holder.apps))
+    .filter((action) => reachable(action, holder))
     .filter((action) => !action.admin || adminOf.has(action.admin))
     .map((action) => ({
       name: action.name,

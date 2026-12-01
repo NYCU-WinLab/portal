@@ -533,6 +533,13 @@
       "when": 1796106229071,
       "tag": "0075_lonely_the_captain",
       "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1796141496119,
+      "tag": "0076_flowery_frank_castle",
+      "breakpoints": true
     }
   ]
 }
