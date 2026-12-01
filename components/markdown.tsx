@@ -19,7 +19,8 @@ import { cn } from "@/lib/utils"
 const SAFE_URL = /^(https?:|mailto:|\/(?!\/)|#)/i
 
 // GFM links a bare URL up to the next space, but Chinese puts no space
-// after one: "https://x.tw/docs，謝謝" would link "，謝謝" too. A bare link
+// after one: a link followed by a full-width comma would take the comma
+// and the text after it into the link too. A bare link
 // ends at the first full-width punctuation mark; the rest goes back to text.
 const CJK_STOP = /[，。、；：！？）」』】〉》…]/
 
