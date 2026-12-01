@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto"
 
-import { and, eq, gt, isNull, sql } from "drizzle-orm"
+import { and, eq, gt, isNull, lt, sql } from "drizzle-orm"
 import { z } from "zod"
 
 import { defineAction, Refusal } from "@/lib/actions/define"
@@ -67,6 +67,18 @@ const PREFIX = "wst_"
 const TOKEN = /^wst_[A-Za-z0-9_-]{43}$/
 const LIFETIME_MINUTES = 60
 
+// A reload loop on /stanny must not take every agent slot: at most
+// START_LIMIT starts per member per START_WINDOW_MINUTES, counted from
+// stanny_sessions.created_at. Rows expired for PRUNE_AFTER_DAYS are long dead
+// and deleted on the member's next start.
+export const START_LIMIT = 6
+export const START_WINDOW_MINUTES = 10
+export const PRUNE_AFTER_DAYS = 1
+
+/** Whether a member with this many starts inside the window may start again. */
+export const mayStartStannySession = (recentStarts: number) =>
+  recentStarts < START_LIMIT
+
 const hash = (token: string) => createHash("sha256").update(token).digest("hex")
 
 export const startStannySession = defineAction({
@@ -99,6 +111,31 @@ export const startStannySession = defineAction({
       await tx.execute(
         sql`select pg_advisory_xact_lock(hashtext('stanny_sessions'), hashtext(${actor.userId}))`
       )
+      await tx
+        .delete(stannySessions)
+        .where(
+          and(
+            eq(stannySessions.userId, actor.userId),
+            lt(
+              stannySessions.expiresAt,
+              sql`now() - make_interval(days => ${PRUNE_AFTER_DAYS})`
+            )
+          )
+        )
+      const [{ recent }] = await tx
+        .select({ recent: sql<number>`count(*)::int` })
+        .from(stannySessions)
+        .where(
+          and(
+            eq(stannySessions.userId, actor.userId),
+            gt(
+              stannySessions.createdAt,
+              sql`now() - make_interval(mins => ${START_WINDOW_MINUTES})`
+            )
+          )
+        )
+      if (!mayStartStannySession(recent))
+        throw new Refusal("開太多次了，請稍後幾分鐘再試")
       await tx
         .update(stannySessions)
         .set({ revokedAt: sql`now()` })
