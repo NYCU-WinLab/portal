@@ -371,6 +371,9 @@ function Drawing({ panel }: { panel: Panel }) {
         mermaid.initialize({
           startOnLoad: false,
           securityLevel: "strict",
+          // Labels as SVG text, never HTML: an HTML label can hold a
+          // <video> or <audio> that loads while mermaid renders.
+          htmlLabels: false,
           // An init directive in a chart may change none of this, least of
           // all its CSS, which mermaid writes into the page before cleaning.
           secure: [
@@ -403,6 +406,7 @@ function Drawing({ panel }: { panel: Panel }) {
           },
           // Straight runs with round turns, like the page corners.
           flowchart: {
+            htmlLabels: false,
             useMaxWidth: true,
             padding: 16,
             nodeSpacing: 32,

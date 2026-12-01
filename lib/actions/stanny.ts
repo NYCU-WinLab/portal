@@ -51,8 +51,8 @@ export const STANNY_ACTIONS = [
   "delete_leave",
 ] as const
 
-// The apps those actions live in (lib/actions/registry.ts), so the change
-// stream (/api/events) shows a session no more than it can act on.
+// The apps those actions live in (lib/actions/registry.ts), so listing
+// actions shows a session no more than it can act on.
 // scripts/stanny-actions.test.ts keeps both lists in step with the registry.
 export const STANNY_APPS = [
   "profile",
