@@ -1587,7 +1587,7 @@
   {
     "name": "create_claim",
     "title": "送出請款",
-    "description": "Sends chosen expenses for review as one new claim, for receipts admins only: expenseIds (from list_expenses) leave any claim they were in and join this one. status in_review (審核中, the default) or approved (完成, for a claim already paid). depositAccount: post = 郵局, esun = 玉山. payer defaults to the first expense's payer; handler is the assistant handling it.",
+    "description": "Sends chosen draft expenses (未請款, in no claim) for review as one new claim, for receipts admins only: expenseIds from list_expenses. An expense already in a claim is refused; move it with update_expense or update_claim. status in_review (審核中, the default) or approved (完成, for a claim already paid). depositAccount: post = 郵局, esun = 玉山. payer defaults to the payer of the first id in expenseIds; handler is the assistant handling it.",
     "kind": "mutation",
     "app": "receipts",
     "admin": "receipts",

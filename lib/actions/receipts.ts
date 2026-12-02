@@ -671,7 +671,7 @@ export const createClaim = defineAction({
   admin: "receipts",
   title: "送出請款",
   description:
-    "Sends chosen expenses for review as one new claim, for receipts admins only: expenseIds (from list_expenses) leave any claim they were in and join this one. status in_review (審核中, the default) or approved (完成, for a claim already paid). depositAccount: post = 郵局, esun = 玉山. payer defaults to the first expense's payer; handler is the assistant handling it.",
+    "Sends chosen draft expenses (未請款, in no claim) for review as one new claim, for receipts admins only: expenseIds from list_expenses. An expense already in a claim is refused; move it with update_expense or update_claim. status in_review (審核中, the default) or approved (完成, for a claim already paid). depositAccount: post = 郵局, esun = 玉山. payer defaults to the payer of the first id in expenseIds; handler is the assistant handling it.",
   kind: "mutation",
   additive: true,
   input: z.object({
@@ -685,17 +685,25 @@ export const createClaim = defineAction({
     db.transaction(async (tx) => {
       await lockReceipts(tx)
       const found = await tx
-        .select({ id: expenses.id, payer: expenses.payer })
+        .select({
+          id: expenses.id,
+          payer: expenses.payer,
+          claimId: expenses.claimId,
+        })
         .from(expenses)
         .where(inArray(expenses.id, input.expenseIds))
       if (found.length !== new Set(input.expenseIds).size)
         throw new Refusal("有支出找不到")
+      // Only adds: taking an expense out of another claim could empty it.
+      if (found.some((expense) => expense.claimId !== null))
+        throw new Refusal("只能送出未請款的支出")
+      const first = found.find((expense) => expense.id === input.expenseIds[0])
       const [claim] = await tx
         .insert(claims)
         .values({
           status: input.status,
           depositAccount: input.depositAccount ?? null,
-          payer: input.payer ?? found[0].payer,
+          payer: input.payer ?? first?.payer ?? null,
           handler: input.handler,
         })
         .returning({ id: claims.id })
@@ -703,7 +711,6 @@ export const createClaim = defineAction({
         .update(expenses)
         .set({ claimId: claim.id, updatedAt: sql`now()` })
         .where(inArray(expenses.id, input.expenseIds))
-      await pruneClaims(tx)
       return claim
     }),
 })
