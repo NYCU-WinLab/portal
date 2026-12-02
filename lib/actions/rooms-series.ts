@@ -542,6 +542,10 @@ export const updateMeeting = defineAction({
       message: "booking 和 series 要剛好給一個",
     }),
   run: async (actor, input) => {
+    if (actor.agent && input.external_url)
+      throw new Refusal(
+        "Stanny 不能訂付費教室或加外部連結，請到 /meetings 操作"
+      )
     const patch: { externalUrl?: string | null; agenda?: string | null } = {}
     if (input.external_url !== undefined)
       patch.externalUrl = externalMeetingUrl(input.external_url)

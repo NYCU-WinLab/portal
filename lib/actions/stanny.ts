@@ -25,7 +25,6 @@ export const STANNY_ACTIONS = [
   // Who is talking, and lab-wide news.
   "whoami",
   "get_profile",
-  "list_lab_members",
   "list_announcements",
   "list_release_notes",
   "get_next_lab_meeting",
@@ -98,7 +97,6 @@ export const STANNY_APPS = [
   "music",
   "bento",
   "leave",
-  "members",
   "games",
   "avatars",
 ] as const satisfies ApiApp[]
