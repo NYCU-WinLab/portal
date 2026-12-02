@@ -24,17 +24,26 @@ import { editClaim } from "./actions"
 import { date, totalTwd, totalUsd, twd, usd } from "./format"
 import { Choice, FileItem } from "./shared"
 
-/** "國科會、教育部": the projects a claim's expenses come from. */
+/** The projects a claim's expenses come from, joined with 、. */
 export const claimProjects = (claim: Claim) =>
   [...new Set(claim.expenses.map((item) => item.project ?? "未填計畫"))].join(
     "、"
-  )
+  ) || "未填計畫"
 
-// Claims with the newest expense first.
+const newest = (claim: Claim) => claim.expenses[0]?.spentOn ?? ""
+
+/** A claim's first and last expense days and its expense count. */
+export const claimSpan = (claim: Claim) =>
+  claim.expenses.length === 0
+    ? "0 筆"
+    : `${date(claim.expenses.at(-1)!.spentOn)} 至 ${date(newest(claim))}，${claim.expenses.length} 筆`
+
+// Claims with the newest expense first; one left with only files stays, so
+// its files can still be found.
 export function ClaimList({ claims }: { claims: Claim[] }) {
   const shown = claims
-    .filter((claim) => claim.expenses.length > 0)
-    .sort((a, b) => b.expenses[0].spentOn.localeCompare(a.expenses[0].spentOn))
+    .filter((claim) => claim.expenses.length > 0 || claim.documents.length > 0)
+    .sort((a, b) => newest(b).localeCompare(newest(a)))
   if (shown.length === 0) return <EmptyState noun="請款" />
   return (
     <ul className="flex stagger-rise flex-col border-t">
@@ -56,8 +65,7 @@ function ClaimItem({ claim }: { claim: Claim }) {
           <div className="min-w-0">
             <div className="truncate font-medium">{claimProjects(claim)}</div>
             <div className="truncate text-muted-foreground tabular-nums">
-              {date(items.at(-1)!.spentOn)} 至 {date(items[0].spentOn)}，
-              {items.length} 筆
+              {claimSpan(claim)}
             </div>
           </div>
           <span className="hidden shrink-0 tabular-nums sm:inline">
@@ -103,7 +111,7 @@ function ClaimItem({ claim }: { claim: Claim }) {
               <FileItem
                 key={file.id}
                 file={file}
-                detail={`涵蓋這筆請款的 ${items.length} 筆支出`}
+                detail={`${items.length} 筆支出`}
               />
             ))}
           </AttachmentGroup>

@@ -120,16 +120,17 @@ const expenseFields = {
 // ------------------------------------------------------------------ claims
 
 /**
- * Puts expenses into a claim with this status: an open one (no card
- * statement or merged invoice on it yet) that already holds an expense of
- * the same project and payer, or a new one. Moving one expense never
- * changes the status of the others it leaves behind.
+ * Puts expenses into a claim with this status and deposit account: an open
+ * one (in review, no card statement or merged invoice on it yet) that
+ * already holds an expense of the same project and payer, or a new one. An
+ * approved claim is paid and takes no more expenses. Moving one expense
+ * never changes the status of the others it leaves behind.
  */
 async function placeInClaim(
   tx: Tx,
   expenseIds: string[],
   to: Exclude<ExpenseStatus, "draft">,
-  account?: "post" | "esun" | null
+  account: "post" | "esun" | null
 ) {
   if (expenseIds.length === 0) return
   const [first] = await tx
@@ -156,10 +157,8 @@ async function placeInClaim(
     .from(claims)
     .where(
       and(
-        eq(claims.status, to),
-        account === undefined
-          ? undefined
-          : sql`${claims.depositAccount} is not distinct from ${account}`,
+        eq(claims.status, "in_review"),
+        sql`${claims.depositAccount} is not distinct from ${account}`,
         sql`exists (${sibling})`,
         notExists(covered)
       )
@@ -167,13 +166,13 @@ async function placeInClaim(
     .orderBy(desc(claims.createdAt))
     .limit(1)
   const claimId =
-    open?.id ??
+    (to === "in_review" ? open?.id : undefined) ??
     (
       await tx
         .insert(claims)
         .values({
           status: to,
-          depositAccount: account ?? null,
+          depositAccount: account,
           payer: first.payer,
         })
         .returning({ id: claims.id })
@@ -182,6 +181,16 @@ async function placeInClaim(
     .update(expenses)
     .set({ claimId, updatedAt: sql`now()` })
     .where(inArray(expenses.id, expenseIds))
+}
+
+/**
+ * Serializes every reimbursement write. Claims are matched and pruned by
+ * reading other rows, so two writes at once could undo each other (a
+ * prune deleting the claim an upload just joined); admins write rarely, so
+ * one lock costs nothing.
+ */
+async function lockReceipts(tx: Tx) {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext('receipts'))`)
 }
 
 /** Removes claims left with no expense and no file. */
@@ -202,7 +211,11 @@ async function pruneClaims(tx: Tx) {
 
 async function setExpenseStatus(tx: Tx, expenseId: string, to: ExpenseStatus) {
   const [row] = await tx
-    .select({ claimId: expenses.claimId, status: claims.status })
+    .select({
+      claimId: expenses.claimId,
+      status: claims.status,
+      account: claims.depositAccount,
+    })
     .from(expenses)
     .leftJoin(claims, eq(claims.id, expenses.claimId))
     .where(eq(expenses.id, expenseId))
@@ -213,7 +226,14 @@ async function setExpenseStatus(tx: Tx, expenseId: string, to: ExpenseStatus) {
       .update(expenses)
       .set({ claimId: null, updatedAt: sql`now()` })
       .where(eq(expenses.id, expenseId))
-  else await placeInClaim(tx, [expenseId], to)
+  // The expense keeps the account its claim pays into.
+  else
+    await placeInClaim(
+      tx,
+      [expenseId],
+      to,
+      row.account as "post" | "esun" | null
+    )
   await pruneClaims(tx)
 }
 
@@ -333,7 +353,8 @@ export const listReceipts = defineAction({
   description:
     "Reimbursement files, for receipts admins only, newest first: kind receipt (proves its own expenses), card_statement or merged_invoice (covers a whole claim, claimId), with uploader, file size and how many expenses it covers.",
   kind: "query",
-  input: z.object({ kind: kind.optional() }),
+  // Strict: an old client's status or project filter is refused, not dropped.
+  input: z.strictObject({ kind: kind.optional() }),
   run: async (actor, filter) => {
     const proved = db
       .select({ n: sql<number>`count(*)::int` })
@@ -430,6 +451,7 @@ export const uploadReceipt = defineAction({
       .from(user)
       .where(eq(user.id, actor.userId))
     return db.transaction(async (tx) => {
+      await lockReceipts(tx)
       if (input.claimId) {
         const [claim] = await tx
           .select({ id: claims.id })
@@ -501,7 +523,12 @@ export const uploadReceipt = defineAction({
         .insert(receiptExpenses)
         .values({ receiptId: created.id, expenseId: expense.id })
       if (toReview)
-        await placeInClaim(tx, [expense.id], "in_review", input.depositAccount)
+        await placeInClaim(
+          tx,
+          [expense.id],
+          "in_review",
+          input.depositAccount ?? null
+        )
       return { ...created, expenseId: expense.id }
     })
   },
@@ -575,6 +602,7 @@ export const updateExpense = defineAction({
   }),
   run: async (actor, { id, status: to, amount, amountTwd, ...changes }) =>
     db.transaction(async (tx) => {
+      await lockReceipts(tx)
       const [row] = await tx
         .select({ currency: expenses.currency })
         .from(expenses)
@@ -607,6 +635,7 @@ export const deleteExpense = defineAction({
   input: z.object({ id }),
   run: async (actor, { id }) =>
     db.transaction(async (tx) => {
+      await lockReceipts(tx)
       const files = await tx
         .select({ id: receiptExpenses.receiptId })
         .from(receiptExpenses)
@@ -636,12 +665,54 @@ export const deleteExpense = defineAction({
     }),
 })
 
+export const createClaim = defineAction({
+  name: "create_claim",
+  admin: "receipts",
+  title: "送出請款",
+  description:
+    "Sends chosen expenses for review as one new claim, for receipts admins only: expenseIds (from list_expenses) leave any claim they were in and join this one. status in_review (審核中, the default) or approved (完成, for a claim already paid). depositAccount: post = 郵局, esun = 玉山. payer defaults to the first expense's payer; handler is the assistant handling it.",
+  kind: "mutation",
+  additive: true,
+  input: z.object({
+    expenseIds: z.array(id).min(1, "請選支出").max(200),
+    status: z.enum(["in_review", "approved"]).default("in_review"),
+    depositAccount: depositAccount.nullish(),
+    payer: person,
+    handler: person,
+  }),
+  run: async (actor, input) =>
+    db.transaction(async (tx) => {
+      await lockReceipts(tx)
+      const found = await tx
+        .select({ id: expenses.id, payer: expenses.payer })
+        .from(expenses)
+        .where(inArray(expenses.id, input.expenseIds))
+      if (found.length !== new Set(input.expenseIds).size)
+        throw new Refusal("有支出找不到")
+      const [claim] = await tx
+        .insert(claims)
+        .values({
+          status: input.status,
+          depositAccount: input.depositAccount ?? null,
+          payer: input.payer ?? found[0].payer,
+          handler: input.handler,
+        })
+        .returning({ id: claims.id })
+      await tx
+        .update(expenses)
+        .set({ claimId: claim.id, updatedAt: sql`now()` })
+        .where(inArray(expenses.id, input.expenseIds))
+      await pruneClaims(tx)
+      return claim
+    }),
+})
+
 export const updateClaim = defineAction({
   name: "update_claim",
   admin: "receipts",
   title: "修改請款",
   description:
-    "Changes one claim, for receipts admins only; fields left out stay as they are. status in_review (審核中) or approved (完成) applies to every expense in it; draft (未請款) withdraws it: its expenses go back to draft and the claim is removed (card statements on it stay, unattached). depositAccount: post = 郵局, esun = 玉山. handler is the assistant handling it.",
+    "Changes one claim, for receipts admins only; fields left out stay as they are. status in_review (審核中) or approved (完成) applies to every expense in it; draft (未請款) withdraws it: its expenses go back to draft and the claim is removed, unless a card statement or merged invoice is on it. depositAccount: post = 郵局, esun = 玉山. handler is the assistant handling it.",
   kind: "mutation",
   idempotent: true,
   input: z.object({
@@ -653,6 +724,7 @@ export const updateClaim = defineAction({
   }),
   run: async (actor, { id, status: to, ...changes }) =>
     db.transaction(async (tx) => {
+      await lockReceipts(tx)
       const [claim] = await tx
         .select({ id: claims.id })
         .from(claims)
@@ -663,7 +735,8 @@ export const updateClaim = defineAction({
           .update(expenses)
           .set({ claimId: null, updatedAt: sql`now()` })
           .where(eq(expenses.claimId, id))
-        await tx.delete(claims).where(eq(claims.id, id))
+        // A claim with a card statement stays, so the file is not lost.
+        await pruneClaims(tx)
         return { id, status: to }
       }
       await tx
@@ -682,9 +755,15 @@ export const updateReceipt = defineAction({
     "Renames a file, for receipts admins only, or moves a card statement or merged invoice to another claim (claimId). The file itself cannot change: delete and upload again.",
   kind: "mutation",
   idempotent: true,
-  input: z.object({ id, name: name.optional(), claimId: id.optional() }),
+  // Strict: an old client's status or project change is refused, not dropped.
+  input: z.strictObject({
+    id,
+    name: name.optional(),
+    claimId: id.optional(),
+  }),
   run: async (actor, { id, ...changes }) =>
     db.transaction(async (tx) => {
+      await lockReceipts(tx)
       const [row] = await tx
         .select({ kind: receipts.kind })
         .from(receipts)
@@ -692,10 +771,18 @@ export const updateReceipt = defineAction({
       if (!row) throw new Refusal("找不到這張收據")
       if (changes.claimId && row.kind === "receipt")
         throw new Refusal("收據跟著支出走，不掛在請款上")
+      if (changes.claimId) {
+        const [claim] = await tx
+          .select({ id: claims.id })
+          .from(claims)
+          .where(eq(claims.id, changes.claimId))
+        if (!claim) throw new Refusal("找不到這筆請款")
+      }
       await tx
         .update(receipts)
         .set({ ...changes, updatedAt: sql`now()` })
         .where(eq(receipts.id, id))
+      await pruneClaims(tx)
       return { id }
     }),
 })
@@ -711,6 +798,7 @@ export const deleteReceipt = defineAction({
   input: z.object({ id }),
   run: async (actor, { id }) =>
     db.transaction(async (tx) => {
+      await lockReceipts(tx)
       const [removed] = await tx
         .delete(receipts)
         .where(eq(receipts.id, id))

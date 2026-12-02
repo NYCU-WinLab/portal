@@ -209,6 +209,7 @@ import {
 import { getProfile } from "@/lib/actions/profile"
 import {
   addExpense,
+  createClaim,
   deleteExpense,
   deleteReceipt,
   getReceiptFile,
@@ -396,6 +397,7 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       addExpense,
       updateExpense,
       deleteExpense,
+      createClaim,
       updateClaim,
       updateReceipt,
       deleteReceipt,

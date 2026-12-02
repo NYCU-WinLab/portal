@@ -14,13 +14,13 @@ import { report } from "@/lib/report"
 import { todayInTaipei } from "@/lib/rooms/time"
 
 import { upload } from "./actions"
-import { claimProjects } from "./claim-list"
-import { date, number, text } from "./format"
+import { claimProjects, claimSpan } from "./claim-list"
+import { number, text } from "./format"
 import { ProjectCombobox } from "./project-combobox"
 import { ACCEPT, Choice, encode, LIMIT } from "./shared"
 
 const NEW = "__new__"
-const currencies = { TWD: "台幣", USD: "美元（刷卡，等帳單換台幣）" }
+const currencies = { TWD: "台幣", USD: "美元" }
 const claimFileKinds = {
   card_statement: "信用卡帳單",
   merged_invoice: "合併 Invoice",
@@ -42,12 +42,16 @@ export function Upload({
   const targets: Record<string, string> = {
     [NEW]: "新的一筆支出",
     ...Object.fromEntries(
-      claims
-        .filter((claim) => claim.expenses.length > 0)
-        .map((claim) => [
-          claim.id,
-          `請款：${claimProjects(claim)}，${date(claim.expenses.at(-1)!.spentOn)} 起 ${claim.expenses.length} 筆`,
-        ])
+      claims.map((claim) => [
+        claim.id,
+        [
+          `請款：${claimProjects(claim)}`,
+          claimSpan(claim),
+          claim.depositAccount && depositAccounts[claim.depositAccount],
+        ]
+          .filter(Boolean)
+          .join("，"),
+      ])
     ),
   }
 

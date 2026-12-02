@@ -28,7 +28,7 @@ export function ExpenseList({
 }: {
   expenses: Expense[]
   projects: string[]
-  /** "uploader 上傳於 date" for each file id. */
+  /** Who uploaded each file and when, by file id. */
   fileDetails: Record<string, string>
 }) {
   const { status, project, bar } = useFilters(projects)

@@ -1585,6 +1585,90 @@
     }
   },
   {
+    "name": "create_claim",
+    "title": "送出請款",
+    "description": "Sends chosen expenses for review as one new claim, for receipts admins only: expenseIds (from list_expenses) leave any claim they were in and join this one. status in_review (審核中, the default) or approved (完成, for a claim already paid). depositAccount: post = 郵局, esun = 玉山. payer defaults to the first expense's payer; handler is the assistant handling it.",
+    "kind": "mutation",
+    "app": "receipts",
+    "admin": "receipts",
+    "hash": "0d7da2b21c2b4525",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "depositAccount": {
+          "anyOf": [
+            {
+              "enum": [
+                "post",
+                "esun"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "expenseIds": {
+          "items": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "maxItems": 200,
+          "minItems": 1,
+          "type": "array"
+        },
+        "handler": {
+          "anyOf": [
+            {
+              "maxLength": 50,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "payer": {
+          "anyOf": [
+            {
+              "maxLength": 50,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "status": {
+          "default": "in_review",
+          "enum": [
+            "in_review",
+            "approved"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "expenseIds"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    }
+  },
+  {
     "name": "create_door_phrase",
     "title": "新增門口問候語",
     "description": "Adds one of your own phrases to what the door says when you open it, or with default true one of the lab's defaults (door admins). The door speaks it in voice (CC's by default) once the voice job has made its clips, and in the lab's or the stock voice until then.",
@@ -10699,9 +10783,10 @@
     "kind": "query",
     "app": "receipts",
     "admin": "receipts",
-    "hash": "aa01be6ea1b44d13",
+    "hash": "336cd68d53a3e4e3",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
       "properties": {
         "kind": {
           "enum": [
@@ -14681,7 +14766,7 @@
   {
     "name": "update_claim",
     "title": "修改請款",
-    "description": "Changes one claim, for receipts admins only; fields left out stay as they are. status in_review (審核中) or approved (完成) applies to every expense in it; draft (未請款) withdraws it: its expenses go back to draft and the claim is removed (card statements on it stay, unattached). depositAccount: post = 郵局, esun = 玉山. handler is the assistant handling it.",
+    "description": "Changes one claim, for receipts admins only; fields left out stay as they are. status in_review (審核中) or approved (完成) applies to every expense in it; draft (未請款) withdraws it: its expenses go back to draft and the claim is removed, unless a card statement or merged invoice is on it. depositAccount: post = 郵局, esun = 玉山. handler is the assistant handling it.",
     "kind": "mutation",
     "app": "receipts",
     "admin": "receipts",
@@ -15579,9 +15664,10 @@
     "kind": "mutation",
     "app": "receipts",
     "admin": "receipts",
-    "hash": "e8ac883f2bb08532",
+    "hash": "3ba7de64585e1bf6",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
       "properties": {
         "claimId": {
           "format": "uuid",

@@ -738,6 +738,18 @@
     ],
     "type": "object"
   },
+  "create_claim": {
+    "additionalProperties": false,
+    "properties": {
+      "id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "id"
+    ],
+    "type": "object"
+  },
   "create_door_phrase": {
     "additionalProperties": false,
     "properties": {

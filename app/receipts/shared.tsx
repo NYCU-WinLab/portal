@@ -175,7 +175,7 @@ const statusFilters = [
   ...Object.entries(expenseStatuses).map(([key, label]) => ({ key, label })),
 ]
 
-// Status and project filters, kept in the URL (?status=draft&project=國科會)
+// Status and project filters, kept in the URL (?status=draft&project=<name>)
 // so a refresh keeps them. Full width on a narrow screen.
 export function useFilters(projects: string[]) {
   const router = useRouter()
