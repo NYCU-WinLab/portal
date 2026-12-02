@@ -170,7 +170,7 @@ function ExpenseItem({
               </FormField>
             )}
             <FormField
-              label={usdExpense ? "台幣金額（看信用卡帳單）" : "金額（TWD）"}
+              label={usdExpense ? "台幣金額" : "金額（TWD）"}
             >
               <Input
                 name="amountTwd"
