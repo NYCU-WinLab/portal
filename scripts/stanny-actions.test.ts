@@ -50,6 +50,12 @@ describe("Stanny acting for an admin", () => {
     expect((await adminAppsOf(actor)).size).toBe(0)
   })
 
+  test("never lists the lab's phone numbers, student ids and emails", () => {
+    expect(STANNY_ACTIONS as readonly string[]).not.toContain(
+      "list_lab_members"
+    )
+  })
+
   test("never reads the calendar, whose feed URL outlives the session", () => {
     expect(STANNY_ACTIONS as readonly string[]).not.toContain(
       "get_member_calendar"

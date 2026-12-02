@@ -24,32 +24,67 @@ import {
 export const STANNY_ACTIONS = [
   // Who is talking, and lab-wide news.
   "whoami",
+  "get_profile",
   "list_announcements",
+  "list_release_notes",
   "get_next_lab_meeting",
   "list_lab_meetings",
+  "list_lab_meeting_stats",
   "list_presenters",
+  "list_papers",
+  "list_paper_tags",
+  "list_project_groups",
+  "list_standing_meetings",
   // The rooms. get_member_calendar stays off: it returns the member's
   // signed feed URL, which outlives the session.
   "list_room_availability",
   "list_meetings",
+  "list_invited_bookings",
+  "get_booking_agenda",
   "book_meeting",
+  "move_meeting",
+  "update_meeting",
   "cancel_meeting",
+  "update_my_lab_meeting",
   // The lab music player.
   "now_playing",
   "list_queue",
+  "list_played",
+  "list_activity",
+  "list_liked_songs",
+  "get_lyrics",
   "search_music",
   "add_song",
+  "add_playlist",
+  "play_next",
+  "previous_song",
   "skip_song",
+  "remove_song",
+  "clear_queue",
+  "set_paused",
+  "set_volume",
   "set_autoplay",
+  "like_song",
+  "unlike_song",
   // Lunch orders.
   "list_bento_orders",
   "get_bento_order",
+  "list_bento_restaurants",
+  "get_bento_restaurant",
+  "get_bento_stats",
   "add_bento_order_item",
   "remove_bento_order_item",
+  "rate_bento_dish",
+  "copy_bento_order",
   // Leave from a lab meeting.
   "list_leaves",
   "create_leave",
   "delete_leave",
+  // Small things.
+  "list_home_pins",
+  "set_home_pin",
+  "list_game_leaderboard",
+  "get_member_avatar",
 ] as const
 
 // The apps those actions live in (lib/actions/registry.ts), so listing
@@ -62,6 +97,8 @@ export const STANNY_APPS = [
   "music",
   "bento",
   "leave",
+  "games",
+  "avatars",
 ] as const satisfies ApiApp[]
 
 const PREFIX = "wst_"
