@@ -496,6 +496,7 @@ export const uploadReceipt = defineAction({
           mailId,
         })
         .returning({ id: receipts.id, name: receipts.name })
+      if (!created) throw new Error("receipt insert returned nothing")
       if (!isReceipt) return { ...created, expenseId: null }
       if (attach) {
         await tx

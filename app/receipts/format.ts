@@ -51,5 +51,5 @@ export const text = (data: FormData, key: string) =>
 /** A form's number, or null when left empty. */
 export const number = (data: FormData, key: string) => {
   const value = text(data, key)
-  return value === "" ? null : Number(value)
+  return value === "" ? null : Number(value.replaceAll(",", ""))
 }

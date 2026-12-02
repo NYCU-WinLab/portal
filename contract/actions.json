@@ -15986,7 +15986,7 @@
     "kind": "mutation",
     "app": "receipts",
     "admin": "receipts",
-    "hash": "da4a62bd84f5aef6",
+    "hash": "c40216373ceb5ad6",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -16087,7 +16087,9 @@
             }
           },
           "required": [
-            "expenseId"
+            "expenseId",
+            "id",
+            "name"
           ],
           "type": "object"
         },
@@ -16105,7 +16107,9 @@
             }
           },
           "required": [
-            "expenseId"
+            "expenseId",
+            "id",
+            "name"
           ],
           "type": "object"
         }

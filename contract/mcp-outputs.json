@@ -12335,7 +12335,9 @@
           }
         },
         "required": [
-          "expenseId"
+          "expenseId",
+          "id",
+          "name"
         ],
         "type": "object"
       },
@@ -12353,7 +12355,9 @@
           }
         },
         "required": [
-          "expenseId"
+          "expenseId",
+          "id",
+          "name"
         ],
         "type": "object"
       }

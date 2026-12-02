@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { toast } from "sonner"
 
 import { ConfirmDialog } from "@/components/confirm-dialog"
 import { EmptyState } from "@/components/empty-state"
@@ -82,17 +83,19 @@ function ExpenseItem({
   async function attach(file: File) {
     setSending(true)
     try {
+      const encoded = await encode(file).catch(() => null)
+      if (!encoded) return void toast.error("檔案讀不出來")
       await report(
         upload({
           name: expense.item,
           kind: "receipt",
           expenseId: expense.id,
-          ...(await encode(file)),
+          ...encoded,
         }),
         "已上傳"
-      )
+      ).catch(() => {})
     } catch {
-      // report already showed the error.
+      toast.error("上傳失敗")
     } finally {
       setSending(false)
     }
@@ -169,9 +172,7 @@ function ExpenseItem({
                 />
               </FormField>
             )}
-            <FormField
-              label={usdExpense ? "台幣金額" : "金額（TWD）"}
-            >
+            <FormField label={usdExpense ? "台幣金額" : "金額（TWD）"}>
               <Input
                 name="amountTwd"
                 inputMode="numeric"

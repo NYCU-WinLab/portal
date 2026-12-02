@@ -82,7 +82,9 @@ export function Upload({
           amount: number(data, "amount") ?? undefined,
           project,
           depositAccount:
-            currency === "TWD" ? text(data, "depositAccount") : undefined,
+            currency === "TWD"
+              ? text(data, "depositAccount") || undefined
+              : undefined,
           ...encoded,
         }),
         "已上傳"
