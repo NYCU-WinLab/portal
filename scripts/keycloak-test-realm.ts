@@ -170,7 +170,16 @@ async function main() {
   }>("GET", r("/users/profile"))
   const adminOnly = { view: ["admin"], edit: ["admin"] }
   const selfVisible = { view: ["admin", "user"], edit: ["admin"] }
+  // As in realm winlab, where members keep these up to date themselves.
+  const selfEditable = { view: ["admin", "user"], edit: ["admin", "user"] }
   const wanted = [
+    {
+      name: "chinese_name",
+      displayName: "中文姓名",
+      permissions: selfEditable,
+    },
+    { name: "phone", displayName: "電話", permissions: selfEditable },
+    { name: "student_id", displayName: "學號", permissions: selfEditable },
     { name: "birthday", displayName: "生日", permissions: selfVisible },
     { name: "nycu_email", displayName: "NYCU email", permissions: selfVisible },
     { name: "department", displayName: "系所", permissions: selfVisible },

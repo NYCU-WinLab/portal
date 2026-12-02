@@ -781,6 +781,11 @@ export const bookMeeting = defineAction({
     repeat: z.enum(["none", "weekly", "biweekly"]).default("none"),
   }),
   run: async (actor, input) => {
+    // Money and a link mailed to everyone are not for a voice command (Stanny).
+    if (actor.agent && (input.allow_paid || input.external_url))
+      throw new Refusal(
+        "Stanny 不能訂付費教室或加外部連結，請到 /meetings 操作"
+      )
     const externalUrl = externalMeetingUrl(input.external_url)
     const online = input.online_only
     const problem = online
@@ -1024,6 +1029,10 @@ export const moveMeeting = defineAction({
   // would leave a room held or meet on an older time.
   run: (actor, input) =>
     withLease(`booking ${input.id}`, async () => {
+      if (actor.agent && input.allow_paid)
+        throw new Refusal(
+          "Stanny 不能訂付費教室或加外部連結，請到 /meetings 操作"
+        )
       const [booking] = await db
         .select()
         .from(roomBookings)

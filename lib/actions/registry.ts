@@ -111,13 +111,17 @@ import {
 import {
   createDoorPhrase,
   deleteDoorPhrase,
-  deleteDoorVoiceClip,
-  getDoorVoiceClip,
   listDoorPhrases,
-  listDoorVoiceClips,
   updateDoorPhrase,
 } from "@/lib/actions/door-phrases"
+import {
+  deleteDoorVoiceClip,
+  getDoorVoiceClip,
+  listDoorVoiceClips,
+  listDoorVoices,
+} from "@/lib/actions/door-voice"
 import { createApiKey, listApiKeys, revokeApiKey } from "@/lib/actions/api-keys"
+import { startStannySession } from "@/lib/actions/stanny"
 import {
   createServiceKey,
   listServiceKeys,
@@ -401,6 +405,7 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       getMyDoorGreeting,
       setDoorSuffix,
       setDoorSpeakName,
+      listDoorVoices,
       listDoorSounds,
       getDoorSound,
       uploadDoorSound,
@@ -614,6 +619,7 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       revokeAdmin,
       listApiKeys,
       createApiKey,
+      startStannySession,
       revokeApiKey,
       listServiceKeys,
       createServiceKey,

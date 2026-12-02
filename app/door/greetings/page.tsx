@@ -14,7 +14,8 @@ import { PortalShell } from "@/components/portal-shell"
 import { NumberTicker } from "@/components/ui/number-ticker"
 import { runAction } from "@/lib/actions/define"
 import { getMyDoorGreeting } from "@/lib/actions/door-greetings"
-import { listDoorPhrases, listDoorVoiceClips } from "@/lib/actions/door-phrases"
+import { listDoorPhrases } from "@/lib/actions/door-phrases"
+import { listDoorVoiceClips, listDoorVoices } from "@/lib/actions/door-voice"
 import { whoami } from "@/lib/actions/users"
 import { requireActor } from "@/lib/auth/session"
 import { givenName, panelName, voiceParts } from "@/lib/door-greeting"
@@ -28,18 +29,22 @@ export const dynamic = "force-dynamic"
 
 export default async function DoorGreetingsPage() {
   const actor = await requireActor("/door/greetings")
-  const [{ mine, defaults, now, can_edit_defaults }, me, door] =
+  const [{ mine, defaults, now, can_edit_defaults }, me, door, voices] =
     await Promise.all([
       runAction(listDoorPhrases, actor, {}),
       runAction(whoami, actor, {}),
       runAction(getMyDoorGreeting, actor, {}),
+      runAction(listDoorVoices, actor, {}),
     ])
   // The recording status reads the voice clips, which only door admins see.
   const { missing, job } = can_edit_defaults
     ? await runAction(listDoorVoiceClips, actor, {})
-    : { missing: [], job: { text: null, step: 0, steps: 0, online: false } }
+    : {
+        missing: [],
+        job: { voice: null, text: null, step: 0, steps: 0, online: false },
+      }
   // A phrase is still being recorded while its own words have no clip.
-  const waiting = new Set(missing)
+  const waiting = new Set(missing.map((item) => item.text))
   const recording = Object.fromEntries(
     [...mine, ...defaults].flatMap((phrase): [string, Recording][] => {
       const parts = voiceParts("", phrase.before, phrase.after)
@@ -60,7 +65,10 @@ export default async function DoorGreetingsPage() {
       <ProgressRefresh topic="door_voice" />
       <div className="flex flex-col gap-12">
         <DoorTabs actor={actor} tabs={greetingTabs} current="/door/greetings" />
-        <PageHeader title="問候語" actions={<AddPhrase sample={sample} />} />
+        <PageHeader
+          title="問候語"
+          actions={<AddPhrase sample={sample} voices={voices} />}
+        />
         <Focus>
           <FocusLabel>現在你開門，門口會說</FocusLabel>
           <FocusTitle>
@@ -96,7 +104,7 @@ export default async function DoorGreetingsPage() {
               href="/door/voice"
               className="underline-offset-4 hover:underline"
             >
-              老師的聲音還有 {missing.length} 句在錄
+              門口語音還有 {missing.length} 句在錄
               {job.text
                 ? `，正在錄「${job.text}」${job.step}/${job.steps}`
                 : job.online
@@ -112,6 +120,7 @@ export default async function DoorGreetingsPage() {
             phrases={mine}
             now={now}
             sample={sample}
+            voices={voices}
             lab={false}
             recording={recording}
             editable
@@ -125,6 +134,7 @@ export default async function DoorGreetingsPage() {
                 <AddPhrase
                   lab
                   sample={sample}
+                  voices={voices}
                   trigger={<Button variant="outline">新增預設</Button>}
                 />
               )
@@ -134,6 +144,7 @@ export default async function DoorGreetingsPage() {
             phrases={defaults}
             now={now}
             sample={sample}
+            voices={voices}
             lab
             recording={recording}
             editable={can_edit_defaults}

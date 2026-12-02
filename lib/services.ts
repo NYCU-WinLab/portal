@@ -98,6 +98,13 @@ export const serviceGroups: { title: string; apps: Service[] }[] = [
         href: "/music",
       },
       {
+        key: "stanny",
+        label: "Stanny",
+        name: "語音助理",
+        emoji: "🎙️",
+        href: "/stanny",
+      },
+      {
         key: "website",
         label: "Website",
         name: "官網",

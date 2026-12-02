@@ -20,10 +20,12 @@ docker compose up -d --wait
 docker compose logs migrate | grep -q "migrations applied"
 test "$(curl -s -o /dev/null -w '%{http_code}' localhost:3000/sign-in)" = 303
 test "$(curl -s -o /dev/null -w '%{http_code}' localhost:3000/)" = 307
-curl -sf localhost:3000/.well-known/oauth-protected-resource/mcp | grep -q '"resource":"http://localhost:3000/mcp"'
-curl -sf localhost:3000/.well-known/oauth-authorization-server/api/auth | grep -q '"client_id_metadata_document_supported":true'
+# Each response is read whole before grep: with pipefail, grep -q closing
+# the pipe early makes curl fail with exit 23 now and then.
+grep -q '"resource":"http://localhost:3000/mcp"' <<<"$(curl -sf localhost:3000/.well-known/oauth-protected-resource/mcp)"
+grep -q '"client_id_metadata_document_supported":true' <<<"$(curl -sf localhost:3000/.well-known/oauth-authorization-server/api/auth)"
 test "$(curl -s -o /dev/null -w '%{http_code}' -X POST localhost:3000/mcp -H 'content-type: application/json' -d '{}')" = 401
-curl -s -D - -o /dev/null -X POST localhost:3000/mcp -H 'content-type: application/json' -d '{}' | grep -qi 'www-authenticate: Bearer resource_metadata='
+grep -qi 'www-authenticate: Bearer resource_metadata=' <<<"$(curl -s -D - -o /dev/null -X POST localhost:3000/mcp -H 'content-type: application/json' -d '{}')"
 # A toolsets query string must not change the resource a client is told to use.
-curl -s -D - -o /dev/null -X POST 'localhost:3000/mcp?toolsets=all' -H 'content-type: application/json' -d '{}' | grep -qi 'www-authenticate: Bearer resource_metadata="http://localhost:3000/.well-known/oauth-protected-resource/mcp"'
+grep -qi 'www-authenticate: Bearer resource_metadata="http://localhost:3000/.well-known/oauth-protected-resource/mcp"' <<<"$(curl -s -D - -o /dev/null -X POST 'localhost:3000/mcp?toolsets=all' -H 'content-type: application/json' -d '{}')"
 echo "smoke passed"

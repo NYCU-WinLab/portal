@@ -494,7 +494,15 @@ async function item6() {
   const profile = json<{
     attributes: { name: string; required?: object }[]
   }>(must(await admin("GET", `/${realm}/users/profile`), [200], "profile"))
-  const ours = ["birthday", "nycu_email", "department", "portal_application_id"]
+  const ours = [
+    "chinese_name",
+    "phone",
+    "student_id",
+    "birthday",
+    "nycu_email",
+    "department",
+    "portal_application_id",
+  ]
   const required = profile.attributes
     .filter(
       (a) =>

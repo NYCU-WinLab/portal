@@ -10,7 +10,7 @@ import { PortalShell } from "@/components/portal-shell"
 import { NumberTicker } from "@/components/ui/number-ticker"
 import { requireAdminPage } from "@/lib/actions/authz"
 import { runAction } from "@/lib/actions/define"
-import { listDoorVoiceClips } from "@/lib/actions/door-phrases"
+import { listDoorVoiceClips } from "@/lib/actions/door-voice"
 import { requireActor } from "@/lib/auth/session"
 
 import { doorNav, doorPage, greetingTabs } from "../nav"
@@ -22,7 +22,11 @@ export const dynamic = "force-dynamic"
 export default async function DoorVoicePage() {
   const actor = await requireActor("/door/voice")
   await requireAdminPage(actor, "door")
-  const { clips, missing, job } = await runAction(listDoorVoiceClips, actor, {})
+  const { clips, missing, job, voice_names } = await runAction(
+    listDoorVoiceClips,
+    actor,
+    {}
+  )
   return (
     <PortalShell page={doorPage} nav={doorNav}>
       <ProgressRefresh topic="door_voice" />
@@ -32,12 +36,12 @@ export default async function DoorVoicePage() {
         <Focus>
           <FocusLabel>
             {missing.length === 0
-              ? "老師的聲音"
+              ? "門口的聲音"
               : !job.online
-                ? "老師的聲音，錄音暫停"
+                ? "門口的聲音，錄音暫停"
                 : job.text
                   ? `正在錄「${job.text}」，第 ${job.step} 步，共 ${job.steps} 步`
-                  : "老師的聲音，準備錄音"}
+                  : "門口的聲音，準備錄音"}
           </FocusLabel>
           <FocusTitle>
             {missing.length === 0 ? (
@@ -58,7 +62,12 @@ export default async function DoorVoicePage() {
             )}
           </FocusTitle>
         </Focus>
-        <ClipList clips={clips} missing={missing} job={job} />
+        <ClipList
+          clips={clips}
+          missing={missing}
+          job={job}
+          names={voice_names}
+        />
       </div>
     </PortalShell>
   )

@@ -1,0 +1,1 @@
+DROP INDEX "stanny_sessions_one_live";
