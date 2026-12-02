@@ -108,6 +108,10 @@ export const EMAIL_PATTERN =
   "^[a-z0-9!#$%&'*+/=?^_`{|}~-]+(\\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*@[a-z0-9-]+(\\.[a-z0-9-]+)+$"
 export const PHONE_PATTERN = "^09[0-9]{8}$"
 export const TOKEN_HASH_PATTERN = "^[0-9a-f]{64}$"
+/** LINE's own rule for an ID, checked after lowercase. */
+export const LINE_ID_PATTERN = "^[a-z0-9._-]{4,20}$"
+/** The code of a personal friend-invite link; official accounts carry an `@`. */
+export const LINE_CODE_PATTERN = "^~?[A-Za-z0-9_.-]{1,64}$"
 
 export const LIMITS = {
   email: 254,
@@ -116,6 +120,9 @@ export const LIMITS = {
   lastName: 64,
   studentId: 16,
   department: 64,
+  lineUrl: 100,
+  // The column's limit: rows from before LINE_ID_PATTERN (at most 20) keep
+  // their longer IDs.
   lineId: 64,
 } as const
 

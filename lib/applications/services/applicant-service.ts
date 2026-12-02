@@ -79,9 +79,16 @@ const PROFILE_FIELDS: Record<keyof ProfileInput, string> = {
   phone: "phone",
   nycuEmail: "nycu_email",
   department: "department",
+  lineUrl: "line_url",
   lineId: "line_id",
 }
-const OPTIONAL_FIELDS: readonly string[] = ["studentId", "nycuEmail"]
+// ApplicantProfile.parse requires exactly one of lineUrl and lineId.
+const OPTIONAL_FIELDS: readonly string[] = [
+  "studentId",
+  "nycuEmail",
+  "lineUrl",
+  "lineId",
+]
 
 function profileInput(raw: Record<string, unknown>): ProfileInput {
   const out: Record<string, string | null> = {}

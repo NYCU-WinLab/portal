@@ -137,6 +137,7 @@ async function hydrate(q: Q, rows: ApplicationRow[]): Promise<Application[]> {
             phone: p.phone,
             nycuEmail: p.nycuEmail,
             department: p.department,
+            lineUrl: p.lineUrl,
             lineId: p.lineId,
           })
         : null,

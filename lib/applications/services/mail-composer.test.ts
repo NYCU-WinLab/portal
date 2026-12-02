@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import { Email } from "../domain/values"
-import { pending, profileInput } from "../testing/fixtures"
+import { pending, profile, profileInput } from "../testing/fixtures"
 import { MailComposer } from "./mail-composer"
 
 // The footer link reads this; pin it so snapshots do not depend on the env.
@@ -64,7 +64,8 @@ test("processorNotice holds no personal data", async () => {
     `${p.firstName}`,
     `${p.lastName}`,
     p.phone,
-    p.lineId,
+    p.lineUrl,
+    "Xm3Wang7",
     p.username,
     app.email!.value,
   ]) {
@@ -136,15 +137,28 @@ test("approved tells the applicant about Keycloak's mail and the reset page", as
   expect({ ...mail, to: "<email>" }).toMatchSnapshot()
 })
 
-test("notifiee carries the Chinese name and LINE ID", async () => {
+test("notifiee carries the Chinese name and the friend-invite link", async () => {
   const app = await pending()
   const p = profileInput()
   const mail = composer.notifiee(app, "owner@example.com")
   expect(mail.kind).toBe("notifiee")
   expect(mail.to).toBe("owner@example.com")
   expect(mail.text).toContain(p.chineseName)
-  expect(mail.text).toContain(p.lineId as string)
+  expect(mail.text).toContain(`LINE 好友邀請連結：${p.lineUrl}`)
+  expect(mail.text).not.toContain("LINE ID")
   expect(mail.html).toContain(p.chineseName)
+  // An applicant's value is text, never a link in the mail.
+  expect(mail.html).not.toContain(`href="${p.lineUrl}"`)
+  expect(mail).toMatchSnapshot()
+})
+
+test("notifiee carries a LINE ID when that is what the applicant gave", async () => {
+  const app = await pending(undefined, {
+    profile: await profile({ lineUrl: null, lineId: "xmwang" }),
+  })
+  const mail = composer.notifiee(app, "owner@example.com")
+  expect(mail.text).toContain("LINE ID：xmwang")
+  expect(mail.text).not.toContain("LINE 好友邀請連結")
   expect(mail).toMatchSnapshot()
 })
 
@@ -171,7 +185,7 @@ test("processor mails carry no applicant name, phone or LINE ID", async () => {
     composer.digest("processor@example.com", 3),
   ]) {
     const all = [mail.subject, mail.text, mail.html].join("\n")
-    for (const secret of [p.chineseName, p.phone, p.lineId]) {
+    for (const secret of [p.chineseName, p.phone, "Xm3Wang7"]) {
       expect(all).not.toContain(secret as string)
     }
   }

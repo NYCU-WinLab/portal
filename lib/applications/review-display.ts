@@ -92,8 +92,35 @@ export const PROFILE_FIELDS: {
   { key: "phone", label: "電話" },
   { key: "nycuEmail", label: "交大 Email", optional: true },
   { key: "department", label: "系所" },
-  { key: "lineId", label: "LINE ID" },
+  // Exactly one of the two is set; the server refuses neither or both.
+  { key: "lineUrl", label: "LINE 好友邀請連結", optional: true },
+  { key: "lineId", label: "LINE ID", optional: true },
 ]
+
+/** Shown under the LINE fields of the correction form. */
+export const LINE_HINT = "LINE 好友邀請連結和 LINE ID 擇一填寫"
+
+const LINE_KEYS: readonly (keyof ProfileView)[] = ["lineUrl", "lineId"]
+
+/**
+ * The profile as a processor reads it: every field in form order, except the
+ * LINE contact that is not set. A friend-invite link carries its href; the
+ * domain only stores https://line.me/ti/p/ links, so it is safe to open.
+ */
+export function profileRows(profile: ProfileView): {
+  key: keyof ProfileView
+  label: string
+  value: string | null
+  href?: string
+}[] {
+  return PROFILE_FIELDS.flatMap(({ key, label }) => {
+    const value = profile[key]
+    if (LINE_KEYS.includes(key) && value === null) return []
+    if (key === "lineUrl" && value !== null)
+      return [{ key, label, value, href: value }]
+    return [{ key, label, value }]
+  })
+}
 
 /** Who did it. An admin event whose member was deleted keeps no id. */
 export function actorName(

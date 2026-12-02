@@ -18,7 +18,9 @@ export type ProfileView = {
   phone: string
   nycuEmail: string | null
   department: string
-  lineId: string
+  /** Exactly one of lineUrl and lineId is set. */
+  lineUrl: string | null
+  lineId: string | null
 }
 export type ChangeRequestView = {
   note: string | null

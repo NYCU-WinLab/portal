@@ -19,7 +19,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
   EVENT_LABELS,
   LAB_STATUS_LABELS,
-  PROFILE_FIELDS,
+  profileRows,
   REQUESTED_STATUS_LABELS,
   STATUS_BADGES,
   STATUS_LABELS,
@@ -189,9 +189,20 @@ function Details({
           {REQUESTED_STATUS_LABELS[item.requestedStatus]}
         </FieldRow>
         {item.profile &&
-          PROFILE_FIELDS.map(({ key, label }) => (
+          profileRows(item.profile).map(({ key, label, value, href }) => (
             <FieldRow key={key} label={label}>
-              {item.profile?.[key] ?? "未填"}
+              {href ? (
+                <a
+                  href={href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="break-all underline-offset-4 hover:underline"
+                >
+                  {value}
+                </a>
+              ) : (
+                (value ?? "未填")
+              )}
               {key === "username" && open && !item.assignment && (
                 <UsernameTaken taken={item.usernameTaken} />
               )}

@@ -315,7 +315,8 @@ describe("RetentionJob", () => {
         for (const secret of [
           p.fields.chineseName,
           p.fields.phone,
-          p.fields.lineId,
+          p.fields.lineUrl,
+          "Xm3Wang7",
           p.fields.studentId,
         ]) {
           expect(text).not.toContain(secret)

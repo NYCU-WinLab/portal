@@ -6,6 +6,7 @@ import {
   actorName,
   eventDetail,
   profilePatch,
+  profileRows,
   refusalText,
   retryChange,
   stepRows,
@@ -178,7 +179,8 @@ describe("profilePatch", () => {
     phone: "0911111111",
     nycuEmail: "x@nycu.edu.tw",
     department: "資工",
-    lineId: "xm",
+    lineUrl: null,
+    lineId: "xmwang",
   }
 
   test("only the changed fields, trimmed; blank optional clears", () => {
@@ -199,6 +201,60 @@ describe("profilePatch", () => {
 
   test("an untouched optional stays out", () => {
     expect(profilePatch(current, { ...current, studentId: "" })).toEqual({})
+  })
+
+  test("switching the LINE contact clears the other one", () => {
+    expect(
+      profilePatch(current, {
+        ...current,
+        lineUrl: " https://line.me/ti/p/AbC123 ",
+        lineId: "",
+      })
+    ).toEqual({ lineUrl: "https://line.me/ti/p/AbC123", lineId: null })
+  })
+})
+
+describe("profileRows", () => {
+  const base: ProfileView = {
+    username: "xmwang",
+    chineseName: "王小明",
+    firstName: "Xiaoming",
+    lastName: "Wang",
+    studentId: null,
+    birthday: "2000-01-01",
+    phone: "0911111111",
+    nycuEmail: null,
+    department: "資工",
+    lineUrl: null,
+    lineId: null,
+  }
+  const line = (p: ProfileView) =>
+    profileRows(p).filter((r) => r.key === "lineUrl" || r.key === "lineId")
+
+  test("a friend-invite link is a link, and LINE ID is left out", () => {
+    expect(line({ ...base, lineUrl: "https://line.me/ti/p/AbC123" })).toEqual([
+      {
+        key: "lineUrl",
+        label: "LINE 好友邀請連結",
+        value: "https://line.me/ti/p/AbC123",
+        href: "https://line.me/ti/p/AbC123",
+      },
+    ])
+  })
+
+  test("a LINE ID is plain text, and the link is left out", () => {
+    expect(line({ ...base, lineId: "xmwang" })).toEqual([
+      { key: "lineId", label: "LINE ID", value: "xmwang" },
+    ])
+  })
+
+  test("other optional fields still show when blank", () => {
+    const rows = profileRows({ ...base, lineId: "xmwang" })
+    expect(rows.find((r) => r.key === "studentId")).toEqual({
+      key: "studentId",
+      label: "學號",
+      value: null,
+    })
   })
 })
 

@@ -4233,10 +4233,10 @@
   {
     "name": "get_lab_application_for_edit",
     "title": "查看要修改的申請",
-    "description": "Apply site only: the profile an applicant may edit while changes are requested, found by the access token.",
+    "description": "Apply site only: the profile an applicant may edit while changes are requested, found by the access token. Its lineUrl or lineId is set, the other null.",
     "kind": "query",
     "app": "applications",
-    "hash": "30e4cc460c02445a",
+    "hash": "5d2a23dc2f314cb5",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -4300,7 +4300,24 @@
               "type": "string"
             },
             "lineId": {
-              "type": "string"
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "lineUrl": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
             },
             "nycuEmail": {
               "anyOf": [
@@ -4339,6 +4356,7 @@
             "phone",
             "nycuEmail",
             "department",
+            "lineUrl",
             "lineId"
           ],
           "type": "object"
@@ -12950,7 +12968,7 @@
   {
     "name": "resubmit_lab_application",
     "title": "重新送出申請",
-    "description": "Apply site only: sends back an application whose changes were requested, with the corrected profile. The email cannot change.",
+    "description": "Apply site only: sends back an application whose changes were requested, with the corrected profile. The email cannot change. The profile takes exactly one of lineUrl (default; a personal LINE friend-invite link https://line.me/ti/p/…) or lineId.",
     "kind": "mutation",
     "app": "applications",
     "hash": "2ea33ef1a1c9ed29",
@@ -14484,7 +14502,7 @@
   {
     "name": "submit_lab_application",
     "title": "送出帳號申請",
-    "description": "Apply site only: starts an account application and mails the applicant a link to verify the email. The answer is the same whether the email is new, already applying or already has an account.",
+    "description": "Apply site only: starts an account application and mails the applicant a link to verify the email. The answer is the same whether the email is new, already applying or already has an account. The profile takes exactly one of lineUrl (default; a personal LINE friend-invite link https://line.me/ti/p/…) or lineId.",
     "kind": "mutation",
     "app": "applications",
     "hash": "2633fd548247786a",
