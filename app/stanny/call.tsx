@@ -55,6 +55,8 @@ export function StannyCall() {
   const [orb, setOrb] = React.useState<OrbState>("thinking")
   const [label, setLabel] = React.useState("連線中")
   const [caption, setCaption] = React.useState("")
+  // What the member just said, as Stanny heard it: a wrong word shows at once.
+  const [heard, setHeard] = React.useState("")
   const [panel, setPanel] = React.useState<Panel | null>(null)
   const [open, setOpen] = React.useState(false)
   const [needTap, setNeedTap] = React.useState(false)
@@ -136,7 +138,14 @@ export function StannyCall() {
     )
     // What Stanny says arrives word by word, in step with the voice.
     room.registerTextStreamHandler("lk.transcription", async (reader, who) => {
-      if (who.identity === room.localParticipant.identity) return
+      if (who.identity === room.localParticipant.identity) {
+        let said = ""
+        for await (const chunk of reader) {
+          said += chunk
+          setHeard(said)
+        }
+        return
+      }
       let text = ""
       for await (const chunk of reader) {
         text += chunk
@@ -239,6 +248,9 @@ export function StannyCall() {
           <Orb state={orb} volume={volume} className="w-64 max-w-full" />
           <p className="text-muted-foreground transition-colors duration-state">
             {needTap ? "點一下畫面就能聽到 Stanny" : label}
+          </p>
+          <p className="min-h-6 max-w-xl text-center text-balance text-muted-foreground">
+            {heard}
           </p>
           <p
             aria-live="polite"
