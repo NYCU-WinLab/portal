@@ -1,5 +1,5 @@
 {
-  "id": "2a67c2a1-5cd7-42ad-ad33-1a966d3eff59",
+  "id": "2aa776de-fa62-438e-9b35-f29413762775",
   "prevId": "16e3a9f8-7498-48c5-be45-edd87224731a",
   "version": "7",
   "dialect": "postgresql",
@@ -3826,6 +3826,331 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.claims": {
+      "name": "claims",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'in_review'"
+        },
+        "deposit_account": {
+          "name": "deposit_account",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "payer": {
+          "name": "payer",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "handler": {
+          "name": "handler",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "claims_status": {
+          "name": "claims_status",
+          "value": "\"claims\".\"status\" in ('in_review', 'approved')"
+        },
+        "claims_deposit_account": {
+          "name": "claims_deposit_account",
+          "value": "\"claims\".\"deposit_account\" in ('post', 'esun')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.expenses": {
+      "name": "expenses",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "item": {
+          "name": "item",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "spent_on": {
+          "name": "spent_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "currency": {
+          "name": "currency",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'TWD'"
+        },
+        "amount_cents": {
+          "name": "amount_cents",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "amount_twd": {
+          "name": "amount_twd",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "project": {
+          "name": "project",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "payer": {
+          "name": "payer",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "invoice_no": {
+          "name": "invoice_no",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "claim_id": {
+          "name": "claim_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "expenses_spent_on_index": {
+          "name": "expenses_spent_on_index",
+          "columns": [
+            {
+              "expression": "spent_on",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "expenses_claim_id_index": {
+          "name": "expenses_claim_id_index",
+          "columns": [
+            {
+              "expression": "claim_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "expenses_invoice_no": {
+          "name": "expenses_invoice_no",
+          "columns": [
+            {
+              "expression": "invoice_no",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "expenses_claim_id_claims_id_fk": {
+          "name": "expenses_claim_id_claims_id_fk",
+          "tableFrom": "expenses",
+          "tableTo": "claims",
+          "columnsFrom": [
+            "claim_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "expenses_created_by_users_id_fk": {
+          "name": "expenses_created_by_users_id_fk",
+          "tableFrom": "expenses",
+          "tableTo": "users",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "expenses_currency": {
+          "name": "expenses_currency",
+          "value": "\"expenses\".\"currency\" in ('TWD', 'USD')"
+        },
+        "expenses_amount": {
+          "name": "expenses_amount",
+          "value": "\"expenses\".\"amount_cents\" >= 0"
+        },
+        "expenses_amount_twd": {
+          "name": "expenses_amount_twd",
+          "value": "\"expenses\".\"amount_twd\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.receipt_expenses": {
+      "name": "receipt_expenses",
+      "schema": "",
+      "columns": {
+        "receipt_id": {
+          "name": "receipt_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expense_id": {
+          "name": "expense_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "receipt_expenses_expense_id_index": {
+          "name": "receipt_expenses_expense_id_index",
+          "columns": [
+            {
+              "expression": "expense_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "receipt_expenses_receipt_id_receipts_id_fk": {
+          "name": "receipt_expenses_receipt_id_receipts_id_fk",
+          "tableFrom": "receipt_expenses",
+          "tableTo": "receipts",
+          "columnsFrom": [
+            "receipt_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "receipt_expenses_expense_id_expenses_id_fk": {
+          "name": "receipt_expenses_expense_id_expenses_id_fk",
+          "tableFrom": "receipt_expenses",
+          "tableTo": "expenses",
+          "columnsFrom": [
+            "expense_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "receipt_expenses_receipt_id_expense_id_pk": {
+          "name": "receipt_expenses_receipt_id_expense_id_pk",
+          "columns": [
+            "receipt_id",
+            "expense_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.receipts": {
       "name": "receipts",
       "schema": "",
@@ -3842,6 +4167,19 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'receipt'"
+        },
+        "claim_id": {
+          "name": "claim_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
         },
         "project": {
           "name": "project",
@@ -3919,6 +4257,19 @@
         }
       },
       "foreignKeys": {
+        "receipts_claim_id_claims_id_fk": {
+          "name": "receipts_claim_id_claims_id_fk",
+          "tableFrom": "receipts",
+          "tableTo": "claims",
+          "columnsFrom": [
+            "claim_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
         "receipts_uploader_id_users_id_fk": {
           "name": "receipts_uploader_id_users_id_fk",
           "tableFrom": "receipts",
@@ -3950,6 +4301,10 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
+        "receipts_kind": {
+          "name": "receipts_kind",
+          "value": "\"receipts\".\"kind\" in ('receipt', 'card_statement', 'merged_invoice')"
+        },
         "receipts_status": {
           "name": "receipts_status",
           "value": "\"receipts\".\"status\" in ('pending', 'approved')"
@@ -9871,17 +10226,11 @@
           "primaryKey": false,
           "notNull": true
         },
-        "line_url": {
-          "name": "line_url",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "line_id": {
           "name": "line_id",
           "type": "text",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "updated_at": {
           "name": "updated_at",
@@ -9946,17 +10295,9 @@
           "name": "lab_application_profiles_department",
           "value": "char_length(department) between 1 and 64"
         },
-        "lab_application_profiles_line_url": {
-          "name": "lab_application_profiles_line_url",
-          "value": "line_url like 'https://line.me/ti/p/%' and char_length(line_url) <= 100"
-        },
         "lab_application_profiles_line_id": {
           "name": "lab_application_profiles_line_id",
           "value": "char_length(line_id) between 1 and 64"
-        },
-        "lab_application_profiles_line_contact": {
-          "name": "lab_application_profiles_line_contact",
-          "value": "num_nonnulls(line_url, line_id) = 1"
         }
       },
       "isRLSEnabled": false

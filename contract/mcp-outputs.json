@@ -73,6 +73,18 @@
     "properties": {},
     "type": "object"
   },
+  "add_expense": {
+    "additionalProperties": false,
+    "properties": {
+      "id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "id"
+    ],
+    "type": "object"
+  },
   "add_lab_meeting": {
     "additionalProperties": false,
     "properties": {
@@ -726,6 +738,18 @@
     ],
     "type": "object"
   },
+  "create_claim": {
+    "additionalProperties": false,
+    "properties": {
+      "id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "id"
+    ],
+    "type": "object"
+  },
   "create_door_phrase": {
     "additionalProperties": false,
     "properties": {
@@ -939,6 +963,18 @@
       "id",
       "voice",
       "text"
+    ],
+    "type": "object"
+  },
+  "delete_expense": {
+    "additionalProperties": false,
+    "properties": {
+      "id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "id"
     ],
     "type": "object"
   },
@@ -5196,6 +5232,191 @@
     ],
     "type": "object"
   },
+  "list_claims": {
+    "additionalProperties": false,
+    "properties": {
+      "claims": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "depositAccount": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "esun",
+                    "post"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "documents": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "enum": [
+                      "card_statement",
+                      "merged_invoice",
+                      "receipt"
+                    ],
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "kind"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "expenses": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "amountCents": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
+                  },
+                  "amountTwd": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
+                  },
+                  "currency": {
+                    "enum": [
+                      "TWD",
+                      "USD"
+                    ],
+                    "type": "string"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "invoiceNo": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "item": {
+                    "type": "string"
+                  },
+                  "payer": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "project": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "spentOn": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "item",
+                  "payer",
+                  "spentOn",
+                  "currency",
+                  "amountCents",
+                  "amountTwd",
+                  "project",
+                  "invoiceNo"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "handler": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "id": {
+              "type": "string"
+            },
+            "payer": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "status": {
+              "enum": [
+                "approved",
+                "in_review"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "status",
+            "depositAccount",
+            "payer",
+            "handler",
+            "expenses",
+            "documents"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "claims"
+    ],
+    "type": "object"
+  },
   "list_cohorts": {
     "additionalProperties": false,
     "properties": {
@@ -6178,6 +6399,148 @@
     "required": [
       "lab",
       "voices"
+    ],
+    "type": "object"
+  },
+  "list_expenses": {
+    "additionalProperties": false,
+    "properties": {
+      "expenses": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "amountCents": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "amountTwd": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "claimId": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "currency": {
+              "enum": [
+                "TWD",
+                "USD"
+              ],
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            },
+            "invoiceNo": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "item": {
+              "type": "string"
+            },
+            "payer": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "project": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "receipts": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "spentOn": {
+              "type": "string"
+            },
+            "status": {
+              "enum": [
+                "approved",
+                "draft",
+                "in_review"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "item",
+            "spentOn",
+            "currency",
+            "amountCents",
+            "amountTwd",
+            "project",
+            "payer",
+            "invoiceNo",
+            "claimId",
+            "status",
+            "receipts"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "projects": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "expenses",
+      "projects"
     ],
     "type": "object"
   },
@@ -8969,59 +9332,43 @@
   "list_receipts": {
     "additionalProperties": false,
     "properties": {
-      "projects": {
-        "items": {
-          "type": "string"
-        },
-        "type": "array"
-      },
       "receipts": {
         "items": {
           "additionalProperties": false,
           "properties": {
+            "claimId": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
             "createdAt": {
               "format": "date-time",
               "type": "string"
             },
-            "depositAccount": {
-              "anyOf": [
-                {
-                  "enum": [
-                    "esun",
-                    "post"
-                  ],
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ]
+            "expenseCount": {
+              "type": "number"
             },
             "id": {
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "card_statement",
+                "merged_invoice",
+                "receipt"
+              ],
               "type": "string"
             },
             "name": {
               "type": "string"
             },
-            "project": {
-              "anyOf": [
-                {
-                  "type": "null"
-                },
-                {
-                  "type": "string"
-                }
-              ]
-            },
             "size": {
               "type": "number"
-            },
-            "status": {
-              "enum": [
-                "approved",
-                "pending"
-              ],
-              "type": "string"
             },
             "uploader": {
               "anyOf": [
@@ -9037,12 +9384,12 @@
           "required": [
             "id",
             "name",
-            "project",
-            "depositAccount",
-            "status",
+            "kind",
             "size",
             "uploader",
-            "createdAt"
+            "createdAt",
+            "claimId",
+            "expenseCount"
           ],
           "type": "object"
         },
@@ -9050,8 +9397,7 @@
       }
     },
     "required": [
-      "receipts",
-      "projects"
+      "receipts"
     ],
     "type": "object"
   },
@@ -11657,6 +12003,46 @@
     ],
     "type": "object"
   },
+  "update_claim": {
+    "anyOf": [
+      {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "const": "draft",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status"
+        ],
+        "type": "object"
+      },
+      {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "approved",
+              "in_review"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      }
+    ]
+  },
   "update_developer_app": {
     "additionalProperties": false,
     "properties": {
@@ -11726,6 +12112,18 @@
     "type": "object"
   },
   "update_door_sound_rule": {
+    "additionalProperties": false,
+    "properties": {
+      "id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "id"
+    ],
+    "type": "object"
+  },
+  "update_expense": {
     "additionalProperties": false,
     "properties": {
       "id": {
@@ -11870,14 +12268,10 @@
     "properties": {
       "id": {
         "type": "string"
-      },
-      "status": {
-        "type": "string"
       }
     },
     "required": [
-      "id",
-      "status"
+      "id"
     ],
     "type": "object"
   },
@@ -11962,20 +12356,48 @@
     "type": "object"
   },
   "upload_receipt": {
-    "additionalProperties": false,
-    "properties": {
-      "id": {
-        "type": "string"
+    "anyOf": [
+      {
+        "additionalProperties": false,
+        "properties": {
+          "expenseId": {
+            "type": "null"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "expenseId",
+          "id",
+          "name"
+        ],
+        "type": "object"
       },
-      "name": {
-        "type": "string"
+      {
+        "additionalProperties": false,
+        "properties": {
+          "expenseId": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "expenseId",
+          "id",
+          "name"
+        ],
+        "type": "object"
       }
-    },
-    "required": [
-      "id",
-      "name"
-    ],
-    "type": "object"
+    ]
   },
   "upload_trip_file": {
     "additionalProperties": false,
