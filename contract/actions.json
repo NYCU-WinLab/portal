@@ -152,6 +152,92 @@
     }
   },
   {
+    "name": "add_expense",
+    "title": "新增支出",
+    "description": "Records one expense without a file, for receipts admins only, as draft (未請款): item, day spent (spentOn), currency (TWD or USD) and amount in it, amountTwd (whole NT$, for a USD charge from the card statement), project, payer and the vendor's invoiceNo (unique; the same number again is refused). Use upload_receipt instead when there is a file.",
+    "kind": "mutation",
+    "app": "receipts",
+    "admin": "receipts",
+    "hash": "e339c1cd8afb68d7",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "amount": {
+          "maximum": 10000000,
+          "minimum": 0,
+          "type": "number"
+        },
+        "amountTwd": {
+          "maximum": 10000000,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "currency": {
+          "default": "TWD",
+          "enum": [
+            "TWD",
+            "USD"
+          ],
+          "type": "string"
+        },
+        "invoiceNo": {
+          "maxLength": 50,
+          "minLength": 1,
+          "type": "string"
+        },
+        "item": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "payer": {
+          "anyOf": [
+            {
+              "maxLength": 50,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "project": {
+          "anyOf": [
+            {
+              "maxLength": 50,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "spentOn": {
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "item",
+        "spentOn"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    }
+  },
+  {
     "name": "add_lab_meeting",
     "title": "新增一週",
     "description": "Admins only. Adds one meeting on date; its week label comes from the semester (generate_semester). kind is regular (default), thesis, speaker or holiday; holiday says why there is no meeting.",
@@ -2097,6 +2183,41 @@
     }
   },
   {
+    "name": "delete_expense",
+    "title": "刪除支出",
+    "description": "Deletes one expense, for receipts admins only, with any receipt file that proves nothing else.",
+    "kind": "mutation",
+    "app": "receipts",
+    "admin": "receipts",
+    "hash": "3b512b670b23b81c",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    }
+  },
+  {
     "name": "delete_lab_meeting",
     "title": "刪除一週",
     "description": "Admins only. Removes the meeting on date with its questioners. Other weeks do not move.",
@@ -2236,7 +2357,7 @@
   {
     "name": "delete_receipt",
     "title": "刪除收據",
-    "description": "Deletes a receipt and its file, for receipts admins only. The notice already mailed to accounting stays sent.",
+    "description": "Deletes one file, for receipts admins only; the expenses it proved stay. The notice already mailed to accounting stays sent.",
     "kind": "mutation",
     "app": "receipts",
     "admin": "receipts",
@@ -6932,6 +7053,205 @@
     }
   },
   {
+    "name": "list_claims",
+    "title": "請款",
+    "description": "Reimbursement claims, for receipts admins only: each is a batch of expenses sent for review together, with its status (in_review = 審核中, approved = 完成), deposit account (post = 郵局, esun = 玉山), payer, handler (the assistant), its expenses and the card statements or merged invoices covering it. Expenses in no claim are draft; see list_expenses.",
+    "kind": "query",
+    "app": "receipts",
+    "admin": "receipts",
+    "hash": "bf969e6b49cfe067",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {},
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "claims": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "depositAccount": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "esun",
+                      "post"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "documents": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "enum": [
+                        "card_statement",
+                        "merged_invoice",
+                        "receipt"
+                      ],
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "kind"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "expenses": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "amountCents": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ]
+                    },
+                    "amountTwd": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ]
+                    },
+                    "currency": {
+                      "enum": [
+                        "TWD",
+                        "USD"
+                      ],
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "invoiceNo": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "item": {
+                      "type": "string"
+                    },
+                    "payer": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "project": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "spentOn": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "item",
+                    "payer",
+                    "spentOn",
+                    "currency",
+                    "amountCents",
+                    "amountTwd",
+                    "project",
+                    "invoiceNo"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "handler": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "payer": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "status": {
+                "enum": [
+                  "approved",
+                  "in_review"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "status",
+              "depositAccount",
+              "payer",
+              "handler",
+              "expenses",
+              "documents"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "claims"
+      ],
+      "type": "object"
+    }
+  },
+  {
     "name": "list_cohorts",
     "title": "入學年度名單",
     "description": "The lab's cohorts from Keycloak (/lab-member/114, 113, …), newest first, each with its current members' names and addresses (alumni left out), for adding a whole cohort to a mailing list. Managers of any list and portal admins only. null when Keycloak cannot be read in time.",
@@ -7669,6 +7989,175 @@
       "required": [
         "lab",
         "voices"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "list_expenses",
+    "title": "支出",
+    "description": "Reimbursable expenses, for receipts admins only, newest first: what was bought (item), the day, the amount in its own currency (amountCents, TWD or USD) and amountTwd (the NT$ paid back; for a USD card charge it comes from the card statement and is null until then), funding project, payer and status: draft (未請款, in no claim), in_review (審核中) or approved (完成), taken from its claim. Also returns every project used so far. status and project filter the list.",
+    "kind": "query",
+    "app": "receipts",
+    "admin": "receipts",
+    "hash": "c35fd8b04b345604",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "project": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "draft",
+            "in_review",
+            "approved"
+          ],
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "expenses": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "amountCents": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
+              },
+              "amountTwd": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
+              },
+              "claimId": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "currency": {
+                "enum": [
+                  "TWD",
+                  "USD"
+                ],
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "invoiceNo": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "item": {
+                "type": "string"
+              },
+              "payer": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "project": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "receipts": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "spentOn": {
+                "type": "string"
+              },
+              "status": {
+                "enum": [
+                  "approved",
+                  "draft",
+                  "in_review"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "item",
+              "spentOn",
+              "currency",
+              "amountCents",
+              "amountTwd",
+              "project",
+              "payer",
+              "invoiceNo",
+              "claimId",
+              "status",
+              "receipts"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "projects": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "expenses",
+        "projects"
       ],
       "type": "object"
     }
@@ -10206,22 +10695,19 @@
   {
     "name": "list_receipts",
     "title": "收據",
-    "description": "Reimbursement receipts, for receipts admins only: pending (審核中) first, then approved (完成), newest first within each, with name, funding project, deposit account (post = 郵局, esun = 玉山), uploader and file size. Also returns every project used so far. status and project filter the list.",
+    "description": "Reimbursement files, for receipts admins only, newest first: kind receipt (proves its own expenses), card_statement or merged_invoice (covers a whole claim, claimId), with uploader, file size and how many expenses it covers.",
     "kind": "query",
     "app": "receipts",
     "admin": "receipts",
-    "hash": "e90a884e9aadbca9",
+    "hash": "aa01be6ea1b44d13",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
-        "project": {
-          "minLength": 1,
-          "type": "string"
-        },
-        "status": {
+        "kind": {
           "enum": [
-            "pending",
-            "approved"
+            "receipt",
+            "card_statement",
+            "merged_invoice"
           ],
           "type": "string"
         }
@@ -10231,59 +10717,43 @@
     "output": {
       "additionalProperties": false,
       "properties": {
-        "projects": {
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        },
         "receipts": {
           "items": {
             "additionalProperties": false,
             "properties": {
+              "claimId": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
               "createdAt": {
                 "format": "date-time",
                 "type": "string"
               },
-              "depositAccount": {
-                "anyOf": [
-                  {
-                    "enum": [
-                      "esun",
-                      "post"
-                    ],
-                    "type": "string"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
+              "expenseCount": {
+                "type": "number"
               },
               "id": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "card_statement",
+                  "merged_invoice",
+                  "receipt"
+                ],
                 "type": "string"
               },
               "name": {
                 "type": "string"
               },
-              "project": {
-                "anyOf": [
-                  {
-                    "type": "null"
-                  },
-                  {
-                    "type": "string"
-                  }
-                ]
-              },
               "size": {
                 "type": "number"
-              },
-              "status": {
-                "enum": [
-                  "approved",
-                  "pending"
-                ],
-                "type": "string"
               },
               "uploader": {
                 "anyOf": [
@@ -10299,12 +10769,12 @@
             "required": [
               "id",
               "name",
-              "project",
-              "depositAccount",
-              "status",
+              "kind",
               "size",
               "uploader",
-              "createdAt"
+              "createdAt",
+              "claimId",
+              "expenseCount"
             ],
             "type": "object"
           },
@@ -10312,8 +10782,7 @@
         }
       },
       "required": [
-        "receipts",
-        "projects"
+        "receipts"
       ],
       "type": "object"
     }
@@ -14210,6 +14679,113 @@
     }
   },
   {
+    "name": "update_claim",
+    "title": "修改請款",
+    "description": "Changes one claim, for receipts admins only; fields left out stay as they are. status in_review (審核中) or approved (完成) applies to every expense in it; draft (未請款) withdraws it: its expenses go back to draft and the claim is removed (card statements on it stay, unattached). depositAccount: post = 郵局, esun = 玉山. handler is the assistant handling it.",
+    "kind": "mutation",
+    "app": "receipts",
+    "admin": "receipts",
+    "hash": "b62e3fb655b55dad",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "depositAccount": {
+          "anyOf": [
+            {
+              "enum": [
+                "post",
+                "esun"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "handler": {
+          "anyOf": [
+            {
+              "maxLength": 50,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "id": {
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "type": "string"
+        },
+        "payer": {
+          "anyOf": [
+            {
+              "maxLength": 50,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "status": {
+          "enum": [
+            "draft",
+            "in_review",
+            "approved"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "anyOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "status": {
+              "const": "draft",
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "status"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "status": {
+              "enum": [
+                "approved",
+                "in_review"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "type": "object"
+        }
+      ]
+    }
+  },
+  {
     "name": "update_door_phrase",
     "title": "修改門口問候語",
     "description": "Replaces one of your own phrases, or with default true one of the lab's defaults (door admins); send every field back as list_door_phrases returns it, since a field left out goes back to its default. Set enabled false to pause it without deleting it.",
@@ -14419,6 +14995,105 @@
         "starts_at",
         "ends_at",
         "sound_ids",
+        "id"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "update_expense",
+    "title": "修改支出",
+    "description": "Changes one expense, for receipts admins only; fields left out stay as they are. amount is in the expense's currency; amountTwd is whole NT$ (null clears it). status moves only this expense: draft (未請款) takes it out of its claim; in_review (審核中) or approved (完成) puts it into an open claim with that status, the same project and payer, or a new one. To change a whole claim use update_claim.",
+    "kind": "mutation",
+    "app": "receipts",
+    "admin": "receipts",
+    "hash": "236c6763ff3b0a7e",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "amount": {
+          "anyOf": [
+            {
+              "maximum": 10000000,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "amountTwd": {
+          "anyOf": [
+            {
+              "maximum": 10000000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "id": {
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "type": "string"
+        },
+        "item": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "payer": {
+          "anyOf": [
+            {
+              "maxLength": 50,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "project": {
+          "anyOf": [
+            {
+              "maxLength": 50,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "spentOn": {
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "draft",
+            "in_review",
+            "approved"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
         "id"
       ],
       "type": "object"
@@ -14900,19 +15575,17 @@
   {
     "name": "update_receipt",
     "title": "修改收據",
-    "description": "Changes a receipt's name, funding project, deposit account (post = 郵局, esun = 玉山) or status (pending = 審核中, approved = 完成), for receipts admins only; fields left out stay as they are. The file itself cannot change: delete and upload again.",
+    "description": "Renames a file, for receipts admins only, or moves a card statement or merged invoice to another claim (claimId). The file itself cannot change: delete and upload again.",
     "kind": "mutation",
     "app": "receipts",
     "admin": "receipts",
-    "hash": "04c98c559cdb74ea",
+    "hash": "e8ac883f2bb08532",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
-        "depositAccount": {
-          "enum": [
-            "post",
-            "esun"
-          ],
+        "claimId": {
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
           "type": "string"
         },
         "id": {
@@ -14923,24 +15596,6 @@
         "name": {
           "maxLength": 200,
           "minLength": 1,
-          "type": "string"
-        },
-        "project": {
-          "anyOf": [
-            {
-              "maxLength": 50,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "status": {
-          "enum": [
-            "pending",
-            "approved"
-          ],
           "type": "string"
         }
       },
@@ -14954,14 +15609,10 @@
       "properties": {
         "id": {
           "type": "string"
-        },
-        "status": {
-          "type": "string"
         }
       },
       "required": [
-        "id",
-        "status"
+        "id"
       ],
       "type": "object"
     }
@@ -15245,18 +15896,28 @@
   {
     "name": "upload_receipt",
     "title": "上傳收據",
-    "description": "Uploads one receipt, for receipts admins only: a PDF or JPEG as base64 (a JPEG becomes a one-page PDF; convert PNGs to JPEG first), up to 10 MB. It starts as pending (審核中) and accounting is mailed a notice. depositAccount: post = 郵局, esun = 玉山; project is the funding project, reuse one from list_receipts. Ask the member for name, project and account when not given; never invent them.",
+    "description": "Uploads one file, for receipts admins only: a PDF or JPEG as base64 (a JPEG becomes a one-page PDF; convert PNGs to JPEG first), up to 10 MB. kind receipt (the default) also records the expense it proves: name is the item, amount is in currency (TWD default, or USD), project the funding project (reuse one from list_expenses). A TWD receipt goes to review (審核中) at once into a claim with depositAccount (post = 郵局, esun = 玉山, required) and accounting is mailed a notice; a USD receipt stays draft (未請款) until its card statement gives the NT$ amount. expenseId (from list_expenses) adds the file to an expense already recorded, with no mail. kind card_statement or merged_invoice attaches to claimId (from list_claims). Ask the member for name, amount, project and account when not given; never invent them.",
     "kind": "mutation",
     "app": "receipts",
     "admin": "receipts",
-    "hash": "cb703ce7bf854b88",
+    "hash": "da4a62bd84f5aef6",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
+        "amount": {
+          "maximum": 10000000,
+          "minimum": 0,
+          "type": "number"
+        },
         "base64": {
           "contentEncoding": "base64",
           "format": "base64",
           "pattern": "^$|^(?:[0-9a-zA-Z+/]{4})*(?:(?:[0-9a-zA-Z+/]{2}==)|(?:[0-9a-zA-Z+/]{3}=))?$",
+          "type": "string"
+        },
+        "claimId": {
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
           "type": "string"
         },
         "contentType": {
@@ -15266,10 +15927,32 @@
           ],
           "type": "string"
         },
+        "currency": {
+          "default": "TWD",
+          "enum": [
+            "TWD",
+            "USD"
+          ],
+          "type": "string"
+        },
         "depositAccount": {
           "enum": [
             "post",
             "esun"
+          ],
+          "type": "string"
+        },
+        "expenseId": {
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "type": "string"
+        },
+        "kind": {
+          "default": "receipt",
+          "enum": [
+            "receipt",
+            "card_statement",
+            "merged_invoice"
           ],
           "type": "string"
         },
@@ -15288,31 +15971,59 @@
               "type": "null"
             }
           ]
+        },
+        "spentOn": {
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+          "type": "string"
         }
       },
       "required": [
         "name",
-        "depositAccount",
         "contentType",
         "base64"
       ],
       "type": "object"
     },
     "output": {
-      "additionalProperties": false,
-      "properties": {
-        "id": {
-          "type": "string"
+      "anyOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "expenseId": {
+              "type": "null"
+            },
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "expenseId"
+          ],
+          "type": "object"
         },
-        "name": {
-          "type": "string"
+        {
+          "additionalProperties": false,
+          "properties": {
+            "expenseId": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "expenseId"
+          ],
+          "type": "object"
         }
-      },
-      "required": [
-        "id",
-        "name"
-      ],
-      "type": "object"
+      ]
     }
   },
   {
