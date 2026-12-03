@@ -13,6 +13,7 @@ import {
 } from "@/lib/actions/applications/container"
 import type { Actor } from "@/lib/actions/define"
 import { actions, appOfAction } from "@/lib/actions/registry"
+import { LabApplicationInvite } from "@/lib/applications/domain/invite"
 import {
   MailRatePolicy,
   RetentionPolicy,
@@ -40,8 +41,22 @@ const apply: Actor = { userId: "key-1", via: "api", service: "apply" }
 const member: Actor = { userId: "member-1", via: "web" }
 const otherService: Actor = { userId: "key-2", via: "api", service: "avatars" }
 
+const inviteToken = "i".repeat(43)
+
 async function setup() {
   const store = await InMemoryApplicationStore.create()
+  const tokens = new SequentialTokens()
+  const clock = new FixedClock()
+  const retention = new RetentionPolicy()
+  const invite = LabApplicationInvite.create({
+    id: crypto.randomUUID(),
+    name: "王小明",
+    tokenHash: tokens.hash(inviteToken),
+    createdBy: member.userId,
+    now: clock.now(),
+    expiresAt: retention.inviteExpiresAt(clock.now()),
+  })
+  await store.transaction((uow) => uow.insertInvite(invite))
   let ids = 0
   const settings = new InMemorySettingsStore({
     [member.userId]: { name: "王小明", email: "xmwang@winlab.tw" },
@@ -63,10 +78,10 @@ async function setup() {
       siteUrl: "https://portal.example.test",
       resetPasswordUrl: "https://id.example.test/reset",
     }),
-    tokens: new SequentialTokens(),
-    retention: new RetentionPolicy(),
+    tokens,
+    retention,
     rate: new MailRatePolicy(),
-    clock: new FixedClock(),
+    clock,
     newId: () => `00000000-0000-4000-8000-${String(++ids).padStart(12, "0")}`,
   }
   return applicationActions(() => build(deps))
@@ -107,7 +122,12 @@ const inputs = (a: ApplicantActions) =>
   [
     [
       a.submit,
-      { email: "a@example.com", requestedStatus: "master", profile: form },
+      {
+        inviteToken,
+        email: "a@example.com",
+        requestedStatus: "master",
+        profile: form,
+      },
     ],
     [a.getForConfirm, { token }],
     [a.confirm, { token }],

@@ -37,7 +37,7 @@ export const applicationActions = (get: () => Applications) => ({
       "Apply site only: starts an account application and mails the applicant a link to verify the email. The answer is the same whether the email is new, already applying or already has an account. The profile takes exactly one of lineUrl (default; a personal LINE friend-invite link https://line.me/ti/p/…) or lineId.",
     kind: "mutation",
     quiet: true,
-    input: z.object({ email, requestedStatus, profile }),
+    input: z.object({ inviteToken: token, email, requestedStatus, profile }),
     run: async (actor, input) => applicant(actor, get).submit(input),
   }),
   getForConfirm: defineAction({

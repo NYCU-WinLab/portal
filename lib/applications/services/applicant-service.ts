@@ -10,6 +10,7 @@ import {
   type AnonymousMailKind,
 } from "../domain/constants"
 import type { MailRatePolicy, RetentionPolicy } from "../domain/policies"
+import type { LabApplicationInvite } from "../domain/invite"
 import { ApplicationRefusal } from "../domain/refusal"
 import {
   ApplicantProfile,
@@ -35,6 +36,7 @@ import type {
   ConfirmResult,
   ConfirmSummaryView,
   EditView,
+  InviteForApplicantView,
   MutationResult,
   OkResult,
   WithdrawResult,
@@ -42,6 +44,8 @@ import type {
 import type { MailComposer } from "./mail-composer"
 
 export type SubmitForm = {
+  /** The token from the admin's invite link. */
+  inviteToken: string
   email: string
   requestedStatus: string
   /** Parsed by ApplicantProfile.parse. */
@@ -138,10 +142,16 @@ export class ApplicantService {
     // while the mail-limit lock is held.
     const site = await this.applySite()
     const hasAccount = await this.d.directory.emailExists(email)
+    const inviteHash = this.d.tokens.hash(form.inviteToken)
     const now = this.d.clock.now()
     return this.d.store.transaction(async (uow) => {
-      // Before any row lock: sendLink takes the same two locks.
+      // Before any row lock: sendLink takes the same lock. Then the invite,
+      // then application rows, as in confirm.
       await uow.lockMailLimit()
+      const invite = await uow.lockInviteByToken(inviteHash)
+      // Nothing is written yet: no invite, no application and no mail.
+      if (!invite || !invite.valid(now))
+        throw new ApplicationRefusal("link_invalid")
       // The kind must be known before the reservation.
       const active = hasAccount
         ? null
@@ -151,7 +161,10 @@ export class ApplicantService {
         : active
           ? "link"
           : "verify"
-      // Nothing is written yet, so throwing here loses no mail.
+      // Nothing is written yet, so throwing here loses no mail. Only verify
+      // mails count against the invite.
+      if (kind === "verify" && !invite.canMailVerify())
+        throw new ApplicationRefusal("rate_limited")
       if ((await uow.reserveMail(email, kind, now)) !== "ok")
         throw new ApplicationRefusal("rate_limited")
       if (hasAccount) {
@@ -162,12 +175,28 @@ export class ApplicantService {
         await this.writeUnverified(
           uow,
           { email, requestedStatus, profile },
+          invite,
           now,
           site
         )
+        await uow.saveInvite(invite.countVerifyMail())
       }
       return { ok: true } as const
     })
+  }
+
+  /** What the apply form shows for an invite link it may still use. */
+  async getInvite(token: string): Promise<InviteForApplicantView> {
+    const now = this.d.clock.now()
+    const invite = await this.d.store.reader.inviteByToken(
+      this.d.tokens.hash(token)
+    )
+    if (!invite || !invite.valid(now) || invite.name === null)
+      throw new ApplicationRefusal("link_invalid")
+    return {
+      name: invite.name,
+      expiresAt: invite.snapshot.expiresAt.toISOString(),
+    }
   }
 
   async getForConfirm(token: string): Promise<ConfirmSummaryView> {
@@ -199,6 +228,8 @@ export class ApplicantService {
     const now = this.d.clock.now()
     const site = await this.applySite()
     return this.d.store.transaction(async (uow) => {
+      // The invite before the application, the order submit keeps.
+      const invite = await uow.lockInviteOfVerifyToken(hash)
       const found = await uow.lockByToken(hash, "verify")
       if (!found || !this.d.retention.verifyValid(found.tokenCreatedAt, now))
         throw new ApplicationRefusal("link_invalid")
@@ -208,6 +239,10 @@ export class ApplicantService {
       const discard = found.application.id
       const other = await uow.lockByEmail(email, ACTIVE_STATUSES)
       if (other) return this.alreadyApplied(uow, other, discard, now, site)
+      // Only becoming pending uses the invite; use() refuses an invite that
+      // is no longer valid. An application without one cannot confirm.
+      if (!invite) throw new ApplicationRefusal("link_invalid")
+      const used = invite.use(t.next.id, now)
       const saved = await uow.save(t)
       if (saved === "active_email_taken") {
         // A concurrent confirm got there first: handled the same way.
@@ -216,6 +251,7 @@ export class ApplicantService {
         return this.alreadyApplied(uow, winner, discard, now, site)
       }
       if (saved !== "ok") throw new Error(`confirm could not save: ${saved}`)
+      await uow.saveInvite(used)
       const access = this.d.tokens.generate()
       await uow.putToken(t.next.id, "access", access.hash, now)
       await uow.queueMail(
@@ -252,12 +288,15 @@ export class ApplicantService {
     // Before the transaction and any branch, as in submit.
     const site = await this.applySite()
     await this.d.store.transaction(async (uow) => {
-      // Before any row lock: submit takes the same two locks.
+      // Before any row lock: submit takes the same lock.
       await uow.lockMailLimit()
-      // Neither the limit nor whether the email is known is revealed.
-      if ((await uow.reserveMail(email, "link", now)) !== "ok") return
+      // Quota is reserved only for a mail that goes out, so unknown emails
+      // cannot use up the site's hourly limit. Neither the limit nor whether
+      // the email is known is revealed.
       const target = await this.linkTarget(uow, email, now)
-      if (target) await this.mailLink(uow, target, now, site)
+      if (!target) return
+      if ((await uow.reserveMail(email, "link", now)) !== "ok") return
+      await this.mailLink(uow, target, now, site)
     })
     return { ok: true }
   }
@@ -356,6 +395,7 @@ export class ApplicantService {
   private async writeUnverified(
     uow: UnitOfWork,
     input: Omit<Parameters<typeof Application.submit>[0], "id">,
+    invite: LabApplicationInvite,
     now: Date,
     site: string
   ): Promise<void> {
@@ -364,6 +404,7 @@ export class ApplicantService {
       if (old) await uow.delete(old.id)
       const t = Application.submit({ id: this.d.newId(), ...input }, now)
       await this.save(uow, t)
+      await uow.setApplicationInvite(t.next.id, invite.id)
       return t.next
     }
     let app: Application
