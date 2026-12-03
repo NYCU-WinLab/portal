@@ -142,3 +142,10 @@ test.each([
 ])("allows(%p) = %p", (counts, expected) =>
   expect(new MailRatePolicy().allows(counts)).toBe(expected as "ok")
 )
+
+test("invite expiry, delete and list bounds", () => {
+  const p = new RetentionPolicy()
+  expect(p.inviteExpiresAt(T).getTime()).toBe(T.getTime() + 7 * DAY)
+  expect(p.inviteDeleteCutoff(T).getTime()).toBe(T.getTime() - 30 * DAY)
+  expect(p.inviteListCutoff(T).getTime()).toBe(T.getTime() - 37 * DAY)
+})

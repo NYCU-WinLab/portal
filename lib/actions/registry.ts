@@ -73,16 +73,20 @@ import { listHomePins, setHomePin } from "@/lib/actions/home"
 import {
   acceptLabApplication,
   confirmLabApplication,
+  createLabApplicationInvite,
   getApplicationSettings,
   getLabApplicationForConfirm,
   getLabApplicationForEdit,
+  getLabApplicationInvite,
   getLabApplicationStatus,
   listApplicationSettings,
+  listLabApplicationInvites,
   listLabApplications,
   rejectLabApplication,
   requestLabApplicationChanges,
   resubmitLabApplication,
   retryLabApplicationProvisioning,
+  revokeLabApplicationInvite,
   sendLabApplicationLink,
   setApplicationMailGroup,
   setApplicationNotifiee,
@@ -570,6 +574,7 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       withdrawLabApplication,
       getLabApplicationForEdit,
       resubmitLabApplication,
+      getLabApplicationInvite,
       getApplicationSettings,
       setApplySiteUrl,
     ],
@@ -652,7 +657,7 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       importSshKeys,
       deleteSshKey,
       setSshServiceKey,
-      // The account-application review and its settings: accounts admins
+      // The account-application review, its invites and its settings: accounts admins
       // only, so no API key or service key may reach them.
       listLabApplications,
       updateLabApplication,
@@ -663,6 +668,9 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       listApplicationSettings,
       setApplicationNotifiee,
       setApplicationMailGroup,
+      createLabApplicationInvite,
+      listLabApplicationInvites,
+      revokeLabApplicationInvite,
     ],
   },
   {

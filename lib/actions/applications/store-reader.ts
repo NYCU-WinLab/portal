@@ -2,7 +2,7 @@
 // connection to read on: the pool for the reader, the transaction for a unit
 // of work (which passes `lock` to take row locks). Mirrors the reads of
 // lib/applications/testing/memory-store.ts.
-import { and, asc, desc, eq, inArray, isNull, ne, not } from "drizzle-orm"
+import { and, asc, desc, eq, gt, inArray, isNull, ne, not } from "drizzle-orm"
 
 import {
   Application,
@@ -20,13 +20,17 @@ import {
   type StepName,
   type TokenPurpose,
 } from "@/lib/applications/domain/constants"
+import {
+  LabApplicationInvite,
+  type InviteSnapshot,
+} from "@/lib/applications/domain/invite"
 import { ProvisioningRun } from "@/lib/applications/domain/provisioning-run"
 import {
   ApplicantProfile,
   Cohort,
   Email,
   Username,
-  type TokenHash,
+  TokenHash,
 } from "@/lib/applications/domain/values"
 import type {
   ApplicationReader,
@@ -39,6 +43,7 @@ import type { Db } from "@/lib/db"
 import {
   labApplicationChangeRequests,
   labApplicationEvents,
+  labApplicationInvites,
   labApplicationMailGroups,
   labApplicationProfiles,
   labApplicationProvisioning,
@@ -386,12 +391,42 @@ export async function loadClaimedUsernames(
   return new Set(rows.flatMap((r) => (r.username === null ? [] : [r.username])))
 }
 
+export function toInvite(
+  row: typeof labApplicationInvites.$inferSelect
+): LabApplicationInvite {
+  const snapshot: InviteSnapshot = {
+    ...row,
+    tokenHash: TokenHash.parse(row.tokenHash),
+  }
+  return LabApplicationInvite.restore(snapshot)
+}
+
+async function loadInviteByToken(q: Q, hash: TokenHash, lock: boolean) {
+  const query = q
+    .select()
+    .from(labApplicationInvites)
+    .where(eq(labApplicationInvites.tokenHash, hash.value))
+  const [row] = await (lock ? query.for("update") : query)
+  return row ? toInvite(row) : null
+}
+
+export { loadInviteByToken }
+
 async function loadList(q: Q, closed: boolean): Promise<ReviewRow[]> {
   // Open: an active status. Accepted, rejected and withdrawn are closed.
   const open = inArray(labApplications.status, [...ACTIVE])
   const rows = await q
-    .select({ application: labApplications })
+    .select({
+      application: labApplications,
+      inviteName: labApplicationInvites.name,
+      inviteCreatedBy: labApplicationInvites.createdBy,
+      inviteId: labApplicationInvites.id,
+    })
     .from(labApplications)
+    .leftJoin(
+      labApplicationInvites,
+      eq(labApplicationInvites.id, labApplications.inviteId)
+    )
     .where(
       and(ne(labApplications.status, "unverified"), closed ? not(open) : open)
     )
@@ -424,6 +459,7 @@ async function loadList(q: Q, closed: boolean): Promise<ReviewRow[]> {
   )
   return applications.map((application, i) => {
     const row = appRows[i]
+    const joined = rows[i]
     return {
       application,
       run: runs.get(row.id) ?? null,
@@ -434,6 +470,10 @@ async function loadList(q: Q, closed: boolean): Promise<ReviewRow[]> {
           : (byEmail.get(row.email) ?? [])
               .filter((o) => o.id !== row.id)
               .map(historyRow),
+      invite:
+        joined.inviteId === null
+          ? null
+          : { name: joined.inviteName, createdBy: joined.inviteCreatedBy },
     }
   })
 }
@@ -446,5 +486,17 @@ export function applicationReader(db: Db): ApplicationReader {
     claimedUsernames: (names, exceptId) =>
       loadClaimedUsernames(db, names, exceptId),
     history: (email, exceptId) => loadHistory(db, email, exceptId),
+    inviteByToken: (hash) => loadInviteByToken(db, hash, false),
+    invites: async (createdAfter) => {
+      const rows = await db
+        .select()
+        .from(labApplicationInvites)
+        .where(gt(labApplicationInvites.createdAt, createdAfter))
+        .orderBy(
+          desc(labApplicationInvites.createdAt),
+          desc(labApplicationInvites.id)
+        )
+      return rows.map(toInvite)
+    },
   }
 }

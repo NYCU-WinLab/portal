@@ -9,6 +9,7 @@ import { Application as App } from "../domain/application"
 import type { ApplicationStatus, MailKind } from "../domain/constants"
 import { MailRatePolicy, RetryPolicy } from "../domain/policies"
 import { ProvisioningRun } from "../domain/provisioning-run"
+import { LabApplicationInvite, type InviteSnapshot } from "../domain/invite"
 import { Email, Username } from "../domain/values"
 import {
   UnverifiedEmailTaken,
@@ -1000,9 +1001,10 @@ export function applicationStoreContract(
         expect(Object.keys(e.changes!).length).toBeGreaterThan(0)
         expect(Object.values(e.changes!).every((v) => v === null)).toBe(true)
       }
-      expect(Object.keys(withChanges[0].changes!)).toEqual([
-        "line_url",
+      // jsonb orders keys by length, so compare them sorted.
+      expect(Object.keys(withChanges[0].changes!).sort()).toEqual([
         "line_id",
+        "line_url",
       ])
     })
 
@@ -1234,6 +1236,290 @@ export function applicationStoreContract(
       expect(
         (await s.store.transaction((uow) => uow.lockRun(a.id)))?.nextAt
       ).toEqual(NOW)
+    })
+
+    describe("invites", () => {
+      const tokens = new SequentialTokens()
+
+      /** The missing time is derived so `expires_at > created_at` holds. */
+      async function seedInvite(
+        s: StoreSubject,
+        over: Partial<InviteSnapshot> = {}
+      ) {
+        const expiresAt =
+          over.expiresAt ??
+          (over.createdAt
+            ? new Date(over.createdAt.getTime() + 7 * DAY)
+            : at(7 * DAY))
+        const createdAt =
+          over.createdAt ?? new Date(expiresAt.getTime() - 7 * DAY)
+        const base = LabApplicationInvite.create({
+          id: crypto.randomUUID(),
+          name: "王小明",
+          tokenHash: tokens.generate().hash,
+          createdBy: s.adminId,
+          now: createdAt,
+          expiresAt,
+        })
+        const invite = LabApplicationInvite.restore({
+          ...base.snapshot,
+          ...over,
+          createdAt,
+          expiresAt,
+        })
+        await s.store.transaction((uow) => uow.insertInvite(invite))
+        return invite
+      }
+
+      test("an invite round-trips through insertInvite, lockInviteByToken and inviteByToken", async () => {
+        const s = await subject()
+        const inv = await seedInvite(s)
+        const locked = await s.store.transaction((uow) =>
+          uow.lockInviteByToken(inv.tokenHash)
+        )
+        expect(locked!.snapshot).toEqual(inv.snapshot)
+        const read = await s.store.reader.inviteByToken(inv.tokenHash)
+        expect(read!.snapshot).toEqual(inv.snapshot)
+        const byId = await s.store.transaction((uow) => uow.lockInvite(inv.id))
+        expect(byId!.snapshot).toEqual(inv.snapshot)
+        expect(
+          await s.store.reader.inviteByToken(tokens.generate().hash)
+        ).toBeNull()
+      })
+
+      test("saveInvite persists use, revoke and submit count", async () => {
+        const s = await subject()
+        const used = await seedInvite(s)
+        const revoked = await seedInvite(s)
+        const app = await seedPending(s.store)
+        await s.store.transaction((uow) =>
+          uow.saveInvite(used.use(app.id, NOW).countVerifyMail())
+        )
+        await s.store.transaction((uow) =>
+          uow.saveInvite(revoked.revoke(s.adminId, at(1))!)
+        )
+        const u = (await s.store.reader.inviteByToken(used.tokenHash))!
+        expect(u.snapshot).toMatchObject({
+          usedAt: NOW,
+          usedByApplicationId: app.id,
+          submitCount: 1,
+        })
+        const r = (await s.store.reader.inviteByToken(revoked.tokenHash))!
+        expect(r.snapshot).toMatchObject({
+          revokedAt: at(1),
+          revokedBy: s.adminId,
+        })
+      })
+
+      test("lockInviteOfVerifyToken finds the invite of the token's application", async () => {
+        const s = await subject()
+        const inv = await seedInvite(s)
+        const input = await submitInput()
+        const app = await saveOk(s.store, App.submit(input, at(0)))
+        const verify = tokens.generate().hash
+        const access = tokens.generate().hash
+        await s.store.transaction(async (uow) => {
+          await uow.putToken(app.id, "verify", verify, at(0))
+          await uow.putToken(app.id, "access", access, at(0))
+          await uow.setApplicationInvite(app.id, inv.id)
+        })
+        const find = (hash: typeof verify) =>
+          s.store.transaction((uow) => uow.lockInviteOfVerifyToken(hash))
+        expect((await find(verify))?.id).toBe(inv.id)
+        expect(await find(access)).toBeNull()
+        expect(await find(tokens.generate().hash)).toBeNull()
+
+        const bare = await saveOk(
+          s.store,
+          App.submit(
+            await submitInput({ email: Email.parse("bare@example.com") }),
+            at(0)
+          )
+        )
+        const bareHash = tokens.generate().hash
+        await s.store.transaction((uow) =>
+          uow.putToken(bare.id, "verify", bareHash, at(0))
+        )
+        expect(await find(bareHash)).toBeNull()
+      })
+
+      test("two confirms of one invite serialize on the invite row", async () => {
+        const s = await subject()
+        // Memory runs transactions one at a time; only Postgres can hold two.
+        if (!s.concurrentTransactions) return
+        const inv = await seedInvite(s)
+        const a = await saveOk(
+          s.store,
+          App.submit(
+            await submitInput({ email: Email.parse("a@example.com") }),
+            at(0)
+          )
+        )
+        const b = await saveOk(
+          s.store,
+          App.submit(
+            await submitInput({ email: Email.parse("b@example.com") }),
+            at(0)
+          )
+        )
+        const hA = tokens.generate().hash
+        const hB = tokens.generate().hash
+        await s.store.transaction(async (uow) => {
+          await uow.putToken(a.id, "verify", hA, at(0))
+          await uow.putToken(b.id, "verify", hB, at(0))
+          await uow.setApplicationInvite(a.id, inv.id)
+          await uow.setApplicationInvite(b.id, inv.id)
+        })
+        let release: () => void = () => {}
+        const held = new Promise<void>((r) => (release = r))
+        let locked: () => void = () => {}
+        const ready = new Promise<void>((r) => (locked = r))
+        const order: string[] = []
+        const first = s.store.transaction(async (uow) => {
+          const found = await uow.lockInviteOfVerifyToken(hA)
+          locked()
+          await held
+          await uow.saveInvite(found!.use(a.id, at(1)))
+          order.push("A saved")
+        })
+        await ready
+        const second = s.store.transaction(async (uow) => {
+          const found = await uow.lockInviteOfVerifyToken(hB)
+          order.push("B locked")
+          return found?.snapshot.usedAt ?? null
+        })
+        // B waits on the invite row while A holds it.
+        await new Promise((r) => setTimeout(r, 200))
+        expect(order).toEqual([])
+        release()
+        await first
+        expect(await second).toEqual(at(1))
+        expect(order).toEqual(["A saved", "B locked"])
+      })
+
+      test("invites lists those created after the bound, newest first", async () => {
+        const s = await subject()
+        await seedInvite(s, { createdAt: at(-38 * DAY) })
+        const two = await seedInvite(s, { createdAt: at(-2 * DAY) })
+        const one = await seedInvite(s, { createdAt: at(-DAY) })
+        const list = await s.store.reader.invites(at(-37 * DAY))
+        expect(list.map((i) => i.id)).toEqual([one.id, two.id])
+      })
+
+      test("deleteExpiredInvites deletes only unused invites expired at or before the bound", async () => {
+        const s = await subject()
+        const bound = at(0)
+        const edge = await seedInvite(s, { expiresAt: bound })
+        const later = await seedInvite(s, {
+          expiresAt: new Date(bound.getTime() + 1),
+        })
+        const app = await seedPending(s.store)
+        const used = await seedInvite(s, {
+          expiresAt: new Date(bound.getTime() - DAY),
+          usedAt: new Date(bound.getTime() - 2 * DAY),
+          usedByApplicationId: app.id,
+        })
+        const del = (limit: number) =>
+          s.store.transaction((uow) => uow.deleteExpiredInvites(bound, limit))
+        expect(await del(10)).toBe(1)
+        expect(await s.store.reader.inviteByToken(edge.tokenHash)).toBeNull()
+        expect(
+          await s.store.reader.inviteByToken(later.tokenHash)
+        ).not.toBeNull()
+        expect(
+          await s.store.reader.inviteByToken(used.tokenHash)
+        ).not.toBeNull()
+
+        await seedInvite(s, { expiresAt: at(-DAY) })
+        await seedInvite(s, { expiresAt: at(-2 * DAY) })
+        expect(await del(1)).toBe(1)
+        expect(await del(10)).toBe(1)
+      })
+
+      test("deleting an expired invite clears the link on its application", async () => {
+        const s = await subject()
+        const inv = await seedInvite(s, { expiresAt: at(-DAY) })
+        const app = await seedPending(s.store)
+        await s.store.transaction((uow) =>
+          uow.setApplicationInvite(app.id, inv.id)
+        )
+        expect(
+          (await s.store.reader.list({ closed: false })).find(
+            (r) => r.application.id === app.id
+          )?.invite
+        ).not.toBeNull()
+        await s.store.transaction((uow) => uow.deleteExpiredInvites(NOW, 10))
+        expect(
+          (await s.store.reader.list({ closed: false })).find(
+            (r) => r.application.id === app.id
+          )?.invite
+        ).toBeNull()
+      })
+
+      test("purge clears the invite's name and keeps the row", async () => {
+        const s = await subject()
+        const inv = await seedInvite(s)
+        const app = await seedPending(s.store)
+        await s.store.transaction(async (uow) => {
+          await uow.setApplicationInvite(app.id, inv.id)
+          await uow.saveInvite(inv.use(app.id, NOW))
+        })
+        const closed = await saveOk(s.store, app.withdraw(at(1)))
+        await s.store.transaction(async (uow) => {
+          const current = await uow.lock(closed.id)
+          if (!current) throw new Error("missing")
+          expect(await uow.save(changed(current.purge(at(DAY))))).toBe("ok")
+          await uow.purge(closed.id, at(DAY))
+        })
+        const after = await s.store.reader.inviteByToken(inv.tokenHash)
+        expect(after?.snapshot.name).toBeNull()
+        expect(after?.snapshot.usedByApplicationId).toBe(app.id)
+      })
+
+      test("deleting an application leaves its invite with no application", async () => {
+        const s = await subject()
+        const inv = await seedInvite(s)
+        const input = await submitInput()
+        const app = await saveOk(s.store, App.submit(input, at(0)))
+        await s.store.transaction(async (uow) => {
+          await uow.saveInvite(inv.use(app.id, at(1)))
+        })
+        await s.store.transaction((uow) => uow.delete(app.id))
+        const after = await s.store.reader.inviteByToken(inv.tokenHash)
+        expect(after?.snapshot.usedByApplicationId).toBeNull()
+        expect(after?.snapshot.usedAt).toEqual(at(1))
+      })
+
+      test("list carries each application's invite name and creator", async () => {
+        const s = await subject()
+        const inv = await seedInvite(s)
+        const withInvite = await seedPending(s.store)
+        const without = await seedPending(s.store, {
+          email: Email.parse("plain@example.com"),
+        })
+        await s.store.transaction((uow) =>
+          uow.setApplicationInvite(withInvite.id, inv.id)
+        )
+        const rows = await s.store.reader.list({ closed: false })
+        const find = (id: string) => rows.find((r) => r.application.id === id)
+        expect(find(withInvite.id)?.invite).toEqual({
+          name: "王小明",
+          createdBy: s.adminId,
+        })
+        expect(find(without.id)?.invite).toBeNull()
+      })
+
+      test("forgetAdmin nulls the invite's creator and revoker", async () => {
+        const s = await subject()
+        const inv = await seedInvite(s)
+        await s.store.transaction((uow) =>
+          uow.saveInvite(inv.revoke(s.adminId, at(1))!)
+        )
+        await s.forgetAdmin(s.adminId)
+        const after = await s.store.reader.inviteByToken(inv.tokenHash)
+        expect(after?.snapshot.createdBy).toBeNull()
+        expect(after?.snapshot.revokedBy).toBeNull()
+      })
     })
   })
 }

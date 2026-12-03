@@ -5,9 +5,11 @@ import type { z } from "zod"
 
 import {
   acceptLabApplication,
+  createLabApplicationInvite,
   rejectLabApplication,
   requestLabApplicationChanges,
   retryLabApplicationProvisioning,
+  revokeLabApplicationInvite,
   setApplicationMailGroup,
   setApplicationNotifiee,
   setApplySiteUrl,
@@ -19,6 +21,7 @@ import { requireActor } from "@/lib/auth/session"
 
 const REVIEW = "/applications"
 const SETTINGS = "/applications/settings"
+const INVITES = "/applications/invites"
 
 // Returns { error } in Chinese instead of throwing, so a dialog stays open
 // with the input kept; an application refusal (a stale version, a taken
@@ -54,3 +57,23 @@ export const setMailGroup = async (input: unknown) =>
   attempt(SETTINGS, setApplicationMailGroup, input)
 export const saveApplySiteUrl = async (input: unknown) =>
   attempt(SETTINGS, setApplySiteUrl, input)
+
+// The link comes back once, in this answer; the portal keeps only a hash.
+export async function createInvite(
+  input: unknown
+): Promise<{ error?: string; link?: string; expiresAt?: string }> {
+  const actor = await requireActor(INVITES)
+  try {
+    const { link, expiresAt } = await runAction(
+      createLabApplicationInvite,
+      actor,
+      input
+    )
+    revalidatePath(INVITES)
+    return { link, expiresAt }
+  } catch (error) {
+    return { error: refusalText(error) ?? errorMessage(error) }
+  }
+}
+export const revokeInvite = async (input: unknown) =>
+  attempt(INVITES, revokeLabApplicationInvite, input)

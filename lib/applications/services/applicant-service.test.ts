@@ -4,6 +4,7 @@ import { MailRatePolicy, RetentionPolicy } from "../domain/policies"
 import { ProvisioningRun } from "../domain/provisioning-run"
 import { APPLICANT_CODES, ApplicationRefusal } from "../domain/refusal"
 import { Application } from "../domain/application"
+import { LabApplicationInvite, type InviteSnapshot } from "../domain/invite"
 import { Email } from "../domain/values"
 import type { ApplicationStore, UnitOfWork } from "../ports"
 import { FixedClock } from "../testing/clock"
@@ -33,6 +34,8 @@ const EMAIL = "applicant@example.com"
 const PROCESSOR = "processor@example.com"
 
 const APPLY_SITE = "https://apply.example.test"
+/** The invite setup() seeds; `invite` cannot clash with SequentialTokens. */
+const INVITE_TOKEN = `invite${"0".repeat(18)}`
 const SETTER = "00000000-0000-4000-8000-0000000000a1"
 
 type Setup = {
@@ -81,6 +84,16 @@ async function setup(opts: Setup = {}) {
   }
   const clock = new FixedClock()
   const retention = new RetentionPolicy()
+  const tokens = new SequentialTokens()
+  const invite = LabApplicationInvite.create({
+    id: "00000000-0000-4000-8000-00000000f001",
+    name: "王小明",
+    tokenHash: tokens.hash(INVITE_TOKEN),
+    createdBy: SETTER,
+    now: clock.now(),
+    expiresAt: retention.inviteExpiresAt(clock.now()),
+  })
+  await store.transaction((uow) => uow.insertInvite(invite))
   let ids = 0
   const service = new ApplicantService({
     store: opts.wrap ? opts.wrap(store) : tracked,
@@ -92,7 +105,7 @@ async function setup(opts: Setup = {}) {
       siteUrl: "https://portal.example.test",
       resetPasswordUrl: "https://id.example.test/reset",
     }),
-    tokens: new SequentialTokens(),
+    tokens,
     retention,
     rate: new MailRatePolicy(),
     clock,
@@ -106,19 +119,51 @@ async function setup(opts: Setup = {}) {
     site,
     clock,
     retention,
+    tokens,
+    invite: { token: INVITE_TOKEN, id: invite.id },
     service,
+    invites: 0,
   }
 }
 type H = Awaited<ReturnType<typeof setup>>
 
 const form = (
   email = EMAIL,
-  profile: Record<string, unknown> = {}
+  profile: Record<string, unknown> = {},
+  inviteToken = INVITE_TOKEN
 ): SubmitForm => ({
+  inviteToken,
   email,
   requestedStatus: "master",
   profile: { ...profileInput(), ...profile },
 })
+
+/** Seeds another invite, valid from now unless `over` says otherwise; returns its token. */
+async function newInvite(
+  h: H,
+  over: Partial<InviteSnapshot> = {}
+): Promise<string> {
+  h.invites += 1
+  const token = `invite${String(h.invites).padStart(18, "0")}`
+  const base = LabApplicationInvite.create({
+    id: crypto.randomUUID(),
+    name: "陳大文",
+    tokenHash: h.tokens.hash(token),
+    createdBy: SETTER,
+    now: h.clock.now(),
+    expiresAt: h.retention.inviteExpiresAt(h.clock.now()),
+  })
+  const invite = LabApplicationInvite.restore({ ...base.snapshot, ...over })
+  await h.store.transaction((uow) => uow.insertInvite(invite))
+  return token
+}
+
+/** The invite as stored now. */
+async function inviteOf(h: H, token = INVITE_TOKEN) {
+  const invite = await h.store.reader.inviteByToken(h.tokens.hash(token))
+  if (!invite) throw new Error("no such invite")
+  return invite.snapshot
+}
 
 const mails = (h: H) => h.store.outbox()
 const kinds = (h: H) => mails(h).map((m) => m.mail.kind)
@@ -305,7 +350,10 @@ describe("submit", () => {
     await confirmed(active)
     active.clock.advance(HOUR + 1)
     const before = mails(active).length
-    const b = await active.service.submit(form())
+    // The first invite went to the confirmed application.
+    const b = await active.service.submit(
+      form(EMAIL, {}, await newInvite(active))
+    )
     expect(
       mails(active)
         .slice(before)
@@ -336,7 +384,7 @@ describe("submit", () => {
     const h = await setup()
     const { access } = await confirmed(h)
     h.clock.advance(HOUR + 1)
-    await h.service.submit(form())
+    await h.service.submit(form(EMAIL, {}, await newInvite(h)))
     const fresh = lastToken(h, "link")
     expect(fresh).not.toBe(access)
     expect((await h.service.getStatus(fresh)).status).toBe("pending")
@@ -520,6 +568,212 @@ describe("confirm", () => {
   })
 })
 
+describe("invites", () => {
+  const revoke = (h: H, token = INVITE_TOKEN) =>
+    h.store.transaction(async (uow) => {
+      const invite = await uow.lockInviteByToken(h.tokens.hash(token))
+      await uow.saveInvite(invite!.revoke(SETTER, h.clock.now())!)
+    })
+  /** An invite that expired a day ago. */
+  const expired = (h: H) =>
+    newInvite(h, {
+      createdAt: new Date(h.clock.now().getTime() - 8 * DAY),
+      expiresAt: new Date(h.clock.now().getTime() - DAY),
+    })
+
+  test("submit without a usable invite is link_invalid and writes nothing", async () => {
+    const h = await setup()
+    const used = await newInvite(h, {
+      usedAt: h.clock.now(),
+      usedByApplicationId: null,
+    })
+    const revoked = await newInvite(h, {
+      revokedAt: h.clock.now(),
+      revokedBy: SETTER,
+    })
+    for (const token of [
+      "nope".padEnd(24, "x"),
+      used,
+      revoked,
+      await expired(h),
+    ]) {
+      expect(await refused(h.service.submit(form(EMAIL, {}, token)))).toBe(
+        "link_invalid"
+      )
+    }
+    // An account holder is refused the same, before any branch.
+    await h.keycloak.createUser({
+      username: "someone",
+      email: "acct@example.com",
+      firstName: "A",
+      lastName: "B",
+      attributes: {},
+      groups: [],
+    })
+    expect(
+      await refused(h.service.submit(form("acct@example.com", {}, used)))
+    ).toBe("link_invalid")
+    expect(mails(h)).toHaveLength(0)
+    await h.store.transaction(async (uow) => {
+      expect(
+        await uow.lockByEmail(Email.parse(EMAIL), ["unverified"])
+      ).toBeNull()
+    })
+    // The quota is untouched: a valid submit still gets its verify mail.
+    await h.service.submit(form())
+    expect(kinds(h)).toEqual(["verify"])
+  })
+
+  test("an invite expiring exactly now is link_invalid", async () => {
+    const h = await setup()
+    h.clock.advance(7 * DAY - 1)
+    expect(await h.service.submit(form("a@example.com"))).toEqual({ ok: true })
+    h.clock.advance(1)
+    expect(await refused(h.service.submit(form("b@example.com")))).toBe(
+      "link_invalid"
+    )
+    expect(kinds(h)).toEqual(["verify"])
+  })
+
+  test("confirm succeeds when the invite expired after submit", async () => {
+    const h = await setup()
+    h.clock.advance(7 * DAY - 1000)
+    const verify = await submitted(h)
+    // Past the invite's expiry, still inside the verify token's day.
+    h.clock.advance(2000)
+    expect(await h.service.confirm(verify)).toEqual({
+      ok: true,
+      already: false,
+    })
+    expect((await inviteOf(h)).usedAt).not.toBeNull()
+  })
+
+  test("submit links the unverified application and counts the verify mail", async () => {
+    const h = await setup()
+    const verify = await submitted(h)
+    expect((await inviteOf(h)).submitCount).toBe(1)
+    const linked = await h.store.transaction((uow) =>
+      uow.lockInviteOfVerifyToken(h.tokens.hash(verify))
+    )
+    expect(linked?.id).toBe(h.invite.id)
+    expect((await inviteOf(h)).usedAt).toBeNull()
+  })
+
+  test("the sixth verify mail from one invite is rate_limited", async () => {
+    const h = await setup()
+    for (let i = 0; i < 5; i++)
+      expect(await h.service.submit(form(`a${i}@example.com`))).toEqual({
+        ok: true,
+      })
+    expect(await refused(h.service.submit(form("a5@example.com")))).toBe(
+      "rate_limited"
+    )
+    expect(kinds(h).filter((k) => k === "verify")).toHaveLength(5)
+    expect((await inviteOf(h)).submitCount).toBe(5)
+  })
+
+  test("has_account and link mails do not count against the invite", async () => {
+    const h = await setup()
+    await h.keycloak.createUser({
+      username: "someone",
+      email: "acct@example.com",
+      firstName: "A",
+      lastName: "B",
+      attributes: {},
+      groups: [],
+    })
+    await h.service.submit(form("acct@example.com"))
+    expect(kinds(h)).toEqual(["has_account"])
+    expect((await inviteOf(h)).submitCount).toBe(0)
+
+    await confirmed(h)
+    const second = await newInvite(h)
+    h.clock.advance(HOUR + 1)
+    await h.service.submit(form(EMAIL, {}, second))
+    expect(kinds(h).at(-1)).toBe("link")
+    expect(await inviteOf(h, second)).toMatchObject({
+      submitCount: 0,
+      usedAt: null,
+    })
+  })
+
+  test("confirm uses the invite", async () => {
+    const h = await setup()
+    h.clock.advance(HOUR)
+    const { id } = await confirmed(h)
+    expect(await inviteOf(h)).toMatchObject({
+      usedAt: h.clock.now(),
+      usedByApplicationId: id,
+    })
+  })
+
+  test("a second application from the same invite cannot confirm", async () => {
+    const h = await setup()
+    const a = await submitted(h, "a@example.com")
+    const b = await submitted(h, "b@example.com")
+    expect(await h.service.confirm(a)).toEqual({ ok: true, already: false })
+    const before = kinds(h)
+    expect(await refused(h.service.confirm(b))).toBe("link_invalid")
+    expect(kinds(h)).toEqual(before)
+    expect((await h.service.getForConfirm(b)).confirmed).toBe(false)
+    // Confirming the first again is still the unchanged answer.
+    expect(await h.service.confirm(a)).toEqual({ ok: true, already: true })
+  })
+
+  test("confirm after the invite was revoked is link_invalid", async () => {
+    const h = await setup()
+    const token = await submitted(h)
+    await revoke(h)
+    expect(await refused(h.service.confirm(token))).toBe("link_invalid")
+    expect((await h.service.getForConfirm(token)).confirmed).toBe(false)
+  })
+
+  test("already_applied leaves the invite unused", async () => {
+    const h = await setup()
+    const token = await submitted(h)
+    const active = await pending(h.clock.now(), { email: Email.parse(EMAIL) })
+    await h.store.transaction((uow) =>
+      uow.save({
+        kind: "changed",
+        previous: null,
+        next: active,
+        events: [],
+        at: h.clock.now(),
+      })
+    )
+    expect(await h.service.confirm(token)).toEqual({
+      ok: false,
+      code: "already_applied",
+    })
+    expect(await inviteOf(h)).toMatchObject({
+      usedAt: null,
+      usedByApplicationId: null,
+    })
+  })
+
+  test("getInvite shows the name and expiry of a valid invite only", async () => {
+    const h = await setup()
+    expect(await h.service.getInvite(INVITE_TOKEN)).toEqual({
+      name: "王小明",
+      expiresAt: new Date(h.clock.now().getTime() + 7 * DAY).toISOString(),
+    })
+    const unnamed = await newInvite(h, { name: null })
+    const revoked = await newInvite(h)
+    await revoke(h, revoked)
+    for (const token of [
+      "nope".padEnd(24, "x"),
+      unnamed,
+      revoked,
+      await expired(h),
+    ])
+      expect(await refused(h.service.getInvite(token))).toBe("link_invalid")
+    await confirmed(h)
+    expect(await refused(h.service.getInvite(INVITE_TOKEN))).toBe(
+      "link_invalid"
+    )
+  })
+})
+
 describe("getStatus", () => {
   test("shows the state without personal data", async () => {
     const h = await setup()
@@ -586,6 +840,19 @@ describe("sendLink", () => {
       ok: true,
     })
     expect(kinds(h)).toEqual(before)
+  })
+
+  test("unknown emails reserve no quota", async () => {
+    const h = await setup()
+    await confirmed(h)
+    h.clock.advance(HOUR + 1)
+    // More than the 30 mails an hour the whole site may send.
+    for (let i = 0; i < 31; i++)
+      expect(await h.service.sendLink(`nobody${i}@example.com`)).toEqual({
+        ok: true,
+      })
+    await h.service.sendLink(EMAIL)
+    expect(kinds(h).at(-1)).toBe("link")
   })
 
   test("an invalid email is invalid_input", async () => {
@@ -830,8 +1097,11 @@ describe("lock order", () => {
     const h = await setup({ wrap: r.wrap })
     await confirmed(h)
     h.clock.advance(HOUR + 1)
+    const invite = await newInvite(h)
     r.calls.length = 0
-    expect(await h.service.submit(form())).toEqual({ ok: true })
+    expect(await h.service.submit(form(EMAIL, {}, invite))).toEqual({
+      ok: true,
+    })
     expect(r.calls[0]).toBe("lockMailLimit")
     expect(firstLock(r.calls)).toBeGreaterThan(0)
   })
@@ -841,6 +1111,27 @@ describe("lock order", () => {
     const h = await setup({ wrap: r.wrap })
     expect(await h.service.submit(form())).toEqual({ ok: true })
     expect(r.calls[0]).toBe("lockMailLimit")
+  })
+
+  test("submit locks mail, then the invite, before any application row", async () => {
+    const r = recording()
+    const h = await setup({ wrap: r.wrap })
+    expect(await h.service.submit(form())).toEqual({ ok: true })
+    expect(r.calls[0]).toBe("lockMailLimit")
+    const invite = r.calls.indexOf("lockInviteByToken")
+    expect(invite).toBeGreaterThan(0)
+    expect(invite).toBeLessThan(r.calls.indexOf("lockByEmail"))
+  })
+
+  test("confirm locks the invite before the application", async () => {
+    const r = recording()
+    const h = await setup({ wrap: r.wrap })
+    const token = await submitted(h)
+    r.calls.length = 0
+    await h.service.confirm(token)
+    const invite = r.calls.indexOf("lockInviteOfVerifyToken")
+    expect(invite).toBe(0)
+    expect(invite).toBeLessThan(r.calls.indexOf("lockByToken"))
   })
 
   test("sendLink locks mail first", async () => {

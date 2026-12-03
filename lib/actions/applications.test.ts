@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test"
 
 import {
   applicationActions,
+  applicationInviteActions,
   applicationReviewActions,
   applicationSettingsActions,
   type ApplicantActions,
@@ -13,6 +14,7 @@ import {
 } from "@/lib/actions/applications/container"
 import type { Actor } from "@/lib/actions/define"
 import { actions, appOfAction } from "@/lib/actions/registry"
+import { LabApplicationInvite } from "@/lib/applications/domain/invite"
 import {
   MailRatePolicy,
   RetentionPolicy,
@@ -40,8 +42,22 @@ const apply: Actor = { userId: "key-1", via: "api", service: "apply" }
 const member: Actor = { userId: "member-1", via: "web" }
 const otherService: Actor = { userId: "key-2", via: "api", service: "avatars" }
 
+const inviteToken = "i".repeat(43)
+
 async function setup() {
   const store = await InMemoryApplicationStore.create()
+  const tokens = new SequentialTokens()
+  const clock = new FixedClock()
+  const retention = new RetentionPolicy()
+  const invite = LabApplicationInvite.create({
+    id: crypto.randomUUID(),
+    name: "王小明",
+    tokenHash: tokens.hash(inviteToken),
+    createdBy: member.userId,
+    now: clock.now(),
+    expiresAt: retention.inviteExpiresAt(clock.now()),
+  })
+  await store.transaction((uow) => uow.insertInvite(invite))
   let ids = 0
   const settings = new InMemorySettingsStore({
     [member.userId]: { name: "王小明", email: "xmwang@winlab.tw" },
@@ -63,10 +79,10 @@ async function setup() {
       siteUrl: "https://portal.example.test",
       resetPasswordUrl: "https://id.example.test/reset",
     }),
-    tokens: new SequentialTokens(),
-    retention: new RetentionPolicy(),
+    tokens,
+    retention,
     rate: new MailRatePolicy(),
-    clock: new FixedClock(),
+    clock,
     newId: () => `00000000-0000-4000-8000-${String(++ids).padStart(12, "0")}`,
   }
   return applicationActions(() => build(deps))
@@ -107,7 +123,12 @@ const inputs = (a: ApplicantActions) =>
   [
     [
       a.submit,
-      { email: "a@example.com", requestedStatus: "master", profile: form },
+      {
+        inviteToken,
+        email: "a@example.com",
+        requestedStatus: "master",
+        profile: form,
+      },
     ],
     [a.getForConfirm, { token }],
     [a.confirm, { token }],
@@ -115,14 +136,16 @@ const inputs = (a: ApplicantActions) =>
     [a.sendLink, { email: "a@example.com" }],
     [a.withdraw, { token }],
     [a.getForEdit, { token }],
+    [a.getInvite, { token: inviteToken }],
     [a.resubmit, { token, requestedStatus: "master", profile: form }],
   ] as const
 
 describe("applicant actions", () => {
-  test("define the eight actions for the apply site", async () => {
+  test("define the nine actions for the apply site", async () => {
     const a = await setup()
     expect(Object.values(a).map((x) => x.name)).toEqual([
       "submit_lab_application",
+      "get_lab_application_invite",
       "get_lab_application_for_confirm",
       "confirm_lab_application",
       "get_lab_application_status",
@@ -374,5 +397,81 @@ describe("review actions", () => {
       false
     )
     expect(ok(r.update, { id: ID, version: 0, patch: {} })).toBe(false)
+  })
+})
+
+// The invite actions: admin-only, in no API app; each hands the member's id
+// to one InviteService method.
+describe("invite actions", () => {
+  const ID = "00000000-0000-4000-8000-000000000001"
+  const calls: unknown[][] = []
+  const spy =
+    (name: string) =>
+    async (...args: unknown[]) => {
+      calls.push([name, ...args])
+      return { ok: true }
+    }
+  const stub = {
+    invites: {
+      create: spy("create"),
+      list: spy("list"),
+      revoke: spy("revoke"),
+    },
+  } as unknown as Applications
+  const i = applicationInviteActions(() => stub)
+  const cases = [
+    [i.create, { name: "王小明" }, ["create", processor.userId, "王小明"]],
+    [i.list, {}, ["list", processor.userId]],
+    [i.revoke, { id: ID }, ["revoke", processor.userId, ID]],
+  ] as const
+
+  test("three actions, accounts admins only, in no API app, with hints", () => {
+    expect(
+      Object.fromEntries(
+        cases.map(([a]) => [
+          a.name,
+          [a.kind, a.admin, a.additive === true, a.idempotent === true],
+        ])
+      )
+    ).toEqual({
+      create_lab_application_invite: ["mutation", "accounts", true, false],
+      list_lab_application_invites: ["query", "accounts", false, false],
+      revoke_lab_application_invite: ["mutation", "accounts", false, true],
+    })
+    for (const [a] of cases) {
+      expect(a.mcpExcludedBecause).toBeUndefined()
+      expect(/[一-鿿]/.test(a.title)).toBe(true)
+      expect(actions.some((x) => x.name === a.name)).toBe(true)
+      expect(appOfAction.get(a.name)).toBeNull()
+    }
+  })
+
+  test("each calls its service method with the member's id", async () => {
+    for (const [action, input, expected] of cases) {
+      calls.length = 0
+      await (action.run as (a: Actor, i: unknown) => Promise<unknown>)(
+        processor,
+        action.input.parse(input)
+      )
+      expect(calls).toEqual([expected as unknown as unknown[]])
+    }
+  })
+
+  test("a service key is refused before the service is called", async () => {
+    for (const [action, input] of cases) {
+      calls.length = 0
+      const error = await (
+        action.run as (a: Actor, i: unknown) => Promise<unknown>
+      )(apply, input).catch((e: unknown) => e)
+      expect(error).toBeInstanceOf(Refusal)
+      expect(calls).toEqual([])
+    }
+  })
+
+  test("the name is bounded", () => {
+    expect(i.create.input.safeParse({ name: "n".repeat(201) }).success).toBe(
+      false
+    )
+    expect(i.revoke.input.safeParse({ id: "x" }).success).toBe(false)
   })
 })

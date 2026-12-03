@@ -7,6 +7,7 @@ import type {
   RequestedStatus,
   StepName,
 } from "./domain/constants"
+import type { InviteStatus } from "./domain/invite"
 
 export type ProfileView = {
   username: string
@@ -72,6 +73,8 @@ export type ReviewItem = {
   verifiedAt: string | null
   closedAt: string | null
   reviewNote: string | null
+  /** The invite the application came from; null for one that had none. */
+  invite: { name: string | null; createdBy: string | null } | null
   defaults: { labStatus: LabStatus; cohort: number; mailGroups: string[] }
   assignableStatuses: LabStatus[]
   assignment: {
@@ -117,3 +120,20 @@ export type SettingsView = {
   offerableGroups: { groupId: string; address: string }[]
   warnings: { noProcessors: boolean; noNotifiees: boolean }
 }
+
+export type InviteView = {
+  id: string
+  name: string | null
+  createdBy: string | null
+  createdAt: string
+  expiresAt: string
+  usedAt: string | null
+  usedByApplicationId: string | null
+  revokedAt: string | null
+  revokedBy: string | null
+  status: InviteStatus
+}
+
+export type CreatedInviteView = { id: string; link: string; expiresAt: string }
+
+export type InviteForApplicantView = { name: string; expiresAt: string }

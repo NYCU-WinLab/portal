@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test"
 
 import { Application } from "../domain/application"
 import { STEP_NAMES } from "../domain/constants"
+import { LabApplicationInvite } from "../domain/invite"
 import {
   MailRatePolicy,
   RetentionPolicy,
@@ -25,7 +26,7 @@ import {
   FakeMailGroups,
   FixedReservedNames,
 } from "../testing/fakes"
-import { NOW, pending, profile } from "../testing/fixtures"
+import { ADMIN, NOW, pending, profile } from "../testing/fixtures"
 import {
   InMemoryApplicationStore,
   InMemorySettingsStore,
@@ -205,6 +206,22 @@ const item = async (h: H, id: string, closed = false) => {
   )
   if (!found) throw new Error(`item ${id} is not listed`)
   return found
+}
+
+/** An invite for `appId`, used by it and linked to it. */
+async function attachInvite(h: H, appId: string) {
+  const invite = LabApplicationInvite.create({
+    id: crypto.randomUUID(),
+    name: "王小明",
+    tokenHash: h.tokens.generate().hash,
+    createdBy: ADMIN.id,
+    now: h.clock.now(),
+    expiresAt: h.retention.inviteExpiresAt(h.clock.now()),
+  }).use(appId, h.clock.now())
+  await h.store.transaction(async (uow) => {
+    await uow.insertInvite(invite)
+    await uow.setApplicationInvite(appId, invite.snapshot.id)
+  })
 }
 
 /** An accepted application whose run is finished. */
@@ -1246,5 +1263,30 @@ describe("reject", () => {
       "outbox down"
     )
     expect((await item(h, app.id)).status).toBe("pending")
+  })
+})
+
+describe("ReviewService invite", () => {
+  test("list shows each application's invite name and creator", async () => {
+    const h = await setup()
+    const withInvite = await seed(h)
+    const without = await seed(h)
+    await attachInvite(h, withInvite.id)
+    expect((await item(h, withInvite.id)).invite).toEqual({
+      name: "王小明",
+      createdBy: ADMIN.id,
+    })
+    expect((await item(h, without.id)).invite).toBeNull()
+  })
+
+  test("a purged application's invite shows no name", async () => {
+    const h = await setup()
+    const app = await seed(h)
+    await attachInvite(h, app.id)
+    await h.store.transaction((uow) => uow.purge(app.id, h.clock.now()))
+    expect((await item(h, app.id)).invite).toEqual({
+      name: null,
+      createdBy: ADMIN.id,
+    })
   })
 })

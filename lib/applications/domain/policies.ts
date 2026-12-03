@@ -36,6 +36,8 @@ export type RetentionSettings = {
   passwordMailTtlMs: number
   mailLogMs: number
   cohortAlertMs: number
+  inviteTtlMs: number
+  inviteKeepAfterExpiryMs: number
 }
 
 const RETENTION_DEFAULTS: RetentionSettings = {
@@ -48,6 +50,8 @@ const RETENTION_DEFAULTS: RetentionSettings = {
   passwordMailTtlMs: 7 * DAY,
   mailLogMs: 2 * DAY,
   cohortAlertMs: DAY,
+  inviteTtlMs: 7 * DAY,
+  inviteKeepAfterExpiryMs: 30 * DAY,
 }
 
 // "Valid" means elapsed < threshold; "due" means elapsed >= threshold.
@@ -133,6 +137,31 @@ export class RetentionPolicy {
 
   cohortAlertNotBefore(now: Date): Date {
     return shift(now, -this.settings.cohortAlertMs)
+  }
+
+  inviteExpiresAt(now: Date): Date {
+    return shift(now, this.settings.inviteTtlMs)
+  }
+
+  /**
+   * Unused invites (expired or revoked) whose expiry is at or before this are
+   * deleted. A used invite stays with its application; its name is cleared
+   * when the application is purged.
+   */
+  inviteDeleteCutoff(now: Date): Date {
+    return shift(now, -this.settings.inviteKeepAfterExpiryMs)
+  }
+
+  /**
+   * The oldest creation time still listed: an unused invite is kept until 30
+   * days after its expiry, so one created this long ago is still in the table.
+   * Used invites are listed from the same window.
+   */
+  inviteListCutoff(now: Date): Date {
+    return shift(
+      now,
+      -(this.settings.inviteTtlMs + this.settings.inviteKeepAfterExpiryMs)
+    )
   }
 }
 

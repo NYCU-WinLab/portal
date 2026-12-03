@@ -553,6 +553,7 @@ export class ReviewService {
       verifiedAt: iso(app.verifiedAt),
       closedAt: iso(app.closedAt),
       reviewNote: app.reviewNote,
+      invite: row.invite,
       defaults: {
         labStatus: labStatusPolicy.defaultFor(requested),
         cohort: Cohort.defaultFor(app.createdAt).value,

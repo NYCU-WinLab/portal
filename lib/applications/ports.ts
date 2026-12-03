@@ -11,6 +11,7 @@ import type {
   MailKind,
   TokenPurpose,
 } from "./domain/constants"
+import type { LabApplicationInvite } from "./domain/invite"
 import type { ProvisioningRun } from "./domain/provisioning-run"
 import type { Email, TokenHash, Username } from "./domain/values"
 
@@ -57,6 +58,8 @@ export type ReviewRow = {
   run: ProvisioningRun | null
   events: EventRecord[]
   history: HistoryRow[]
+  /** The invite the application came from; null for one that had none. */
+  invite: { name: string | null; createdBy: string | null } | null
 }
 
 export interface ApplicationStore {
@@ -73,6 +76,9 @@ export interface ApplicationReader {
     exceptId?: string
   ): Promise<Set<string>>
   history(email: Email, exceptId: string): Promise<HistoryRow[]>
+  inviteByToken(hash: TokenHash): Promise<LabApplicationInvite | null>
+  /** Invites created after the bound, newest first (createdAt desc, id desc). */
+  invites(createdAfter: Date): Promise<LabApplicationInvite[]>
 }
 
 /**
@@ -154,16 +160,39 @@ export interface UnitOfWork {
    */
   claimAlert(key: string, notBefore: Date, now: Date): Promise<boolean>
   savepoint<T>(work: () => Promise<T>): Promise<T>
+  insertInvite(invite: LabApplicationInvite): Promise<void>
+  lockInvite(id: string): Promise<LabApplicationInvite | null>
+  lockInviteByToken(hash: TokenHash): Promise<LabApplicationInvite | null>
+  /**
+   * Locks the invite of the application that holds this verify token; null
+   * when none. Locks only the invite row.
+   */
+  lockInviteOfVerifyToken(hash: TokenHash): Promise<LabApplicationInvite | null>
+  /** Writes usedAt, usedByApplicationId, revokedAt, revokedBy, submitCount. */
+  saveInvite(invite: LabApplicationInvite): Promise<void>
+  /** Sets lab_applications.invite_id. */
+  setApplicationInvite(applicationId: string, inviteId: string): Promise<void>
+  /**
+   * Deletes up to `limit` unused invites (usedAt null) whose expiresAt is at
+   * or before the bound; an application that pointed at one loses the link
+   * (`invite_id` becomes null). Returns how many.
+   */
+  deleteExpiredInvites(expiredBefore: Date, limit: number): Promise<number>
   /**
    * Deletes the mail it queued in the outbox, then the application; child
-   * tables go with it.
+   * tables go with it. The application's invite stays; its
+   * `usedByApplicationId` becomes null.
    */
   delete(applicationId: string): Promise<void>
   /**
    * Deletes the tokens and the mail it queued in the outbox; sets a change
    * request's note and `provisioning.error` to null; keeps each event's
    * `changes` keys with every value set to null. `save` only writes the main
-   * table and the profile.
+   * table and the profile. Also sets the name of the application's invite
+   * (by `invite_id` or `used_by_application_id`) to null. It updates the
+   * invite after the application, the reverse of the usual lock order; that
+   * is safe because purge touches closed applications only, which `submit`
+   * and `confirm` never lock.
    */
   purge(applicationId: string, at: Date): Promise<void>
   /**

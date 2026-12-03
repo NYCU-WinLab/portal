@@ -49,6 +49,14 @@ export class RetentionJob {
     const items: [string, (uow: UnitOfWork) => Promise<number>][] = [
       ["delete unverified", (uow) => this.deleteUnverified(uow, now)],
       ["delete verify tokens", (uow) => this.deleteVerifyTokens(uow, now)],
+      [
+        "delete invites",
+        (uow) =>
+          uow.deleteExpiredInvites(
+            this.d.retention.inviteDeleteCutoff(now),
+            BATCH
+          ),
+      ],
       ["auto reject", (uow) => this.autoReject(uow, now)],
       ["purge", (uow) => this.purge(uow, now)],
       ["delete mail log", (uow) => this.deleteMailLog(uow, now)],

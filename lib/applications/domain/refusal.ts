@@ -39,6 +39,7 @@ export const FIELD_NAMES: Readonly<Record<string, string>> = {
   cohort: "學年度",
   note: "說明",
   apply_site_url: "申請網站網址",
+  invite_name: "名字",
 }
 
 const MESSAGES: Record<Exclude<RefusalCode, "invalid_input">, string> = {

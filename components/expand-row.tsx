@@ -16,6 +16,7 @@ function ExpandRow({
   children,
   defaultOpen,
   className,
+  id,
 }: {
   summary: React.ReactNode
   actions?: React.ReactNode
@@ -23,10 +24,13 @@ function ExpandRow({
   children: React.ReactNode
   defaultOpen?: boolean
   className?: string
+  /** An anchor, so a link can point at this row. */
+  id?: string
 }) {
   return (
     <CollapsiblePrimitive.Root
       data-slot="expand-row"
+      id={id}
       defaultOpen={defaultOpen}
       render={<li />}
       className={cn("border-b border-border", className)}
