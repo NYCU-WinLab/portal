@@ -813,6 +813,26 @@
     ],
     "type": "object"
   },
+  "create_lab_application_invite": {
+    "additionalProperties": false,
+    "properties": {
+      "expiresAt": {
+        "type": "string"
+      },
+      "id": {
+        "type": "string"
+      },
+      "link": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "id",
+      "link",
+      "expiresAt"
+    ],
+    "type": "object"
+  },
   "create_leave": {
     "additionalProperties": false,
     "properties": {
@@ -2674,6 +2694,22 @@
       "profile",
       "requestedStatus",
       "changeRequest"
+    ],
+    "type": "object"
+  },
+  "get_lab_application_invite": {
+    "additionalProperties": false,
+    "properties": {
+      "expiresAt": {
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "name",
+      "expiresAt"
     ],
     "type": "object"
   },
@@ -6767,6 +6803,105 @@
     ],
     "type": "object"
   },
+  "list_lab_application_invites": {
+    "items": {
+      "additionalProperties": false,
+      "properties": {
+        "createdAt": {
+          "type": "string"
+        },
+        "createdBy": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "expiresAt": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "revokedAt": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "revokedBy": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "status": {
+          "enum": [
+            "active",
+            "expired",
+            "revoked",
+            "used"
+          ],
+          "type": "string"
+        },
+        "usedAt": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "usedByApplicationId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "createdBy",
+        "createdAt",
+        "expiresAt",
+        "usedAt",
+        "usedByApplicationId",
+        "revokedAt",
+        "revokedBy",
+        "status"
+      ],
+      "type": "object"
+    },
+    "type": "array"
+  },
   "list_lab_applications": {
     "items": {
       "additionalProperties": false,
@@ -7060,6 +7195,43 @@
         "id": {
           "type": "string"
         },
+        "invite": {
+          "anyOf": [
+            {
+              "additionalProperties": false,
+              "properties": {
+                "createdBy": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "name": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "name",
+                "createdBy"
+              ],
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "profile": {
           "anyOf": [
             {
@@ -7300,6 +7472,7 @@
         "verifiedAt",
         "closedAt",
         "reviewNote",
+        "invite",
         "defaults",
         "assignableStatuses",
         "assignment",
@@ -11231,6 +11404,19 @@
     "required": [
       "id",
       "name"
+    ],
+    "type": "object"
+  },
+  "revoke_lab_application_invite": {
+    "additionalProperties": false,
+    "properties": {
+      "ok": {
+        "const": true,
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "ok"
     ],
     "type": "object"
   },

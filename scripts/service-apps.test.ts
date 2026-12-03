@@ -30,6 +30,7 @@ describe("service keys", () => {
         "get_application_settings",
         "get_lab_application_for_confirm",
         "get_lab_application_for_edit",
+        "get_lab_application_invite",
         "get_lab_application_status",
         "get_member_avatar",
         "resubmit_lab_application",

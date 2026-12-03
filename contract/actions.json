@@ -4378,6 +4378,44 @@
     }
   },
   {
+    "name": "get_lab_application_invite",
+    "title": "查看申請邀請",
+    "description": "Apply site only: the name and expiry of a valid invite, found by the token from its link, so the site can show the form. An unknown, used, revoked or expired invite is link_invalid.",
+    "kind": "query",
+    "app": "applications",
+    "hash": "175557335b31a786",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "token": {
+          "maxLength": 128,
+          "minLength": 20,
+          "type": "string"
+        }
+      },
+      "required": [
+        "token"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "expiresAt": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "expiresAt"
+      ],
+      "type": "object"
+    }
+  },
+  {
     "name": "get_lab_application_status",
     "title": "查看申請狀態",
     "description": "Apply site only: where an application stands, found by the access token from the status link.",
@@ -14502,15 +14540,20 @@
   {
     "name": "submit_lab_application",
     "title": "送出帳號申請",
-    "description": "Apply site only: starts an account application and mails the applicant a link to verify the email. The answer is the same whether the email is new, already applying or already has an account. The profile takes exactly one of lineUrl (default; a personal LINE friend-invite link https://line.me/ti/p/…) or lineId.",
+    "description": "Apply site only: starts an account application from an invite link and mails the applicant a link to verify the email. inviteToken is the token from the invite link; an unknown, used, revoked or expired invite is refused with link_invalid and nothing is sent. One invite sends at most 5 verify mails. The answer is otherwise the same whether the email is new, already applying or already has an account. The profile takes exactly one of lineUrl (default; a personal LINE friend-invite link https://line.me/ti/p/…) or lineId.",
     "kind": "mutation",
     "app": "applications",
-    "hash": "2633fd548247786a",
+    "hash": "0162c46c5d0d8e49",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
         "email": {
           "maxLength": 254,
+          "type": "string"
+        },
+        "inviteToken": {
+          "maxLength": 128,
+          "minLength": 20,
           "type": "string"
         },
         "profile": {
@@ -14527,6 +14570,7 @@
         }
       },
       "required": [
+        "inviteToken",
         "email",
         "requestedStatus",
         "profile"

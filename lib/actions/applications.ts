@@ -34,11 +34,20 @@ export const applicationActions = (get: () => Applications) => ({
     name: "submit_lab_application",
     title: "送出帳號申請",
     description:
-      "Apply site only: starts an account application and mails the applicant a link to verify the email. The answer is the same whether the email is new, already applying or already has an account. The profile takes exactly one of lineUrl (default; a personal LINE friend-invite link https://line.me/ti/p/…) or lineId.",
+      "Apply site only: starts an account application from an invite link and mails the applicant a link to verify the email. inviteToken is the token from the invite link; an unknown, used, revoked or expired invite is refused with link_invalid and nothing is sent. One invite sends at most 5 verify mails. The answer is otherwise the same whether the email is new, already applying or already has an account. The profile takes exactly one of lineUrl (default; a personal LINE friend-invite link https://line.me/ti/p/…) or lineId.",
     kind: "mutation",
     quiet: true,
     input: z.object({ inviteToken: token, email, requestedStatus, profile }),
     run: async (actor, input) => applicant(actor, get).submit(input),
+  }),
+  getInvite: defineAction({
+    name: "get_lab_application_invite",
+    title: "查看申請邀請",
+    description:
+      "Apply site only: the name and expiry of a valid invite, found by the token from its link, so the site can show the form. An unknown, used, revoked or expired invite is link_invalid.",
+    kind: "query",
+    input: z.object({ token }),
+    run: async (actor, { token }) => applicant(actor, get).getInvite(token),
   }),
   getForConfirm: defineAction({
     name: "get_lab_application_for_confirm",
@@ -281,6 +290,43 @@ export const applicationReviewActions = (get: () => Applications) => ({
   }),
 })
 
+// Invites: accounts admins, signed in; in no API app, like the review actions.
+export const applicationInviteActions = (get: () => Applications) => ({
+  create: defineAction({
+    name: "create_lab_application_invite",
+    title: "新增申請邀請",
+    description:
+      "Creates an invite for one applicant and returns the apply-site link with its token and the expiry (7 days). The link is shown only in this answer; the portal keeps only a hash and cannot show it again, so hand it to the applicant now. Refused when the apply site's address is not set (set it with set_apply_site_url). Only accounts admins may call it.",
+    admin: "accounts",
+    kind: "mutation",
+    additive: true,
+    input: z.object({ name: z.string().max(200) }),
+    run: async (actor, { name }) =>
+      get().invites.create(processorId(actor), name),
+  }),
+  list: defineAction({
+    name: "list_lab_application_invites",
+    title: "列出申請邀請",
+    description:
+      "Lists invites that are active or ended recently, newest first: name, creator id, created, expiry, used, revoked times, status (active, used, expired, revoked) and the application it became. Never includes a token or link. Only accounts admins may call it.",
+    admin: "accounts",
+    kind: "query",
+    input: z.object({}),
+    run: async (actor) => get().invites.list(processorId(actor)),
+  }),
+  revoke: defineAction({
+    name: "revoke_lab_application_invite",
+    title: "撤銷申請邀請",
+    description:
+      "Revokes an unused invite so its link stops working. Revoking again changes nothing; a used invite is refused with wrong_state. Only accounts admins may call it.",
+    admin: "accounts",
+    kind: "mutation",
+    idempotent: true,
+    input: z.object({ id: z.uuid() }),
+    run: async (actor, { id }) => get().invites.revoke(processorId(actor), id),
+  }),
+})
+
 const live = applicationActions(applications)
 export const {
   submit: submitLabApplication,
@@ -291,6 +337,7 @@ export const {
   withdraw: withdrawLabApplication,
   getForEdit: getLabApplicationForEdit,
   resubmit: resubmitLabApplication,
+  getInvite: getLabApplicationInvite,
 } = live
 
 const settingsLive = applicationSettingsActions(applications)
@@ -308,3 +355,10 @@ export const {
   setNotifiee: setApplicationNotifiee,
   setMailGroup: setApplicationMailGroup,
 } = reviewLive
+
+const inviteLive = applicationInviteActions(applications)
+export const {
+  create: createLabApplicationInvite,
+  list: listLabApplicationInvites,
+  revoke: revokeLabApplicationInvite,
+} = inviteLive
