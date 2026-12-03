@@ -26,7 +26,7 @@ const taipeiDate = (at: Date) =>
  * (a mail scanner's GET must not confirm), and the page sends
  * `Referrer-Policy: no-referrer`.
  */
-const tokenLink = (applySite: string, page: string, token: string) =>
+export const tokenLink = (applySite: string, page: string, token: string) =>
   `${applySite}/${page}?token=${encodeURIComponent(token)}`
 
 /**

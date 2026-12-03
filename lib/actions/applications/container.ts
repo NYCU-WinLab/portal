@@ -33,6 +33,7 @@ import {
 import { ProvisioningWorker } from "@/lib/applications/provisioning/worker"
 import { MailComposer } from "@/lib/applications/services/mail-composer"
 import { ApplicantService } from "@/lib/applications/services/applicant-service"
+import { InviteService } from "@/lib/applications/services/invite-service"
 import { ReviewService } from "@/lib/applications/services/review-service"
 import { SettingsService } from "@/lib/applications/services/settings-service"
 import { CryptoTokens } from "@/lib/applications/tokens"
@@ -52,6 +53,7 @@ export type Applications = {
   applicant: ApplicantService
   settings: SettingsService
   review: ReviewService
+  invites: InviteService
 }
 
 export type Deps = {
@@ -76,6 +78,7 @@ export function build(deps: Deps): Applications {
     applicant: new ApplicantService(deps),
     settings: new SettingsService(deps),
     review: new ReviewService(deps),
+    invites: new InviteService(deps),
   }
 }
 
