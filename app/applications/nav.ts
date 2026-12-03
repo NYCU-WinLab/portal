@@ -13,6 +13,12 @@ export const applicationsNav = [
     admin: "accounts" as const,
   },
   {
+    label: "邀請",
+    href: "/applications/invites",
+    tip: "給申請人的申請連結",
+    admin: "accounts" as const,
+  },
+  {
     label: "設定",
     href: "/applications/settings",
     tip: "通知對象、預設群組信、申請網站",

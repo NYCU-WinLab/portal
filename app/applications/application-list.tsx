@@ -188,6 +188,14 @@ function Details({
         <FieldRow label="申請身分">
           {REQUESTED_STATUS_LABELS[item.requestedStatus]}
         </FieldRow>
+        {item.invite && (
+          <FieldRow label="來源">
+            邀請：{item.invite.name ?? "已清除"}（
+            {(item.invite.createdBy && names.get(item.invite.createdBy)) ??
+              "已刪除的成員"}
+            ）
+          </FieldRow>
+        )}
         {item.profile &&
           profileRows(item.profile).map(({ key, label, value, href }) => (
             <FieldRow key={key} label={label}>
@@ -368,6 +376,7 @@ function List({
       {items.map((item) => (
         <ExpandRow
           key={item.id}
+          id={item.id}
           summary={<Summary item={item} />}
           actions={<RowActions item={item} groups={groups} />}
         >
@@ -392,8 +401,23 @@ export function ApplicationList({
   groups: MailGroup[]
 }) {
   const nameMap = React.useMemo(() => new Map(Object.entries(names)), [names])
+  const [tab, setTab] = React.useState("open")
+  // A link from the invites page (/applications#<id>) opens the tab holding
+  // that application and scrolls to it.
+  React.useEffect(() => {
+    const id = window.location.hash.slice(1)
+    if (!id || !closed.some((item) => item.id === id)) return
+    const frame = requestAnimationFrame(() => {
+      setTab("closed")
+      // The tab's rows mount on the next frame.
+      requestAnimationFrame(() =>
+        document.getElementById(id)?.scrollIntoView({ block: "center" })
+      )
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [closed])
   return (
-    <Tabs defaultValue="open">
+    <Tabs value={tab} onValueChange={(value) => setTab(String(value))}>
       <TabsList>
         <TabsTrigger value="open">待處理 {open.length}</TabsTrigger>
         <TabsTrigger value="closed">已結案 {closed.length}</TabsTrigger>
