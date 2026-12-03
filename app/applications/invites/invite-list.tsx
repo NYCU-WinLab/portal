@@ -105,7 +105,7 @@ function CreateInvite() {
               </Button>
             </div>
             <p className="text-muted-foreground">
-              關掉後就無法再看到這個連結，請現在複製交給申請人。
+              關閉後無法再查看連結
             </p>
             <DialogFooter>
               <DialogClose render={<Button type="button" />}>關閉</DialogClose>
