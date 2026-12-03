@@ -104,7 +104,6 @@ function CreateInvite() {
                 {copied ? <CheckIcon /> : <CopyIcon />}
               </Button>
             </div>
-            <p className="text-muted-foreground">只顯示這一次</p>
             <DialogFooter>
               <DialogClose render={<Button type="button" />}>關閉</DialogClose>
             </DialogFooter>
