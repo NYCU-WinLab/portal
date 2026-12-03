@@ -13,6 +13,7 @@ import {
   isNotNull,
   isNull,
   lte,
+  or,
   sql,
 } from "drizzle-orm"
 
@@ -23,7 +24,9 @@ import {
   loadApplication,
   loadByEmail,
   loadByToken,
+  loadInviteByToken,
   loadRun,
+  toInvite,
   type Tx,
 } from "@/lib/actions/applications/store-reader"
 import type {
@@ -39,6 +42,7 @@ import {
   type EventKind,
   type TokenPurpose,
 } from "@/lib/applications/domain/constants"
+import type { LabApplicationInvite } from "@/lib/applications/domain/invite"
 import type { MailRatePolicy } from "@/lib/applications/domain/policies"
 import type { ProvisioningRun } from "@/lib/applications/domain/provisioning-run"
 import { ApplicationRefusal } from "@/lib/applications/domain/refusal"
@@ -65,6 +69,7 @@ import {
   applicationSettings,
   labApplicationChangeRequests,
   labApplicationEvents,
+  labApplicationInvites,
   labApplicationMailGroups,
   labApplicationMails,
   labApplicationProfiles,
@@ -174,6 +179,102 @@ class DrizzleUnitOfWork implements UnitOfWork {
   async lockByToken(hash: TokenHash, purpose: TokenPurpose) {
     this.usable()
     return loadByToken(this.tx, hash, purpose, true)
+  }
+
+  async insertInvite(invite: LabApplicationInvite) {
+    this.usable()
+    const { tokenHash, ...rest } = invite.snapshot
+    // No unique-violation mapping: 32 random bytes cannot collide, so a
+    // violation of the token hash key is a bug and stays an error.
+    await this.tx
+      .insert(labApplicationInvites)
+      .values({ ...rest, tokenHash: tokenHash.value })
+  }
+
+  async lockInvite(id: string) {
+    this.usable()
+    const [row] = await this.tx
+      .select()
+      .from(labApplicationInvites)
+      .where(eq(labApplicationInvites.id, id))
+      .for("update")
+    return row ? toInvite(row) : null
+  }
+
+  async lockInviteByToken(hash: TokenHash) {
+    this.usable()
+    return loadInviteByToken(this.tx, hash, true)
+  }
+
+  async lockInviteOfVerifyToken(hash: TokenHash) {
+    this.usable()
+    const [row] = await this.tx
+      .select({ invite: labApplicationInvites })
+      .from(labApplicationInvites)
+      .innerJoin(
+        labApplications,
+        eq(labApplications.inviteId, labApplicationInvites.id)
+      )
+      .innerJoin(
+        labApplicationTokens,
+        eq(labApplicationTokens.applicationId, labApplications.id)
+      )
+      .where(
+        and(
+          eq(labApplicationTokens.tokenHash, hash.value),
+          eq(labApplicationTokens.purpose, "verify")
+        )
+      )
+      .for("update", { of: labApplicationInvites })
+    return row ? toInvite(row.invite) : null
+  }
+
+  async saveInvite(invite: LabApplicationInvite) {
+    this.usable()
+    const s = invite.snapshot
+    await this.tx
+      .update(labApplicationInvites)
+      .set({
+        usedAt: s.usedAt,
+        usedByApplicationId: s.usedByApplicationId,
+        revokedAt: s.revokedAt,
+        revokedBy: s.revokedBy,
+        submitCount: s.submitCount,
+      })
+      .where(eq(labApplicationInvites.id, s.id))
+  }
+
+  async setApplicationInvite(applicationId: string, inviteId: string) {
+    this.usable()
+    await this.tx
+      .update(labApplications)
+      .set({ inviteId })
+      .where(eq(labApplications.id, applicationId))
+  }
+
+  async deleteExpiredInvites(expiredBefore: Date, limit: number) {
+    this.usable()
+    const deleted = await this.tx
+      .delete(labApplicationInvites)
+      .where(
+        inArray(
+          labApplicationInvites.id,
+          this.tx
+            .select({ id: labApplicationInvites.id })
+            .from(labApplicationInvites)
+            .where(
+              and(
+                isNull(labApplicationInvites.usedAt),
+                lte(labApplicationInvites.expiresAt, expiredBefore)
+              )
+            )
+            .orderBy(labApplicationInvites.expiresAt)
+            .limit(limit)
+            .for("update", { skipLocked: true })
+        )
+      )
+      .returning({ id: labApplicationInvites.id })
+    return deleted.length
   }
 
   async lockByEmail(email: Email, statuses: readonly ApplicationStatus[]) {
@@ -703,6 +804,22 @@ class DrizzleUnitOfWork implements UnitOfWork {
       .update(labApplicationProvisioning)
       .set({ error: null })
       .where(eq(labApplicationProvisioning.applicationId, applicationId))
+    // The invite's name is personal data too; the row stays.
+    await this.tx
+      .update(labApplicationInvites)
+      .set({ name: null })
+      .where(
+        or(
+          eq(
+            labApplicationInvites.id,
+            this.tx
+              .select({ id: labApplications.inviteId })
+              .from(labApplications)
+              .where(eq(labApplications.id, applicationId))
+          ),
+          eq(labApplicationInvites.usedByApplicationId, applicationId)
+        )
+      )
     // Keep each key, null every value.
     await this.tx
       .update(labApplicationEvents)

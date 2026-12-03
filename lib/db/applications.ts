@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm"
 import {
+  type AnyPgColumn,
   bigint,
   boolean,
   check,
@@ -69,6 +70,10 @@ export const labApplications = pgTable(
     reviewedBy: uuid().references(() => user.id, { onDelete: "set null" }),
     reviewedAt: timestamp({ withTimezone: true }),
     reviewNote: text(),
+    // The invite the application came from; the two tables point at each other.
+    inviteId: uuid().references((): AnyPgColumn => labApplicationInvites.id, {
+      onDelete: "set null",
+    }),
     keycloakId: uuid(),
     createdAt: timestamp({ withTimezone: true }).notNull(),
     verifiedAt: timestamp({ withTimezone: true }),
@@ -140,6 +145,54 @@ export const labApplications = pgTable(
     index("lab_applications_closed_at")
       .on(table.closedAt)
       .where(sql`${table.closedAt} is not null`),
+    index("lab_applications_invite")
+      .on(table.inviteId)
+      .where(sql`${table.inviteId} is not null`),
+  ]
+)
+
+// An admin's one-time invitation to apply. Only the token's hash is kept; the
+// name is cleared when the application it led to is purged.
+export const labApplicationInvites = pgTable(
+  "lab_application_invites",
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    name: text(),
+    tokenHash: text().notNull(),
+    createdBy: uuid().references(() => user.id, { onDelete: "set null" }),
+    createdAt: timestamp({ withTimezone: true }).notNull(),
+    expiresAt: timestamp({ withTimezone: true }).notNull(),
+    usedAt: timestamp({ withTimezone: true }),
+    usedByApplicationId: uuid().references(() => labApplications.id, {
+      onDelete: "set null",
+    }),
+    revokedAt: timestamp({ withTimezone: true }),
+    revokedBy: uuid().references(() => user.id, { onDelete: "set null" }),
+    submitCount: integer().notNull().default(0),
+  },
+  (t) => [
+    unique("lab_application_invites_token_hash_key").on(t.tokenHash),
+    check(
+      "lab_application_invites_token_hash",
+      matches("token_hash", TOKEN_HASH_PATTERN)
+    ),
+    check(
+      "lab_application_invites_name",
+      lengthBetween("name", LIMITS.inviteName)
+    ),
+    check(
+      "lab_application_invites_expiry",
+      sql`${t.expiresAt} > ${t.createdAt}`
+    ),
+    check("lab_application_invites_submit_count", sql`${t.submitCount} >= 0`),
+    check(
+      "lab_application_invites_not_both",
+      sql`${t.usedAt} is null or ${t.revokedAt} is null`
+    ),
+    index("lab_application_invites_unused_expiry")
+      .on(t.expiresAt)
+      .where(sql`${t.usedAt} is null`),
+    index("lab_application_invites_created").on(t.createdAt),
   ]
 )
 

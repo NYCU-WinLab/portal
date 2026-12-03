@@ -17,6 +17,7 @@ import {
   type StepName,
   type TokenPurpose,
 } from "../domain/constants"
+import { LabApplicationInvite, type InviteSnapshot } from "../domain/invite"
 import { MailRatePolicy } from "../domain/policies"
 import { ProvisioningRun } from "../domain/provisioning-run"
 import {
@@ -25,7 +26,7 @@ import {
   Email,
   Username,
   type ProfileFields,
-  type TokenHash,
+  TokenHash,
 } from "../domain/values"
 import { UnverifiedEmailTaken } from "../ports"
 import type {
@@ -63,11 +64,14 @@ type ApplicationRow = {
   reviewedAt: Date | null
   reviewNote: string | null
   keycloakId: string | null
+  inviteId: string | null
   createdAt: Date
   verifiedAt: Date | null
   closedAt: Date | null
   purgedAt: Date | null
 }
+/** Plain copy of `InviteSnapshot`; the token hash is its string value. */
+type InviteRow = Omit<InviteSnapshot, "tokenHash"> & { tokenHash: string }
 type ChangeRequestRow = {
   id: number
   applicationId: string
@@ -111,6 +115,7 @@ type MailLogRow = { rateKey: string; kind: AnonymousMailKind; at: Date }
 
 type State = {
   applications: ApplicationRow[]
+  invites: InviteRow[]
   profiles: { applicationId: string; fields: ProfileFields }[]
   changeRequests: ChangeRequestRow[]
   mailGroups: MailGroupRow[]
@@ -128,6 +133,7 @@ type State = {
 function emptyState(): State {
   return {
     applications: [],
+    invites: [],
     profiles: [],
     changeRequests: [],
     mailGroups: [],
@@ -322,7 +328,111 @@ class Tables {
         run: this.run(a.id),
         events: this.events(a.id),
         history: a.email === null ? [] : this.history(a.email, a.id),
+        invite: this.inviteView(a.inviteId),
       }))
+  }
+
+  private inviteView(id: string | null): ReviewRow["invite"] {
+    const row =
+      id === null ? undefined : this.s.invites.find((i) => i.id === id)
+    return row ? { name: row.name, createdBy: row.createdBy } : null
+  }
+
+  private invite(row: InviteRow | undefined): LabApplicationInvite | null {
+    if (!row) return null
+    return LabApplicationInvite.restore({
+      ...row,
+      tokenHash: TokenHash.parse(row.tokenHash),
+      createdAt: copyDate(row.createdAt),
+      expiresAt: copyDate(row.expiresAt),
+      usedAt: copyOptionalDate(row.usedAt),
+      revokedAt: copyOptionalDate(row.revokedAt),
+    })
+  }
+
+  inviteById(id: string): LabApplicationInvite | null {
+    return this.invite(this.s.invites.find((i) => i.id === id))
+  }
+
+  inviteByToken(hash: TokenHash): LabApplicationInvite | null {
+    return this.invite(this.s.invites.find((i) => i.tokenHash === hash.value))
+  }
+
+  inviteOfVerifyToken(hash: TokenHash): LabApplicationInvite | null {
+    const token = this.s.tokens.find(
+      (t) => t.hash === hash.value && t.purpose === "verify"
+    )
+    const inviteId = token ? this.row(token.applicationId)?.inviteId : null
+    return inviteId ? this.inviteById(inviteId) : null
+  }
+
+  invites(createdAfter: Date): LabApplicationInvite[] {
+    return this.s.invites
+      .filter((i) => i.createdAt.getTime() > createdAfter.getTime())
+      .sort(
+        (a, b) =>
+          b.createdAt.getTime() - a.createdAt.getTime() ||
+          (a.id < b.id ? 1 : a.id > b.id ? -1 : 0)
+      )
+      .map((i) => this.invite(i) as LabApplicationInvite)
+  }
+
+  insertInvite(invite: LabApplicationInvite) {
+    const s = invite.snapshot
+    if (this.s.invites.some((i) => i.id === s.id))
+      throw new Error(`invite ${s.id} already exists`)
+    if (this.s.invites.some((i) => i.tokenHash === s.tokenHash.value))
+      throw new Error(
+        "duplicate key value violates unique constraint on token_hash"
+      )
+    if (s.expiresAt.getTime() <= s.createdAt.getTime())
+      throw new Error('violates check constraint "expires_after_created"')
+    this.s.invites.push(this.inviteRow(s))
+  }
+
+  private inviteRow(s: InviteSnapshot): InviteRow {
+    return {
+      ...s,
+      tokenHash: s.tokenHash.value,
+      createdAt: copyDate(s.createdAt),
+      expiresAt: copyDate(s.expiresAt),
+      usedAt: copyOptionalDate(s.usedAt),
+      revokedAt: copyOptionalDate(s.revokedAt),
+    }
+  }
+
+  saveInvite(invite: LabApplicationInvite) {
+    const s = invite.snapshot
+    const row = this.s.invites.find((i) => i.id === s.id)
+    if (!row) throw new Error(`invite ${s.id} does not exist`)
+    row.usedAt = copyOptionalDate(s.usedAt)
+    row.usedByApplicationId = s.usedByApplicationId
+    row.revokedAt = copyOptionalDate(s.revokedAt)
+    row.revokedBy = s.revokedBy
+    row.submitCount = s.submitCount
+  }
+
+  setApplicationInvite(applicationId: string, inviteId: string) {
+    if (!this.s.invites.some((i) => i.id === inviteId))
+      throw new Error("violates foreign key constraint on invite_id")
+    this.requireRow(applicationId).inviteId = inviteId
+  }
+
+  deleteExpiredInvites(expiredBefore: Date, limit: number): number {
+    const doomed = this.s.invites
+      .filter(
+        (i) =>
+          i.usedAt === null && i.expiresAt.getTime() <= expiredBefore.getTime()
+      )
+      .sort((a, b) => a.expiresAt.getTime() - b.expiresAt.getTime())
+      .slice(0, limit)
+    const ids = new Set(doomed.map((i) => i.id))
+    this.s.invites = this.s.invites.filter((i) => !ids.has(i.id))
+    // on delete set null
+    for (const a of this.s.applications) {
+      if (a.inviteId !== null && ids.has(a.inviteId)) a.inviteId = null
+    }
+    return doomed.length
   }
 
   /** Mirrors the unique indexes the Postgres tables carry. */
@@ -385,7 +495,12 @@ class Tables {
     if (previous === null) {
       if (this.row(s.id)) throw new Error(`application ${s.id} already exists`)
       // keycloak_id is written only by setKeycloakId.
-      this.s.applications.push({ id: s.id, keycloakId: null, ...values })
+      this.s.applications.push({
+        id: s.id,
+        keycloakId: null,
+        inviteId: null,
+        ...values,
+      })
     } else {
       const row = this.requireRow(s.id)
       if (row.version !== previous.version) throw new Error("version conflict")
@@ -617,6 +732,9 @@ class Tables {
     this.s.applications = this.s.applications.filter(
       (a) => a.id !== applicationId
     )
+    for (const i of this.s.invites) {
+      if (i.usedByApplicationId === applicationId) i.usedByApplicationId = null
+    }
     this.s.profiles = this.s.profiles.filter(other)
     this.s.changeRequests = this.s.changeRequests.filter(other)
     this.s.mailGroups = this.s.mailGroups.filter(other)
@@ -707,7 +825,11 @@ class Tables {
   }
 
   purge(applicationId: string) {
-    this.requireRow(applicationId)
+    const row = this.requireRow(applicationId)
+    for (const i of this.s.invites) {
+      if (i.id === row.inviteId || i.usedByApplicationId === applicationId)
+        i.name = null
+    }
     this.s.tokens = this.s.tokens.filter(
       (t) => t.applicationId !== applicationId
     )
@@ -743,6 +865,8 @@ export class InMemoryApplicationStore implements ApplicationStore {
         committed().claimedUsernames(names, exceptId),
       history: async (email, exceptId) =>
         committed().history(email.value, exceptId),
+      inviteByToken: async (hash) => committed().inviteByToken(hash),
+      invites: async (createdAfter) => committed().invites(createdAfter),
     }
   }
 
@@ -879,6 +1003,19 @@ export class InMemoryApplicationStore implements ApplicationStore {
         }
         return result
       },
+      insertInvite: live((i: LabApplicationInvite) => t.insertInvite(i)),
+      lockInvite: live((id: string) => t.inviteById(id)),
+      lockInviteByToken: live((hash: TokenHash) => t.inviteByToken(hash)),
+      lockInviteOfVerifyToken: live((hash: TokenHash) =>
+        t.inviteOfVerifyToken(hash)
+      ),
+      saveInvite: live((i: LabApplicationInvite) => t.saveInvite(i)),
+      setApplicationInvite: live((id: string, inviteId: string) =>
+        t.setApplicationInvite(id, inviteId)
+      ),
+      deleteExpiredInvites: live((before: Date, limit: number) =>
+        t.deleteExpiredInvites(before, limit)
+      ),
       delete: live((id: string) => t.delete(id)),
       // `at` is unused: purging only clears data.
       purge: live((id: string) => t.purge(id)),
@@ -901,10 +1038,14 @@ export class InMemoryApplicationStore implements ApplicationStore {
     }
   }
 
-  /** Deletes a member as the FK does: their events lose the id. */
+  /** Deletes a member as the FK does: their events and invites lose the id. */
   forgetAdmin(adminId: string): void {
     for (const e of this.state.events) {
       if (e.actorKind === "admin" && e.actorId === adminId) e.actorId = null
+    }
+    for (const i of this.state.invites) {
+      if (i.createdBy === adminId) i.createdBy = null
+      if (i.revokedBy === adminId) i.revokedBy = null
     }
   }
 
