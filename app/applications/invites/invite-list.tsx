@@ -77,7 +77,7 @@ function CreateInvite() {
         {link ? (
           <div className="flex flex-col gap-6">
             <DialogHeader className="pr-0">
-              <DialogTitle>申請連結</DialogTitle>
+              <DialogTitle>申請連結（只顯示這一次）</DialogTitle>
             </DialogHeader>
             <div className="flex items-center gap-2">
               <Input
@@ -104,7 +104,6 @@ function CreateInvite() {
                 {copied ? <CheckIcon /> : <CopyIcon />}
               </Button>
             </div>
-            <p className="text-muted-foreground">關閉後無法再查看連結</p>
             <DialogFooter>
               <DialogClose render={<Button type="button" />}>關閉</DialogClose>
             </DialogFooter>
