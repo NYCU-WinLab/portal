@@ -7,6 +7,7 @@ import type {
   RequestedStatus,
   StepName,
 } from "./domain/constants"
+import type { InviteStatus } from "./domain/invite"
 
 export type ProfileView = {
   username: string
@@ -117,3 +118,20 @@ export type SettingsView = {
   offerableGroups: { groupId: string; address: string }[]
   warnings: { noProcessors: boolean; noNotifiees: boolean }
 }
+
+export type InviteView = {
+  id: string
+  name: string | null
+  createdBy: string | null
+  createdAt: string
+  expiresAt: string
+  usedAt: string | null
+  usedByApplicationId: string | null
+  revokedAt: string | null
+  revokedBy: string | null
+  status: InviteStatus
+}
+
+export type CreatedInviteView = { id: string; link: string; expiresAt: string }
+
+export type InviteForApplicantView = { name: string; expiresAt: string }

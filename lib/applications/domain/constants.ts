@@ -124,7 +124,12 @@ export const LIMITS = {
   // The column's limit: rows from before LINE_ID_PATTERN (at most 20) keep
   // their longer IDs.
   lineId: 64,
+  // Same as firstName/lastName: it fits an English full name.
+  inviteName: 64,
 } as const
+
+/** Verify mails one invite may trigger before it refuses more. */
+export const INVITE_VERIFY_MAIL_LIMIT = 5
 
 /** Inclusive on both ends. */
 export const BIRTHDAY_RANGE = ["1900-01-01", "2100-01-01"] as const

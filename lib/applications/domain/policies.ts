@@ -36,6 +36,8 @@ export type RetentionSettings = {
   passwordMailTtlMs: number
   mailLogMs: number
   cohortAlertMs: number
+  inviteTtlMs: number
+  inviteKeepAfterExpiryMs: number
 }
 
 const RETENTION_DEFAULTS: RetentionSettings = {
@@ -48,6 +50,8 @@ const RETENTION_DEFAULTS: RetentionSettings = {
   passwordMailTtlMs: 7 * DAY,
   mailLogMs: 2 * DAY,
   cohortAlertMs: DAY,
+  inviteTtlMs: 7 * DAY,
+  inviteKeepAfterExpiryMs: 30 * DAY,
 }
 
 // "Valid" means elapsed < threshold; "due" means elapsed >= threshold.
@@ -133,6 +137,26 @@ export class RetentionPolicy {
 
   cohortAlertNotBefore(now: Date): Date {
     return shift(now, -this.settings.cohortAlertMs)
+  }
+
+  inviteExpiresAt(now: Date): Date {
+    return shift(now, this.settings.inviteTtlMs)
+  }
+
+  /** Invites that expired, were used or revoked at or before this are deleted. */
+  inviteDeleteCutoff(now: Date): Date {
+    return shift(now, -this.settings.inviteKeepAfterExpiryMs)
+  }
+
+  /**
+   * The oldest creation time still listed: everything still in the table that
+   * is unused, plus used ones from the same window.
+   */
+  inviteListCutoff(now: Date): Date {
+    return shift(
+      now,
+      -(this.settings.inviteTtlMs + this.settings.inviteKeepAfterExpiryMs)
+    )
   }
 }
 
