@@ -5,6 +5,7 @@ import {
   type Applications,
 } from "@/lib/actions/applications/container"
 import { defineAction, type Actor } from "@/lib/actions/define"
+import { LIMITS } from "@/lib/applications/domain/constants"
 import { Refusal } from "@/lib/refusal"
 
 // The apply site (apply.winlab.tw) runs these with its service key; an
@@ -300,7 +301,7 @@ export const applicationInviteActions = (get: () => Applications) => ({
     admin: "accounts",
     kind: "mutation",
     additive: true,
-    input: z.object({ name: z.string().max(200) }),
+    input: z.object({ name: z.string().max(LIMITS.inviteName) }),
     run: async (actor, { name }) =>
       get().invites.create(processorId(actor), name),
   }),

@@ -35,7 +35,8 @@ test("used beats revoked beats expired", () => {
   ).toBe("revoked")
 })
 test("use of an invalid invite is link_invalid", () => {
-  expect(() => fresh().use(APP_ID, exp)).toThrow(/link_invalid/)
+  // Expiry does not stop a confirm; the verify token bounds the time.
+  expect(fresh().use(APP_ID, exp).status(exp)).toBe("used")
   expect(() => fresh().revoke(ADMIN.id, T0)!.use(APP_ID, T0)).toThrow(
     /link_invalid/
   )

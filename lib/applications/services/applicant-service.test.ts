@@ -635,6 +635,19 @@ describe("invites", () => {
     expect(kinds(h)).toEqual(["verify"])
   })
 
+  test("confirm succeeds when the invite expired after submit", async () => {
+    const h = await setup()
+    h.clock.advance(7 * DAY - 1000)
+    const verify = await submitted(h)
+    // Past the invite's expiry, still inside the verify token's day.
+    h.clock.advance(2000)
+    expect(await h.service.confirm(verify)).toEqual({
+      ok: true,
+      already: false,
+    })
+    expect((await inviteOf(h)).usedAt).not.toBeNull()
+  })
+
   test("submit links the unverified application and counts the verify mail", async () => {
     const h = await setup()
     const verify = await submitted(h)
@@ -707,19 +720,12 @@ describe("invites", () => {
     expect(await h.service.confirm(a)).toEqual({ ok: true, already: true })
   })
 
-  test("confirm after the invite was revoked or expired is link_invalid", async () => {
+  test("confirm after the invite was revoked is link_invalid", async () => {
     const h = await setup()
     const token = await submitted(h)
     await revoke(h)
     expect(await refused(h.service.confirm(token))).toBe("link_invalid")
     expect((await h.service.getForConfirm(token)).confirmed).toBe(false)
-
-    const late = await setup()
-    late.clock.advance(7 * DAY - HOUR)
-    const verify = await submitted(late)
-    late.clock.advance(HOUR)
-    expect(await refused(late.service.confirm(verify))).toBe("link_invalid")
-    expect((await inviteOf(late)).usedAt).toBeNull()
   })
 
   test("already_applied leaves the invite unused", async () => {

@@ -403,19 +403,40 @@ export function ApplicationList({
   const nameMap = React.useMemo(() => new Map(Object.entries(names)), [names])
   const [tab, setTab] = React.useState("open")
   // A link from the invites page (/applications#<id>) opens the tab holding
-  // that application and scrolls to it.
+  // that application and scrolls to it, once per hash: a live refresh gives
+  // new arrays but must not pull the admin back from a tab they switched to.
+  const handled = React.useRef<string | null>(null)
   React.useEffect(() => {
-    const id = window.location.hash.slice(1)
-    if (!id || !closed.some((item) => item.id === id)) return
-    const frame = requestAnimationFrame(() => {
-      setTab("closed")
-      // The tab's rows mount on the next frame.
-      requestAnimationFrame(() =>
-        document.getElementById(id)?.scrollIntoView({ block: "center" })
-      )
-    })
-    return () => cancelAnimationFrame(frame)
-  }, [closed])
+    let frame = 0
+    const follow = () => {
+      const id = window.location.hash.slice(1)
+      if (!id) {
+        handled.current = null
+        return
+      }
+      if (handled.current === id) return
+      const target = open.some((item) => item.id === id)
+        ? "open"
+        : closed.some((item) => item.id === id)
+          ? "closed"
+          : null
+      if (!target) return
+      handled.current = id
+      frame = requestAnimationFrame(() => {
+        setTab(target)
+        // The tab's rows mount on the next frame.
+        frame = requestAnimationFrame(() =>
+          document.getElementById(id)?.scrollIntoView({ block: "center" })
+        )
+      })
+    }
+    follow()
+    window.addEventListener("hashchange", follow)
+    return () => {
+      window.removeEventListener("hashchange", follow)
+      cancelAnimationFrame(frame)
+    }
+  }, [open, closed])
   return (
     <Tabs value={tab} onValueChange={(value) => setTab(String(value))}>
       <TabsList>

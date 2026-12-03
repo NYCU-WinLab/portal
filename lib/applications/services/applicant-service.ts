@@ -239,8 +239,9 @@ export class ApplicantService {
       const discard = found.application.id
       const other = await uow.lockByEmail(email, ACTIVE_STATUSES)
       if (other) return this.alreadyApplied(uow, other, discard, now, site)
-      // Only becoming pending uses the invite; use() refuses an invite that
-      // is no longer valid. An application without one cannot confirm.
+      // Only becoming pending uses the invite; use() refuses one already used
+      // or revoked, but not an expired one: the verify token's day is the time
+      // bound. An application without an invite cannot confirm.
       if (!invite) throw new ApplicationRefusal("link_invalid")
       const used = invite.use(t.next.id, now)
       const saved = await uow.save(t)

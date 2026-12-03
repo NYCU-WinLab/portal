@@ -143,14 +143,19 @@ export class RetentionPolicy {
     return shift(now, this.settings.inviteTtlMs)
   }
 
-  /** Invites that expired, were used or revoked at or before this are deleted. */
+  /**
+   * Unused invites (expired or revoked) whose expiry is at or before this are
+   * deleted. A used invite stays with its application; its name is cleared
+   * when the application is purged.
+   */
   inviteDeleteCutoff(now: Date): Date {
     return shift(now, -this.settings.inviteKeepAfterExpiryMs)
   }
 
   /**
-   * The oldest creation time still listed: everything still in the table that
-   * is unused, plus used ones from the same window.
+   * The oldest creation time still listed: an unused invite is kept until 30
+   * days after its expiry, so one created this long ago is still in the table.
+   * Used invites are listed from the same window.
    */
   inviteListCutoff(now: Date): Date {
     return shift(

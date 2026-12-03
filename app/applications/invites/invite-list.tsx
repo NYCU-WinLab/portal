@@ -118,7 +118,7 @@ function CreateInvite() {
             </DialogHeader>
             <fieldset disabled={pending} className="flex flex-col gap-4">
               <FormField label="名字" required>
-                <Input name="name" maxLength={200} />
+                <Input name="name" maxLength={64} required />
               </FormField>
             </fieldset>
             <DialogFooter>

@@ -94,8 +94,16 @@ export class LabApplicationInvite {
     return this.with({ submitCount: this.snapshot.submitCount + 1 })
   }
 
+  /**
+   * Confirming does not look at expiry: the verify token's own validity is
+   * the time bound once an application was submitted with the invite.
+   */
+  usableForConfirm(): boolean {
+    return !this.snapshot.usedAt && !this.snapshot.revokedAt
+  }
+
   use(applicationId: string, now: Date): LabApplicationInvite {
-    if (!this.valid(now)) throw new ApplicationRefusal("link_invalid")
+    if (!this.usableForConfirm()) throw new ApplicationRefusal("link_invalid")
     return this.with({ usedAt: now, usedByApplicationId: applicationId })
   }
 
