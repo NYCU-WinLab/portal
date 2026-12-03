@@ -73,6 +73,8 @@ export type ReviewItem = {
   verifiedAt: string | null
   closedAt: string | null
   reviewNote: string | null
+  /** The invite the application came from; null for one that had none. */
+  invite: { name: string | null; createdBy: string | null } | null
   defaults: { labStatus: LabStatus; cohort: number; mailGroups: string[] }
   assignableStatuses: LabStatus[]
   assignment: {

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test"
 
 import { Application, SYSTEM } from "../domain/application"
+import { LabApplicationInvite } from "../domain/invite"
 import { RetentionPolicy, RetryPolicy } from "../domain/policies"
 import { ProvisioningRun } from "../domain/provisioning-run"
 import { Email } from "../domain/values"
@@ -149,6 +150,45 @@ describe("RetentionJob", () => {
     )
     await ctx.job.tick()
     expect(await exists(ctx, a.id)).toBe(true)
+  })
+
+  test("deletes unused invites 30 days past expiry and keeps used ones", async () => {
+    const ctx = await setup()
+    const cutoff = retention.inviteDeleteCutoff(NOW)
+    const make = (id: string, expiresAt: Date, used = false) => {
+      const invite = LabApplicationInvite.create({
+        id,
+        name: "王小明",
+        tokenHash: tokens.generate().hash,
+        createdBy: ADMIN.id,
+        now: ago(90 * DAY),
+        expiresAt,
+      })
+      return used ? invite.use(crypto.randomUUID(), ago(80 * DAY)) : invite
+    }
+    const old = make("00000000-0000-4000-8000-00000000a001", cutoff)
+    const young = make(
+      "00000000-0000-4000-8000-00000000a002",
+      new Date(cutoff.getTime() + 1)
+    )
+    const used = make(
+      "00000000-0000-4000-8000-00000000a003",
+      ago(60 * DAY),
+      true
+    )
+    await ctx.store.transaction(async (uow) => {
+      for (const i of [old, young, used]) await uow.insertInvite(i)
+    })
+    await ctx.job.tick()
+    const left = await ctx.store.transaction(async (uow) => ({
+      old: await uow.lockInvite(old.snapshot.id),
+      young: await uow.lockInvite(young.snapshot.id),
+      used: await uow.lockInvite(used.snapshot.id),
+    }))
+    expect(left.old).toBeNull()
+    expect(left.young).not.toBeNull()
+    expect(left.used).not.toBeNull()
+    expect(ctx.notifier.count).toBe(1)
   })
 
   test("deletes verify tokens past use but keeps younger ones and access tokens", async () => {
