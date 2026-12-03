@@ -382,8 +382,7 @@ export async function systemAccountUsernames(): Promise<Set<string>> {
 
 /**
  * Every enabled account in the realm except those in /system, with each
- * attribute's first value. Most alumni are in no /lab-member group, so the
- * member directory starts here, not from labDirectory(). Cached 10 minutes.
+ * attribute's first value. Cached 10 minutes.
  */
 export async function realmAccounts(): Promise<RealmAccount[]> {
   if (accounts && Date.now() - accounts.at < LAB_DIRECTORY_TTL_MS)

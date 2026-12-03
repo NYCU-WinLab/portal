@@ -34,7 +34,6 @@ const statusLabel: Record<MemberStatus, string> = {
   master: "碩士",
   undergrad: "大學部",
   alumni: "已畢業",
-  other: "其他",
 }
 const CURRENT = "current"
 const ALL = "all"
