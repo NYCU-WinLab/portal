@@ -104,9 +104,7 @@ function CreateInvite() {
                 {copied ? <CheckIcon /> : <CopyIcon />}
               </Button>
             </div>
-            <p className="text-muted-foreground">
-              關閉後無法再查看連結
-            </p>
+            <p className="text-muted-foreground">關閉後無法再查看連結</p>
             <DialogFooter>
               <DialogClose render={<Button type="button" />}>關閉</DialogClose>
             </DialogFooter>
