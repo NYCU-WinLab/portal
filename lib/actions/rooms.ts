@@ -943,19 +943,27 @@ export const listInvitedBookings = defineAction({
   name: "list_invited_bookings",
   title: "受邀的線上會議",
   description:
-    "The meet booking ids (room-booking-…, the create request's id) of the online bookings meet made a room for that list a member, by username, among their attendees, newest first, at most 500. An attendee saved without a username (the advisor) matches by the member's email. meet calls this so an invited member can open the meeting's recording even when they never joined the room. Every member sees every booking's attendees in list_meetings, so any member may read it.",
+    "The meet booking ids (room-booking-…, the create request's id) of the online bookings meet made a room for that list a member, by username, among their attendees, newest first, at most 500. An attendee saved without a username (the advisor) matches by the email, in any case, of the member who signed in most recently with that username. meet calls this so an invited member can open the meeting's recording even when they never joined the room. Every member sees every booking's attendees in list_meetings, so any member may read it.",
   kind: "query",
   input: z.object({ username: z.string().trim().min(1).max(64) }),
   run: async (_actor, { username }) => {
+    // users.username is not unique: a Keycloak rename leaves the old row
+    // with the old name until that member signs in again, and a new account
+    // may take the name meanwhile. The row signed in most recently holds the
+    // name now; any other row would match someone else's bookings by email.
     const [member] = await db
       .select({ email: user.email })
       .from(user)
       .where(eq(user.username, username))
+      .orderBy(desc(user.updatedAt), desc(user.createdAt))
+      .limit(1)
     const invited = [
       sql`${roomBookings.attendees} @> ${JSON.stringify([{ username }])}::jsonb`,
+      // Email case is not significant: an attendee saved as Alice@… is
+      // the member alice@….
       ...(member?.email
         ? [
-            sql`${roomBookings.attendees} @> ${JSON.stringify([{ email: member.email }])}::jsonb`,
+            sql`exists (select 1 from jsonb_array_elements(${roomBookings.attendees}) as attendee where lower(attendee->>'email') = lower(${member.email}))`,
           ]
         : []),
     ]
