@@ -76,7 +76,9 @@ export function MemberList({ members }: { members: Member[] }) {
     <div className="flex flex-col gap-8">
       {/* Counts the people listed, so it follows the filter and the search. */}
       <Focus>
-        <FocusLabel>實驗室</FocusLabel>
+        <FocusLabel>
+          {filters.find((f) => f.value === filter)?.label}
+        </FocusLabel>
         <FocusTitle>
           <FocusHighlight>{shown.length}</FocusHighlight> 位成員
         </FocusTitle>
