@@ -16,7 +16,7 @@ export const listLabMembers = defineAction({
   name: "list_lab_members",
   title: "成員通訊錄",
   description:
-    "The lab's member directory from Keycloak: every enabled account in a /lab-member status group, current members and alumni, except those Keycloak marks as not people (the /system group). Each has id (Keycloak id), name (Chinese), name_en, username, email, phone, student_id, status (teacher, assistant, doctoral, master, undergrad or alumni), cohort (ROC admission year, from the /lab-member/<year> group) and title (博三 or 碩二 for graduate students, 專題生 for current undergraduates, else the position Keycloak holds). Sorted by status, then cohort, then name.",
+    "The lab's member directory from Keycloak: every enabled account in a /lab-member status group, current members and alumni, except those Keycloak marks as not people (the /system group). Each has id (Keycloak id), name (Chinese), name_en, username, email, phone, student_id, status (teacher, assistant, doctoral, master, undergrad or alumni), cohort (ROC admission year, from the /lab-member/<year> group) and title (博三 or 碩二 for a graduate student in a cohort group, 專題生 for current undergraduates, else the position Keycloak holds, or null; a graduate student with no cohort group has cohort null and falls back to the position). Sorted by status, then cohort, then name.",
   kind: "query",
   input: z.object({}),
   run: async () => {
