@@ -3,6 +3,12 @@
 import * as React from "react"
 
 import { EmptyState } from "@/components/empty-state"
+import {
+  Focus,
+  FocusHighlight,
+  FocusLabel,
+  FocusTitle,
+} from "@/components/focus"
 import { SectionHeader } from "@/components/page-header"
 import { Input } from "@/components/ui/input"
 import {
@@ -34,7 +40,6 @@ const statusLabel: Record<MemberStatus, string> = {
   master: "碩士",
   undergrad: "大學部",
   alumni: "已畢業",
-  other: "其他",
 }
 const CURRENT = "current"
 const ALL = "all"
@@ -69,6 +74,15 @@ export function MemberList({ members }: { members: Member[] }) {
 
   return (
     <div className="flex flex-col gap-8">
+      {/* Counts the people listed, so it follows the filter and the search. */}
+      <Focus>
+        <FocusLabel>
+          {filters.find((f) => f.value === filter)?.label}
+        </FocusLabel>
+        <FocusTitle>
+          <FocusHighlight>{shown.length}</FocusHighlight> 位成員
+        </FocusTitle>
+      </Focus>
       <div className="flex flex-wrap gap-2">
         <Input
           className="min-w-0 flex-1"
