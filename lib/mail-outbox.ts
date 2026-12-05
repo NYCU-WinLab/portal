@@ -24,3 +24,23 @@ export function mailStatus(mail: {
     return "failed" as const
   return "queued" as const
 }
+
+/** An address as admins and logs see it: the first two characters of the
+ * local part (one when it has two or fewer) and the whole domain, so
+ * "10abc@gmail.com" becomes "10***@gmail.com". */
+export function maskAddress(address: string) {
+  const at = address.lastIndexOf("@")
+  const local = at < 0 ? address : address.slice(0, at)
+  const domain = at < 0 ? "" : address.slice(at)
+  return `${local.slice(0, local.length > 2 ? 2 : 1)}***${domain}`
+}
+
+// Anything that looks like an address inside a longer text, such as an SMTP
+// reply quoting the recipient: no spaces, quotes or brackets, and a dotted
+// domain.
+const ADDRESS = /[^\s<>()[\]"',;:@]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/g
+
+/** A text with every address in it masked, for last_error and the logs. */
+export function maskAddresses(text: string) {
+  return text.replace(ADDRESS, maskAddress)
+}
