@@ -160,6 +160,7 @@ import {
 } from "@/lib/actions/groups"
 import { listGameLeaderboard, recordGameScore } from "@/lib/actions/games"
 import { deleteIpUser, listIpUsers, saveIpUser } from "@/lib/actions/ip-users"
+import { listMailOutbox } from "@/lib/actions/mail-outbox"
 import {
   authorizeDeveloperApp,
   deleteDeveloperApp,
@@ -614,6 +615,7 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       listDoorCardChanges,
       setMailGroupManager,
       listIpUsers,
+      listMailOutbox,
       saveIpUser,
       deleteIpUser,
       listDeveloperApps,

@@ -48,7 +48,7 @@ export function maskAddresses(text: string) {
 const MINUTE = 60_000
 const RETRY_MINUTES = [1, 5, 15, 60]
 
-/** How long the sender waits after a mail's nth failed attempt (1–4)
+/** How long the sender waits after a mail's nth failed attempt (1 to 4)
  * before trying it again. The fifth failure gives it up. */
 export function retryDelay(attempts: number) {
   const step = Math.min(Math.max(attempts, 1), RETRY_MINUTES.length)
