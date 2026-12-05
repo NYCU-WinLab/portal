@@ -579,6 +579,7 @@ class DrizzleUnitOfWork implements UnitOfWork {
   async queueMail(applicationId: string | null, mail: ComposedMail) {
     this.usable()
     const mailId = await queueMail(this.tx, {
+      kind: `application_${mail.kind}`,
       to: [mail.to],
       subject: mail.subject,
       text: mail.text,

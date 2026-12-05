@@ -1141,6 +1141,7 @@ export async function sweepMeetingRequests() {
       if (row.kind === "cancel" || row.bookingStatus === "booked") {
         const reason = `${MEETING_FAILURES[row.errorCode ?? ""] ?? row.errorCode}（${row.errorMessage ?? ""}）`
         await queueMail(tx, {
+          kind: "meeting_teams_failed",
           to: [row.email],
           subject:
             row.kind === "cancel"
@@ -1299,6 +1300,7 @@ async function mailUntoldRecords(today: string) {
         return
       const created = !claimed.some((row) => row.kind === "create") && opened
       await queueMail(tx, {
+        kind: "meeting_gitlab_failed",
         to: [first.email],
         subject: cancel
           ? `[WinLab 會議] GitLab 會議紀錄沒有關閉：${plainTitle(first)}`

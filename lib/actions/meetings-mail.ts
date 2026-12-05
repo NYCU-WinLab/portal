@@ -125,6 +125,7 @@ function announcement(
   const holiday = meeting.kind === "holiday"
   const end = addMinutes(meeting.startsAt, MEETING_MINUTES)
   return {
+    kind: "lab_meeting_announcement" as const,
     to: [ANNOUNCE.email],
     subject: `[Lab Meeting] ${headline(meeting)}`,
     ...mailBody({
@@ -249,6 +250,7 @@ async function remindTitle(meeting: ScheduledMeeting, today: string) {
     meeting,
     `title:${today}`,
     {
+      kind: "lab_meeting_title_reminder",
       to: [presenter.email],
       subject: `[Lab Meeting] 請填 ${dayLabel(meeting.date)} 的報告主題`,
       ...mailBody({

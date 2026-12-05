@@ -8,10 +8,8 @@ import { onChange } from "@/lib/actions/changes"
 import { db, type Db } from "@/lib/db"
 import { mailOutbox } from "@/lib/db/schema"
 import { mailConfigured, sendMail, type QueuedMail } from "@/lib/mail"
-import { outboxBodyAfterSend } from "@/lib/mail-outbox"
+import { MAX_ATTEMPTS, outboxBodyAfterSend } from "@/lib/mail-outbox"
 import { emitErrorLog, traced } from "@/lib/otel"
-
-const MAX_ATTEMPTS = 5
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0]
 
@@ -25,17 +23,6 @@ export async function queueMail(tx: Db | Tx, mail: QueuedMail) {
     .values(mail)
     .returning({ id: mailOutbox.id })
   return row.id
-}
-
-/** Where a queued mail stands, for the page that queued it. */
-export function mailStatus(mail: {
-  sentAt: Date | null
-  attempts: number | null
-}) {
-  if (mail.sentAt) return "sent" as const
-  return (mail.attempts ?? 0) >= MAX_ATTEMPTS
-    ? ("failed" as const)
-    : ("queued" as const)
 }
 
 let sending: Promise<void> | null = null

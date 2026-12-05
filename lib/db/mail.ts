@@ -35,10 +35,15 @@ export const mailOutbox = pgTable(
     // The body holds a secret (a link token): blank text and html once the
     // mail is sent or given up on.
     redactAfterSend: boolean().default(false).notNull(),
+    // What the mail is for (see OUTBOX_MAIL_KINDS in lib/mail.ts). The default
+    // stays: an older image that does not know the column still inserts rows.
+    kind: text().notNull().default("legacy"),
+    // When the sender may try the mail next; null means never again.
+    nextAttemptAt: timestamp({ withTimezone: true }).defaultNow(),
   },
   (table) => [
     index()
-      .on(table.createdAt)
+      .on(table.nextAttemptAt)
       .where(sql`${table.sentAt} is null`),
   ]
 )

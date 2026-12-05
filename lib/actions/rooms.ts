@@ -445,6 +445,10 @@ function inviteMail(
     booking.attendees
   ).map((a) => a.email)
   return {
+    kind:
+      method === "CANCEL"
+        ? ("booking_cancel" as const)
+        : ("booking_invite" as const),
     to,
     replyTo: organizer.email,
     subject: `[WinLab 會議] ${method === "CANCEL" ? "已取消" : movedFrom ? "改時間" : "邀請"}：${plainTitle(booking)}（${when}）`,

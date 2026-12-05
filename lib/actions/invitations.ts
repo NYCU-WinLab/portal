@@ -129,6 +129,7 @@ export const sendInvitation = defineAction({
           : []),
       ]
       const outboxId = await queueMail(tx, {
+        kind: "invitation",
         to: [input.to],
         subject: `${service} 邀請：${input.title}`,
         ...mailBody({
