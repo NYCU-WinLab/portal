@@ -65,3 +65,21 @@ export function recordRefusal(
     span.setStatus({ code: SpanStatusCode.ERROR })
   span.end()
 }
+
+/** Adds attributes to the active span (ids, counts and outcomes only);
+ * a no-op outside a span. */
+export function setSpanAttributes(
+  attributes: Record<string, string | number | boolean | undefined>
+) {
+  const span = trace.getActiveSpan()
+  if (!span) return
+  for (const [key, value] of Object.entries(attributes))
+    if (value !== undefined) span.setAttribute(key, value)
+}
+
+/** Marks the active span failed without throwing through it. The message
+ * is fixed text from the caller, never an error from a service, which can
+ * carry addresses. */
+export function markSpanError(message: string) {
+  trace.getActiveSpan()?.setStatus({ code: SpanStatusCode.ERROR, message })
+}
