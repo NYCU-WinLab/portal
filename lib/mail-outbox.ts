@@ -363,25 +363,29 @@ export function senderPaused(state: SenderPause, now: Date) {
   return state.until !== null && now < state.until
 }
 
-/** How long the oldest queued mail may wait before the sender alerts. */
+/** How long a due mail may go unsent before the sender alerts. */
 export const STUCK_AFTER = 15 * MINUTE
 
-/** What to log about the queue, or null when nothing is stuck: mail that
- * has waited past STUCK_AFTER, whether SMTP is missing, the sender has
- * stopped or is paused on server errors. A held mail keeps its place in
- * the queue, so a long pause is always reported. */
+/** What to log about the queue, or null when nothing is stuck. checkStuck
+ * counts only mail that is due (its next attempt time has passed) and
+ * passes the earliest of those times, so a mail waiting out a backoff never
+ * alerts; mail due for longer than STUCK_AFTER does, whether SMTP is
+ * missing, the sender has stopped or is paused on server errors. A held
+ * mail keeps its past next attempt time, so a long pause is always
+ * reported. A fresh mail is due from its creation, so for it the overdue
+ * time is its age. */
 export function stuckReport(
-  queued: { count: number; oldest: Date | null },
+  due: { count: number; dueSince: Date | null },
   now: Date,
   smtpConfigured: boolean,
   sender: SenderPause
 ) {
-  if (!queued.count || !queued.oldest) return null
-  const waited = now.getTime() - queued.oldest.getTime()
-  if (waited <= STUCK_AFTER) return null
+  if (!due.count || !due.dueSince) return null
+  const overdue = now.getTime() - due.dueSince.getTime()
+  if (overdue <= STUCK_AFTER) return null
   return {
-    count: queued.count,
-    oldestMinutes: Math.floor(waited / MINUTE),
+    count: due.count,
+    overdueMinutes: Math.floor(overdue / MINUTE),
     smtpConfigured,
     senderError: sender.lastError,
     sendingLimit: sender.limit,

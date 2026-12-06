@@ -6,19 +6,7 @@
 // message gives that mail up, a busy recipient backs that mail off
 // (retryDelay), and a server error charges no mail but pauses the whole
 // sender (pauseAfter), so an outage or Gmail's sending limit loses nothing.
-import {
-  and,
-  asc,
-  count,
-  eq,
-  isNotNull,
-  isNull,
-  lt,
-  lte,
-  min,
-  ne,
-  sql,
-} from "drizzle-orm"
+import { and, asc, count, eq, isNull, lt, lte, min, ne, sql } from "drizzle-orm"
 
 import { announceChange, onChange } from "@/lib/actions/changes"
 import { db, type Db } from "@/lib/db"
@@ -284,31 +272,32 @@ function smtpDetails(error: unknown) {
   }
 }
 
-/** Logs an error when the oldest queued mail has waited too long
- * (stuckReport), whatever the cause: SMTP not configured, the sender
- * stopped, or paused on a long outage or a sending limit, with the
- * sender's last server error and when its pause ends. Runs on every tick
+/** Logs an error when mail has been due for too long (stuckReport),
+ * whatever the cause: SMTP not configured, the sender stopped, or paused on
+ * a long outage or a sending limit, with the sender's last server error and
+ * when its pause ends. Only due mail counts, measured from when it fell
+ * due, so a mail waiting out its backoff raises nothing. Runs on every tick
  * of the timer, once that tick's run has settled. */
 export async function checkStuck() {
-  const [queued] = await db
+  const [due] = await db
     .select({
       count: count(),
-      oldest: min(mailOutbox.createdAt),
+      dueSince: min(mailOutbox.nextAttemptAt),
       now: dbNow,
     })
     .from(mailOutbox)
     .where(
       and(
         isNull(mailOutbox.sentAt),
-        isNotNull(mailOutbox.nextAttemptAt),
-        lt(mailOutbox.attempts, MAX_ATTEMPTS)
+        lt(mailOutbox.attempts, MAX_ATTEMPTS),
+        lte(mailOutbox.nextAttemptAt, sql`now()`)
       )
     )
-  const report = stuckReport(queued, queued.now, mailConfigured(), pause)
+  const report = stuckReport(due, due.now, mailConfigured(), pause)
   if (!report) return
   emitErrorLog(new Error("mail stuck in outbox"), {
     "mail.queued": report.count,
-    "mail.oldest_minutes": report.oldestMinutes,
+    "mail.overdue_minutes": report.overdueMinutes,
     "smtp.configured": report.smtpConfigured,
     "mail.sender_error": report.senderError ?? undefined,
     "mail.sending_limit": report.sendingLimit,

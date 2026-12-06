@@ -102,6 +102,9 @@ async function queue(
     bcc = [] as string[],
     sent = false,
     nextAttempt = true,
+    // When the mail is next due, in minutes from now (negative: overdue);
+    // defaults to its creation time, as a fresh mail is.
+    dueIn = -ago,
   } = {}
 ) {
   const subject = `${TAG} ${name}`
@@ -113,7 +116,7 @@ async function queue(
       ('invitation', ${sql.param(to)}::text[], ${sql.param(bcc)}::text[], ${subject},
        'secret link', '<p>secret link</p>', ${attempts}, ${redact},
        now() - make_interval(mins => ${ago}),
-       case when ${nextAttempt} then now() - make_interval(mins => ${ago}) end,
+       case when ${nextAttempt} then now() + make_interval(mins => ${dueIn}) end,
        case when ${sent} then now() end)`)
   return subject
 }
@@ -455,10 +458,34 @@ test.skipIf(!url)(
       "mail.sending_limit": false,
     })
     expect(logs[0].attributes["mail.paused_until"]).toBeUndefined()
-    expect(logs[0].attributes["mail.oldest_minutes"]).toBeGreaterThanOrEqual(20)
+    expect(logs[0].attributes["mail.overdue_minutes"]).toBeGreaterThanOrEqual(
+      20
+    )
     // Without SMTP the sender sends nothing.
     await sendQueued()
     expect(attempted).toEqual([])
+  }
+)
+
+test.skipIf(!url)(
+  "the stuck alert counts only due mail, from when it fell due",
+  async () => {
+    configured = false
+    // Old mail waiting out a backoff, and old mail due only a little
+    // while: neither is stuck.
+    await queue("backing-off", { ago: 90, attempts: 3, dueIn: 10 })
+    await queue("just-due", { ago: 90, attempts: 4, dueIn: -5 })
+    await checkStuck()
+    expect(logs).toEqual([])
+
+    // Due 20 minutes ago and never sent: stuck.
+    await queue("overdue", { ago: 90, attempts: 2, dueIn: -20 })
+    await checkStuck()
+    expect(logs).toHaveLength(1)
+    expect(logs[0].attributes).toMatchObject({ "mail.queued": 2 })
+    const overdue = logs[0].attributes["mail.overdue_minutes"] as number
+    expect(overdue).toBeGreaterThanOrEqual(20)
+    expect(overdue).toBeLessThan(30)
   }
 )
 

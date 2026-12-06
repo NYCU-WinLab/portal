@@ -638,11 +638,13 @@ describe("afterAttempt", () => {
 })
 
 describe("stuckReport", () => {
-  test("a mail queued 16 minutes ago is reported stuck", () => {
-    const oldest = new Date(now.getTime() - 16 * MINUTE)
-    expect(stuckReport({ count: 3, oldest }, now, true, SENDER_READY)).toEqual({
+  test("mail due 16 minutes ago is reported stuck", () => {
+    const dueSince = new Date(now.getTime() - 16 * MINUTE)
+    expect(
+      stuckReport({ count: 3, dueSince }, now, true, SENDER_READY)
+    ).toEqual({
       count: 3,
-      oldestMinutes: 16,
+      overdueMinutes: 16,
       smtpConfigured: true,
       senderError: null,
       sendingLimit: false,
@@ -650,36 +652,45 @@ describe("stuckReport", () => {
     })
   })
 
-  test("a mail queued 14 minutes ago is not stuck yet", () => {
-    const oldest = new Date(now.getTime() - 14 * MINUTE)
+  test("mail due 14 minutes ago is not stuck yet", () => {
+    const dueSince = new Date(now.getTime() - 14 * MINUTE)
     expect(
-      stuckReport({ count: 1, oldest }, now, true, SENDER_READY)
+      stuckReport({ count: 1, dueSince }, now, true, SENDER_READY)
     ).toBeNull()
   })
 
-  test("nothing queued is nothing to report", () => {
+  test("nothing due is nothing to report", () => {
     expect(
-      stuckReport({ count: 0, oldest: null }, now, false, SENDER_READY)
+      stuckReport({ count: 0, dueSince: null }, now, false, SENDER_READY)
+    ).toBeNull()
+  })
+
+  test("mail waiting out a backoff is not stuck, however old it is", () => {
+    // checkStuck counts only due mail; one whose next attempt is still
+    // ahead is not overdue at all.
+    const dueSince = new Date(now.getTime() + 45 * MINUTE)
+    expect(
+      stuckReport({ count: 1, dueSince }, now, true, SENDER_READY)
     ).toBeNull()
   })
 
   test("the report says when SMTP is not configured", () => {
-    const oldest = new Date(now.getTime() - 20 * MINUTE)
+    const dueSince = new Date(now.getTime() - 20 * MINUTE)
     expect(
-      stuckReport({ count: 1, oldest }, now, false, SENDER_READY)
-    ).toMatchObject({ count: 1, oldestMinutes: 20, smtpConfigured: false })
+      stuckReport({ count: 1, dueSince }, now, false, SENDER_READY)
+    ).toMatchObject({ count: 1, overdueMinutes: 20, smtpConfigured: false })
   })
 
   test("the report carries the sender's pause and why", () => {
-    const oldest = new Date(now.getTime() - 30 * MINUTE)
+    const dueSince = new Date(now.getTime() - 30 * MINUTE)
     const paused = pauseAfter(
       SENDER_READY,
       smtpError("EENVELOPE", "MAIL FROM", google.dailyLimit),
       new Date(now.getTime() - 10 * MINUTE)
     )
-    expect(stuckReport({ count: 2, oldest }, now, true, paused)).toEqual({
+    expect(stuckReport({ count: 2, dueSince }, now, true, paused)).toEqual({
       count: 2,
-      oldestMinutes: 30,
+      overdueMinutes: 30,
       smtpConfigured: true,
       senderError: `Command failed: ${google.dailyLimit}`,
       sendingLimit: true,
@@ -688,15 +699,17 @@ describe("stuckReport", () => {
   })
 
   test("a pause that has ended is not reported as one", () => {
-    const oldest = new Date(now.getTime() - 30 * MINUTE)
+    const dueSince = new Date(now.getTime() - 30 * MINUTE)
     const ended = pauseAfter(
       SENDER_READY,
       smtpError("ECONNECTION", "CONN", google.tryLater),
       new Date(now.getTime() - 10 * MINUTE)
     )
-    expect(stuckReport({ count: 1, oldest }, now, true, ended)).toMatchObject({
-      senderError: `Command failed: ${google.tryLater}`,
-      pausedUntil: null,
-    })
+    expect(stuckReport({ count: 1, dueSince }, now, true, ended)).toMatchObject(
+      {
+        senderError: `Command failed: ${google.tryLater}`,
+        pausedUntil: null,
+      }
+    )
   })
 })
