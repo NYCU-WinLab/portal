@@ -332,8 +332,11 @@ test.skipIf(!url)(
     for (let run = 1; run <= 8; run++) {
       await runAgain(alone)
       expect(attempted).toEqual([alone])
-      // Charged or not, the sender pauses: nothing else told it apart.
-      expect(senderPause().until).not.toBeNull()
+      // Uncharged, the sender pauses; once charged the mail waits out its
+      // own backoff instead, so the sender does not pause, and keeps the
+      // count of the pauses before.
+      if (run <= 3) expect(senderPause().until).not.toBeNull()
+      else expect(senderPause()).toMatchObject({ until: null, failures: 3 })
       attempts.push((await row(alone)).attempts)
     }
     expect(attempts).toEqual([0, 0, 0, 1, 2, 3, 4, 5])
@@ -346,6 +349,69 @@ test.skipIf(!url)(
     expect(
       logs.find((log) => log.message === "mail given up")?.attributes
     ).toMatchObject({ "mail.attempts": 5, "mail.error_class": "transient" })
+  }
+)
+
+test.skipIf(!url)(
+  "after a lone mail is charged, a new mail goes out on the next run",
+  async () => {
+    const alone = await queue("lone-then-good")
+    failures.set(alone, unknown())
+    for (let run = 1; run <= 4; run++) await runAgain(alone)
+    expect((await row(alone)).attempts).toBe(1)
+
+    // No endSenderPause: the charge left the sender ready, and the charged
+    // mail is in its own backoff, so only the new mail is tried.
+    const good = await queue("lone-then-good-2")
+    attempted.length = 0
+    await sendQueued()
+    expect(attempted).toEqual([good])
+    expect((await row(good)).sent_at).not.toBeNull()
+    expect(senderPause()).toEqual({
+      failures: 0,
+      until: null,
+      lastError: null,
+      limit: false,
+    })
+
+    // The send ended the lone count: the next lone failure pauses uncharged.
+    await runAgain(alone)
+    expect(attempted).toEqual([alone])
+    expect((await row(alone)).attempts).toBe(1)
+    expect(senderPause().until).not.toBeNull()
+  }
+)
+
+test.skipIf(!url)(
+  "after a lone mail is charged, a new mail's server error pauses and charges neither",
+  async () => {
+    const alone = await queue("lone-then-bad")
+    failures.set(alone, unknown())
+    for (let run = 1; run <= 4; run++) await runAgain(alone)
+    expect((await row(alone)).attempts).toBe(1)
+    expect(senderPause().until).toBeNull()
+
+    // The error was the server's after all: a new mail fails the same way
+    // in the run where the charged mail is due again.
+    const bad = await queue("lone-then-bad-2", { ago: 2 })
+    failures.set(bad, unknown())
+    await db.execute(sql`
+      update mail_outbox set next_attempt_at = now() - interval '1 minute'
+      where subject = ${alone}`)
+    attempted.length = 0
+    await sendQueued()
+    expect(attempted.toSorted()).toEqual([alone, bad].sort())
+    expect((await row(alone)).attempts).toBe(1)
+    expect((await row(bad)).attempts).toBe(0)
+    expect(senderPause()).toMatchObject({ failures: 4 })
+    expect(senderPause().until).not.toBeNull()
+
+    // The second failure ended the lone count too.
+    await db.execute(sql`delete from mail_outbox where subject = ${bad}`)
+    await runAgain(alone)
+    expect(attempted).toEqual([alone])
+    expect((await row(alone)).attempts).toBe(1)
+    expect(senderPause().until).not.toBeNull()
   }
 )
 

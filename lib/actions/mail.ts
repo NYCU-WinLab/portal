@@ -7,7 +7,8 @@
 // (retryDelay), and a server error charges no mail but pauses the whole
 // sender (pauseAfter), so an outage or Gmail's sending limit loses nothing;
 // only a server error shown to be the mail's own (another mail sends, or
-// it keeps failing alone, loneSuspectAfter) is charged as transient.
+// it keeps failing alone, afterLoneSuspect) is charged as transient, and a
+// lone charge does not pause the sender.
 import { and, asc, count, eq, isNull, lt, lte, min, ne, sql } from "drizzle-orm"
 
 import { announceChange, onChange } from "@/lib/actions/changes"
@@ -17,7 +18,7 @@ import { mailConfigured, sendMail, type QueuedMail } from "@/lib/mail"
 import {
   accountWide,
   afterAttempt,
-  loneSuspectAfter,
+  afterLoneSuspect,
   MAX_ATTEMPTS,
   errorText,
   pauseAfter,
@@ -59,8 +60,8 @@ let sending: Promise<void> | null = null
 // process). A restart forgets it: the sender tries the head mail once and,
 // if the server still refuses, pauses again from one minute.
 let pause: SenderPause = SENDER_READY
-// The mail the sender keeps pausing on alone, and how many runs in a row
-// (loneSuspectAfter). Memory only, like the pause: a restart starts over.
+// The mail the sender keeps failing on alone, and how many runs in a row
+// (afterLoneSuspect). Memory only, like the pause: a restart starts over.
 let lone: LoneSuspect | null = null
 
 /** The sender's current pause, for the stuck alert and tests. */
@@ -92,10 +93,10 @@ export function sendQueued() {
 // sender writes compare cleanly with the now() that picks due mail.
 const dbNow = sql`now()`.mapWith(mailOutbox.createdAt)
 
-// Pauses the sender after a mail's server error and says so on the run's
-// span.
-function pauseSender(mail: OutboxRow, error: unknown) {
-  pause = pauseAfter(pause, error, new Date(), recipientsOf(mail))
+// Pauses the sender (pauseAfter, or afterLoneSuspect's) and says so on the
+// run's span.
+function pauseSender(next: SenderPause) {
+  pause = next
   setSpanAttributes({
     "mail.error_class": "server",
     "mail.sending_limit": pause.limit,
@@ -153,20 +154,30 @@ async function drain() {
       // An account-wide error, or a second server error in a row: the
       // server is the problem. The suspect stays uncharged and its lone
       // streak is over.
-      pauseSender(step.mail, step.error)
+      pauseSender(
+        pauseAfter(pause, step.error, new Date(), recipientsOf(step.mail))
+      )
       suspect = null
       lone = null
       return
     }
     // No other due mail to tell the suspect's error from the server's: it
-    // is the lone suspect. The sender pauses either way, but once the same
-    // mail has been the lone suspect too often in a row it is charged, so
-    // it cannot be retried forever.
+    // is the lone suspect, and the sender pauses. Once the same mail has
+    // been the lone suspect too often in a row it is charged instead, so it
+    // cannot be retried forever; then the sender does not pause but keeps
+    // its pause state as it was (afterLoneSuspect says why), and the mail
+    // waits out its own retryDelay while new mail goes out.
     if (suspect) {
-      const next = loneSuspectAfter(lone, suspect.mail.id)
-      lone = next.state
+      const next = afterLoneSuspect(
+        { pause, lone },
+        suspect.mail.id,
+        suspect.error,
+        new Date(),
+        recipientsOf(suspect.mail)
+      )
+      lone = next.lone
       if (next.charge) await chargeSuspect(suspect, suspect.now)
-      pauseSender(suspect.mail, suspect.error)
+      else pauseSender(next.pause)
     }
   } finally {
     if (changed) await announceChange(MAIL_CHANGE).catch(() => {})
@@ -174,7 +185,8 @@ async function drain() {
 }
 
 // Charges a suspect as transient once another mail went out in the same
-// run, or once it has been the lone suspect too often: attempts + 1 and retryDelay, given up after MAX_ATTEMPTS, so a mail
+// run, or once it has been the lone suspect too often: attempts + 1 and
+// retryDelay, given up after MAX_ATTEMPTS, so a mail
 // whose own failure looks like the server's cannot hold the queue for
 // good. The attempts check skips a row that changed since it was tried.
 function chargeSuspect(suspect: Suspect, now: Date) {

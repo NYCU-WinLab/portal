@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test"
 import {
   accountWide,
   afterAttempt,
+  afterLoneSuspect,
   classify,
   enhancedStatus,
   isSendingLimit,
@@ -14,6 +15,7 @@ import {
   SENDER_READY,
   senderPaused,
   stuckReport,
+  type LoneSuspect,
 } from "@/lib/mail-outbox"
 
 const MINUTE = 60_000
@@ -541,6 +543,55 @@ describe("loneSuspectAfter", () => {
     state = loneSuspectAfter(state, "m1").state
     const other = loneSuspectAfter(state, "m2")
     expect(other).toEqual({ state: { mailId: "m2", runs: 1 }, charge: false })
+  })
+})
+
+describe("afterLoneSuspect", () => {
+  const start = new Date("2026-12-05T08:00:00Z")
+  const failed = smtpError("EMESSAGE", "DATA", "554 5.0.0 Transaction failed")
+
+  test("pauses on the first LONE_SUSPECT_LIMIT runs, then charges without pausing", () => {
+    let sender = { pause: SENDER_READY, lone: null as LoneSuspect | null }
+    let now = start
+    const runs: { charge: boolean; wait: number | null }[] = []
+    for (let run = 1; run <= LONE_SUSPECT_LIMIT + 3; run++) {
+      const next = afterLoneSuspect(sender, "m1", failed, now)
+      const paused = senderPaused(next.pause, now)
+      runs.push({
+        charge: next.charge,
+        wait: paused
+          ? (next.pause.until!.getTime() - now.getTime()) / MINUTE
+          : null,
+      })
+      // A charge leaves the pause as it was, which had already ended (the
+      // drain runs only when the sender is not paused).
+      if (next.charge) expect(next.pause).toBe(sender.pause)
+      sender = { pause: next.pause, lone: next.lone }
+      now = new Date(Math.max(now.getTime(), next.pause.until!.getTime()))
+    }
+    expect(runs).toEqual([
+      { charge: false, wait: 1 },
+      { charge: false, wait: 5 },
+      { charge: false, wait: 15 },
+      { charge: true, wait: null },
+      { charge: true, wait: null },
+      { charge: true, wait: null },
+    ])
+    expect(sender.lone).toEqual({ mailId: "m1", runs: 6 })
+    expect(sender.pause.failures).toBe(3)
+  })
+
+  test("a different mail starts over and pauses", () => {
+    let sender = { pause: SENDER_READY, lone: null as LoneSuspect | null }
+    for (let run = 1; run <= LONE_SUSPECT_LIMIT + 1; run++) {
+      const next = afterLoneSuspect(sender, "m1", failed, start)
+      sender = { pause: next.pause, lone: next.lone }
+    }
+    const other = afterLoneSuspect(sender, "m2", failed, start)
+    expect(other.charge).toBe(false)
+    expect(other.lone).toEqual({ mailId: "m2", runs: 1 })
+    expect(senderPaused(other.pause, start)).toBe(true)
+    expect(other.pause.failures).toBe(4)
   })
 })
 
