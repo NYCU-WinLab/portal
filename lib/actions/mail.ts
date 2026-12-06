@@ -1,9 +1,11 @@
 // The outbox. queueMail adds a mail inside the caller's transaction; the
 // sender in this process picks up the mail that is due after every
 // mutation (the same NOTIFY that refreshes pages) and once a minute, so a
-// mail survives a restart or an SMTP outage and goes out once it can. A
-// failed mail waits longer after each attempt (retryDelay), so a burst of
-// mutations during an outage cannot use up its attempts in seconds.
+// mail survives a restart or an SMTP outage and goes out once it can.
+// classify decides what a failure does: a missing recipient or a refused
+// message gives that mail up, a busy recipient backs that mail off
+// (retryDelay), and a server error charges no mail but pauses the whole
+// sender (pauseAfter), so an outage or Gmail's sending limit loses nothing.
 import {
   and,
   asc,
@@ -25,7 +27,11 @@ import {
   afterAttempt,
   MAX_ATTEMPTS,
   maskAddresses,
+  pauseAfter,
+  SENDER_READY,
+  senderPaused,
   stuckReport,
+  type SenderPause,
 } from "@/lib/mail-outbox"
 import {
   emitErrorLog,
@@ -54,8 +60,23 @@ export const MAIL_CHANGE = "mail_outbox"
 
 let sending: Promise<void> | null = null
 
-/** Sends what is due; overlapping calls share one run. */
+// The pause after server errors, in this process's memory (one web
+// process). A restart forgets it: the sender tries the head mail once and,
+// if the server still refuses, pauses again from one minute.
+let pause: SenderPause = SENDER_READY
+
+/** The sender's current pause, for the stuck alert and tests. */
+export const senderPause = () => pause
+
+/** Forgets the pause; for tests. */
+export function resetSenderPause() {
+  pause = SENDER_READY
+}
+
+/** Sends what is due; overlapping calls share one run. While the sender is
+ * paused after a server error it sends nothing, whoever asks. */
 export function sendQueued() {
+  if (senderPaused(pause, new Date())) return Promise.resolve()
   sending ??= traced("mail drain", {}, drain).finally(() => {
     sending = null
   })
@@ -93,7 +114,17 @@ async function drain() {
       })
       if (!step) return
       changed = true
-      if (step.endRun) return
+      if (step.result.outcome === "sent") pause = SENDER_READY
+      if (step.result.errorClass === "server") {
+        pause = pauseAfter(pause, step.error, new Date())
+        setSpanAttributes({
+          "mail.error_class": "server",
+          "mail.sending_limit": pause.limit,
+          "mail.paused_until": pause.until?.toISOString(),
+          "mail.server_failures": pause.failures,
+        })
+      }
+      if (step.result.endRun) return
     }
   } finally {
     if (changed) await announceChange(MAIL_CHANGE).catch(() => {})
@@ -130,6 +161,8 @@ function sendOne(tx: Tx, mail: OutboxRow, now: Date) {
         error = thrown ?? new Error("send failed")
       }
       const result = afterAttempt(mail, error, now)
+      // A server error charges no mail (only last_error changes) and its span
+      // stays OK: the mail is held, and the run's span says the sender paused.
       await tx
         .update(mailOutbox)
         .set(result.set)
@@ -156,7 +189,7 @@ function sendOne(tx: Tx, mail: OutboxRow, now: Date) {
           "mail.error_class": result.errorClass ?? undefined,
         })
       }
-      return result
+      return { result, error }
     }
   )
 }
@@ -186,7 +219,9 @@ function smtpDetails(error: unknown) {
 
 /** Logs an error when the oldest queued mail has waited too long
  * (stuckReport), whatever the cause: SMTP not configured, the sender
- * stopped, or a long SMTP outage. Runs on every tick of the timer. */
+ * stopped, or paused on a long outage or a sending limit, with the
+ * sender's last server error and when its pause ends. Runs on every tick
+ * of the timer, once that tick's run has settled. */
 export async function checkStuck() {
   const [queued] = await db
     .select({
@@ -202,33 +237,41 @@ export async function checkStuck() {
         lt(mailOutbox.attempts, MAX_ATTEMPTS)
       )
     )
-  const report = stuckReport(queued, queued.now, mailConfigured())
+  const report = stuckReport(queued, queued.now, mailConfigured(), pause)
   if (!report) return
   emitErrorLog(new Error("mail stuck in outbox"), {
     "mail.queued": report.count,
     "mail.oldest_minutes": report.oldestMinutes,
     "smtp.configured": report.smtpConfigured,
+    "mail.sender_error": report.senderError ?? undefined,
+    "mail.sending_limit": report.sendingLimit,
+    "mail.paused_until": report.pausedUntil?.toISOString(),
   })
 }
 
 /** Starts the sender; called once per server process from instrumentation.
  * The timer always runs, so mail stuck because SMTP is not configured still
- * raises an alert; only a configured server sends. */
+ * raises an alert; only a configured server sends. The stuck check waits
+ * for the tick's run to settle, and the first one comes a minute after
+ * start, so mail that was due at boot is not reported before it is tried. */
 export async function startMailSender() {
   const configured = mailConfigured()
-  const run = () => void sendQueued().catch(() => {})
-  const tick = () => {
-    if (configured) run()
-    void checkStuck().catch((error) =>
-      emitErrorLog(error, { "mail.check": "stuck" })
-    )
+  const run = () => (configured ? sendQueued().catch(() => {}) : undefined)
+  const tick = async () => {
+    try {
+      await run()
+    } finally {
+      await checkStuck().catch((error) =>
+        emitErrorLog(error, { "mail.check": "stuck" })
+      )
+    }
   }
   if (configured)
     await onChange((action) => {
       // The sender's own announcement, and job progress, change no mail.
       if (action === MAIL_CHANGE || action.startsWith("progress:")) return
-      run()
+      void run()
     }).catch(() => {})
-  setInterval(tick, 60_000).unref()
-  tick()
+  setInterval(() => void tick(), 60_000).unref()
+  void run()
 }

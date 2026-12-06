@@ -1,38 +1,120 @@
-import { expect, test } from "bun:test"
+import { describe, expect, test } from "bun:test"
 
 import {
   afterAttempt,
   classify,
+  enhancedStatus,
+  isSendingLimit,
   MAX_ATTEMPTS,
+  pauseAfter,
   retryDelay,
+  SENDER_READY,
+  senderPaused,
   stuckReport,
 } from "@/lib/mail-outbox"
 
 const MINUTE = 60_000
 
-// Errors shaped the way nodemailer's SMTP connection builds them
-// (_formatError in smtp-connection/index.js): a code, the server's reply
-// appended to the message, its numeric code, and the SMTP command.
+type SmtpError = Error & {
+  code: string
+  command?: string
+  response?: string
+  responseCode?: number
+  recipient?: string
+  rejected?: string[]
+  rejectedErrors?: SmtpError[]
+}
+
+// An error built the way nodemailer's _formatError builds it
+// (smtp-connection/index.js): the code, the server's whole reply appended
+// to the message and kept as `response`, its leading number as
+// `responseCode`, and the SMTP command.
 function smtpError(
   code: string,
   command: string | undefined,
-  response?: string
+  response?: string,
+  message = "Command failed"
 ) {
   const error = new Error(
-    response ? `Command failed: ${response}` : "failed"
-  ) as Error & {
-    code: string
-    command?: string
-    response?: string
-    responseCode?: number
-  }
+    response ? `${message}: ${response}` : message
+  ) as SmtpError
   error.code = code
-  if (command) error.command = command
   if (response) {
     error.response = response
-    error.responseCode = Number(response.slice(0, 3))
+    const leading = Number(response.match(/^\d+/)?.[0])
+    if (leading) error.responseCode = leading
   }
+  if (command) error.command = command
   return error
+}
+
+// Every recipient refused at RCPT TO, as _actionRCPT reports it: one error
+// per recipient in rejectedErrors, and on top the first deferred (4xx)
+// reply when there is one, otherwise the last reply.
+function allRefused(...replies: string[]) {
+  const rejectedErrors = replies.map((reply, i) => {
+    const error = smtpError(
+      "EENVELOPE",
+      "RCPT TO",
+      reply,
+      "Recipient command failed"
+    )
+    error.recipient = `student${i}@gmail.com`
+    return error
+  })
+  const deferred = rejectedErrors.find(
+    (error) => error.responseCode && error.responseCode < 500
+  )
+  const error = smtpError(
+    "EENVELOPE",
+    "RCPT TO",
+    deferred?.response ?? replies.at(-1),
+    "Can't send mail - all recipients were rejected"
+  )
+  error.rejected = rejectedErrors.map((e) => e.recipient!)
+  error.rejectedErrors = rejectedErrors
+  return error
+}
+
+// Google's replies, as smtp.gmail.com sends them.
+const google = {
+  noSuchUser: [
+    "550-5.1.1 The email account that you tried to reach does not exist. Please try",
+    "550-5.1.1 double-checking the recipient's email address for typos or",
+    "550-5.1.1 unnecessary spaces. For more information, go to",
+    "550 5.1.1  https://support.google.com/mail/?p=NoSuchUser a1-20020a17 - gsmtp",
+  ].join("\n"),
+  badAddress:
+    "553 5.1.3 The recipient address <ab@> is not a valid RFC 5321 address. https://support.google.com/a/answer/3221692 a1-20020a17 - gsmtp",
+  sendingDenied:
+    "550 5.7.0 Email sending denied, please contact your administrator. a1-20020a17 - gsmtp",
+  policy:
+    "550 5.7.1 The user or domain that you are sending to (or from) has a policy that prohibited the mail that you sent. a1-20020a17 - gsmtp",
+  dailyLimit:
+    "550 5.4.5 Daily user sending limit exceeded. For more information on Gmail sending limits go to https://support.google.com/a/answer/166852 a1-20020a17 - gsmtp",
+  relayLimit:
+    "550 5.7.1 Daily SMTP relay limit exceeded for user. a1-20020a17 - gsmtp",
+  userLimit: "550 5.7.1 Daily user sending limit exceeded. a1-20020a17 - gsmtp",
+  tooManyRecipients: "550 5.5.3 Too many recipients. a1-20020a17 - gsmtp",
+  badCredentials: [
+    "535-5.7.8 Username and Password not accepted. For more information, go to",
+    "535 5.7.8  https://support.google.com/mail/?p=BadCredentials a1-20020a17 - gsmtp",
+  ].join("\n"),
+  tooLarge:
+    "552 5.3.4 Your message exceeded Google's message size limits. https://support.google.com/mail/?p=MaxSizeError a1-20020a17 - gsmtp",
+  malformed: "554 5.6.0 Mail message is malformed. Not accepted. - gsmtp",
+  unsafeContent:
+    "552 5.7.0 This message was blocked because its content presents a potential security issue. a1-20020a17 - gsmtp",
+  tooQuickly:
+    "450 4.2.1 The user you are trying to contact is receiving mail too quickly. Please resend your message at a later time. a1-20020a17 - gsmtp",
+  outOfStorage:
+    "452 4.2.2 The recipient's inbox is out of storage space. Please direct the recipient to https://support.google.com/mail/?p=OverQuotaTemp a1-20020a17 - gsmtp",
+  tryLater: "421 4.7.0 Try again later, closing connection. - gsmtp",
+  unsolicited:
+    "421-4.7.28 Gmail has detected an unusual rate of unsolicited mail. To protect\n421 4.7.28 our users from spam, mail has been temporarily rate limited. - gsmtp",
+  tooManyLogins:
+    "454 4.7.0 Too many login attempts, please try again later. a1-20020a17 - gsmtp",
+  tooManyRcptTemp: "452 4.5.3 Your message has too many recipients. - gsmtp",
 }
 
 test("retries wait 1, 5, 15 and 60 minutes", () => {
@@ -44,147 +126,416 @@ test("retries wait 1, 5, 15 and 60 minutes", () => {
   ])
 })
 
-test("recipients refused at RCPT TO are the recipient's problem", () => {
-  expect(
-    classify(
-      smtpError(
-        "EENVELOPE",
-        "RCPT TO",
-        "550 5.1.1 <ab@gmail.com> account does not exist"
-      )
+describe("enhancedStatus", () => {
+  test("reads the code after the reply number", () => {
+    expect(enhancedStatus(google.badAddress)).toBe("5.1.3")
+    expect(enhancedStatus(google.tooQuickly)).toBe("4.2.1")
+  })
+
+  test("reads the first line of a multi-line reply", () => {
+    expect(enhancedStatus(google.noSuchUser)).toBe("5.1.1")
+    expect(enhancedStatus(google.unsolicited)).toBe("4.7.28")
+  })
+
+  test("is null for a reply without one, or no reply", () => {
+    expect(enhancedStatus("550 Requested action not taken")).toBeNull()
+    expect(enhancedStatus("550 5.1 almost")).toBeNull()
+    expect(enhancedStatus("hello 5.1.1")).toBeNull()
+    expect(enhancedStatus("550 4.1.1 class does not match")).toBeNull()
+    expect(enhancedStatus(undefined)).toBeNull()
+    expect(enhancedStatus(false)).toBeNull()
+  })
+})
+
+describe("classify", () => {
+  test("recipients that do not exist are the recipient's problem", () => {
+    expect(classify(allRefused(google.noSuchUser))).toBe("recipient")
+    expect(classify(allRefused(google.badAddress))).toBe("recipient")
+    expect(classify(allRefused(google.noSuchUser, google.badAddress))).toBe(
+      "recipient"
     )
-  ).toBe("recipient")
+  })
+
+  test("a recipient refusal without rejectedErrors is not trusted", () => {
+    expect(classify(smtpError("EENVELOPE", "RCPT TO", google.noSuchUser))).toBe(
+      "server"
+    )
+    const empty = allRefused(google.noSuchUser)
+    empty.rejectedErrors = []
+    expect(classify(empty)).toBe("server")
+  })
+
+  test("a no-such-user code outside RCPT TO is not the recipient's", () => {
+    // At MAIL FROM, 5.1.x is about the sender address.
+    expect(
+      classify(smtpError("EENVELOPE", "MAIL FROM", google.noSuchUser))
+    ).toBe("server")
+  })
+
+  test("sender-side refusals at RCPT TO are the server's", () => {
+    for (const reply of [
+      google.sendingDenied,
+      google.policy,
+      google.tooManyRecipients,
+      google.dailyLimit,
+      google.tooManyRcptTemp,
+      "550 5.1.7 Invalid sender mailbox - gsmtp",
+      "550 5.1.8 Sender address rejected - gsmtp",
+      "550 Requested action not taken",
+    ])
+      expect(classify(allRefused(reply))).toBe("server")
+  })
+
+  test("one sender-side refusal among bad recipients makes it the server's", () => {
+    expect(classify(allRefused(google.noSuchUser, google.policy))).toBe(
+      "server"
+    )
+    expect(classify(allRefused(google.policy, google.noSuchUser))).toBe(
+      "server"
+    )
+  })
+
+  test("a refused message is the message's problem, at any stage", () => {
+    expect(
+      classify(smtpError("EMESSAGE", "DATA", google.tooLarge, "Message failed"))
+    ).toBe("message")
+    expect(
+      classify(
+        smtpError("EMESSAGE", "DATA", google.malformed, "Message failed")
+      )
+    ).toBe("message")
+    expect(
+      classify(
+        smtpError("EMESSAGE", "DATA", google.unsafeContent, "Message failed")
+      )
+    ).toBe("message")
+    expect(
+      classify(
+        smtpError("EENVELOPE", "DATA", google.tooLarge, "Data command failed")
+      )
+    ).toBe("message")
+    expect(classify(smtpError("EENVELOPE", "MAIL FROM", google.tooLarge))).toBe(
+      "message"
+    )
+  })
+
+  test("550 5.7.0 is sending denied, not refused content", () => {
+    expect(
+      classify(
+        smtpError("EMESSAGE", "DATA", google.sendingDenied, "Message failed")
+      )
+    ).toBe("server")
+  })
+
+  test("a recipient that is only busy or full is retried as transient", () => {
+    expect(classify(allRefused(google.tooQuickly))).toBe("transient")
+    expect(classify(allRefused(google.outOfStorage))).toBe("transient")
+    // A deferred recipient among missing ones: the mail is tried again
+    // (it cannot be split), and the missing ones are refused again.
+    expect(classify(allRefused(google.noSuchUser, google.tooQuickly))).toBe(
+      "transient"
+    )
+  })
+
+  test("a deferral beside a sender-side refusal is the server's", () => {
+    expect(classify(allRefused(google.tooQuickly, google.policy))).toBe(
+      "server"
+    )
+  })
+
+  test("everything else is the server's", () => {
+    const cases = [
+      smtpError("ECONNECTION", "CONN", undefined, "Connection closed"),
+      smtpError("ETIMEDOUT", undefined, undefined, "Connection timeout"),
+      smtpError("EAUTH", "AUTH PLAIN", google.badCredentials, "Invalid login"),
+      smtpError("EAUTH", "AUTH PLAIN", google.tooManyLogins, "Invalid login"),
+      smtpError("EENVELOPE", "MAIL FROM", google.tryLater),
+      smtpError("EENVELOPE", "MAIL FROM", google.dailyLimit),
+      smtpError("EMESSAGE", "DATA", google.dailyLimit, "Message failed"),
+      smtpError("EMESSAGE", "DATA", google.unsolicited, "Message failed"),
+      smtpError(
+        "EMESSAGE",
+        "DATA",
+        "451 4.3.0 Mail server temporarily rejected message. - gsmtp"
+      ),
+      smtpError("EENVELOPE", "API", undefined, "No recipients defined"),
+      smtpError("EMESSAGE", "DATA", "554 Transaction failed"),
+      new Error("plain"),
+      "a string",
+      null,
+    ]
+    for (const error of cases) expect(classify(error)).toBe("server")
+  })
 })
 
-test("a deferral at RCPT TO is the server's, so it is retried", () => {
-  // nodemailer reports a 4xx reply when one recipient was only deferred.
-  expect(
-    classify(smtpError("EENVELOPE", "RCPT TO", "450 4.2.1 try again later"))
-  ).toBe("smtp")
-  expect(
-    classify(smtpError("EENVELOPE", "RCPT TO", "452 4.5.3 too many recipients"))
-  ).toBe("smtp")
+describe("isSendingLimit", () => {
+  test("Gmail's sending limits", () => {
+    expect(
+      isSendingLimit(smtpError("EENVELOPE", "MAIL FROM", google.dailyLimit))
+    ).toBe(true)
+    expect(isSendingLimit(allRefused(google.dailyLimit))).toBe(true)
+    expect(
+      isSendingLimit(smtpError("EENVELOPE", "MAIL FROM", google.relayLimit))
+    ).toBe(true)
+    expect(
+      isSendingLimit(smtpError("EMESSAGE", "DATA", google.userLimit))
+    ).toBe(true)
+    expect(
+      isSendingLimit(
+        smtpError("EMESSAGE", "DATA", google.unsolicited, "Message failed")
+      )
+    ).toBe(true)
+    expect(
+      isSendingLimit(
+        smtpError("EAUTH", "AUTH PLAIN", google.tooManyLogins, "Invalid login")
+      )
+    ).toBe(true)
+  })
+
+  test("a limit on one refused recipient behind a deferral still counts", () => {
+    // The top-level reply is the deferral; the limit is in rejectedErrors.
+    expect(
+      isSendingLimit(allRefused(google.dailyLimit, google.tooQuickly))
+    ).toBe(true)
+  })
+
+  test("other server errors are not limits", () => {
+    for (const error of [
+      smtpError("ECONNECTION", "CONN", undefined, "Connection closed"),
+      smtpError("EENVELOPE", "MAIL FROM", google.tryLater),
+      smtpError("EENVELOPE", "MAIL FROM", google.policy),
+      smtpError("EAUTH", "AUTH PLAIN", google.badCredentials),
+      // 454 4.7.0 counts only as too many sign-ins, not any 4.7.0.
+      smtpError(
+        "EAUTH",
+        "AUTH PLAIN",
+        "454 4.7.0 Cannot authenticate due to temporary system problem"
+      ),
+      null,
+    ])
+      expect(isSendingLimit(error)).toBe(false)
+  })
 })
 
-test("every other failure is the server's", () => {
-  const cases = [
-    // A refused sender: a wrong MAIL_FROM must not give up every mail.
-    smtpError("EENVELOPE", "MAIL FROM", "553 5.7.1 sender not allowed"),
-    smtpError("EENVELOPE", "DATA", "554 5.0.0 data refused"),
-    // The API checks before anything is sent.
-    smtpError("EENVELOPE", "API"),
-    smtpError("ECONNECTION", "CONN"),
-    smtpError("ETIMEDOUT", undefined),
-    smtpError("EAUTH", "AUTH PLAIN", "535 5.7.8 bad credentials"),
-    smtpError("EENVELOPE", "MAIL FROM", "421 4.7.0 try again later"),
-    // Gmail's daily sending limit.
-    smtpError("EMESSAGE", "DATA", "550 5.4.5 Daily user sending limit"),
-    smtpError("EENVELOPE", "MAIL FROM", "550 5.4.5 Daily user sending limit"),
-    smtpError("EENVELOPE", "RCPT TO", "550 5.4.5 Daily user sending limit"),
-    new Error("plain"),
-    "a string",
-    null,
-  ]
-  for (const error of cases) expect(classify(error)).toBe("smtp")
+describe("the sender's pause", () => {
+  const now = new Date("2026-12-05T08:00:00Z")
+  const busy = smtpError("ECONNECTION", "CONN", google.tryLater)
+
+  test("backs off 1, 5, 15 and 60 minutes on server errors in a row", () => {
+    let state = SENDER_READY
+    const waits: number[] = []
+    for (let i = 0; i < 6; i++) {
+      state = pauseAfter(state, busy, now)
+      waits.push((state.until!.getTime() - now.getTime()) / MINUTE)
+    }
+    expect(waits).toEqual([1, 5, 15, 60, 60, 60])
+    expect(state.failures).toBe(6)
+    expect(state.limit).toBe(false)
+    expect(state.lastError).toBe(
+      "Command failed: 421 4.7.0 Try again later, closing connection. - gsmtp"
+    )
+  })
+
+  test("a sending limit pauses an hour at once", () => {
+    const state = pauseAfter(
+      SENDER_READY,
+      smtpError("EENVELOPE", "MAIL FROM", google.dailyLimit),
+      now
+    )
+    expect(state.until).toEqual(new Date(now.getTime() + 60 * MINUTE))
+    expect(state.limit).toBe(true)
+    expect(state.failures).toBe(1)
+  })
+
+  test("masks addresses in the error it keeps", () => {
+    const state = pauseAfter(
+      SENDER_READY,
+      smtpError("EENVELOPE", "MAIL FROM", "553 5.7.1 <tim.kuo@winlab.tw> no"),
+      now
+    )
+    expect(state.lastError).toBe(
+      "Command failed: 553 5.7.1 <ti***@winlab.tw> no"
+    )
+  })
+
+  test("is paused only until its time", () => {
+    const state = pauseAfter(SENDER_READY, busy, now)
+    expect(senderPaused(SENDER_READY, now)).toBe(false)
+    expect(senderPaused(state, now)).toBe(true)
+    expect(senderPaused(state, new Date(now.getTime() + MINUTE))).toBe(false)
+  })
 })
 
 const now = new Date("2026-12-05T08:00:00Z")
 const mail = { attempts: 0, redactAfterSend: true }
 
-test("a sent mail is stamped, never tried again and loses its secret", () => {
-  expect(afterAttempt(mail, null, now)).toEqual({
-    set: {
-      sentAt: now,
-      nextAttemptAt: null,
-      attempts: 1,
-      text: "",
-      html: null,
-    },
-    outcome: "sent",
-    errorClass: null,
-    endRun: false,
+describe("afterAttempt", () => {
+  test("a sent mail is stamped, never tried again and loses its secret", () => {
+    expect(afterAttempt(mail, null, now)).toEqual({
+      set: {
+        sentAt: now,
+        nextAttemptAt: null,
+        attempts: 1,
+        text: "",
+        html: null,
+      },
+      outcome: "sent",
+      errorClass: null,
+      endRun: false,
+    })
+  })
+
+  test("a server error does not charge the mail and ends the run", () => {
+    const error = smtpError(
+      "ECONNECTION",
+      "CONN",
+      "421 4.7.0 <ab.cd@gmail.com> busy"
+    )
+    // Only last_error changes: attempts and next_attempt_at stay, so the
+    // mail is still due when the sender resumes.
+    expect(afterAttempt({ ...mail, attempts: 2 }, error, now)).toEqual({
+      set: { lastError: "Command failed: 421 4.7.0 <ab***@gmail.com> busy" },
+      outcome: "held",
+      errorClass: "server",
+      endRun: true,
+    })
+  })
+
+  test("a server error never gives a mail up, however often it failed", () => {
+    const error = smtpError("ECONNECTION", "CONN", undefined, "failed")
+    expect(
+      afterAttempt({ ...mail, attempts: MAX_ATTEMPTS - 1 }, error, now)
+    ).toEqual({
+      set: { lastError: "failed" },
+      outcome: "held",
+      errorClass: "server",
+      endRun: true,
+    })
+  })
+
+  test("a missing recipient gives the mail up at once and the run goes on", () => {
+    const error = allRefused("550 5.1.1 <10abc@gmail.com> no such user")
+    expect(
+      afterAttempt({ attempts: 0, redactAfterSend: false }, error, now)
+    ).toEqual({
+      set: {
+        attempts: 1,
+        lastError:
+          "Can't send mail - all recipients were rejected: 550 5.1.1 <10***@gmail.com> no such user",
+        nextAttemptAt: null,
+      },
+      outcome: "given_up",
+      errorClass: "recipient",
+      endRun: false,
+    })
+  })
+
+  test("a refused message is given up at once, its secret blanked", () => {
+    const error = smtpError(
+      "EMESSAGE",
+      "DATA",
+      google.tooLarge,
+      "Message failed"
+    )
+    expect(afterAttempt(mail, error, now)).toMatchObject({
+      set: { attempts: 1, nextAttemptAt: null, text: "", html: null },
+      outcome: "given_up",
+      errorClass: "message",
+      endRun: false,
+    })
+  })
+
+  test("a busy recipient is retried later and the run goes on", () => {
+    const error = allRefused(google.tooQuickly)
+    expect(afterAttempt({ ...mail, attempts: 2 }, error, now)).toMatchObject({
+      set: {
+        attempts: 3,
+        nextAttemptAt: new Date(now.getTime() + 15 * MINUTE),
+      },
+      outcome: "retry",
+      errorClass: "transient",
+      endRun: false,
+    })
+  })
+
+  test("a busy recipient on the fifth attempt is given up", () => {
+    const error = allRefused(google.outOfStorage)
+    expect(
+      afterAttempt({ ...mail, attempts: MAX_ATTEMPTS - 1 }, error, now)
+    ).toMatchObject({
+      set: {
+        attempts: MAX_ATTEMPTS,
+        nextAttemptAt: null,
+        text: "",
+        html: null,
+      },
+      outcome: "given_up",
+      errorClass: "transient",
+      endRun: false,
+    })
   })
 })
 
-test("a server error on the third attempt waits 15 minutes and ends the run", () => {
-  const error = smtpError(
-    "ECONNECTION",
-    "CONN",
-    "421 4.7.0 <ab.cd@gmail.com> busy"
-  )
-  expect(afterAttempt({ ...mail, attempts: 2 }, error, now)).toEqual({
-    set: {
-      attempts: 3,
-      lastError: "Command failed: 421 4.7.0 <ab***@gmail.com> busy",
-      nextAttemptAt: new Date(now.getTime() + 15 * MINUTE),
-    },
-    outcome: "retry",
-    errorClass: "smtp",
-    endRun: true,
+describe("stuckReport", () => {
+  test("a mail queued 16 minutes ago is reported stuck", () => {
+    const oldest = new Date(now.getTime() - 16 * MINUTE)
+    expect(stuckReport({ count: 3, oldest }, now, true, SENDER_READY)).toEqual({
+      count: 3,
+      oldestMinutes: 16,
+      smtpConfigured: true,
+      senderError: null,
+      sendingLimit: false,
+      pausedUntil: null,
+    })
   })
-})
 
-test("a server error on the fifth attempt gives the mail up", () => {
-  const error = smtpError("ECONNECTION", "CONN")
-  expect(
-    afterAttempt({ ...mail, attempts: MAX_ATTEMPTS - 1 }, error, now)
-  ).toEqual({
-    set: {
-      attempts: MAX_ATTEMPTS,
-      lastError: "failed",
-      nextAttemptAt: null,
-      text: "",
-      html: null,
-    },
-    outcome: "given_up",
-    errorClass: "smtp",
-    endRun: true,
+  test("a mail queued 14 minutes ago is not stuck yet", () => {
+    const oldest = new Date(now.getTime() - 14 * MINUTE)
+    expect(
+      stuckReport({ count: 1, oldest }, now, true, SENDER_READY)
+    ).toBeNull()
   })
-})
 
-test("a refused recipient gives the mail up at once and the run goes on", () => {
-  const error = smtpError(
-    "EENVELOPE",
-    "RCPT TO",
-    "550 5.1.1 <10abc@gmail.com> no such user"
-  )
-  expect(
-    afterAttempt({ attempts: 0, redactAfterSend: false }, error, now)
-  ).toEqual({
-    set: {
-      attempts: 1,
-      lastError: "Command failed: 550 5.1.1 <10***@gmail.com> no such user",
-      nextAttemptAt: null,
-    },
-    outcome: "given_up",
-    errorClass: "recipient",
-    endRun: false,
+  test("nothing queued is nothing to report", () => {
+    expect(
+      stuckReport({ count: 0, oldest: null }, now, false, SENDER_READY)
+    ).toBeNull()
   })
-})
 
-test("a mail queued 16 minutes ago is reported stuck", () => {
-  const oldest = new Date(now.getTime() - 16 * MINUTE)
-  expect(stuckReport({ count: 3, oldest }, now, true)).toEqual({
-    count: 3,
-    oldestMinutes: 16,
-    smtpConfigured: true,
+  test("the report says when SMTP is not configured", () => {
+    const oldest = new Date(now.getTime() - 20 * MINUTE)
+    expect(
+      stuckReport({ count: 1, oldest }, now, false, SENDER_READY)
+    ).toMatchObject({ count: 1, oldestMinutes: 20, smtpConfigured: false })
   })
-})
 
-test("a mail queued 14 minutes ago is not stuck yet", () => {
-  const oldest = new Date(now.getTime() - 14 * MINUTE)
-  expect(stuckReport({ count: 1, oldest }, now, true)).toBeNull()
-})
+  test("the report carries the sender's pause and why", () => {
+    const oldest = new Date(now.getTime() - 30 * MINUTE)
+    const paused = pauseAfter(
+      SENDER_READY,
+      smtpError("EENVELOPE", "MAIL FROM", google.dailyLimit),
+      new Date(now.getTime() - 10 * MINUTE)
+    )
+    expect(stuckReport({ count: 2, oldest }, now, true, paused)).toEqual({
+      count: 2,
+      oldestMinutes: 30,
+      smtpConfigured: true,
+      senderError: `Command failed: ${google.dailyLimit}`,
+      sendingLimit: true,
+      pausedUntil: new Date(now.getTime() + 50 * MINUTE),
+    })
+  })
 
-test("nothing queued is nothing to report", () => {
-  expect(stuckReport({ count: 0, oldest: null }, now, false)).toBeNull()
-})
-
-test("the report says when SMTP is not configured", () => {
-  const oldest = new Date(now.getTime() - 20 * MINUTE)
-  expect(stuckReport({ count: 1, oldest }, now, false)).toEqual({
-    count: 1,
-    oldestMinutes: 20,
-    smtpConfigured: false,
+  test("a pause that has ended is not reported as one", () => {
+    const oldest = new Date(now.getTime() - 30 * MINUTE)
+    const ended = pauseAfter(
+      SENDER_READY,
+      smtpError("ECONNECTION", "CONN", google.tryLater),
+      new Date(now.getTime() - 10 * MINUTE)
+    )
+    expect(stuckReport({ count: 1, oldest }, now, true, ended)).toMatchObject({
+      senderError: `Command failed: ${google.tryLater}`,
+      pausedUntil: null,
+    })
   })
 })

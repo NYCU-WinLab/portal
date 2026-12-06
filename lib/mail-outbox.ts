@@ -55,35 +55,149 @@ export function retryDelay(attempts: number) {
   return RETRY_MINUTES[step - 1] * MINUTE
 }
 
-export type MailErrorClass = "recipient" | "smtp"
+/** The enhanced status code (RFC 3463) at the start of an SMTP reply, such
+ * as "5.1.1" in "550-5.1.1 The email account…", or null when the reply has
+ * none. A multi-line reply repeats it on every line; the first is read.
+ * Its class must match the reply's (a 5xx reply carries a 5.x.x code). */
+export function enhancedStatus(reply: unknown) {
+  if (typeof reply !== "string") return null
+  const match = /^([245])\d\d[ -]([245])(\.\d{1,3}\.\d{1,3})\b/.exec(reply)
+  return match && match[1] === match[2] ? match[2] + match[3] : null
+}
 
-/** Whose problem a failed send is. "recipient" gives the mail up for good
- * and clears a redacted body, so it is deliberately narrow: only a
- * permanent (5xx) refusal of the recipients at RCPT TO, where nodemailer
- * throws EENVELOPE with command "RCPT TO". EENVELOPE at MAIL FROM (a wrong
- * MAIL_FROM), at DATA or from its own checks (command "API"), and a 4xx
- * deferral at RCPT TO, are the server's, as is anything else: connection,
- * timeout, login, or Gmail's 5.4.5 sending limit. Those are retried. */
+/** Whose problem a failed send is, which decides what the sender does:
+ * - recipient: every recipient does not exist or cannot take mail; the
+ *   mail is given up at once and the run goes on.
+ * - message: the server refuses this message itself (too large, malformed,
+ *   unsafe content); resending fails the same way, so it is given up too.
+ * - transient: a recipient is only busy or out of storage; the mail backs
+ *   off (retryDelay) and is given up after MAX_ATTEMPTS. The run goes on.
+ * - server: anything else, the account's or the server's problem. The mail
+ *   is not charged, the run ends and the sender pauses (pauseAfter). */
+export type MailErrorClass = "recipient" | "message" | "transient" | "server"
+
+// Codes about the recipient's mailbox, trusted only in a refusal at RCPT
+// TO. 5.1.7 and 5.1.8 are about the sender's address and stay "server".
+const MISSING_RECIPIENT = new Set([
+  "5.1.1",
+  "5.1.2",
+  "5.1.3",
+  "5.1.6",
+  "5.2.1",
+  "5.2.2",
+])
+// Google: 450 4.2.1 receiving mail too quickly, 452 4.2.2 out of storage.
+const BUSY_RECIPIENT = new Set(["4.2.1", "4.2.2"])
+
+type SmtpFailure = {
+  code?: unknown
+  command?: unknown
+  response?: unknown
+  responseCode?: unknown
+  rejectedErrors?: unknown
+}
+
+const failure = (error: unknown): SmtpFailure =>
+  typeof error === "object" && error !== null ? (error as SmtpFailure) : {}
+
+const replyCode = (error: SmtpFailure) =>
+  typeof error.responseCode === "number" ? error.responseCode : null
+
+// The message itself is refused: 5.3.4 too large, 5.6.0 malformed, and
+// 552 5.7.0 content blocked as a security issue (550 5.7.0 is "sending
+// denied", the account's problem, so the reply code is checked too).
+function refusesMessage(error: SmtpFailure) {
+  const code = replyCode(error)
+  const status = enhancedStatus(error.response)
+  if (code === null || code < 500) return false
+  return (
+    status === "5.3.4" ||
+    status === "5.6.0" ||
+    (code === 552 && status === "5.7.0")
+  )
+}
+
+// Each refused recipient's own error, when nodemailer refused them all at
+// RCPT TO; its top-level reply is only the first deferral or the last one.
+function refusedRecipients(error: SmtpFailure) {
+  if (error.code !== "EENVELOPE" || error.command !== "RCPT TO") return null
+  const list = error.rejectedErrors
+  if (!Array.isArray(list) || !list.length) return null
+  return list.map(failure)
+}
+
+/** Whose problem a failed send is (MailErrorClass). A wrong "recipient",
+ * "message" or "transient" charges or gives up a mail that did nothing
+ * wrong, so each needs every refused recipient to agree; anything unclear
+ * is "server", which loses no mail. */
 export function classify(error: unknown): MailErrorClass {
-  if (typeof error !== "object" || error === null) return "smtp"
-  const { code, command, responseCode, response } = error as {
-    code?: unknown
-    command?: unknown
-    responseCode?: unknown
-    response?: unknown
+  const top = failure(error)
+  const recipients = refusedRecipients(top)
+  if (recipients) {
+    const kinds = recipients.map((one) => {
+      const code = replyCode(one)
+      const status = enhancedStatus(one.response)
+      if (code !== null && code >= 500 && MISSING_RECIPIENT.has(status ?? ""))
+        return "recipient"
+      if (code !== null && code < 500 && BUSY_RECIPIENT.has(status ?? ""))
+        return "transient"
+      if (refusesMessage(one)) return "message"
+      return "server"
+    })
+    if (kinds.every((kind) => kind === "recipient")) return "recipient"
+    // A busy recipient among missing ones: the mail cannot be split, so it
+    // is tried again whole, and the missing ones are refused again.
+    if (kinds.every((kind) => kind === "recipient" || kind === "transient"))
+      return "transient"
+    if (kinds.every((kind) => kind === "message")) return "message"
+    return "server"
   }
-  const permanent = typeof responseCode === "number" && responseCode >= 500
-  const limit = typeof response === "string" && /\b5\.4\.5\b/.test(response)
-  return code === "EENVELOPE" && command === "RCPT TO" && permanent && !limit
-    ? "recipient"
-    : "smtp"
+  return refusesMessage(top) ? "message" : "server"
+}
+
+// Every reply in a failure: the top-level one and each refused recipient's.
+function replies(error: unknown) {
+  const top = failure(error)
+  const list = Array.isArray(top.rejectedErrors)
+    ? top.rejectedErrors.map(failure)
+    : []
+  return [top, ...list].map((one) => ({
+    code: replyCode(one),
+    status: enhancedStatus(one.response),
+    text: typeof one.response === "string" ? one.response : "",
+  }))
+}
+
+/** A server error that says the account may not send for a while, which
+ * Google may hold for up to 24 hours: 5.4.5 (daily sending limit), 550
+ * 5.7.1 that names a sending or relay limit, 4.7.28 (rate limited as
+ * unsolicited), and 454 4.7.0 "Too many login attempts", where trying
+ * again sooner only extends the lockout. */
+export function isSendingLimit(error: unknown) {
+  return replies(error).some(
+    ({ code, status, text }) =>
+      status === "5.4.5" ||
+      status === "4.7.28" ||
+      (code === 550 &&
+        status === "5.7.1" &&
+        /\b(sending|relay) limit\b/i.test(text)) ||
+      (code === 454 &&
+        status === "4.7.0" &&
+        /too many (login|sign-?in) attempts/i.test(text))
+  )
+}
+
+/** A failure's message for last_error and the logs, addresses masked. */
+export function errorText(error: unknown) {
+  return maskAddresses(error instanceof Error ? error.message : String(error))
 }
 
 /** What one attempt at a mail leaves in its row, given the attempt's
  * error (null when it was sent) and the database's now(). A mail the
  * sender is done with, sent or given up, gets no next attempt time and
- * loses a redacted body. A server error ends the run: the rest waits for
- * the next one rather than hammer a failing server. */
+ * loses a redacted body. A server error changes only last_error, so the
+ * mail keeps its attempts and stays due, and ends the run: the sender
+ * pauses rather than hammer a failing server. */
 export function afterAttempt(
   mail: { attempts: number; redactAfterSend: boolean },
   error: unknown,
@@ -103,10 +217,15 @@ export function afterAttempt(
       endRun: false,
     }
   const errorClass = classify(error)
-  const lastError = maskAddresses(
-    error instanceof Error ? error.message : String(error)
-  )
-  if (errorClass === "smtp" && attempts < MAX_ATTEMPTS)
+  const lastError = errorText(error)
+  if (errorClass === "server")
+    return {
+      set: { lastError },
+      outcome: "held" as const,
+      errorClass,
+      endRun: true,
+    }
+  if (errorClass === "transient" && attempts < MAX_ATTEMPTS)
     return {
       set: {
         attempts,
@@ -115,7 +234,7 @@ export function afterAttempt(
       },
       outcome: "retry" as const,
       errorClass,
-      endRun: true,
+      endRun: false,
     }
   return {
     set: {
@@ -126,8 +245,55 @@ export function afterAttempt(
     },
     outcome: "given_up" as const,
     errorClass,
-    endRun: errorClass === "smtp",
+    endRun: false,
   }
+}
+
+/** The sender's pause after server errors. It lives in the memory of the
+ * one web process: a restart forgets it, tries the head mail once and, if
+ * the server still refuses, pauses again from the start. */
+export type SenderPause = {
+  /** Server errors in a row since the last mail went out. */
+  failures: number
+  until: Date | null
+  /** The last server error, masked. */
+  lastError: string | null
+  limit: boolean
+}
+
+export const SENDER_READY: SenderPause = {
+  failures: 0,
+  until: null,
+  lastError: null,
+  limit: false,
+}
+
+/** How long a sending limit pauses the sender; it tries again hourly for
+ * as long as the limit lasts, giving no mail up. */
+const LIMIT_PAUSE = 60 * MINUTE
+
+/** The pause after one more server error: 1, 5, 15, then 60 minutes for
+ * errors in a row, or 60 minutes at once for a sending limit. A sent mail
+ * resets it to SENDER_READY. */
+export function pauseAfter(
+  state: SenderPause,
+  error: unknown,
+  now: Date
+): SenderPause {
+  const failures = state.failures + 1
+  const limit = isSendingLimit(error)
+  return {
+    failures,
+    limit,
+    lastError: errorText(error),
+    until: new Date(
+      now.getTime() + (limit ? LIMIT_PAUSE : retryDelay(failures))
+    ),
+  }
+}
+
+export function senderPaused(state: SenderPause, now: Date) {
+  return state.until !== null && now < state.until
 }
 
 /** How long the oldest queued mail may wait before the sender alerts. */
@@ -135,11 +301,13 @@ export const STUCK_AFTER = 15 * MINUTE
 
 /** What to log about the queue, or null when nothing is stuck: mail that
  * has waited past STUCK_AFTER, whether SMTP is missing, the sender has
- * stopped or Gmail has been failing for a while. */
+ * stopped or is paused on server errors. A held mail keeps its place in
+ * the queue, so a long pause is always reported. */
 export function stuckReport(
   queued: { count: number; oldest: Date | null },
   now: Date,
-  smtpConfigured: boolean
+  smtpConfigured: boolean,
+  sender: SenderPause
 ) {
   if (!queued.count || !queued.oldest) return null
   const waited = now.getTime() - queued.oldest.getTime()
@@ -148,5 +316,8 @@ export function stuckReport(
     count: queued.count,
     oldestMinutes: Math.floor(waited / MINUTE),
     smtpConfigured,
+    senderError: sender.lastError,
+    sendingLimit: sender.limit,
+    pausedUntil: senderPaused(sender, now) ? sender.until : null,
   }
 }
