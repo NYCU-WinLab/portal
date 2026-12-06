@@ -720,6 +720,8 @@ export const backgroundChanges: Record<string, ApiApp | null> = {
   "player_*": "music",
   lab_application_provisioning: null,
   lab_application_retention: null,
+  // The mail sender's own announcement (MAIL_CHANGE): /admins/mail only.
+  mail_outbox: null,
   autoplay: "music",
   card_swipe: "door",
   compare_door_cards: null,

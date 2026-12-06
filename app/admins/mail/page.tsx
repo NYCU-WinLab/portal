@@ -6,7 +6,7 @@ import { PortalShell } from "@/components/portal-shell"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { requireAdminPage } from "@/lib/actions/authz"
-import { runAction } from "@/lib/actions/define"
+import { errorMessage, Refusal, runAction } from "@/lib/actions/define"
 import { listMailOutbox, type OutboxMail } from "@/lib/actions/mail-outbox"
 import { requireActor } from "@/lib/auth/session"
 import { cn } from "@/lib/utils"
@@ -57,16 +57,23 @@ export default async function MailOutboxPage({
     filters.some((filter) => filter.status === params.status)
       ? (params.status as "queued" | "sent" | "failed")
       : undefined
+  // The GET form sends an empty recipient when the box is left blank. A
+  // filled one goes to the action as typed, so a wrong address gets the
+  // same answer here as over MCP instead of listing everything.
   const recipient =
-    typeof params.recipient === "string" &&
-    z.string().email().safeParse(params.recipient).success
-      ? params.recipient
+    typeof params.recipient === "string" && params.recipient.trim()
+      ? params.recipient.trim()
       : undefined
-  const { mails } = await runAction(listMailOutbox, actor, {
+  const listed = await runAction(listMailOutbox, actor, {
     status,
     recipient,
     limit: 50,
+  }).catch((error: unknown) => {
+    if (error instanceof z.ZodError || error instanceof Refusal)
+      return { problem: errorMessage(error) }
+    throw error
   })
+  const mails = "mails" in listed ? listed.mails : []
   const link = (next: { status?: string }) => {
     const query = new URLSearchParams(
       Object.entries({ ...next, recipient }).filter(([, value]) => value) as [
@@ -122,7 +129,9 @@ export default async function MailOutboxPage({
             )}
           </form>
         </div>
-        {mails.length === 0 ? (
+        {"problem" in listed ? (
+          <p className="text-destructive">{listed.problem}</p>
+        ) : mails.length === 0 ? (
           <EmptyState noun="寄信紀錄" query={recipient} />
         ) : (
           <ul className="flex flex-col">

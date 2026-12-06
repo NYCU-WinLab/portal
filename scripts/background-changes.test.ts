@@ -12,3 +12,11 @@ describe("application background changes", () => {
     }
   )
 })
+
+test("the mail sender's announcement is registered and stays off API keys", async () => {
+  // announceChange(MAIL_CHANGE) passes a constant, which api:check's
+  // literal match cannot see.
+  const { MAIL_CHANGE } = await import("@/lib/actions/mail")
+  expect(Object.hasOwn(backgroundChanges, MAIL_CHANGE)).toBe(true)
+  expect(appOfChange(MAIL_CHANGE)).toBeNull()
+})

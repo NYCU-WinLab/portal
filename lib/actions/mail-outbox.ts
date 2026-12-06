@@ -88,7 +88,7 @@ export const listMailOutbox = defineAction({
   kind: "query",
   input: z.object({
     status: z.enum(["queued", "sent", "failed"]).optional(),
-    recipient: z.string().email().optional(),
+    recipient: z.string().email("收件人格式不對").optional(),
     limit: z.number().int().min(1).max(200).default(50),
   }),
   run: async (_actor, input) => {
