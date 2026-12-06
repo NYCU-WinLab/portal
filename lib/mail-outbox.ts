@@ -320,7 +320,8 @@ export function afterAttempt(
   error: unknown,
   now: Date,
   /** The class when the drain knows better than classify: "transient" for
-   * a server error another mail's send proved to be this mail's own. */
+   * a server error another mail's send proved to be this mail's own, or
+   * one the mail kept hitting alone (loneSuspectAfter). */
   knownClass?: MailErrorClass
 ) {
   const attempts = mail.attempts + 1

@@ -5,7 +5,9 @@
 // classify decides what a failure does: a missing recipient or a refused
 // message gives that mail up, a busy recipient backs that mail off
 // (retryDelay), and a server error charges no mail but pauses the whole
-// sender (pauseAfter), so an outage or Gmail's sending limit loses nothing.
+// sender (pauseAfter), so an outage or Gmail's sending limit loses nothing;
+// only a server error shown to be the mail's own (another mail sends, or
+// it keeps failing alone, loneSuspectAfter) is charged as transient.
 import { and, asc, count, eq, isNull, lt, lte, min, ne, sql } from "drizzle-orm"
 
 import { announceChange, onChange } from "@/lib/actions/changes"
