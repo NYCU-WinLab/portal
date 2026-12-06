@@ -259,7 +259,7 @@ export const applicationReviewActions = (get: () => Applications) => ({
     name: "list_application_settings",
     title: "查看申請通知與群組信設定",
     description:
-      "Returns who is notified of new applications (notifiees), the mail groups every accepted applicant joins by default with their addresses, the groups the caller manages (group managers) that could be turned on as defaults (offerableGroups), and warnings when there are no processors (accounts admins) or no notifiees. The apply site's address is read with get_application_settings. Only accounts admins may call it.",
+      "Returns who is mailed to add a new member to the LINE group once an approved account is created (notifiees; new applications mail the accounts admins instead), the mail groups every accepted applicant joins by default with their addresses, the groups the caller manages (group managers) that could be turned on as defaults (offerableGroups), and warnings when there are no processors (accounts admins) or no notifiees. The apply site's address is read with get_application_settings. Only accounts admins may call it.",
     admin: "accounts",
     kind: "query",
     input: z.object({}),
@@ -267,9 +267,9 @@ export const applicationReviewActions = (get: () => Applications) => ({
   }),
   setNotifiee: defineAction({
     name: "set_application_notifiee",
-    title: "設定申請通知對象",
+    title: "設定 LINE 群組通知對象",
     description:
-      "Adds a member to, or removes one from, those mailed about new applications. Setting the same state again changes nothing. Only accounts admins may call it.",
+      "Adds a member to, or removes one from, those mailed to add a new member to the LINE group once an approved account is created. Setting the same state again changes nothing. Only accounts admins may call it.",
     admin: "accounts",
     kind: "mutation",
     idempotent: true,

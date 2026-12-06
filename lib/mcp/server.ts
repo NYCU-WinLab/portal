@@ -121,9 +121,12 @@ export const mcpHandler = createMcpHandler(({ authInfo }) => {
           { userId, via: "mcp" },
           input ?? {}
         )
+        // An action that returns nothing answers null: JSON.stringify of
+        // undefined is no string, and a client rejects content without text.
+        const json = asJson(result)
         return {
-          content: [{ type: "text", text: JSON.stringify(result) }],
-          structuredContent: asJson(result) as Record<string, unknown>,
+          content: [{ type: "text", text: JSON.stringify(json) }],
+          structuredContent: json as Record<string, unknown>,
         }
       }
     )

@@ -460,7 +460,7 @@ describe("activate_and_mail", () => {
     const reason = await blockedReason(
       exec(h, new ActivateAndMailStep(h.keycloak, retention))
     )
-    expect(reason).toContain("redirect_uri")
+    expect(reason).toContain("BETTER_AUTH_URL")
     expect(eventsOf(h, "password_mail_sent")).toHaveLength(0)
   })
 

@@ -3,13 +3,16 @@ import { describe, expect, mock, test } from "bun:test"
 import type { AdminApp } from "@/lib/apps"
 
 // Tool calls reach runAction; record them instead of touching the database.
-// Every call answers like whoami, the tool the test calls.
+// Every call answers like whoami, the tool the test calls, except the one
+// action that answers nothing.
 const calls: string[] = []
+const VOID_ACTION = "set_application_notifiee"
 const define = await import("@/lib/actions/define")
 mock.module("@/lib/actions/define", () => ({
   ...define,
   runAction: async (action: { name: string }) => {
     calls.push(action.name)
+    if (action.name === VOID_ACTION) return undefined
     return { id: "member-1", name: "王小明", email: "a@b.c", username: "a" }
   },
 }))
@@ -131,6 +134,26 @@ describe("mcpHandler", () => {
     expect(await listed({ adminApps: ["portal"], toolsets: "all" })).toContain(
       adminOnly!.name
     )
+  })
+
+  test("an action that returns nothing still answers with valid content", async () => {
+    calls.length = 0
+    const reply = await rpc(
+      "tools/call",
+      {
+        name: VOID_ACTION,
+        arguments: {
+          userId: "00000000-0000-4000-8000-000000000000",
+          notify: true,
+        },
+      },
+      { adminApps: ["accounts"] }
+    )
+    expect(reply.error).toBeUndefined()
+    expect(reply.result?.isError).toBeFalsy()
+    expect(calls).toEqual([VOID_ACTION])
+    const content = reply.result?.content as { type: string; text: unknown }[]
+    expect(content).toEqual([{ type: "text", text: "null" }])
   })
 
   test("instructions keep the routing paragraph and the toolset line", async () => {

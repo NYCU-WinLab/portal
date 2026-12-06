@@ -1,13 +1,14 @@
 "use client"
 
 import { PencilIcon, XIcon } from "lucide-react"
+import Link from "next/link"
 import * as React from "react"
 import { toast } from "sonner"
 
 import { FormDialog, FormField } from "@/components/form-dialog"
 import { type Member, MemberCombobox } from "@/components/member-combobox"
 import { SectionHeader } from "@/components/page-header"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
@@ -22,7 +23,10 @@ import { saveApplySiteUrl, setMailGroup, setNotifiee } from "../actions"
 
 const row = "flex min-h-14 items-center gap-4 border-b border-border py-2"
 
-/** Who is mailed when an application comes in. */
+/**
+ * Who is mailed once an approved account exists, to add the new member to
+ * the LINE group. New applications mail the accounts admins, not these.
+ */
 export function NotifieeSection({
   notifiees,
   members,
@@ -36,7 +40,7 @@ export function NotifieeSection({
   return (
     <section className="flex flex-col gap-2">
       <SectionHeader
-        title="新申請通知"
+        title="LINE 群組通知"
         actions={
           <FormDialog
             trigger={<Button variant="outline">新增</Button>}
@@ -67,7 +71,7 @@ export function NotifieeSection({
       <ul className="flex stagger-rise flex-col">
         {notifiees.length === 0 && (
           <li className={`${row} text-destructive`}>
-            沒有通知對象，新申請不會寄信通知任何人
+            還沒有 LINE 群組的通知對象
           </li>
         )}
         {notifiees.map((n) => (
@@ -127,12 +131,21 @@ export function MailGroupSection({
 
   return (
     <section className="flex flex-col gap-2">
-      <SectionHeader title="核准時預設加入的群組信" />
+      <SectionHeader
+        title="核准時預設加入的群組信"
+        actions={
+          <Link
+            href="/groups"
+            prefetch
+            className={buttonVariants({ variant: "outline" })}
+          >
+            新增群組
+          </Link>
+        }
+      />
       <ul className="flex stagger-rise flex-col">
         {groups.length === 0 && (
-          <li className={`${row} text-muted-foreground`}>
-            你沒有可以管理的群組信
-          </li>
+          <li className={`${row} text-muted-foreground`}>還沒有預設群組信</li>
         )}
         {groups.map((g) => {
           const id = `default-${g.groupId}`
