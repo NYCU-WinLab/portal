@@ -78,7 +78,10 @@ export function enhancedStatus(reply: unknown) {
  *   is not charged, the run ends and the sender pauses (pauseAfter). When
  *   the error is not plainly account-wide (accountWide), the drain first
  *   tries another due mail; if that one goes out, the first is charged as
- *   transient after all, so no single mail can hold the queue for good. */
+ *   transient after all. A bad mail can still pause the queue while
+ *   nothing else is due, when the mail behind it fails too, or when its
+ *   error is on the account-wide list (say a 5.7.x refusal of its only
+ *   recipient); the stuck alert reports that. */
 export type MailErrorClass = "recipient" | "message" | "transient" | "server"
 
 // Codes about the recipient's mailbox, trusted only in a refusal at RCPT
@@ -94,7 +97,12 @@ const MISSING_RECIPIENT = new Set([
 // Google: 450 4.2.1 receiving mail too quickly, 452 4.2.2 out of storage.
 const BUSY_RECIPIENT = new Set(["4.2.1", "4.2.2"])
 
+const invalidSender = (error: { message?: unknown }) =>
+  typeof error.message === "string" &&
+  error.message.startsWith("Invalid sender")
+
 type SmtpFailure = {
+  message?: unknown
   code?: unknown
   command?: unknown
   response?: unknown
@@ -143,9 +151,11 @@ function refusedRecipients(error: SmtpFailure) {
 export function classify(error: unknown): MailErrorClass {
   const top = failure(error)
   // nodemailer's own checks before anything is sent ("Invalid recipient",
-  // "Invalid sender", "No recipients defined", "Invalid DSN"): bad data in
-  // this row, which never reached Gmail.
-  if (top.code === "EENVELOPE" && top.command === "API") return "message"
+  // "No recipients defined", "Invalid DSN"): bad data in this row, which
+  // never reached Gmail. "Invalid sender" is not the row's: the sender is
+  // MAIL_FROM, the same for every mail, so it stays "server".
+  if (top.code === "EENVELOPE" && top.command === "API" && !invalidSender(top))
+    return "message"
   const recipients = refusedRecipients(top)
   if (recipients) {
     const kinds = recipients.map((one) => {
@@ -202,7 +212,9 @@ export function isSendingLimit(error: unknown) {
   )
 }
 
-// nodemailer's codes for a connection that failed or timed out.
+// nodemailer's codes for a connection that failed or timed out
+// (smtp-connection and smtp-transport). ESTREAM, a failure building this
+// message, and EMESSAGE/EENVELOPE are judged by their reply instead.
 const CONNECTION_CODES = new Set([
   "ECONNECTION",
   "ETIMEDOUT",
@@ -210,16 +222,22 @@ const CONNECTION_CODES = new Set([
   "EDNS",
   "ETLS",
 ])
+// Codes about the session or setup, never one mail: a refused login, a
+// protocol error, and REQUIRETLS the server or connection cannot do.
+const SESSION_CODES = new Set(["EAUTH", "EPROTOCOL", "EREQUIRETLS"])
 
 /** A server error that is plainly about the account or the server, never
  * one mail: a connection failure or timeout with no reply, a refused login
- * (EAUTH), a sending limit, a 421 or 454 reply, or a 5.7.x policy or relay
- * refusal (in any reply, refused recipients included). The sender pauses
- * on these at once. Any other server error might be the mail's own, so the
- * drain tries another mail before it pauses. */
+ * (EAUTH) or other session error, nodemailer refusing MAIL_FROM ("Invalid
+ * sender"), a sending limit, a 421 or 454 reply, or a 5.7.x policy or
+ * relay refusal (in any reply, refused recipients included). The sender
+ * pauses on these at once. Any other server error might be the mail's own,
+ * so the drain tries another mail before it pauses. */
 export function accountWide(error: unknown) {
   const top = failure(error)
-  if (top.code === "EAUTH") return true
+  if (typeof top.code === "string" && SESSION_CODES.has(top.code)) return true
+  if (top.code === "EENVELOPE" && top.command === "API" && invalidSender(top))
+    return true
   if (
     typeof top.code === "string" &&
     CONNECTION_CODES.has(top.code) &&

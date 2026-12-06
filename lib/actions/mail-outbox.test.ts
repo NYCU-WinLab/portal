@@ -45,6 +45,12 @@ test("a non-admin is refused before any query", async () => {
   expect(queried).toBe(0)
 })
 
+test("a recipient that is not an address is refused in members' words", () => {
+  expect(() =>
+    listMailOutbox.input.parse({ recipient: "not-an-address" })
+  ).toThrow("收件人格式不對")
+})
+
 test("the columns never include a body", () => {
   // By the columns read, not the keys they are read as: a key renamed to
   // "summary" would still read the body. bccCount is a sql expression, so

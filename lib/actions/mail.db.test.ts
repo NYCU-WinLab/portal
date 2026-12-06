@@ -519,9 +519,6 @@ test.skipIf(!url)(
       "Ad***@Example.test",
     ])
     expect((await list({ recipient: "nobody@example.test" })).mails).toEqual([])
-    expect(() =>
-      listMailOutbox.input.parse({ recipient: "not-an-address" })
-    ).toThrow("收件人格式不對")
   }
 )
 

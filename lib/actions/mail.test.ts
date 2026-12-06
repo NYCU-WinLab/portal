@@ -241,7 +241,6 @@ describe("classify", () => {
   test("nodemailer's own checks are this mail's bad data", () => {
     for (const message of [
       'Invalid recipient "ab@"',
-      'Invalid sender "x"',
       "No recipients defined",
       "Can't send mail - no recipients defined",
       "Invalid DSN bad notify",
@@ -249,6 +248,10 @@ describe("classify", () => {
       expect(classify(smtpError("EENVELOPE", "API", undefined, message))).toBe(
         "message"
       )
+    // The sender is MAIL_FROM, the same for every mail.
+    expect(
+      classify(smtpError("EENVELOPE", "API", undefined, 'Invalid sender "a<b"'))
+    ).toBe("server")
     // The same command with another code is not about the mail.
     expect(
       classify(smtpError("ECONNECTION", "API", undefined, "Connection closed"))
@@ -363,6 +366,20 @@ describe("accountWide", () => {
       ).toBe(true)
   })
 
+  test("a session error, or nodemailer refusing MAIL_FROM", () => {
+    expect(
+      accountWide(smtpError("EPROTOCOL", "RSET", "500 bad", "Could not reset"))
+    ).toBe(true)
+    expect(
+      accountWide(smtpError("EREQUIRETLS", "MAIL FROM", undefined, "no TLS"))
+    ).toBe(true)
+    expect(
+      accountWide(
+        smtpError("EENVELOPE", "API", undefined, 'Invalid sender "a<b"')
+      )
+    ).toBe(true)
+  })
+
   test("a refused login", () => {
     expect(
       accountWide(
@@ -431,6 +448,8 @@ describe("accountWide", () => {
       allRefused("550 Requested action not taken"),
       // A connection error that carries a reply is judged by the reply.
       smtpError("ECONNECTION", "CONN", "554 5.0.0 no"),
+      smtpError("ESTREAM", "API", undefined, "stream failed"),
+      smtpError("EENVELOPE", "API", undefined, 'Invalid recipient "a<b"'),
       new Error("plain"),
       "a string",
       null,
