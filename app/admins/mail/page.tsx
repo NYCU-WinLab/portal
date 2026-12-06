@@ -9,6 +9,7 @@ import { requireAdminPage } from "@/lib/actions/authz"
 import { errorMessage, Refusal, runAction } from "@/lib/actions/define"
 import { listMailOutbox, type OutboxMail } from "@/lib/actions/mail-outbox"
 import { requireActor } from "@/lib/auth/session"
+import { upcomingRetry } from "@/lib/mail-outbox"
 import { cn } from "@/lib/utils"
 import { z } from "zod"
 
@@ -38,12 +39,14 @@ const clock = new Intl.DateTimeFormat("zh-TW", {
   hour12: false,
 })
 
-function statusLabel(mail: OutboxMail) {
+// A retry time only while it is ahead of the server's clock; a mail held
+// past it (the sender paused) is waiting to go out.
+function statusLabel(mail: OutboxMail, now: Date) {
   if (mail.status === "sent") return "已寄出"
   if (mail.status === "failed") return "寄信失敗"
-  return mail.attempts > 0 && mail.nextAttemptAt
-    ? `下次重試 ${clock.format(mail.nextAttemptAt)}`
-    : "寄信中"
+  const retry = upcomingRetry(mail, now)
+  if (retry) return `下次重試 ${clock.format(retry)}`
+  return mail.attempts > 0 ? "等待寄信" : "寄信中"
 }
 
 export default async function MailOutboxPage({
@@ -74,6 +77,7 @@ export default async function MailOutboxPage({
     throw error
   })
   const mails = "mails" in listed ? listed.mails : []
+  const now = new Date()
   const link = (next: { status?: string }) => {
     const query = new URLSearchParams(
       Object.entries({ ...next, recipient }).filter(([, value]) => value) as [
@@ -147,7 +151,7 @@ export default async function MailOutboxPage({
                       mail.status === "failed" && "text-destructive"
                     )}
                   >
-                    {statusLabel(mail)}
+                    {statusLabel(mail, now)}
                   </span>
                   <span className="shrink-0 text-muted-foreground">
                     {mail.kind}

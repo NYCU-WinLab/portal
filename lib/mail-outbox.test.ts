@@ -7,6 +7,7 @@ import {
   maskAddresses,
   mailStatus,
   outboxBodyAfterSend,
+  upcomingRetry,
 } from "@/lib/mail-outbox"
 
 test("a mail marked redact_after_send loses its body once sent", () => {
@@ -125,4 +126,19 @@ test("errorText masks the mail's recipients too", () => {
       '"john smith"@example.com',
     ])
   ).toBe('550 "j***@example.com refused')
+})
+
+test("a retry time is shown only while it is still ahead", () => {
+  const now = new Date("2026-12-05T06:40:00Z")
+  const later = new Date("2026-12-05T06:55:00Z")
+  const passed = new Date("2026-12-05T06:03:00Z")
+  expect(upcomingRetry({ attempts: 2, nextAttemptAt: later }, now)).toEqual(
+    later
+  )
+  // Held while the sender is paused: the time has passed, so it is not a
+  // retry time any more.
+  expect(upcomingRetry({ attempts: 2, nextAttemptAt: passed }, now)).toBeNull()
+  expect(upcomingRetry({ attempts: 2, nextAttemptAt: now }, now)).toBeNull()
+  expect(upcomingRetry({ attempts: 0, nextAttemptAt: later }, now)).toBeNull()
+  expect(upcomingRetry({ attempts: 2, nextAttemptAt: null }, now)).toBeNull()
 })

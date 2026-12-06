@@ -25,6 +25,18 @@ export function mailStatus(mail: {
   return "queued" as const
 }
 
+/** When a queued mail that failed before will be tried again, or null when
+ * that time is not ahead of now: a mail held while the sender is paused
+ * keeps its past time, which is no retry time to show. */
+export function upcomingRetry(
+  mail: { attempts: number; nextAttemptAt: Date | null },
+  now: Date
+) {
+  return mail.attempts > 0 && mail.nextAttemptAt && mail.nextAttemptAt > now
+    ? mail.nextAttemptAt
+    : null
+}
+
 /** An address as admins and logs see it: the first two characters of the
  * local part (one when it has two or fewer) and the whole domain, so
  * "10abc@gmail.com" becomes "10***@gmail.com". */
