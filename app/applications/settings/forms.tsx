@@ -71,7 +71,7 @@ export function NotifieeSection({
       <ul className="flex stagger-rise flex-col">
         {notifiees.length === 0 && (
           <li className={`${row} text-destructive`}>
-            沒有通知對象，帳號開好後不會有人收到把新成員加進 LINE 群組的通知
+            還沒有 LINE 群組的通知對象
           </li>
         )}
         {notifiees.map((n) => (
@@ -154,12 +154,11 @@ export function MailGroupSection({
         })}
       </ul>
       <p className="text-muted-foreground">
-        這裡只列出已設為預設，或你被指派管理的群組信。要加其他群組，請 Portal
-        管理員先在
+        要加其他群組，先到
         <Link href="/groups" prefetch className="underline underline-offset-4">
           群組信
         </Link>
-        把你設為那個群組的管理員。
+        成為它的管理員
       </p>
     </section>
   )
