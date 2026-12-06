@@ -222,6 +222,101 @@ test.skipIf(!url)(
   }
 )
 
+const unknown = () =>
+  smtpError(
+    "EMESSAGE",
+    "DATA",
+    "554 5.0.0 Transaction failed",
+    "Message failed"
+  )
+
+test.skipIf(!url)(
+  "an unknown server error is charged to its mail when the next mail sends",
+  async () => {
+    const own = await queue("own", { ago: 3 })
+    const next = await queue("own-next", { ago: 2 })
+    failures.set(own, unknown())
+    await sendQueued()
+    expect(attempted).toEqual([own, next])
+    const charged = await row(own)
+    expect(charged.attempts).toBe(1)
+    expect(charged.wait_seconds).toBeGreaterThan(50)
+    expect(charged.wait_seconds).toBeLessThanOrEqual(60)
+    expect(charged.last_error).toBe(
+      "Message failed: 554 5.0.0 Transaction failed"
+    )
+    expect((await row(next)).sent_at).not.toBeNull()
+    expect(senderPause().until).toBeNull()
+  }
+)
+
+test.skipIf(!url)(
+  "an unknown server error pauses when the next mail fails too",
+  async () => {
+    const first = await queue("both-1", { ago: 3 })
+    const second = await queue("both-2", { ago: 2 })
+    const third = await queue("both-3", { ago: 1 })
+    failures.set(first, unknown())
+    failures.set(second, unknown())
+    await sendQueued()
+    expect(attempted).toEqual([first, second])
+    expect((await row(first)).attempts).toBe(0)
+    expect((await row(second)).attempts).toBe(0)
+    expect((await row(third)).sent_at).toBeNull()
+    expect(senderPause()).toMatchObject({ failures: 1 })
+    expect(senderPause().until).not.toBeNull()
+  }
+)
+
+test.skipIf(!url)(
+  "an unknown server error with no other due mail pauses",
+  async () => {
+    const alone = await queue("alone")
+    failures.set(alone, unknown())
+    await sendQueued()
+    expect(attempted).toEqual([alone])
+    expect((await row(alone)).attempts).toBe(0)
+    expect(senderPause().until).not.toBeNull()
+  }
+)
+
+test.skipIf(!url)(
+  "a mail that keeps failing while others send is given up, never blocking them",
+  async () => {
+    const stuck = await queue("keeps-failing", { ago: 30, redact: true })
+    failures.set(stuck, unknown())
+    for (let run = 1; run <= 5; run++) {
+      // Due again, as if its backoff had passed, with a fresh mail behind.
+      await db.execute(sql`
+        update mail_outbox set next_attempt_at = now() - interval '20 minutes'
+        where subject = ${stuck} and next_attempt_at is not null`)
+      const behind = await queue(`behind-${run}`, { ago: 10 })
+      attempted.length = 0
+      await sendQueued()
+      expect(attempted).toEqual([stuck, behind])
+      expect((await row(behind)).sent_at).not.toBeNull()
+      expect((await row(stuck)).attempts).toBe(run)
+    }
+    expect(await row(stuck)).toMatchObject({
+      attempts: 5,
+      next_attempt_at: null,
+      sent_at: null,
+      text: "",
+      html: null,
+    })
+    expect(
+      logs.find((log) => log.message === "mail given up")?.attributes
+    ).toMatchObject({ "mail.attempts": 5, "mail.error_class": "transient" })
+
+    // Given up: the next run only sends the mail behind it.
+    const last = await queue("behind-last")
+    attempted.length = 0
+    await sendQueued()
+    expect(attempted).toEqual([last])
+    expect(senderPause().until).toBeNull()
+  }
+)
+
 test.skipIf(!url)(
   "a sending limit pauses an hour, and the stuck alert says so",
   async () => {

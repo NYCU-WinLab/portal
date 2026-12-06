@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test"
 
 import {
+  accountWide,
   afterAttempt,
   classify,
   enhancedStatus,
@@ -95,7 +96,8 @@ const google = {
   relayLimit:
     "550 5.7.1 Daily SMTP relay limit exceeded for user. a1-20020a17 - gsmtp",
   userLimit: "550 5.7.1 Daily user sending limit exceeded. a1-20020a17 - gsmtp",
-  tooManyRecipients: "550 5.5.3 Too many recipients. a1-20020a17 - gsmtp",
+  tooManyRecipients:
+    "550 5.5.3 Too many recipients for this sender. a1-20020a17 - gsmtp",
   badCredentials: [
     "535-5.7.8 Username and Password not accepted. For more information, go to",
     "535 5.7.8  https://support.google.com/mail/?p=BadCredentials a1-20020a17 - gsmtp",
@@ -115,6 +117,8 @@ const google = {
   tooManyLogins:
     "454 4.7.0 Too many login attempts, please try again later. a1-20020a17 - gsmtp",
   tooManyRcptTemp: "452 4.5.3 Your message has too many recipients. - gsmtp",
+  domainPolicySize:
+    "452 4.5.3 Domain policy size per transaction exceeded, please try this recipient in a separate transaction - gsmtp",
 }
 
 test("retries wait 1, 5, 15 and 60 minutes", () => {
@@ -176,9 +180,7 @@ describe("classify", () => {
     for (const reply of [
       google.sendingDenied,
       google.policy,
-      google.tooManyRecipients,
       google.dailyLimit,
-      google.tooManyRcptTemp,
       "550 5.1.7 Invalid sender mailbox - gsmtp",
       "550 5.1.8 Sender address rejected - gsmtp",
       "550 Requested action not taken",
@@ -217,6 +219,43 @@ describe("classify", () => {
     expect(classify(smtpError("EENVELOPE", "MAIL FROM", google.tooLarge))).toBe(
       "message"
     )
+  })
+
+  test("too many recipients refuses this envelope, not the account", () => {
+    for (const reply of [
+      google.tooManyRecipients,
+      google.tooManyRcptTemp,
+      google.domainPolicySize,
+    ]) {
+      expect(classify(allRefused(reply))).toBe("message")
+      expect(classify(smtpError("EENVELOPE", "MAIL FROM", reply))).toBe(
+        "message"
+      )
+    }
+    // Recipients past the limit beside ones that do not exist.
+    expect(
+      classify(allRefused(google.noSuchUser, google.domainPolicySize))
+    ).toBe("message")
+  })
+
+  test("nodemailer's own checks are this mail's bad data", () => {
+    for (const message of [
+      'Invalid recipient "ab@"',
+      'Invalid sender "x"',
+      "No recipients defined",
+      "Can't send mail - no recipients defined",
+      "Invalid DSN bad notify",
+    ])
+      expect(classify(smtpError("EENVELOPE", "API", undefined, message))).toBe(
+        "message"
+      )
+    // The same command with another code is not about the mail.
+    expect(
+      classify(smtpError("ECONNECTION", "API", undefined, "Connection closed"))
+    ).toBe("server")
+    expect(
+      classify(smtpError("EAUTH", "API", undefined, "Missing credentials"))
+    ).toBe("server")
   })
 
   test("550 5.7.0 is sending denied, not refused content", () => {
@@ -258,7 +297,6 @@ describe("classify", () => {
         "DATA",
         "451 4.3.0 Mail server temporarily rejected message. - gsmtp"
       ),
-      smtpError("EENVELOPE", "API", undefined, "No recipients defined"),
       smtpError("EMESSAGE", "DATA", "554 Transaction failed"),
       new Error("plain"),
       "a string",
@@ -314,6 +352,90 @@ describe("isSendingLimit", () => {
       null,
     ])
       expect(isSendingLimit(error)).toBe(false)
+  })
+})
+
+describe("accountWide", () => {
+  test("a connection failure or timeout with no reply", () => {
+    for (const code of ["ECONNECTION", "ETIMEDOUT", "ESOCKET", "EDNS", "ETLS"])
+      expect(
+        accountWide(smtpError(code, "CONN", undefined, "Connection closed"))
+      ).toBe(true)
+  })
+
+  test("a refused login", () => {
+    expect(
+      accountWide(
+        smtpError("EAUTH", "AUTH PLAIN", google.badCredentials, "Invalid login")
+      )
+    ).toBe(true)
+    expect(
+      accountWide(smtpError("EAUTH", "API", undefined, "Missing credentials"))
+    ).toBe(true)
+  })
+
+  test("a sending limit", () => {
+    expect(
+      accountWide(smtpError("EENVELOPE", "MAIL FROM", google.dailyLimit))
+    ).toBe(true)
+    expect(
+      accountWide(
+        smtpError("EMESSAGE", "DATA", google.unsolicited, "Message failed")
+      )
+    ).toBe(true)
+  })
+
+  test("a 421 or 454 reply", () => {
+    expect(
+      accountWide(smtpError("EENVELOPE", "MAIL FROM", google.tryLater))
+    ).toBe(true)
+    expect(
+      accountWide(
+        smtpError(
+          "EAUTH",
+          "AUTH PLAIN",
+          "454 4.7.0 Cannot authenticate due to temporary system problem"
+        )
+      )
+    ).toBe(true)
+    expect(
+      accountWide(smtpError("EMESSAGE", "DATA", "421 Service not available"))
+    ).toBe(true)
+  })
+
+  test("a 5.7.x policy or relay refusal, also among refused recipients", () => {
+    expect(
+      accountWide(
+        smtpError("EMESSAGE", "DATA", google.sendingDenied, "Message failed")
+      )
+    ).toBe(true)
+    expect(accountWide(allRefused(google.policy))).toBe(true)
+    expect(accountWide(allRefused(google.noSuchUser, google.policy))).toBe(true)
+    expect(
+      accountWide(
+        smtpError("EENVELOPE", "MAIL FROM", "550 5.7.1 Relaying denied - gsmtp")
+      )
+    ).toBe(true)
+  })
+
+  test("anything else might be the mail's own", () => {
+    for (const error of [
+      smtpError("EMESSAGE", "DATA", "554 5.0.0 Transaction failed"),
+      smtpError("EMESSAGE", "DATA", "554 Transaction failed"),
+      smtpError("EENVELOPE", "MAIL FROM", "550 5.1.7 Invalid sender mailbox"),
+      smtpError(
+        "EMESSAGE",
+        "DATA",
+        "451 4.3.0 Mail server temporarily rejected message. - gsmtp"
+      ),
+      allRefused("550 Requested action not taken"),
+      // A connection error that carries a reply is judged by the reply.
+      smtpError("ECONNECTION", "CONN", "554 5.0.0 no"),
+      new Error("plain"),
+      "a string",
+      null,
+    ])
+      expect(accountWide(error)).toBe(false)
   })
 })
 
@@ -456,6 +578,26 @@ describe("afterAttempt", () => {
       errorClass: "transient",
       endRun: false,
     })
+  })
+
+  test("a server error proved the mail's own is charged as transient", () => {
+    // The drain tried another mail, which went out.
+    const error = smtpError("EMESSAGE", "DATA", "554 5.0.0 Transaction failed")
+    expect(
+      afterAttempt({ ...mail, attempts: 1 }, error, now, "transient")
+    ).toMatchObject({
+      set: { attempts: 2, nextAttemptAt: new Date(now.getTime() + 5 * MINUTE) },
+      outcome: "retry",
+      errorClass: "transient",
+    })
+    expect(
+      afterAttempt(
+        { ...mail, attempts: MAX_ATTEMPTS - 1 },
+        error,
+        now,
+        "transient"
+      )
+    ).toMatchObject({ outcome: "given_up", set: { nextAttemptAt: null } })
   })
 
   test("a busy recipient on the fifth attempt is given up", () => {

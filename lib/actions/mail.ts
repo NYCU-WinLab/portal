@@ -16,6 +16,7 @@ import {
   lt,
   lte,
   min,
+  ne,
   sql,
 } from "drizzle-orm"
 
@@ -24,6 +25,7 @@ import { db, type Db } from "@/lib/db"
 import { mailOutbox } from "@/lib/db/schema"
 import { mailConfigured, sendMail, type QueuedMail } from "@/lib/mail"
 import {
+  accountWide,
   afterAttempt,
   MAX_ATTEMPTS,
   maskAddresses,
@@ -87,15 +89,31 @@ export function sendQueued() {
 // sender writes compare cleanly with the now() that picks due mail.
 const dbNow = sql`now()`.mapWith(mailOutbox.createdAt)
 
+// Pauses the sender after a server error and says so on the run's span.
+function pauseSender(error: unknown) {
+  pause = pauseAfter(pause, error, new Date())
+  setSpanAttributes({
+    "mail.error_class": "server",
+    "mail.sending_limit": pause.limit,
+    "mail.paused_until": pause.until?.toISOString(),
+    "mail.server_failures": pause.failures,
+  })
+}
+
 async function drain() {
   if (!mailConfigured()) return
   let changed = false
+  // A mail whose server error might be its own (not accountWide), held
+  // uncharged while the run tries the mail behind it.
+  let suspect = null as Suspect | null
   try {
     for (;;) {
       // Each mail is claimed and sent in its own transaction; SKIP LOCKED
       // keeps a second process from sending it twice. A mail just tried is
-      // no longer due, so each is tried at most once per run.
-      const step = await db.transaction(async (tx) => {
+      // no longer due, so each is tried at most once per run; the suspect
+      // is still due, so it is left out by id.
+      const skip: string | null = suspect?.mail.id ?? null
+      const step: Step | null = await db.transaction(async (tx) => {
         const [claimed] = await tx
           .select({ mail: mailOutbox, now: dbNow })
           .from(mailOutbox)
@@ -103,7 +121,8 @@ async function drain() {
             and(
               isNull(mailOutbox.sentAt),
               lt(mailOutbox.attempts, MAX_ATTEMPTS),
-              lte(mailOutbox.nextAttemptAt, sql`now()`)
+              lte(mailOutbox.nextAttemptAt, sql`now()`),
+              skip ? ne(mailOutbox.id, skip) : undefined
             )
           )
           .orderBy(asc(mailOutbox.nextAttemptAt), asc(mailOutbox.createdAt))
@@ -112,26 +131,81 @@ async function drain() {
         if (!claimed) return null
         return sendOne(tx, claimed.mail, claimed.now)
       })
-      if (!step) return
+      if (!step) break
       changed = true
-      if (step.result.outcome === "sent") pause = SENDER_READY
-      if (step.result.errorClass === "server") {
-        pause = pauseAfter(pause, step.error, new Date())
-        setSpanAttributes({
-          "mail.error_class": "server",
-          "mail.sending_limit": pause.limit,
-          "mail.paused_until": pause.until?.toISOString(),
-          "mail.server_failures": pause.failures,
-        })
+      if (step.result.outcome === "sent") {
+        pause = SENDER_READY
+        // The server sends: the suspect's error was its own after all.
+        if (suspect) await chargeSuspect(suspect, step.now)
+        suspect = null
+        continue
       }
-      if (step.result.endRun) return
+      if (step.result.errorClass !== "server") continue
+      if (!suspect && !accountWide(step.error)) {
+        suspect = { mail: step.mail, error: step.error }
+        continue
+      }
+      // An account-wide error, or a second server error in a row: the
+      // server is the problem. The suspect stays uncharged.
+      pauseSender(step.error)
+      suspect = null
+      return
     }
+    // No other due mail to tell the suspect's error from the server's.
+    if (suspect) pauseSender(suspect.error)
   } finally {
     if (changed) await announceChange(MAIL_CHANGE).catch(() => {})
   }
 }
 
+// Charges a suspect as transient once another mail went out in the same
+// run: attempts + 1 and retryDelay, given up after MAX_ATTEMPTS, so a mail
+// whose own failure looks like the server's cannot hold the queue for
+// good. The attempts check skips a row that changed since it was tried.
+function chargeSuspect(suspect: Suspect, now: Date) {
+  const { mail, error } = suspect
+  const attempt = mail.attempts + 1
+  return traced(
+    `mail charge ${mail.kind}`,
+    { "mail.id": mail.id, "mail.kind": mail.kind, "mail.attempt": attempt },
+    async () => {
+      const result = afterAttempt(mail, error, now, "transient")
+      await db
+        .update(mailOutbox)
+        .set(result.set)
+        .where(
+          and(
+            eq(mailOutbox.id, mail.id),
+            isNull(mailOutbox.sentAt),
+            eq(mailOutbox.attempts, mail.attempts)
+          )
+        )
+      setSpanAttributes({
+        "mail.outcome": result.outcome,
+        "mail.error_class": "transient",
+      })
+      if (result.outcome === "given_up")
+        reportGivenUp(mail, attempt, "transient")
+    }
+  )
+}
+
+// A given-up mail marks its span failed and logs, recorded, never thrown:
+// a throw would roll back the row's update. A retry stays OK: the mail is
+// still on its way.
+function reportGivenUp(mail: OutboxRow, attempts: number, errorClass: string) {
+  markSpanError("mail given up")
+  emitErrorLog(new Error("mail given up"), {
+    "mail.id": mail.id,
+    "mail.kind": mail.kind,
+    "mail.attempts": attempts,
+    "mail.error_class": errorClass,
+  })
+}
+
 type OutboxRow = typeof mailOutbox.$inferSelect
+type Step = Awaited<ReturnType<typeof sendOne>>
+type Suspect = { mail: OutboxRow; error: unknown }
 
 // One attempt at one mail, in a span of its own. The send's error is caught
 // here, so the span never records the raw SMTP reply, which quotes
@@ -162,7 +236,8 @@ function sendOne(tx: Tx, mail: OutboxRow, now: Date) {
       }
       const result = afterAttempt(mail, error, now)
       // A server error charges no mail (only last_error changes) and its span
-      // stays OK: the mail is held, and the run's span says the sender paused.
+      // stays OK: the mail is held, and the run's span says the sender paused
+      // (or the drain charges it later, chargeSuspect).
       await tx
         .update(mailOutbox)
         .set(result.set)
@@ -179,17 +254,9 @@ function sendOne(tx: Tx, mail: OutboxRow, now: Date) {
           "mail.error_class": result.errorClass ?? undefined,
           ...smtpDetails(error),
         })
-      if (result.outcome === "given_up") {
-        // A retry stays OK: the mail is still on its way.
-        markSpanError("mail given up")
-        emitErrorLog(new Error("mail given up"), {
-          "mail.id": mail.id,
-          "mail.kind": mail.kind,
-          "mail.attempts": attempt,
-          "mail.error_class": result.errorClass ?? undefined,
-        })
-      }
-      return { result, error }
+      if (result.outcome === "given_up")
+        reportGivenUp(mail, attempt, result.errorClass ?? "unknown")
+      return { result, error, mail, now }
     }
   )
 }

@@ -68,12 +68,17 @@ export function enhancedStatus(reply: unknown) {
 /** Whose problem a failed send is, which decides what the sender does:
  * - recipient: every recipient does not exist or cannot take mail; the
  *   mail is given up at once and the run goes on.
- * - message: the server refuses this message itself (too large, malformed,
- *   unsafe content); resending fails the same way, so it is given up too.
+ * - message: this message or its envelope is refused (too large,
+ *   malformed, unsafe content, too many recipients), or nodemailer's own
+ *   checks refused the row before it reached Gmail; resending fails the
+ *   same way, so it is given up too.
  * - transient: a recipient is only busy or out of storage; the mail backs
  *   off (retryDelay) and is given up after MAX_ATTEMPTS. The run goes on.
  * - server: anything else, the account's or the server's problem. The mail
- *   is not charged, the run ends and the sender pauses (pauseAfter). */
+ *   is not charged, the run ends and the sender pauses (pauseAfter). When
+ *   the error is not plainly account-wide (accountWide), the drain first
+ *   tries another due mail; if that one goes out, the first is charged as
+ *   transient after all, so no single mail can hold the queue for good. */
 export type MailErrorClass = "recipient" | "message" | "transient" | "server"
 
 // Codes about the recipient's mailbox, trusted only in a refusal at RCPT
@@ -103,17 +108,22 @@ const failure = (error: unknown): SmtpFailure =>
 const replyCode = (error: SmtpFailure) =>
   typeof error.responseCode === "number" ? error.responseCode : null
 
-// The message itself is refused: 5.3.4 too large, 5.6.0 malformed, and
-// 552 5.7.0 content blocked as a security issue (550 5.7.0 is "sending
-// denied", the account's problem, so the reply code is checked too).
+// The message or its envelope is refused: 5.3.4 too large, 5.6.0
+// malformed, 552 5.7.0 content blocked as a security issue (550 5.7.0 is
+// "sending denied", the account's problem, so the reply code is checked
+// too), and Gmail's recipient count per transaction, 550 5.5.3 "Too many
+// recipients for this sender" and 452 4.5.3 "Your message has too many
+// recipients" or "Domain policy size per transaction exceeded": the same
+// envelope is refused the same way however often it is sent.
 function refusesMessage(error: SmtpFailure) {
   const code = replyCode(error)
   const status = enhancedStatus(error.response)
-  if (code === null || code < 500) return false
+  if (code === null) return false
   return (
-    status === "5.3.4" ||
-    status === "5.6.0" ||
-    (code === 552 && status === "5.7.0")
+    (code >= 500 && (status === "5.3.4" || status === "5.6.0")) ||
+    (code === 552 && status === "5.7.0") ||
+    (code === 550 && status === "5.5.3") ||
+    (code === 452 && status === "4.5.3")
   )
 }
 
@@ -132,6 +142,10 @@ function refusedRecipients(error: SmtpFailure) {
  * is "server", which loses no mail. */
 export function classify(error: unknown): MailErrorClass {
   const top = failure(error)
+  // nodemailer's own checks before anything is sent ("Invalid recipient",
+  // "Invalid sender", "No recipients defined", "Invalid DSN"): bad data in
+  // this row, which never reached Gmail.
+  if (top.code === "EENVELOPE" && top.command === "API") return "message"
   const recipients = refusedRecipients(top)
   if (recipients) {
     const kinds = recipients.map((one) => {
@@ -149,7 +163,8 @@ export function classify(error: unknown): MailErrorClass {
     // is tried again whole, and the missing ones are refused again.
     if (kinds.every((kind) => kind === "recipient" || kind === "transient"))
       return "transient"
-    if (kinds.every((kind) => kind === "message")) return "message"
+    if (kinds.every((kind) => kind === "recipient" || kind === "message"))
+      return "message"
     return "server"
   }
   return refusesMessage(top) ? "message" : "server"
@@ -187,6 +202,37 @@ export function isSendingLimit(error: unknown) {
   )
 }
 
+// nodemailer's codes for a connection that failed or timed out.
+const CONNECTION_CODES = new Set([
+  "ECONNECTION",
+  "ETIMEDOUT",
+  "ESOCKET",
+  "EDNS",
+  "ETLS",
+])
+
+/** A server error that is plainly about the account or the server, never
+ * one mail: a connection failure or timeout with no reply, a refused login
+ * (EAUTH), a sending limit, a 421 or 454 reply, or a 5.7.x policy or relay
+ * refusal (in any reply, refused recipients included). The sender pauses
+ * on these at once. Any other server error might be the mail's own, so the
+ * drain tries another mail before it pauses. */
+export function accountWide(error: unknown) {
+  const top = failure(error)
+  if (top.code === "EAUTH") return true
+  if (
+    typeof top.code === "string" &&
+    CONNECTION_CODES.has(top.code) &&
+    typeof top.response !== "string"
+  )
+    return true
+  if (isSendingLimit(error)) return true
+  return replies(error).some(
+    ({ code, status }) =>
+      code === 421 || code === 454 || Boolean(status?.startsWith("5.7."))
+  )
+}
+
 /** A failure's message for last_error and the logs, addresses masked. */
 export function errorText(error: unknown) {
   return maskAddresses(error instanceof Error ? error.message : String(error))
@@ -201,7 +247,10 @@ export function errorText(error: unknown) {
 export function afterAttempt(
   mail: { attempts: number; redactAfterSend: boolean },
   error: unknown,
-  now: Date
+  now: Date,
+  /** The class when the drain knows better than classify: "transient" for
+   * a server error another mail's send proved to be this mail's own. */
+  knownClass?: MailErrorClass
 ) {
   const attempts = mail.attempts + 1
   if (error === null)
@@ -216,7 +265,7 @@ export function afterAttempt(
       errorClass: null,
       endRun: false,
     }
-  const errorClass = classify(error)
+  const errorClass = knownClass ?? classify(error)
   const lastError = errorText(error)
   if (errorClass === "server")
     return {
