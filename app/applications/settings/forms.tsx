@@ -8,7 +8,7 @@ import { toast } from "sonner"
 import { FormDialog, FormField } from "@/components/form-dialog"
 import { type Member, MemberCombobox } from "@/components/member-combobox"
 import { SectionHeader } from "@/components/page-header"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
@@ -131,7 +131,18 @@ export function MailGroupSection({
 
   return (
     <section className="flex flex-col gap-2">
-      <SectionHeader title="核准時預設加入的群組信" />
+      <SectionHeader
+        title="核准時預設加入的群組信"
+        actions={
+          <Link
+            href="/groups"
+            prefetch
+            className={buttonVariants({ variant: "outline" })}
+          >
+            新增群組
+          </Link>
+        }
+      />
       <ul className="flex stagger-rise flex-col">
         {groups.length === 0 && (
           <li className={`${row} text-muted-foreground`}>還沒有預設群組信</li>
@@ -153,13 +164,6 @@ export function MailGroupSection({
           )
         })}
       </ul>
-      <p className="text-muted-foreground">
-        要加其他群組，先到
-        <Link href="/groups" prefetch className="underline underline-offset-4">
-          群組信
-        </Link>
-        成為它的管理員
-      </p>
     </section>
   )
 }
