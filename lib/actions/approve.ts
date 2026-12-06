@@ -408,6 +408,7 @@ export const submitApproveDocument = defineAction({
         .insert(approveSigners)
         .values(signerIds.map((signerId) => ({ documentId: doc.id, signerId })))
       await queueMail(tx, {
+        kind: "approve_requested",
         to: [],
         bcc: emails.map((row) => row.email),
         subject: `[WinLab 簽核] 請簽核：${doc.title}`,
@@ -550,6 +551,7 @@ export const signApproveDocument = defineAction({
           .where(eq(user.id, doc.createdBy))
         if (creator)
           await queueMail(tx, {
+            kind: "approve_completed",
             to: [creator.email],
             subject: `[WinLab 簽核] 已簽核完成：${doc.title}`,
             ...mailBody({

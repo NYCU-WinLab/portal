@@ -8115,6 +8115,102 @@
       }
     ]
   },
+  "list_mail_outbox": {
+    "additionalProperties": false,
+    "properties": {
+      "mails": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "attempts": {
+              "type": "number"
+            },
+            "bccCount": {
+              "type": "number"
+            },
+            "createdAt": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string"
+            },
+            "lastError": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "nextAttemptAt": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "sentAt": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "status": {
+              "enum": [
+                "failed",
+                "queued",
+                "sent"
+              ],
+              "type": "string"
+            },
+            "subject": {
+              "type": "string"
+            },
+            "to": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "id",
+            "kind",
+            "status",
+            "to",
+            "bccCount",
+            "subject",
+            "createdAt",
+            "sentAt",
+            "nextAttemptAt",
+            "attempts",
+            "lastError"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "mails"
+    ],
+    "type": "object"
+  },
   "list_meetings": {
     "additionalProperties": false,
     "properties": {

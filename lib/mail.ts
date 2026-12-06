@@ -3,6 +3,8 @@
 // calls it, after a mail is queued in mail_outbox.
 import { createTransport, type Transporter } from "nodemailer"
 
+import type { MailKind } from "@/lib/applications/domain/constants"
+
 export type Mail = {
   to: string[]
   /** Recipients who must not see each other, such as the whole lab. */
@@ -17,10 +19,30 @@ export type Mail = {
   icsMethod?: "REQUEST" | "CANCEL"
 }
 
+/** What each queued mail is for; stored in mail_outbox.kind. */
+export const OUTBOX_MAIL_KINDS = [
+  "announcement",
+  "approve_requested",
+  "approve_completed",
+  "receipt_uploaded",
+  "booking_invite",
+  "booking_cancel",
+  "meeting_teams_failed",
+  "meeting_gitlab_failed",
+  "series_booking_failed",
+  "lab_meeting_title_reminder",
+  "lab_meeting_announcement",
+  "invitation",
+] as const
+
+export type OutboxMailKind =
+  (typeof OUTBOX_MAIL_KINDS)[number] | `application_${MailKind}`
+
 /** A mail as actions queue it: always with the html from mailBody
  * (lib/mail-body.ts), so every mail has the ui.winlab.tw look. */
 export type QueuedMail = Mail & {
   html: string
+  kind: OutboxMailKind
   /** The body holds a secret: the outbox blanks it once sent or given up. */
   redactAfterSend?: boolean
 }

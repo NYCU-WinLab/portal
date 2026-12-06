@@ -3,7 +3,8 @@ import { desc, eq, sql } from "drizzle-orm"
 import { z } from "zod"
 
 import { defineAction } from "@/lib/actions/define"
-import { mailStatus, queueMail } from "@/lib/actions/mail"
+import { queueMail } from "@/lib/actions/mail"
+import { mailStatus } from "@/lib/mail-outbox"
 import { mailBody } from "@/lib/mail-body"
 import { db } from "@/lib/db"
 import { announcements, mailOutbox, user } from "@/lib/db/schema"
@@ -56,6 +57,7 @@ export const listAnnouncements = defineAction({
         mailId: announcements.mailId,
         sentAt: mailOutbox.sentAt,
         attempts: mailOutbox.attempts,
+        nextAttemptAt: mailOutbox.nextAttemptAt,
         recipients: sql<number>`cardinality(${mailOutbox.bcc})`,
       })
       .from(announcements)
@@ -65,10 +67,13 @@ export const listAnnouncements = defineAction({
       .limit(limit)
     return {
       announcements: rows.map(
-        ({ mailId, sentAt, attempts, recipients, ...post }) => ({
+        ({ mailId, sentAt, attempts, nextAttemptAt, recipients, ...post }) => ({
           ...post,
           mail: mailId
-            ? { status: mailStatus({ sentAt, attempts }), recipients }
+            ? {
+                status: mailStatus({ sentAt, attempts, nextAttemptAt }),
+                recipients,
+              }
             : null,
         })
       ),
@@ -90,7 +95,12 @@ export const createAnnouncement = defineAction({
       throw new Refusal("找不到實驗室成員的信箱，沒有發出")
     return db.transaction(async (tx) => {
       const mailId = post.notify
-        ? await queueMail(tx, { to: [], bcc, ...announcementMail(post) })
+        ? await queueMail(tx, {
+            kind: "announcement",
+            to: [],
+            bcc,
+            ...announcementMail(post),
+          })
         : null
       const [created] = await tx
         .insert(announcements)

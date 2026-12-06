@@ -468,6 +468,7 @@ export const uploadReceipt = defineAction({
       }
       const mailId = toReview
         ? await queueMail(tx, {
+            kind: "receipt_uploaded",
             to: [ACCOUNTING],
             subject: `[WinLab 收據] ${input.name}`,
             ...mailBody({

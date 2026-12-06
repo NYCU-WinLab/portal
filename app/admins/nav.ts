@@ -14,6 +14,12 @@ export const adminsNav = [
     admin: "portal" as const,
   },
   {
+    label: "寄信紀錄",
+    href: "/admins/mail",
+    tip: "每封信寄出了沒",
+    admin: "portal" as const,
+  },
+  {
     label: "申請網站",
     href: "/applications/settings",
     tip: "帳號申請信連到的網址",

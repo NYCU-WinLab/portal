@@ -333,6 +333,7 @@ async function bookOccurrence(
     emitErrorLog(error, { "room_series.id": series.id })
     if (notify)
       await queueMail(db, {
+        kind: "series_booking_failed",
         to: [owner.email],
         subject: series.onlineOnly
           ? `[WinLab 會議] 固定會議這週沒建成：${plainTitle(series)}`

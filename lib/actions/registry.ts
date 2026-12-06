@@ -160,6 +160,7 @@ import {
 } from "@/lib/actions/groups"
 import { listGameLeaderboard, recordGameScore } from "@/lib/actions/games"
 import { deleteIpUser, listIpUsers, saveIpUser } from "@/lib/actions/ip-users"
+import { listMailOutbox } from "@/lib/actions/mail-outbox"
 import {
   authorizeDeveloperApp,
   deleteDeveloperApp,
@@ -614,6 +615,7 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       listDoorCardChanges,
       setMailGroupManager,
       listIpUsers,
+      listMailOutbox,
       saveIpUser,
       deleteIpUser,
       listDeveloperApps,
@@ -718,6 +720,8 @@ export const backgroundChanges: Record<string, ApiApp | null> = {
   "player_*": "music",
   lab_application_provisioning: null,
   lab_application_retention: null,
+  // The mail sender's own announcement (MAIL_CHANGE): /admins/mail only.
+  mail_outbox: null,
   autoplay: "music",
   card_swipe: "door",
   compare_door_cards: null,
