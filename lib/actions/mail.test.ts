@@ -499,6 +499,18 @@ describe("the sender's pause", () => {
     )
   })
 
+  test("masks the failed mail's own recipients in the error it keeps", () => {
+    const state = pauseAfter(
+      SENDER_READY,
+      smtpError("EMESSAGE", "DATA", "554 5.0.0 x@[10.0.0.1] refused"),
+      now,
+      ["x@[10.0.0.1]"]
+    )
+    expect(state.lastError).toBe(
+      "Command failed: 554 5.0.0 x***@[10.0.0.1] refused"
+    )
+  })
+
   test("is paused only until its time", () => {
     const state = pauseAfter(SENDER_READY, busy, now)
     expect(senderPaused(SENDER_READY, now)).toBe(false)
@@ -617,6 +629,15 @@ describe("afterAttempt", () => {
         "transient"
       )
     ).toMatchObject({ outcome: "given_up", set: { nextAttemptAt: null } })
+  })
+
+  test("the mail's own recipients are masked in last_error", () => {
+    const odd = '"john smith"@example.com'
+    const error = smtpError("EMESSAGE", "DATA", `554 5.0.0 <${odd}> refused`)
+    expect(
+      afterAttempt({ ...mail, to: ["a@b.tw"], bcc: [odd] }, error, now).set
+        .lastError
+    ).toBe('Command failed: 554 5.0.0 <"j***@example.com> refused')
   })
 
   test("a busy recipient on the fifth attempt is given up", () => {

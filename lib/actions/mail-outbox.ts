@@ -9,6 +9,7 @@ import {
   mailStatus,
   maskAddress,
   maskAddresses,
+  recipientsOf,
 } from "@/lib/mail-outbox"
 
 // The outbox as portal admins see it: whether each mail went out and why not.
@@ -19,6 +20,8 @@ export const outboxColumns = {
   id: mailOutbox.id,
   kind: mailOutbox.kind,
   to: mailOutbox.to,
+  // Read only to mask the row's own recipients in last_error; never shown.
+  bcc: mailOutbox.bcc,
   bccCount: sql<number>`cardinality(${mailOutbox.bcc})`,
   subject: mailOutbox.subject,
   createdAt: mailOutbox.createdAt,
@@ -50,6 +53,7 @@ type OutboxRow = {
   id: string
   kind: string
   to: string[]
+  bcc: string[]
   bccCount: number
   subject: string
   createdAt: Date
@@ -73,7 +77,7 @@ export function outboxView(row: OutboxRow) {
     sentAt: row.sentAt,
     nextAttemptAt: row.nextAttemptAt,
     attempts: row.attempts,
-    lastError: row.lastError && maskAddresses(row.lastError),
+    lastError: row.lastError && maskAddresses(row.lastError, recipientsOf(row)),
   }
 }
 

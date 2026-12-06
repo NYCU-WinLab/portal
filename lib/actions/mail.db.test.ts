@@ -104,10 +104,11 @@ async function queue(
     nextAttempt = true,
     // When the mail is next due, in minutes from now (negative: overdue);
     // defaults to its creation time, as a fresh mail is.
-    dueIn = -ago,
+    dueIn = undefined as number | undefined,
   } = {}
 ) {
   const subject = `${TAG} ${name}`
+  const due = dueIn ?? -ago
   await db.execute(sql`
     insert into mail_outbox
       (kind, "to", bcc, subject, text, html, attempts, redact_after_send,
@@ -116,7 +117,7 @@ async function queue(
       ('invitation', ${sql.param(to)}::text[], ${sql.param(bcc)}::text[], ${subject},
        'secret link', '<p>secret link</p>', ${attempts}, ${redact},
        now() - make_interval(mins => ${ago}),
-       case when ${nextAttempt} then now() + make_interval(mins => ${dueIn}) end,
+       case when ${nextAttempt} then now() + make_interval(mins => ${due}) end,
        case when ${sent} then now() end)`)
   return subject
 }
@@ -222,6 +223,29 @@ test.skipIf(!url)(
     expect(attempted).toEqual([held, held, behind])
     expect((await row(held)).attempts).toBe(1)
     expect(senderPause().until).toBeNull()
+  }
+)
+
+test.skipIf(!url)(
+  "the mail's own recipients are masked where the pattern misses them",
+  async () => {
+    const odd = '"john smith"@example.com'
+    const subject = await queue("odd-recipient", { to: [odd] })
+    failures.set(
+      subject,
+      smtpError(
+        "EENVELOPE",
+        "RCPT TO",
+        `550 5.1.1 <${odd}> no such user`,
+        "Recipient command failed"
+      )
+    )
+    await sendQueued()
+    expect((await row(subject)).last_error).toBe(
+      'Recipient command failed: 550 5.1.1 <"j***@example.com> no such user'
+    )
+    for (const log of logs) expect(log.message).not.toContain("john smith")
+    expect(senderPause().lastError ?? "").not.toContain("john smith")
   }
 )
 

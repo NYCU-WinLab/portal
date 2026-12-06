@@ -16,8 +16,9 @@ import {
   accountWide,
   afterAttempt,
   MAX_ATTEMPTS,
-  maskAddresses,
+  errorText,
   pauseAfter,
+  recipientsOf,
   SENDER_READY,
   senderPaused,
   stuckReport,
@@ -77,9 +78,10 @@ export function sendQueued() {
 // sender writes compare cleanly with the now() that picks due mail.
 const dbNow = sql`now()`.mapWith(mailOutbox.createdAt)
 
-// Pauses the sender after a server error and says so on the run's span.
-function pauseSender(error: unknown) {
-  pause = pauseAfter(pause, error, new Date())
+// Pauses the sender after a mail's server error and says so on the run's
+// span.
+function pauseSender(mail: OutboxRow, error: unknown) {
+  pause = pauseAfter(pause, error, new Date(), recipientsOf(mail))
   setSpanAttributes({
     "mail.error_class": "server",
     "mail.sending_limit": pause.limit,
@@ -135,12 +137,12 @@ async function drain() {
       }
       // An account-wide error, or a second server error in a row: the
       // server is the problem. The suspect stays uncharged.
-      pauseSender(step.error)
+      pauseSender(step.mail, step.error)
       suspect = null
       return
     }
     // No other due mail to tell the suspect's error from the server's.
-    if (suspect) pauseSender(suspect.error)
+    if (suspect) pauseSender(suspect.mail, suspect.error)
   } finally {
     if (changed) await announceChange(MAIL_CHANGE).catch(() => {})
   }
@@ -235,7 +237,7 @@ function sendOne(tx: Tx, mail: OutboxRow, now: Date) {
         "mail.error_class": result.errorClass ?? undefined,
       })
       if (error !== null)
-        emitErrorLog(maskedError(error), {
+        emitErrorLog(maskedError(error, recipientsOf(mail)), {
           "mail.id": mail.id,
           "mail.kind": mail.kind,
           "mail.attempt": attempt,
@@ -249,12 +251,11 @@ function sendOne(tx: Tx, mail: OutboxRow, now: Date) {
   )
 }
 
-// The send's error for the log, its addresses masked; it keeps the
-// error's name, so exception.type still says what failed.
-function maskedError(error: unknown) {
-  const masked = new Error(
-    maskAddresses(error instanceof Error ? error.message : String(error))
-  )
+// The send's error for the log, its addresses (the mail's own recipients
+// among them) masked; it keeps the error's name, so exception.type still
+// says what failed.
+function maskedError(error: unknown, recipients: readonly string[]) {
+  const masked = new Error(errorText(error, recipients))
   if (error instanceof Error) masked.name = error.name
   return masked
 }

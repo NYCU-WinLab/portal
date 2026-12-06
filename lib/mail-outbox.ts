@@ -36,13 +36,34 @@ export function maskAddress(address: string) {
 }
 
 // Anything that looks like an address inside a longer text, such as an SMTP
-// reply quoting the recipient: no spaces, quotes or brackets, and a dotted
-// domain.
-const ADDRESS = /[^\s<>()[\]"',;:@]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/g
+// reply quoting the recipient: a local part with no spaces, quotes (an
+// apostrophe only after its first character) or brackets, then a domain of
+// one or more labels of letters in any script, digits and hyphens. A match
+// starts only after a delimiter (an apostrophe counts as one there, so
+// "'x@a.tw'" matches from the x), so a long run without an @ is scanned
+// once, not once per character; the dot is not in the label class, so the
+// domain cannot backtrack.
+const ADDRESS =
+  /(?<![^\s<>()[\]"',;:@])[^\s<>()[\]"',;:@][^\s<>()[\]",;:@]*@[\p{L}\p{M}\p{N}-]+(?:\.[\p{L}\p{M}\p{N}-]+)*/gu
 
-/** A text with every address in it masked, for last_error and the logs. */
-export function maskAddresses(text: string) {
-  return text.replace(ADDRESS, maskAddress)
+// Outside a class, the u flag allows escaping only these characters.
+const escapeRegExp = (text: string) =>
+  text.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")
+
+/** A text with every address in it masked, for last_error, the logs, the
+ * admin page and MCP. A mail's own recipients, when known, are masked by
+ * exact match in any case first, which covers an address the general
+ * pattern cannot see; it is one pass, so nothing is masked twice. */
+export function maskAddresses(
+  text: string,
+  recipients: readonly string[] = []
+) {
+  const exact = [...new Set(recipients.filter(Boolean))]
+    .sort((a, b) => b.length - a.length)
+    .map(escapeRegExp)
+  if (!exact.length) return text.replace(ADDRESS, maskAddress)
+  const pattern = new RegExp(`${exact.join("|")}|${ADDRESS.source}`, "giu")
+  return text.replace(pattern, maskAddress)
 }
 
 const MINUTE = 60_000
@@ -251,9 +272,19 @@ export function accountWide(error: unknown) {
   )
 }
 
-/** A failure's message for last_error and the logs, addresses masked. */
-export function errorText(error: unknown) {
-  return maskAddresses(error instanceof Error ? error.message : String(error))
+/** A mail's recipients, to and bcc, for masking its own errors. */
+export const recipientsOf = (mail: {
+  to?: readonly string[]
+  bcc?: readonly string[] | null
+}) => [...(mail.to ?? []), ...(mail.bcc ?? [])]
+
+/** A failure's message for last_error and the logs, addresses masked,
+ * the failed mail's own recipients among them when given. */
+export function errorText(error: unknown, recipients?: readonly string[]) {
+  return maskAddresses(
+    error instanceof Error ? error.message : String(error),
+    recipients
+  )
 }
 
 /** What one attempt at a mail leaves in its row, given the attempt's
@@ -263,7 +294,13 @@ export function errorText(error: unknown) {
  * mail keeps its attempts and stays due, and ends the run: the sender
  * pauses rather than hammer a failing server. */
 export function afterAttempt(
-  mail: { attempts: number; redactAfterSend: boolean },
+  mail: {
+    attempts: number
+    redactAfterSend: boolean
+    /** The mail's recipients, masked in last_error by exact match. */
+    to?: readonly string[]
+    bcc?: readonly string[]
+  },
   error: unknown,
   now: Date,
   /** The class when the drain knows better than classify: "transient" for
@@ -284,7 +321,7 @@ export function afterAttempt(
       endRun: false,
     }
   const errorClass = knownClass ?? classify(error)
-  const lastError = errorText(error)
+  const lastError = errorText(error, recipientsOf(mail))
   if (errorClass === "server")
     return {
       set: { lastError },
@@ -345,14 +382,16 @@ const LIMIT_PAUSE = 60 * MINUTE
 export function pauseAfter(
   state: SenderPause,
   error: unknown,
-  now: Date
+  now: Date,
+  /** The recipients of the mail that failed, masked by exact match. */
+  recipients?: readonly string[]
 ): SenderPause {
   const failures = state.failures + 1
   const limit = isSendingLimit(error)
   return {
     failures,
     limit,
-    lastError: errorText(error),
+    lastError: errorText(error, recipients),
     until: new Date(
       now.getTime() + (limit ? LIMIT_PAUSE : retryDelay(failures))
     ),

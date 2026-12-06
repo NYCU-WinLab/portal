@@ -71,6 +71,7 @@ const row = {
   id: "m1",
   kind: "meeting",
   to: ["10abc@gmail.com"],
+  bcc: ["x@a.tw", "y@b.tw", "z@c.tw"],
   bccCount: 3,
   subject: "Hello",
   createdAt: new Date("2026-01-01T00:00:00Z"),
@@ -88,11 +89,18 @@ test("outboxView masks, counts and drops bodies", () => {
   } as typeof row)
   expect(view).not.toHaveProperty("text")
   expect(view).not.toHaveProperty("html")
+  expect(view).not.toHaveProperty("bcc")
   expect(view.to).toEqual(["10***@gmail.com"])
   expect(view.bccCount).toBe(3)
   expect(view.lastError).toBe("550 no such user 10***@gmail.com")
   expect(view.status).toBe("queued")
   expect(outboxView({ ...row, lastError: null }).lastError).toBeNull()
+  // Stored before masking reached it: the row's own recipients, bcc
+  // included, are masked even where the pattern misses them.
+  const odd = '"john smith"@example.com'
+  expect(
+    outboxView({ ...row, bcc: [odd], lastError: `554 <${odd}> no` }).lastError
+  ).toBe('554 <"j***@example.com> no')
   expect(outboxView({ ...row, sentAt: new Date() }).status).toBe("sent")
   expect(outboxView({ ...row, nextAttemptAt: null }).status).toBe("failed")
 })
