@@ -253,7 +253,7 @@ export class ActivateAndMailStep implements ProvisioningStep {
     if (sent === "forbidden") throw outsideProvisioning()
     if (sent === "invalid") {
       throw StepError.blocked(
-        "Keycloak 無法寄設定密碼信，請檢查 redirect_uri 等設定"
+        "Keycloak 無法寄設定密碼信：請在 Keycloak 的 portal client 把 Portal 的網址（BETTER_AUTH_URL）加進 Valid redirect URIs"
       )
     }
     await uow.appendEvent(

@@ -44,7 +44,7 @@ export default async function ApplicationsPage() {
         )}
         {settings.warnings.noNotifiees && (
           <p className="text-destructive">
-            沒有通知對象，新申請不會寄信通知任何人；到
+            沒有通知對象，帳號開好後不會有人收到把新成員加進 LINE 群組的通知；到
             <Link
               href="/applications/settings"
               prefetch
