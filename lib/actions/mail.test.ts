@@ -6,6 +6,8 @@ import {
   classify,
   enhancedStatus,
   isSendingLimit,
+  LONE_SUSPECT_LIMIT,
+  loneSuspectAfter,
   MAX_ATTEMPTS,
   pauseAfter,
   retryDelay,
@@ -516,6 +518,29 @@ describe("the sender's pause", () => {
     expect(senderPaused(SENDER_READY, now)).toBe(false)
     expect(senderPaused(state, now)).toBe(true)
     expect(senderPaused(state, new Date(now.getTime() + MINUTE))).toBe(false)
+  })
+})
+
+describe("loneSuspectAfter", () => {
+  test("charges the same lone suspect only after LONE_SUSPECT_LIMIT runs", () => {
+    let state = null as ReturnType<typeof loneSuspectAfter>["state"] | null
+    const charged: boolean[] = []
+    for (let run = 1; run <= LONE_SUSPECT_LIMIT + 3; run++) {
+      const next = loneSuspectAfter(state, "m1")
+      state = next.state
+      charged.push(next.charge)
+    }
+    expect(LONE_SUSPECT_LIMIT).toBe(3)
+    expect(charged).toEqual([false, false, false, true, true, true])
+    expect(state).toEqual({ mailId: "m1", runs: 6 })
+  })
+
+  test("starts over when a different mail is the lone suspect", () => {
+    let state = loneSuspectAfter(null, "m1").state
+    state = loneSuspectAfter(state, "m1").state
+    state = loneSuspectAfter(state, "m1").state
+    const other = loneSuspectAfter(state, "m2")
+    expect(other).toEqual({ state: { mailId: "m2", runs: 1 }, charge: false })
   })
 })
 

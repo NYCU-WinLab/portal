@@ -15,6 +15,7 @@ import { mailConfigured, sendMail, type QueuedMail } from "@/lib/mail"
 import {
   accountWide,
   afterAttempt,
+  loneSuspectAfter,
   MAX_ATTEMPTS,
   errorText,
   pauseAfter,
@@ -22,6 +23,7 @@ import {
   SENDER_READY,
   senderPaused,
   stuckReport,
+  type LoneSuspect,
   type SenderPause,
 } from "@/lib/mail-outbox"
 import {
@@ -55,13 +57,23 @@ let sending: Promise<void> | null = null
 // process). A restart forgets it: the sender tries the head mail once and,
 // if the server still refuses, pauses again from one minute.
 let pause: SenderPause = SENDER_READY
+// The mail the sender keeps pausing on alone, and how many runs in a row
+// (loneSuspectAfter). Memory only, like the pause: a restart starts over.
+let lone: LoneSuspect | null = null
 
 /** The sender's current pause, for the stuck alert and tests. */
 export const senderPause = () => pause
 
-/** Forgets the pause; for tests. */
+/** Forgets the pause and the lone-suspect streak; for tests. */
 export function resetSenderPause() {
   pause = SENDER_READY
+  lone = null
+}
+
+/** Ends the pause now but keeps its count and the lone-suspect streak, as
+ * if its time had passed; for tests. */
+export function endSenderPause() {
+  pause = { ...pause, until: null }
 }
 
 /** Sends what is due; overlapping calls share one run. While the sender is
@@ -125,6 +137,7 @@ async function drain() {
       changed = true
       if (step.result.outcome === "sent") {
         pause = SENDER_READY
+        lone = null
         // The server sends: the suspect's error was its own after all.
         if (suspect) await chargeSuspect(suspect, step.now)
         suspect = null
@@ -132,24 +145,34 @@ async function drain() {
       }
       if (step.result.errorClass !== "server") continue
       if (!suspect && !accountWide(step.error)) {
-        suspect = { mail: step.mail, error: step.error }
+        suspect = { mail: step.mail, error: step.error, now: step.now }
         continue
       }
       // An account-wide error, or a second server error in a row: the
-      // server is the problem. The suspect stays uncharged.
+      // server is the problem. The suspect stays uncharged and its lone
+      // streak is over.
       pauseSender(step.mail, step.error)
       suspect = null
+      lone = null
       return
     }
-    // No other due mail to tell the suspect's error from the server's.
-    if (suspect) pauseSender(suspect.mail, suspect.error)
+    // No other due mail to tell the suspect's error from the server's: it
+    // is the lone suspect. The sender pauses either way, but once the same
+    // mail has been the lone suspect too often in a row it is charged, so
+    // it cannot be retried forever.
+    if (suspect) {
+      const next = loneSuspectAfter(lone, suspect.mail.id)
+      lone = next.state
+      if (next.charge) await chargeSuspect(suspect, suspect.now)
+      pauseSender(suspect.mail, suspect.error)
+    }
   } finally {
     if (changed) await announceChange(MAIL_CHANGE).catch(() => {})
   }
 }
 
 // Charges a suspect as transient once another mail went out in the same
-// run: attempts + 1 and retryDelay, given up after MAX_ATTEMPTS, so a mail
+// run, or once it has been the lone suspect too often: attempts + 1 and retryDelay, given up after MAX_ATTEMPTS, so a mail
 // whose own failure looks like the server's cannot hold the queue for
 // good. The attempts check skips a row that changed since it was tried.
 function chargeSuspect(suspect: Suspect, now: Date) {
@@ -195,7 +218,7 @@ function reportGivenUp(mail: OutboxRow, attempts: number, errorClass: string) {
 
 type OutboxRow = typeof mailOutbox.$inferSelect
 type Step = Awaited<ReturnType<typeof sendOne>>
-type Suspect = { mail: OutboxRow; error: unknown }
+type Suspect = { mail: OutboxRow; error: unknown; now: Date }
 
 // One attempt at one mail, in a span of its own. The send's error is caught
 // here, so the span never records the raw SMTP reply, which quotes

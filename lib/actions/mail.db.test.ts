@@ -54,8 +54,13 @@ if (url) {
 
 const { db } = await import("@/lib/db")
 const { sql } = await import("drizzle-orm")
-const { checkStuck, resetSenderPause, senderPause, sendQueued } =
-  await import("@/lib/actions/mail")
+const {
+  checkStuck,
+  endSenderPause,
+  resetSenderPause,
+  senderPause,
+  sendQueued,
+} = await import("@/lib/actions/mail")
 const { listMailOutbox } = await import("@/lib/actions/mail-outbox")
 
 // An error shaped the way nodemailer's _formatError builds it.
@@ -304,6 +309,104 @@ test.skipIf(!url)(
     expect(attempted).toEqual([alone])
     expect((await row(alone)).attempts).toBe(0)
     expect(senderPause().until).not.toBeNull()
+  }
+)
+
+// One run after the sender's pause, with the mail due again as if its
+// backoff had passed; the pause's count and the lone-suspect streak stay.
+async function runAgain(subject: string) {
+  endSenderPause()
+  await db.execute(sql`
+    update mail_outbox set next_attempt_at = now() - interval '1 minute'
+    where subject = ${subject} and next_attempt_at is not null`)
+  attempted.length = 0
+  await sendQueued()
+}
+
+test.skipIf(!url)(
+  "a lone mail with an unknown server error is charged after three lone pauses and given up",
+  async () => {
+    const alone = await queue("lone", { redact: true })
+    failures.set(alone, unknown())
+    const attempts: number[] = []
+    for (let run = 1; run <= 8; run++) {
+      await runAgain(alone)
+      expect(attempted).toEqual([alone])
+      // Charged or not, the sender pauses: nothing else told it apart.
+      expect(senderPause().until).not.toBeNull()
+      attempts.push((await row(alone)).attempts)
+    }
+    expect(attempts).toEqual([0, 0, 0, 1, 2, 3, 4, 5])
+    expect(await row(alone)).toMatchObject({
+      next_attempt_at: null,
+      sent_at: null,
+      text: "",
+      html: null,
+    })
+    expect(
+      logs.find((log) => log.message === "mail given up")?.attributes
+    ).toMatchObject({ "mail.attempts": 5, "mail.error_class": "transient" })
+  }
+)
+
+test.skipIf(!url)(
+  "a lone mail with an account-wide error is never charged",
+  async () => {
+    const auth = await queue("lone-auth")
+    failures.set(
+      auth,
+      smtpError(
+        "EAUTH",
+        "AUTH PLAIN",
+        "535 5.7.8 Username and Password not accepted. - gsmtp",
+        "Invalid login"
+      )
+    )
+    for (let run = 1; run <= 8; run++) {
+      await runAgain(auth)
+      expect(attempted).toEqual([auth])
+      expect((await row(auth)).attempts).toBe(0)
+    }
+    await db.execute(sql`delete from mail_outbox where subject = ${auth}`)
+
+    const policy = await queue("lone-policy")
+    failures.set(
+      policy,
+      allRefused("550 5.7.1 <student.one@example.test> relay denied")
+    )
+    for (let run = 1; run <= 8; run++) {
+      await runAgain(policy)
+      expect(attempted).toEqual([policy])
+      expect((await row(policy)).attempts).toBe(0)
+    }
+    expect(logs.some((log) => log.message === "mail given up")).toBe(false)
+  }
+)
+
+test.skipIf(!url)(
+  "a second mail's server error starts the lone count over",
+  async () => {
+    const alone = await queue("lone-reset", { ago: 3 })
+    failures.set(alone, unknown())
+    for (let run = 1; run <= 3; run++) await runAgain(alone)
+    expect((await row(alone)).attempts).toBe(0)
+
+    // Another mail fails too: evidence of an outage, so nothing is charged
+    // and the count starts over.
+    const second = await queue("lone-reset-2", { ago: 2 })
+    failures.set(second, unknown())
+    await runAgain(alone)
+    expect(attempted.toSorted()).toEqual([alone, second].sort())
+    expect((await row(alone)).attempts).toBe(0)
+    expect((await row(second)).attempts).toBe(0)
+    await db.execute(sql`delete from mail_outbox where subject = ${second}`)
+
+    const attempts: number[] = []
+    for (let run = 1; run <= 4; run++) {
+      await runAgain(alone)
+      attempts.push((await row(alone)).attempts)
+    }
+    expect(attempts).toEqual([0, 0, 0, 1])
   }
 )
 

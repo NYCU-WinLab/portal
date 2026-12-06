@@ -99,10 +99,14 @@ export function enhancedStatus(reply: unknown) {
  *   is not charged, the run ends and the sender pauses (pauseAfter). When
  *   the error is not plainly account-wide (accountWide), the drain first
  *   tries another due mail; if that one goes out, the first is charged as
- *   transient after all. A bad mail can still pause the queue while
- *   nothing else is due, when the mail behind it fails too, or when its
- *   error is on the account-wide list (say a 5.7.x refusal of its only
- *   recipient); the stuck alert reports that. */
+ *   transient after all. When nothing else is due, the same mail may end
+ *   LONE_SUSPECT_LIMIT runs in a row as the lone suspect uncharged; after
+ *   that each further lone run charges it as transient (loneSuspectAfter),
+ *   so a lone bad mail is given up within hours. It is never charged when
+ *   the mail behind it fails with a server error too, or when its error is
+ *   on the account-wide list (say a 5.7.x refusal of its only recipient):
+ *   that is the server's problem, the mail waits, and the stuck alert
+ *   reports it. */
 export type MailErrorClass = "recipient" | "message" | "transient" | "server"
 
 // Codes about the recipient's mailbox, trusted only in a refusal at RCPT
@@ -396,6 +400,36 @@ export function pauseAfter(
       now.getTime() + (limit ? LIMIT_PAUSE : retryDelay(failures))
     ),
   }
+}
+
+/** How many runs in a row the same mail may be the lone suspect, uncharged,
+ * before each further one charges it. */
+export const LONE_SUSPECT_LIMIT = 3
+
+/** The mail the sender last paused on as the lone suspect (a server error
+ * that might be its own, with no other due mail to tell), and how many
+ * runs in a row it has been. Kept in memory beside the pause. */
+export type LoneSuspect = { mailId: string; runs: number }
+
+/** The streak after one more run that ended with this mail as the lone
+ * suspect, and whether to charge it as transient this time: only once it
+ * has been the lone suspect LONE_SUSPECT_LIMIT times in a row. The drain
+ * clears the streak when a mail sends or a pause has other evidence (an
+ * account-wide error, or a second mail's server error); a different mail
+ * starts it over here.
+ *
+ * Worst case from the first failure to given_up, for a mail with no
+ * attempts and a sender that starts ready, under the pause's 1, 5, 15, 60,
+ * 60… minutes: runs at 0, 1, 6 and 21 minutes, the last of them the first
+ * charge (attempts 1), then charges at 81, 141, 201 and 261 minutes, the
+ * fifth giving it up: 261 minutes, about 4 h 20 min, plus up to a minute
+ * per run for the one-minute timer. A charge's own retryDelay (at most 60
+ * minutes) never outlasts the 60-minute pause beside it. If the sender is
+ * already at the 60-minute step from earlier server errors with no mail
+ * sent since, every run is an hour apart: 7 × 60 = 420 minutes. */
+export function loneSuspectAfter(state: LoneSuspect | null, mailId: string) {
+  const runs = state?.mailId === mailId ? state.runs + 1 : 1
+  return { state: { mailId, runs }, charge: runs > LONE_SUSPECT_LIMIT }
 }
 
 export function senderPaused(state: SenderPause, now: Date) {
