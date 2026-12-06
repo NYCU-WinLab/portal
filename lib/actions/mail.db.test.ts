@@ -1,10 +1,19 @@
-import { afterAll, afterEach, beforeEach, expect, mock, test } from "bun:test"
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  expect,
+  mock,
+  test,
+} from "bun:test"
+import { readFile } from "node:fs/promises"
 import { randomBytes } from "node:crypto"
 
 // Runs against a real, migrated and otherwise EMPTY Postgres named by
 // MAIL_TEST_DATABASE_URL and is skipped without one. The sender acts on
-// every due row in mail_outbox, so never point it at a database whose mail
-// matters. Run it on its own:
+// every due row in mail_outbox, so it refuses to run on a database that
+// already holds mail. Run it on its own:
 //   MAIL_TEST_DATABASE_URL=… bun test lib/actions/mail.db.test.ts
 // SMTP and the error log are stubbed; spans stay real (no exporter, so
 // they go nowhere).
@@ -45,10 +54,18 @@ if (url) {
 
 const { db } = await import("@/lib/db")
 const { sql } = await import("drizzle-orm")
-const { checkStuck, sendQueued } = await import("@/lib/actions/mail")
+const { checkStuck, resetSenderPause, senderPause, sendQueued } =
+  await import("@/lib/actions/mail")
+const { listMailOutbox } = await import("@/lib/actions/mail-outbox")
 
-function smtpError(code: string, command: string, response: string) {
-  return Object.assign(new Error(`Command failed: ${response}`), {
+// An error shaped the way nodemailer's _formatError builds it.
+function smtpError(
+  code: string,
+  command: string,
+  response: string,
+  message = "Command failed"
+) {
+  return Object.assign(new Error(`${message}: ${response}`), {
     code,
     command,
     response,
@@ -56,21 +73,48 @@ function smtpError(code: string, command: string, response: string) {
   })
 }
 
+// Every recipient refused at RCPT TO, each with its own reply, the way
+// nodemailer's _actionRCPT reports it.
+function allRefused(...replies: string[]) {
+  const rejectedErrors = replies.map((reply) =>
+    smtpError("EENVELOPE", "RCPT TO", reply, "Recipient command failed")
+  )
+  const deferred = rejectedErrors.find((error) => error.responseCode < 500)
+  return Object.assign(
+    smtpError(
+      "EENVELOPE",
+      "RCPT TO",
+      deferred?.response ?? replies.at(-1)!,
+      "Can't send mail - all recipients were rejected"
+    ),
+    { rejectedErrors }
+  )
+}
+
 // A queued mail, `ago` minutes old and due since then.
 async function queue(
   name: string,
-  { ago = 1, attempts = 0, redact = false } = {}
+  {
+    ago = 1,
+    attempts = 0,
+    redact = false,
+    to = ["student.one@example.test"],
+    bcc = [] as string[],
+    sent = false,
+    nextAttempt = true,
+  } = {}
 ) {
   const subject = `${TAG} ${name}`
   await db.execute(sql`
     insert into mail_outbox
-      (kind, "to", subject, text, html, attempts, redact_after_send,
-       created_at, next_attempt_at)
+      (kind, "to", bcc, subject, text, html, attempts, redact_after_send,
+       created_at, next_attempt_at, sent_at)
     values
-      ('invitation', array['student.one@example.test'], ${subject},
+      ('invitation', ${sql.param(to)}::text[], ${sql.param(bcc)}::text[], ${subject},
        'secret link', '<p>secret link</p>', ${attempts}, ${redact},
        now() - make_interval(mins => ${ago}),
-       now() - make_interval(mins => ${ago}))`)
+       case when ${nextAttempt} then now() - make_interval(mins => ${ago}) end,
+       case when ${sent} then now() end)`)
   return subject
 }
 
@@ -92,11 +136,26 @@ async function row(subject: string) {
   return rows[0] as Row
 }
 
+const minutesUntil = (date: Date | null) =>
+  date ? (date.getTime() - Date.now()) / 60_000 : null
+
+beforeAll(async () => {
+  if (!url) return
+  const { rows } = await db.execute(
+    sql`select count(*)::int as n from mail_outbox`
+  )
+  if ((rows[0] as { n: number }).n !== 0)
+    throw new Error(
+      "mail_outbox is not empty: point MAIL_TEST_DATABASE_URL at a throwaway database"
+    )
+})
+
 beforeEach(() => {
   attempted.length = 0
   failures.clear()
   logs.length = 0
   configured = true
+  resetSenderPause()
 })
 
 afterEach(async () => {
@@ -108,62 +167,120 @@ afterEach(async () => {
 
 afterAll(async () => {
   if (!url) return
+  resetSenderPause()
   await db.$client.end()
 })
 
 test.skipIf(!url)(
-  "a server error waits for its retry time, and a second run leaves it",
+  "a server error charges no mail and pauses the whole sender",
   async () => {
-    const subject = await queue("smtp")
+    const held = await queue("held", { ago: 3 })
+    const behind = await queue("behind", { ago: 2 })
     failures.set(
-      subject,
+      held,
       smtpError(
         "ECONNECTION",
         "CONN",
         "421 4.7.0 student.one@example.test busy"
       )
     )
+    const before = await row(held)
     await sendQueued()
-    const after = await row(subject)
-    expect(after.attempts).toBe(1)
+    // The run ended at the held mail; the one behind it was not tried.
+    expect(attempted).toEqual([held])
+    const after = await row(held)
+    expect(after.attempts).toBe(0)
     expect(after.sent_at).toBeNull()
-    // retryDelay(1) is one minute from the database's now().
-    expect(after.wait_seconds).toBeGreaterThan(50)
-    expect(after.wait_seconds).toBeLessThanOrEqual(60)
+    expect(after.next_attempt_at).toEqual(before.next_attempt_at)
     expect(after.last_error).toBe(
       "Command failed: 421 4.7.0 st***@example.test busy"
     )
-    const attemptLog = logs.find((log) => log.attributes["mail.attempt"] === 1)
-    expect(attemptLog?.message).toBe(
-      "Command failed: 421 4.7.0 st***@example.test busy"
-    )
-    expect(attemptLog?.attributes["smtp.code"]).toBe("ECONNECTION")
+    expect(senderPause()).toMatchObject({ failures: 1, limit: false })
+    const wait = minutesUntil(senderPause().until)!
+    expect(wait).toBeGreaterThan(0.9)
+    expect(wait).toBeLessThanOrEqual(1)
+    expect(
+      logs.find((log) => log.attributes["mail.attempt"] === 1)?.attributes
+    ).toMatchObject({
+      "smtp.code": "ECONNECTION",
+      "mail.error_class": "server",
+    })
     expect(logs.some((log) => log.message === "mail given up")).toBe(false)
 
+    // Paused: a mutation's or the timer's run sends nothing.
     await sendQueued()
-    expect(attempted).toEqual([subject])
-    expect((await row(subject)).attempts).toBe(1)
+    expect(attempted).toEqual([held])
+
+    // Once the pause is over, the held mail goes first and the rest follow,
+    // and a sent mail ends the pause.
+    resetSenderPause()
+    failures.clear()
+    await sendQueued()
+    expect(attempted).toEqual([held, held, behind])
+    expect((await row(held)).attempts).toBe(1)
+    expect(senderPause().until).toBeNull()
   }
 )
 
 test.skipIf(!url)(
-  "a refused recipient is given up and the next mail still goes out",
+  "a sending limit pauses an hour, and the stuck alert says so",
   async () => {
-    const refused = await queue("refused", { ago: 3 })
+    const held = await queue("limited", { ago: 20 })
+    failures.set(
+      held,
+      smtpError(
+        "EENVELOPE",
+        "MAIL FROM",
+        "550 5.4.5 Daily user sending limit exceeded. - gsmtp"
+      )
+    )
+    await sendQueued()
+    expect((await row(held)).attempts).toBe(0)
+    expect(senderPause().limit).toBe(true)
+    const wait = minutesUntil(senderPause().until)!
+    expect(wait).toBeGreaterThan(59.9)
+    expect(wait).toBeLessThanOrEqual(60)
+
+    logs.length = 0
+    await checkStuck()
+    expect(logs).toHaveLength(1)
+    expect(logs[0].message).toBe("mail stuck in outbox")
+    expect(logs[0].attributes).toMatchObject({
+      "mail.queued": 1,
+      "smtp.configured": true,
+      "mail.sender_error":
+        "Command failed: 550 5.4.5 Daily user sending limit exceeded. - gsmtp",
+      "mail.sending_limit": true,
+      "mail.paused_until": senderPause().until!.toISOString(),
+    })
+  }
+)
+
+test.skipIf(!url)(
+  "a missing recipient gives up only that mail and the next still goes out",
+  async () => {
+    const refused = await queue("refused", { ago: 3, redact: true })
     const next = await queue("next", { ago: 2 })
     failures.set(
       refused,
-      smtpError("EENVELOPE", "RCPT TO", "550 5.1.1 no such user")
+      allRefused(
+        "550-5.1.1 The email account that you tried to reach does not exist.\n550 5.1.1  https://support.google.com/mail/?p=NoSuchUser - gsmtp"
+      )
     )
     await sendQueued()
     expect(attempted).toEqual([refused, next])
     const given = await row(refused)
-    expect(given.attempts).toBe(1)
-    expect(given.next_attempt_at).toBeNull()
-    expect(given.sent_at).toBeNull()
+    expect(given).toMatchObject({
+      attempts: 1,
+      next_attempt_at: null,
+      sent_at: null,
+      text: "",
+      html: null,
+    })
     const sent = await row(next)
     expect(sent.sent_at).not.toBeNull()
     expect(sent.next_attempt_at).toBeNull()
+    expect(senderPause().until).toBeNull()
     expect(
       logs.find((log) => log.message === "mail given up")?.attributes
     ).toMatchObject({ "mail.attempts": 1, "mail.error_class": "recipient" })
@@ -171,10 +288,41 @@ test.skipIf(!url)(
 )
 
 test.skipIf(!url)(
-  "the fifth failure gives the mail up, logs it and blanks its secret",
+  "a busy recipient backs off that mail and the run goes on",
+  async () => {
+    const busy = await queue("busy", { ago: 3 })
+    const next = await queue("after-busy", { ago: 2 })
+    failures.set(
+      busy,
+      allRefused(
+        "450 4.2.1 The user you are trying to contact is receiving mail too quickly. - gsmtp"
+      )
+    )
+    await sendQueued()
+    expect(attempted).toEqual([busy, next])
+    const after = await row(busy)
+    expect(after.attempts).toBe(1)
+    // retryDelay(1) is one minute from the database's now().
+    expect(after.wait_seconds).toBeGreaterThan(50)
+    expect(after.wait_seconds).toBeLessThanOrEqual(60)
+    expect((await row(next)).sent_at).not.toBeNull()
+
+    // Not due again yet: a second run leaves it.
+    await sendQueued()
+    expect(attempted).toEqual([busy, next])
+  }
+)
+
+test.skipIf(!url)(
+  "a busy recipient on the fifth attempt is given up, logged and blanked",
   async () => {
     const subject = await queue("last", { attempts: 4, redact: true })
-    failures.set(subject, smtpError("ECONNECTION", "CONN", "421 4.7.0 busy"))
+    failures.set(
+      subject,
+      allRefused(
+        "452 4.2.2 The recipient's inbox is out of storage space. - gsmtp"
+      )
+    )
     await sendQueued()
     const given = await row(subject)
     expect(given).toMatchObject({
@@ -189,7 +337,7 @@ test.skipIf(!url)(
     ).toMatchObject({
       "mail.kind": "invitation",
       "mail.attempts": 5,
-      "mail.error_class": "smtp",
+      "mail.error_class": "transient",
     })
   }
 )
@@ -209,10 +357,101 @@ test.skipIf(!url)(
     expect(logs[0].attributes).toMatchObject({
       "mail.queued": 2,
       "smtp.configured": false,
+      "mail.sending_limit": false,
     })
+    expect(logs[0].attributes["mail.paused_until"]).toBeUndefined()
     expect(logs[0].attributes["mail.oldest_minutes"]).toBeGreaterThanOrEqual(20)
     // Without SMTP the sender sends nothing.
     await sendQueued()
     expect(attempted).toEqual([])
+  }
+)
+
+const actor = { userId: "u1", via: "web" as const }
+// The action's own run, past runAction's admin check (mail-outbox.test.ts
+// covers that), with its input parsed as runAction parses it.
+const list = (input: Record<string, unknown>) =>
+  listMailOutbox.run(actor, listMailOutbox.input.parse(input))
+const subjects = (result: Awaited<ReturnType<typeof list>>) =>
+  result.mails.map((mail) => mail.subject).sort()
+
+test.skipIf(!url)("the status filter returns only its own rows", async () => {
+  configured = false
+  const queued = await queue("s-queued")
+  const retrying = await queue("s-retrying", { attempts: 2 })
+  const sent = await queue("s-sent", { attempts: 1, sent: true })
+  const gaveUp = await queue("s-gave-up", { attempts: 1, nextAttempt: false })
+  // Given up by an older image: at the limit, still with a next attempt.
+  const oldImage = await queue("s-old-image", { attempts: 5 })
+
+  expect(subjects(await list({ status: "queued" }))).toEqual(
+    [queued, retrying].sort()
+  )
+  expect(subjects(await list({ status: "sent" }))).toEqual([sent])
+  expect(subjects(await list({ status: "failed" }))).toEqual(
+    [gaveUp, oldImage].sort()
+  )
+  const all = await list({})
+  expect(all.mails).toHaveLength(5)
+  expect(
+    Object.fromEntries(all.mails.map((m) => [m.subject, m.status]))
+  ).toEqual({
+    [queued]: "queued",
+    [retrying]: "queued",
+    [sent]: "sent",
+    [gaveUp]: "failed",
+    [oldImage]: "failed",
+  })
+})
+
+test.skipIf(!url)(
+  "the recipient filter matches to and bcc, in any case",
+  async () => {
+    configured = false
+    const direct = await queue("r-to", { to: ["Ada.Lovelace@Example.test"] })
+    const hidden = await queue("r-bcc", {
+      to: [],
+      bcc: ["someone@example.test", "ada.lovelace@example.test"],
+    })
+    await queue("r-other", { to: ["grace@example.test"] })
+
+    const found = await list({ recipient: "ADA.LOVELACE@example.test" })
+    expect(subjects(found)).toEqual([direct, hidden].sort())
+    const bccRow = found.mails.find((mail) => mail.subject === hidden)!
+    expect(bccRow.to).toEqual([])
+    expect(bccRow.bccCount).toBe(2)
+    expect(found.mails.find((mail) => mail.subject === direct)!.to).toEqual([
+      "Ad***@Example.test",
+    ])
+    expect((await list({ recipient: "nobody@example.test" })).mails).toEqual([])
+    expect(() =>
+      listMailOutbox.input.parse({ recipient: "not-an-address" })
+    ).toThrow("收件人格式不對")
+  }
+)
+
+test.skipIf(!url)(
+  "the migration's backfill stops sent and given-up mail",
+  async () => {
+    configured = false
+    const migration = await readFile(
+      new URL("../../drizzle/0081_past_leo.sql", import.meta.url),
+      "utf8"
+    )
+    const backfill = migration
+      .split("--> statement-breakpoint")
+      .map((statement) => statement.trim())
+      .find((statement) => statement.startsWith("UPDATE"))!
+    expect(backfill).toContain("next_attempt_at")
+
+    // Rows as they stood before the migration: every one has a next
+    // attempt time, the column's default.
+    const sent = await queue("m-sent", { attempts: 1, sent: true })
+    const gaveUp = await queue("m-gave-up", { attempts: 5 })
+    const pending = await queue("m-pending", { attempts: 2 })
+    await db.execute(sql.raw(backfill))
+    expect((await row(sent)).next_attempt_at).toBeNull()
+    expect((await row(gaveUp)).next_attempt_at).toBeNull()
+    expect((await row(pending)).next_attempt_at).not.toBeNull()
   }
 )

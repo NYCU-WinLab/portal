@@ -1,7 +1,9 @@
 import { expect, mock, test } from "bun:test"
+import { Column, type SQL } from "drizzle-orm"
 import { PgDialect } from "drizzle-orm/pg-core"
 
 import type { Actor } from "@/lib/actions/define"
+import { mailOutbox } from "@/lib/db/schema"
 import { Refusal } from "@/lib/refusal"
 
 // The database is stubbed so that no query runs; the admin check refuses.
@@ -44,8 +46,19 @@ test("a non-admin is refused before any query", async () => {
 })
 
 test("the columns never include a body", () => {
-  const keys = Object.keys(outboxColumns)
-  for (const key of ["text", "html", "ics"]) expect(keys).not.toContain(key)
+  // By the columns read, not the keys they are read as: a key renamed to
+  // "summary" would still read the body. bccCount is a sql expression, so
+  // the columns inside it count too.
+  const read = Object.values(outboxColumns).flatMap((value) =>
+    value instanceof Column
+      ? [value.name]
+      : (value as SQL).queryChunks.flatMap((chunk) =>
+          chunk instanceof Column ? [chunk.name] : []
+        )
+  )
+  expect(read).toContain(mailOutbox.bcc.name)
+  for (const body of [mailOutbox.text, mailOutbox.html, mailOutbox.ics])
+    expect(read).not.toContain(body.name)
 })
 
 const row = {
