@@ -543,12 +543,19 @@ export const setSshServiceKey = defineAction({
         .returning({ userId: sshServiceChoices.userId })
       // Until now the service used the first key by default. Write that
       // down before changing anything, so turning a second key on adds to
-      // the first instead of replacing it.
+      // the first instead of replacing it. The row is a key the service
+      // reads, so it is recorded like any other use_key.
       if (chose.length > 0 && picked.size === 0) {
         await tx
           .insert(sshKeyServices)
           .values({ keyId: mine[0].id, serviceId: service.id })
         picked.add(mine[0].id)
+        await record(tx, actor, {
+          action: "use_key",
+          userId: actor.userId,
+          service: slug,
+          fingerprint: mine[0].fingerprint,
+        })
       }
       if (used && !picked.has(id)) {
         await tx
