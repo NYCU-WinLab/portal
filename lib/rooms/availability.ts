@@ -111,6 +111,33 @@ export function compareRooms(a: string, b: string) {
 }
 
 /**
+ * Every room open for the whole span start..end, best first: free before
+ * paid, then the order of compareRooms. Empty when the span is off the grid.
+ */
+export function openRooms(
+  slots: Slot[],
+  start: string,
+  end: string
+): { room: string; paid: boolean }[] {
+  const span = slots.filter((slot) => slot.start >= start && slot.end <= end)
+  if (!span.length || span[0].start !== start || span.at(-1)!.end !== end)
+    return []
+  const throughout = (pick: (slot: Slot) => string[]) =>
+    span
+      .map(pick)
+      .reduce((open, rooms) => open.filter((room) => rooms.includes(room)))
+      .sort(compareRooms)
+  const free = throughout((slot) => slot.freeRooms)
+  const paid = throughout((slot) => slot.paidRooms).filter(
+    (room) => !free.includes(room)
+  )
+  return [
+    ...free.map((room) => ({ room, paid: false })),
+    ...paid.map((room) => ({ room, paid: true })),
+  ]
+}
+
+/**
  * The room /rooms would book for start..end: open for the whole span, free
  * tier before paid, then by floor. Null when no room is open throughout.
  */
