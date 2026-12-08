@@ -1,5 +1,5 @@
 {
-  "id": "c268d46a-e334-42c8-a758-14b13195fdce",
+  "id": "841d17fa-24fc-40b4-92a3-ace0c2a25d83",
   "prevId": "2575d84a-2393-4fd9-a3e1-81888238e6b0",
   "version": "7",
   "dialect": "postgresql",
@@ -1732,7 +1732,7 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true,
-          "default": "now()"
+          "default": "clock_timestamp()"
         },
         "user_id": {
           "name": "user_id",

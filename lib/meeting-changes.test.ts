@@ -40,6 +40,7 @@ describe("diffSchedule", () => {
       {
         target: "week",
         date: "2027-02-01",
+        presenterId: "b",
         before: { presenterId: "a" },
         after: { presenterId: "b" },
       },
@@ -68,6 +69,7 @@ describe("diffSchedule", () => {
     expect(change).toEqual({
       target: "week",
       date: "2027-02-08",
+      presenterId: "a",
       before: { date: "2027-02-01" },
       after: { date: "2027-02-08" },
     })

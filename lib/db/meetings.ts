@@ -161,17 +161,22 @@ export const meetingMailRuns = pgTable(
 
 // Every change to the schedule or the presenter list, one row per week or
 // presenter that changed, written in the same transaction as the change
-// (changeSchedule). target week: date is the week (its new date when moved)
-// and before / after hold only the fields that changed (null when the week
-// was added or deleted). target presenter: member is who was added, removed
-// or moved, and before / after hold their position. user_id is the member who
+// (changeSchedule). target week: date is the week (its new date when moved),
+// member its presenter after the change (before it, when deleted), and
+// before / after hold only the fields that changed (null when the week was
+// added or deleted). target presenter: member is who was added, removed or
+// moved, and before / after hold their position. user_id is the member who
 // acted (null for a service key, named in service); action is the action's
-// name. The automatic questioner assignment is not recorded, manual picks are.
+// name. at is the clock time of the write, taken after the schedule lock, so
+// it follows the order the changes happened. The automatic questioner
+// assignment is not recorded; manual picks are, including ones it drops.
 export const meetingChanges = pgTable(
   "meeting_changes",
   {
     id: uuid().defaultRandom().primaryKey(),
-    at: timestamp({ withTimezone: true }).defaultNow().notNull(),
+    at: timestamp({ withTimezone: true })
+      .default(sql`clock_timestamp()`)
+      .notNull(),
     userId: uuid().references(() => user.id, { onDelete: "set null" }),
     via: text().notNull(),
     service: text(),

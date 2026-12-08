@@ -31,6 +31,8 @@ export type ScheduleChange =
   | {
       target: "week"
       date: string
+      /** The week's presenter after the change (before it, when deleted). */
+      presenterId: string | null
       before: Record<string, unknown> | null
       after: Record<string, unknown> | null
     }
@@ -63,6 +65,7 @@ export function diffSchedule(
       changes.push({
         target: "week",
         date: week.date,
+        presenterId: week.presenterId,
         before: null,
         after: fields(week),
       })
@@ -77,13 +80,20 @@ export function diffSchedule(
         to[key] = value
       }
     if (Object.keys(to).length)
-      changes.push({ target: "week", date: week.date, before: from, after: to })
+      changes.push({
+        target: "week",
+        date: week.date,
+        presenterId: week.presenterId,
+        before: from,
+        after: to,
+      })
   }
   for (const week of before.weeks)
     if (!now.has(week.id))
       changes.push({
         target: "week",
         date: week.date,
+        presenterId: week.presenterId,
         before: fields(week),
         after: null,
       })

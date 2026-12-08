@@ -204,11 +204,6 @@ export async function assignQuestioners(tx: Tx) {
   if (inserts.length) await tx.insert(meetingQuestioners).values(inserts)
 }
 
-/**
- * Runs a change to the schedule or the presenter list, then reassigns
- * questioners, all in one transaction. One change at a time: the lock keeps
- * two assignments from racing.
- */
 /** Every week and the presenter list, as meeting_changes compares them. */
 async function snapshotSchedule(tx: Tx): Promise<ScheduleSnapshot> {
   // One after another: a transaction's client runs one query at a time.
@@ -251,9 +246,10 @@ async function snapshotSchedule(tx: Tx): Promise<ScheduleSnapshot> {
 }
 
 /**
- * Runs one change to the schedule or the presenter list under the schedule
- * lock, records what it changed in meeting_changes (who, through what, which
- * action), then reassigns questioners.
+ * Runs one change to the schedule or the presenter list, reassigns
+ * questioners, and records what changed in meeting_changes (who, through
+ * what, which action), all in one transaction. One change at a time: the lock
+ * keeps two assignments from racing and orders the records.
  */
 export async function changeSchedule<T>(
   actor: Actor,
@@ -264,6 +260,8 @@ export async function changeSchedule<T>(
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext('meetings'))`)
     const before = await snapshotSchedule(tx)
     const result = await change(tx)
+    // After the reassignment, so a manual pick it drops is recorded too.
+    await assignQuestioners(tx)
     const changes = diffSchedule(before, await snapshotSchedule(tx))
     if (changes.length)
       await tx.insert(meetingChanges).values(
@@ -276,12 +274,11 @@ export async function changeSchedule<T>(
           action,
           target: row.target,
           date: row.target === "week" ? row.date : null,
-          memberId: row.target === "presenter" ? row.memberId : null,
+          memberId: row.target === "presenter" ? row.memberId : row.presenterId,
           before: row.before,
           after: row.after,
         }))
       )
-    await assignQuestioners(tx)
     return result
   })
 }

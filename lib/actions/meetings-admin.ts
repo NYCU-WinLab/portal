@@ -369,7 +369,7 @@ export const listMeetingChanges = defineAction({
   admin: "meetings",
   title: "會議異動紀錄",
   description:
-    "Admins only. Who changed the lab meeting schedule or the presenter list, newest first: when, the member who acted (by; null for a service key, named in service), via (web, mcp or api), agent (stanny when Stanny acted for them), the action, and what changed. target week: date is the week (its new date when moved), before and after hold only the fields that changed (presenterId, paperId, kind, date, manual questioners and so on; null when the week was added or deleted). target presenter: member is who was added, removed or moved in the presenter list, before and after hold their position. Narrow with date (one week) or memberId (changes to that member's place in the list, or weeks they were given or taken off). Automatic questioner seats are not recorded.",
+    "Admins only. Who changed the lab meeting schedule or the presenter list, newest first: when, the member who acted (by; null for a service key, named in service), via (web, mcp or api), agent (stanny when Stanny acted for them), the action, and what changed. target week: date is the week (its new date when moved), member its presenter after the change (before it, when deleted), before and after hold only the fields that changed (presenterId, paperId, kind, date, manual questioners and so on; null when the week was added or deleted). target presenter: member is who was added, removed or moved in the presenter list, before and after hold their position. Narrow with date (one week, also under the date it had before a move) or memberId (their place in the list, and weeks they present or were taken off). Automatic questioner seats are not recorded; manual picks are, including ones dropped when their pick became the presenter.",
   kind: "query",
   input: z.object({
     date: isoDate.optional(),
@@ -399,17 +399,24 @@ export const listMeetingChanges = defineAction({
       .leftJoin(changedMember, eq(changedMember.id, meetingChanges.memberId))
       .where(
         and(
-          date ? eq(meetingChanges.date, date) : undefined,
+          // A moved week is also found by the date it had.
+          date
+            ? or(
+                eq(meetingChanges.date, date),
+                sql`${meetingChanges.before}->>'date' = ${date}`
+              )
+            : undefined,
+          // member is a week's presenter after the change; before holds the
+          // one taken off.
           memberId
             ? or(
                 eq(meetingChanges.memberId, memberId),
-                sql`${meetingChanges.before}->>'presenterId' = ${memberId}`,
-                sql`${meetingChanges.after}->>'presenterId' = ${memberId}`
+                sql`${meetingChanges.before}->>'presenterId' = ${memberId}`
               )
             : undefined
         )
       )
-      .orderBy(desc(meetingChanges.at))
+      .orderBy(desc(meetingChanges.at), desc(meetingChanges.id))
       .limit(limit)
     return { changes: rows }
   },

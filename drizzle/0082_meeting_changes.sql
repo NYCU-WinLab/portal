@@ -1,6 +1,6 @@
 CREATE TABLE "meeting_changes" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
-	"at" timestamp with time zone DEFAULT now() NOT NULL,
+	"at" timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
 	"user_id" uuid,
 	"via" text NOT NULL,
 	"service" text,
