@@ -28,7 +28,7 @@ import {
 } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { pickRoom, type Slot } from "@/lib/rooms/availability"
+import { openRooms, type Slot } from "@/lib/rooms/availability"
 import {
   DURATION_PRESETS,
   ONLINE_AHEAD_DAYS,
@@ -262,7 +262,11 @@ function MeetingDialog({
   const [repeat, setRepeat] = React.useState(0)
   const [meeting, setMeeting] = React.useState<MeetingValue>(emptyMeeting)
   const end = endAfter(start, minutes)!
-  const room = slots ? pickRoom(slots, start, end) : null
+  const rooms = slots ? openRooms(slots, start, end) : []
+  // The member's pick while it stays open; else the best one, as before.
+  const [chosen, setChosen] = React.useState<string | null>(null)
+  const room =
+    rooms.find((open) => open.room === chosen) ?? rooms[0] ?? null
   const presets = onlineOnly
     ? Array.from(
         { length: ONLINE_MAX_MINUTES / SLOT_MINUTES },
@@ -288,6 +292,7 @@ function MeetingDialog({
       end_time: end,
       online_only: online,
       allow_paid: allowPaid,
+      room: !repeat && !online ? room?.room : undefined,
       repeat: ["none", "weekly", "biweekly"][repeat],
       ...meetingInput(meeting),
     })
@@ -376,13 +381,35 @@ function MeetingDialog({
               onCheckedChange={setOnline}
             />
           </div>
-          {!repeat && !online && (
-            <p className={room ? undefined : "text-destructive"}>
-              {room
-                ? `會借 ${room.room}（${room.paid ? "付費" : "免費"}）`
-                : "這段時間沒有教室從頭到尾都空著"}
-            </p>
-          )}
+          {!repeat && !online &&
+            (room ? (
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="book-room">教室</Label>
+                <Select
+                  value={room.room}
+                  onValueChange={(next) => setChosen(next)}
+                  items={rooms.map((open) => ({
+                    value: open.room,
+                    label: `${open.room}（${open.paid ? "付費" : "免費"}）`,
+                  }))}
+                >
+                  <SelectTrigger id="book-room" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {rooms.map((open) => (
+                      <SelectItem key={open.room} value={open.room}>
+                        {open.room}（{open.paid ? "付費" : "免費"}）
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            ) : (
+              <p className="text-destructive">
+                這段時間沒有教室從頭到尾都空著
+              </p>
+            ))}
           {!repeat && !online && room?.paid && (
             <div className="flex items-center justify-between gap-4">
               <Label htmlFor="book-paid">同意付費</Label>
