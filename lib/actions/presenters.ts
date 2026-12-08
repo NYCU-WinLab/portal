@@ -26,7 +26,7 @@ export const addPresenter = defineAction({
   additive: true,
   input: z.object({ userId: z.uuid("請選擇成員") }),
   run: async (actor, { userId }) => {
-    return changeSchedule(async (tx) => {
+    return changeSchedule(actor, "add_presenter", async (tx) => {
       const [{ last }] = await tx
         .select({ last: max(presenters.position) })
         .from(presenters)
@@ -51,7 +51,7 @@ export const removePresenter = defineAction({
   idempotent: true,
   input: z.object({ userId: z.uuid() }),
   run: async (actor, { userId }) => {
-    return changeSchedule(async (tx) => {
+    return changeSchedule(actor, "remove_presenter", async (tx) => {
       const removed = await tx
         .delete(presenters)
         .where(eq(presenters.userId, userId))
@@ -71,7 +71,7 @@ export const movePresenter = defineAction({
   kind: "mutation",
   input: z.object({ userId: z.uuid(), direction: z.enum(["up", "down"]) }),
   run: async (actor, { userId, direction }) => {
-    return changeSchedule(async (tx) => {
+    return changeSchedule(actor, "move_presenter", async (tx) => {
       const roster = await presenterRoster(tx)
       const at = roster.findIndex((row) => row.userId === userId)
       if (at < 0) throw new Refusal("不在報告順序裡")
