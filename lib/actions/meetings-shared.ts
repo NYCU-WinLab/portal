@@ -1,13 +1,14 @@
 // What the meetings actions share: who may present or ask (from Keycloak),
 // the schedule as members read it, and the questioner assignment that runs
 // after every change to the schedule or the presenter list.
-import { Refusal } from "./define"
+import { type Actor, Refusal } from "./define"
 import { and, asc, eq, gt, inArray, isNotNull, sql } from "drizzle-orm"
 
 import { joinUrl } from "@/lib/actions/rooms-meetings"
 import { db } from "@/lib/db"
 import {
   account,
+  meetingChanges,
   meetingQuestioners,
   meetings,
   papers,
@@ -18,6 +19,7 @@ import {
 } from "@/lib/db/schema"
 import { type LabMember, labDirectory } from "@/lib/keycloak"
 import { taipeiToday } from "@/lib/leave-dates"
+import { type ScheduleSnapshot, diffSchedule } from "@/lib/meeting-changes"
 import { gradeLabel, semesterOf, weekLabel } from "@/lib/semester"
 
 export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0]
@@ -207,10 +209,78 @@ export async function assignQuestioners(tx: Tx) {
  * questioners, all in one transaction. One change at a time: the lock keeps
  * two assignments from racing.
  */
-export async function changeSchedule<T>(change: (tx: Tx) => Promise<T>) {
+/** Every week and the presenter list, as meeting_changes compares them. */
+async function snapshotSchedule(tx: Tx): Promise<ScheduleSnapshot> {
+  // One after another: a transaction's client runs one query at a time.
+  const weeks = await tx
+    .select({
+      id: meetings.id,
+      date: meetings.date,
+      kind: meetings.kind,
+      holiday: meetings.holiday,
+      presenterId: meetings.presenterId,
+      paperId: meetings.paperId,
+      title: meetings.title,
+      slidesUrl: meetings.slidesUrl,
+      recordingUrl: meetings.recordingUrl,
+      notes: meetings.notes,
+      location: meetings.location,
+      startsAt: meetings.startsAt,
+    })
+    .from(meetings)
+  const picks = await tx
+    .select({
+      meetingId: meetingQuestioners.meetingId,
+      userId: meetingQuestioners.userId,
+    })
+    .from(meetingQuestioners)
+    .where(eq(meetingQuestioners.manual, true))
+  const list = await tx
+    .select({ userId: presenters.userId, position: presenters.position })
+    .from(presenters)
+  const manual = new Map<string, string[]>()
+  for (const { meetingId, userId } of picks)
+    manual.set(meetingId, [...(manual.get(meetingId) ?? []), userId])
+  return {
+    weeks: weeks.map((week) => ({
+      ...week,
+      questioners: (manual.get(week.id) ?? []).sort(),
+    })),
+    presenters: new Map(list.map((row) => [row.userId, row.position])),
+  }
+}
+
+/**
+ * Runs one change to the schedule or the presenter list under the schedule
+ * lock, records what it changed in meeting_changes (who, through what, which
+ * action), then reassigns questioners.
+ */
+export async function changeSchedule<T>(
+  actor: Actor,
+  action: string,
+  change: (tx: Tx) => Promise<T>
+) {
   return db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext('meetings'))`)
+    const before = await snapshotSchedule(tx)
     const result = await change(tx)
+    const changes = diffSchedule(before, await snapshotSchedule(tx))
+    if (changes.length)
+      await tx.insert(meetingChanges).values(
+        changes.map((row) => ({
+          // A service key's id is not a member.
+          userId: actor.service ? null : actor.userId,
+          via: actor.via,
+          service: actor.service ?? null,
+          agent: actor.agent ?? null,
+          action,
+          target: row.target,
+          date: row.target === "week" ? row.date : null,
+          memberId: row.target === "presenter" ? row.memberId : null,
+          before: row.before,
+          after: row.after,
+        }))
+      )
     await assignQuestioners(tx)
     return result
   })

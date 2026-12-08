@@ -575,6 +575,13 @@
       "when": 1796463589652,
       "tag": "0081_past_leo",
       "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1796722036835,
+      "tag": "0082_meeting_changes",
+      "breakpoints": true
     }
   ]
 }

@@ -5,6 +5,7 @@ import {
   date,
   index,
   integer,
+  jsonb,
   pgTable,
   primaryKey,
   text,
@@ -156,4 +157,38 @@ export const meetingMailRuns = pgTable(
     ranAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [primaryKey({ columns: [table.date, table.kind] })]
+)
+
+// Every change to the schedule or the presenter list, one row per week or
+// presenter that changed, written in the same transaction as the change
+// (changeSchedule). target week: date is the week (its new date when moved)
+// and before / after hold only the fields that changed (null when the week
+// was added or deleted). target presenter: member is who was added, removed
+// or moved, and before / after hold their position. user_id is the member who
+// acted (null for a service key, named in service); action is the action's
+// name. The automatic questioner assignment is not recorded, manual picks are.
+export const meetingChanges = pgTable(
+  "meeting_changes",
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    at: timestamp({ withTimezone: true }).defaultNow().notNull(),
+    userId: uuid().references(() => user.id, { onDelete: "set null" }),
+    via: text().notNull(),
+    service: text(),
+    agent: text(),
+    action: text().notNull(),
+    target: text().notNull(),
+    date: date({ mode: "string" }),
+    memberId: uuid().references(() => user.id, { onDelete: "set null" }),
+    before: jsonb().$type<Record<string, unknown>>(),
+    after: jsonb().$type<Record<string, unknown>>(),
+  },
+  (table) => [
+    index().on(table.at),
+    index().on(table.date),
+    check(
+      "meeting_changes_target",
+      sql`${table.target} in ('week', 'presenter')`
+    ),
+  ]
 )
