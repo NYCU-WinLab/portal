@@ -265,8 +265,7 @@ function MeetingDialog({
   const rooms = slots ? openRooms(slots, start, end) : []
   // The member's pick while it stays open; else the best one, as before.
   const [chosen, setChosen] = React.useState<string | null>(null)
-  const room =
-    rooms.find((open) => open.room === chosen) ?? rooms[0] ?? null
+  const room = rooms.find((open) => open.room === chosen) ?? rooms[0] ?? null
   const presets = onlineOnly
     ? Array.from(
         { length: ONLINE_MAX_MINUTES / SLOT_MINUTES },
@@ -381,7 +380,8 @@ function MeetingDialog({
               onCheckedChange={setOnline}
             />
           </div>
-          {!repeat && !online &&
+          {!repeat &&
+            !online &&
             (room ? (
               <div className="flex flex-col gap-2">
                 <Label htmlFor="book-room">教室</Label>
@@ -406,9 +406,7 @@ function MeetingDialog({
                 </Select>
               </div>
             ) : (
-              <p className="text-destructive">
-                這段時間沒有教室從頭到尾都空著
-              </p>
+              <p className="text-destructive">這段時間沒有教室從頭到尾都空著</p>
             ))}
           {!repeat && !online && room?.paid && (
             <div className="flex items-center justify-between gap-4">
