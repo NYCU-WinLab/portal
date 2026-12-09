@@ -80,6 +80,23 @@ describe("redirect URIs a dynamic client may register (#431)", () => {
     ])
       expect([bad, oauth.allowedRedirect(bad)]).toEqual([bad, false])
   })
+  test("an id too long to read back is never handed out", () => {
+    // Ten 512-character loopback redirects of varied CJK text do not
+    // compress: the sealed id would pass unseal's 8192-character cap.
+    const long = Array.from(
+      { length: 10 },
+      (_, i) =>
+        `http://localhost:${3000 + i}/` +
+        Array.from({ length: 490 }, (_, j) =>
+          String.fromCodePoint(0x4e00 + ((i * 977 + j * 7919) % 20000))
+        ).join("")
+    )
+    expect(long.every(oauth.allowedRedirect)).toBe(true)
+    expect(oauth.register({ redirect_uris: long })).toEqual({
+      ok: false,
+      error: "invalid_redirect_uri",
+    })
+  })
   test("one refused redirect refuses the whole registration", () => {
     expect(
       oauth.register({ redirect_uris: [...gemini, "https://evil.example/cb"] })

@@ -257,6 +257,9 @@ export function register(
   const id =
     clientPrefix +
     seal("client", { n: name, r: redirects, m: method } satisfies SealedClient)
+  // unseal reads at most 8192 characters: never hand out an id it cannot.
+  if (id.length - clientPrefix.length > 8192)
+    return { ok: false, error: "invalid_redirect_uri" }
   return {
     ok: true,
     client: {
