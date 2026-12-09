@@ -92,6 +92,8 @@ export async function sendMail(mail: Mail) {
       text: mail.text,
       html: mail.html,
       ...extras,
+      // A reply to a redirected test mail must not reach the real sender.
+      replyTo: redirect,
     })
     return
   }

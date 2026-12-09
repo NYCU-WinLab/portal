@@ -633,10 +633,14 @@ export const remindUploader = defineAction({
   description:
     "Emails whoever added one expense (the member who created it, else the one who uploaded its first receipt), for receipts admins only: message is written by the caller, say what may be missing. The mail copies accounting@winlab.tw and replies go to the caller. Refused when the expense has no member behind it, such as an imported one. Sends every time it runs; it keeps no reminder history.",
   kind: "mutation",
-  additive: true,
   input: z.object({
     expenseId: id,
-    message: z.string().trim().min(1, "請寫訊息").max(1000, "訊息最多 1000 字"),
+    message: z
+      .string()
+      .trim()
+      .min(1, "請寫訊息")
+      .max(1000, "訊息最多 1000 字")
+      .refine((text) => !text.includes("\0"), "訊息含有不能寄的字元"),
   }),
   run: async (actor, input) =>
     db.transaction(async (tx) => {
@@ -649,12 +653,7 @@ export const remindUploader = defineAction({
         .select({ uploaderId: receipts.uploaderId })
         .from(receiptExpenses)
         .innerJoin(receipts, eq(receipts.id, receiptExpenses.receiptId))
-        .where(
-          and(
-            eq(receiptExpenses.expenseId, input.expenseId),
-            isNotNull(receipts.uploaderId)
-          )
-        )
+        .where(eq(receiptExpenses.expenseId, input.expenseId))
         .orderBy(asc(receipts.createdAt))
         .limit(1)
       const memberId = expense.createdBy ?? firstFile?.uploaderId
@@ -681,7 +680,7 @@ export const remindUploader = defineAction({
           paragraphs: [`${sender?.name ?? "管理員"}留言：`, input.message],
           action: {
             label: "查看收據",
-            url: `${process.env.BETTER_AUTH_URL}/receipts`,
+            url: `${process.env.BETTER_AUTH_URL ?? "https://portal.winlab.tw"}/receipts`,
           },
         }),
       })

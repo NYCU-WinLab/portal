@@ -144,7 +144,7 @@ function ExpenseItem({
                   expenseId: expense.id,
                   message: text(data, "message"),
                 }),
-                "已寄出"
+                "已排入寄送"
               )
             }
           >
