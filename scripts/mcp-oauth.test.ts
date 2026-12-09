@@ -30,31 +30,80 @@ function authorizeQuery(clientId: string, redirect: string, extra = {}) {
   })
 }
 
-describe("redirect URIs a dynamic client may register", () => {
-  test("https, loopback http and a native app scheme", () => {
+describe("redirect URIs a dynamic client may register (#431)", () => {
+  test("hosted callbacks, loopback http and the Gemini relay", () => {
     for (const ok of [
       ...gemini,
       "https://claude.ai/api/mcp/auth_callback",
+      "https://claude.com/api/mcp/auth_callback",
+      "http://localhost:3118/callback",
       "http://127.0.0.1:3119/callback",
-      "http://localhost:8080/cb",
+      "http://localhost:8080/cb?x=1",
       "http://[::1]:9/cb",
-      "cursor://anysphere.cursor-retrieval/oauth/callback",
+      "http://127.0.0.1:65535",
     ])
-      expect(oauth.allowedRedirect(ok)).toBe(true)
+      expect([ok, oauth.allowedRedirect(ok)]).toEqual([ok, true])
   })
-  test("not plain http elsewhere, script schemes, userinfo or fragments", () => {
+  test("every other https address, native schemes and lookalikes", () => {
     for (const bad of [
+      "https://evil.example/cb",
+      "https://claude.ai/api/mcp/auth_callback/x",
+      "https://claude.ai/api/mcp/auth_callback?x=1",
+      "https://oauth-redirect.googleusercontent.com/r/other-id",
+      "https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-1?x=1",
+      "https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-1#x",
+      "https://oauth-redirect.googleusercontent.com:443/r/user_bound_custom-mcp-1",
+      "https://oauth-redirect-prod.googleusercontent.com/r/user_bound_custom-mcp-1",
+      "https://oauth-redirect.googleusercontent.com.evil.example/r/user_bound_custom-mcp-1",
+      "https://evil.example/oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-1",
+      "https://user@oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-1",
+      "http://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-1",
+      `https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-${"a".repeat(520)}`,
       "http://evil.example/cb",
+      "http://localhost/cb",
+      "http://localhost:0/cb",
+      "http://localhost:99999/cb",
+      "http://user@localhost:80/cb",
+      "http://localhost:3119/cb#x",
+      "http://localhost.evil.example:3119/cb",
+      "https://localhost:3119/cb",
+      "https://203.0.113.9/cb",
+      "https://portal.example/oauth/callback",
+      "cursor://anysphere.cursor-retrieval/oauth/callback",
+      "myapp://cb",
       "javascript:alert(1)",
       "data:text/html,x",
       "file:///etc/passwd",
-      "https://user:pw@evil.example/cb",
-      "https://evil.example/cb#x",
       "not a url",
-      `https://x.example/${"a".repeat(600)}`,
+      `http://localhost:3119/${"a".repeat(600)}`,
       42,
     ])
-      expect(oauth.allowedRedirect(bad)).toBe(false)
+      expect([bad, oauth.allowedRedirect(bad)]).toEqual([bad, false])
+  })
+  test("an id too long to read back is never handed out", () => {
+    // Ten 512-character loopback redirects of varied CJK text do not
+    // compress: the sealed id would pass unseal's 8192-character cap.
+    const long = Array.from(
+      { length: 10 },
+      (_, i) =>
+        `http://localhost:${3000 + i}/` +
+        Array.from({ length: 490 }, (_, j) =>
+          String.fromCodePoint(0x4e00 + ((i * 977 + j * 7919) % 20000))
+        ).join("")
+    )
+    expect(long.every(oauth.allowedRedirect)).toBe(true)
+    expect(oauth.register({ redirect_uris: long })).toEqual({
+      ok: false,
+      error: "invalid_redirect_uri",
+    })
+  })
+  test("one refused redirect refuses the whole registration", () => {
+    expect(
+      oauth.register({ redirect_uris: [...gemini, "https://evil.example/cb"] })
+    ).toEqual({ ok: false, error: "invalid_redirect_uri" })
+    expect(
+      oauth.register({ redirect_uris: [...gemini, ...gemini.slice(0, 5)] }).ok
+    ).toBe(false)
   })
 })
 
@@ -79,7 +128,7 @@ describe("registration", () => {
   })
   test("a confidential client gets a secret that authenticates it", () => {
     const r = oauth.register({
-      redirect_uris: ["https://app.example/cb"],
+      redirect_uris: ["http://127.0.0.1:3119/cb"],
       token_endpoint_auth_method: "client_secret_basic",
     })
     if (!r.ok) throw new Error(r.error)
@@ -113,13 +162,13 @@ describe("registration", () => {
     ).toBe(false)
     expect(
       oauth.register({
-        redirect_uris: ["https://a.example/cb"],
+        redirect_uris: gemini,
         token_endpoint_auth_method: "private_key_jwt",
       }).ok
     ).toBe(false)
     expect(
       oauth.register({
-        redirect_uris: ["https://a.example/cb"],
+        redirect_uris: ["http://127.0.0.1:3119/cb"],
         grant_types: ["client_credentials"],
       }).ok
     ).toBe(false)
@@ -129,7 +178,7 @@ describe("registration", () => {
 
 describe("client ids", () => {
   test("a tampered or foreign id is no client", () => {
-    const r = oauth.register({ redirect_uris: ["https://a.example/cb"] })
+    const r = oauth.register({ redirect_uris: ["http://127.0.0.1:3119/cb"] })
     if (!r.ok) throw new Error(r.error)
     const id = r.client.client_id as string
     const flipped =
@@ -141,6 +190,28 @@ describe("client ids", () => {
       )
     ).toBeNull()
     expect(oauth.findClient("someone-else")).toBeNull()
+  })
+  test("an id registered before #431 with a refused redirect is no client", () => {
+    for (const r of [
+      ["https://evil.example/cb"],
+      [...gemini, "cursor://anysphere.cursor-retrieval/oauth/callback"],
+      [],
+    ]) {
+      const id = "pmc_" + oauth.seal("client", { n: "old", r, m: "none" })
+      expect(oauth.findClient(id)).toBeNull()
+      expect(
+        oauth.authenticate(
+          new Request("https://portal.example/oauth/token"),
+          new URLSearchParams({ client_id: id })
+        )
+      ).toBeNull()
+      expect(oauth.readAuthorize(authorizeQuery(id, r[0] ?? ""))).toEqual({
+        error: "invalid_client",
+      })
+    }
+    const kept =
+      "pmc_" + oauth.seal("client", { n: "old", r: gemini, m: "none" })
+    expect(oauth.findClient(kept)?.redirects).toEqual(gemini)
   })
   test("portal-mcp keeps its fixed redirects and Gemini's relay", () => {
     const preset = oauth.findClient("portal-mcp")!
@@ -155,23 +226,31 @@ describe("client ids", () => {
         "https://oauth-redirect.googleusercontent.com.evil.example/r/x"
       )
     ).toBe(false)
+    expect(
+      oauth.clientRedirect(
+        preset,
+        "https://oauth-redirect.googleusercontent.com/r/not-a-user-bound-id"
+      )
+    ).toBe(false)
   })
 })
 
 describe("authorization requests", () => {
-  const r = oauth.register({ redirect_uris: ["https://a.example/cb"] })
+  const r = oauth.register({ redirect_uris: ["http://127.0.0.1:3119/cb"] })
   if (!r.ok) throw new Error(r.error)
   const id = r.client.client_id as string
   test("a good request is a flight", () => {
     const read = oauth.readAuthorize(
-      authorizeQuery(id, "https://a.example/cb", {
+      authorizeQuery(id, "http://127.0.0.1:3119/cb", {
         resource: process.env.BETTER_AUTH_URL + "/mcp",
       })
     )
-    expect("flight" in read && read.flight.r).toBe("https://a.example/cb")
+    expect("flight" in read && read.flight.r).toBe("http://127.0.0.1:3119/cb")
   })
   test("an unregistered redirect gets no redirect", () => {
-    const read = oauth.readAuthorize(authorizeQuery(id, "https://b.example/cb"))
+    const read = oauth.readAuthorize(
+      authorizeQuery(id, "http://127.0.0.1:3120/cb")
+    )
     expect(read).toEqual({ error: "invalid_client" })
   })
   test("bad requests from a dynamic client never redirect (no open redirect)", () => {
@@ -182,7 +261,7 @@ describe("authorization requests", () => {
       { response_type: "token" },
     ]) {
       const read = oauth.readAuthorize(
-        authorizeQuery(id, "https://a.example/cb", extra)
+        authorizeQuery(id, "http://127.0.0.1:3119/cb", extra)
       )
       expect("error" in read && read.error).toBeTruthy()
       expect("redirect" in read && read.redirect).toBeFalsy()
@@ -212,7 +291,7 @@ describe("sealing", () => {
   })
   test("toClient keeps the client's query and names this issuer", () => {
     const url = new URL(
-      oauth.toClient("https://a.example/cb?x=1", "s1", { code: "c" })
+      oauth.toClient("http://127.0.0.1:3119/cb?x=1", "s1", { code: "c" })
     )
     expect(url.searchParams.get("x")).toBe("1")
     expect(url.searchParams.get("state")).toBe("s1")

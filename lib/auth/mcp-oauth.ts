@@ -128,9 +128,18 @@ export type Client = {
 }
 
 // Google's relay for Gemini connectors: three hosts, /r/ or /a/ and a
-// per-user id (developers.google.com/connected-apps/mcp/oauth).
-const googleRelay =
-  /^https:\/\/oauth-redirect(?:-sandbox|-test)?\.googleusercontent\.com\/[ra]\/[A-Za-z0-9_-]{1,200}$/
+// per-person id (developers.google.com/connected-apps/mcp/oauth). Matched
+// on the raw string, before any URL parsing could drop a ":443".
+const geminiRelay =
+  /^https:\/\/oauth-redirect(?:-sandbox|-test)?\.googleusercontent\.com\/[ra]\/user_bound_custom-mcp-(?:\w|-)+$/
+
+// Hosted callbacks the lab set up, matched exactly: claude.ai's connector
+// (it sends both hosts) and the lab plugin's fixed loopback port.
+const claudeCallbacks = [
+  "https://claude.ai/api/mcp/auth_callback",
+  "https://claude.com/api/mcp/auth_callback",
+]
+const hosted = new Set([...claudeCallbacks, "http://localhost:3118/callback"])
 
 // portal-mcp, the client the lab plugin and the claude.ai team connector
 // already name. Its fixed redirects match the Keycloak client (NYCU-WinLab/
@@ -151,37 +160,29 @@ const presetClient = (): Client => {
   }
 }
 
-const loopback = new Set(["127.0.0.1", "localhost", "[::1]"])
-const refusedSchemes = new Set([
-  "javascript:",
-  "data:",
-  "vbscript:",
-  "file:",
-  "blob:",
-  "about:",
-  "ws:",
-  "wss:",
-  "ftp:",
-])
-
-/** A redirect URI a dynamic client may register: https, loopback http or a
- * native app's own scheme (RFC 8252). The consent page shows where it goes. */
-export function allowedRedirect(value: unknown): value is string {
-  if (typeof value !== "string" || value.length > 512) return false
-  let url: URL
+/** A loopback redirect (RFC 8252 7.3): plain http on this machine with a
+ * port, no userinfo or fragment. */
+function loopbackRedirect(value: string) {
+  const port = value.match(
+    /^http:\/\/(?:127\.0\.0\.1|localhost|\[::1\]):([0-9]{1,5})(?:[/?][^#]*)?$/
+  )?.[1]
+  if (!port || Number(port) < 1 || Number(port) > 65535) return false
   try {
-    url = new URL(value)
+    new URL(value)
+    return true
   } catch {
     return false
   }
-  if (url.username || url.password || url.hash || value.includes("#"))
-    return false
-  if (url.protocol === "https:") return url.hostname !== ""
-  if (url.protocol === "http:") return loopback.has(url.hostname)
-  return (
-    /^[a-z][a-z0-9+.-]*:$/.test(url.protocol) &&
-    !refusedSchemes.has(url.protocol)
-  )
+}
+
+/** A redirect URI a dynamic client may register (issue 431): a hosted callback
+ * (exact), loopback http, or the Gemini relay. Every other https address and
+ * every native app scheme is refused, so a sign-in never goes to an address
+ * nobody set up. The consent page still shows where it goes. */
+export function allowedRedirect(value: unknown): value is string {
+  // 512 keeps ten of them inside a sealed client id.
+  if (typeof value !== "string" || value.length > 512) return false
+  return hosted.has(value) || loopbackRedirect(value) || geminiRelay.test(value)
 }
 
 type SealedClient = { n: string; r: string[]; m: AuthMethod; exp?: number }
@@ -193,7 +194,16 @@ export function findClient(id: string | null | undefined): Client | null {
   if (id === upstreamClient()) return presetClient()
   if (!id.startsWith(clientPrefix)) return null
   const sealed = unseal<SealedClient>("client", id.slice(clientPrefix.length))
-  if (!sealed || !Array.isArray(sealed.r)) return null
+  // An id registered before issue 431 carries its redirects sealed inside and
+  // never expires: one with a redirect the rule now refuses is no client,
+  // for sign-in, refresh and revocation alike.
+  if (
+    !sealed ||
+    !Array.isArray(sealed.r) ||
+    sealed.r.length < 1 ||
+    !sealed.r.every(allowedRedirect)
+  )
+    return null
   return {
     id,
     name: sealed.n,
@@ -206,7 +216,7 @@ export function findClient(id: string | null | undefined): Client | null {
 /** Whether redirect is one this client may use. */
 export function clientRedirect(client: Client, redirect: string) {
   if (client.redirects.includes(redirect)) return true
-  return client.id === upstreamClient() && googleRelay.test(redirect)
+  return client.id === upstreamClient() && geminiRelay.test(redirect)
 }
 
 export const clientSecret = (id: string) =>
@@ -247,6 +257,9 @@ export function register(
   const id =
     clientPrefix +
     seal("client", { n: name, r: redirects, m: method } satisfies SealedClient)
+  // unseal reads at most 8192 characters: never hand out an id it cannot.
+  if (id.length - clientPrefix.length > 8192)
+    return { ok: false, error: "invalid_redirect_uri" }
   return {
     ok: true,
     client: {

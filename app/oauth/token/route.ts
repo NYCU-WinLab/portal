@@ -1,5 +1,6 @@
 import {
   authenticate,
+  clientRedirect,
   callbackUrl,
   digest,
   mcpResource,
@@ -34,6 +35,8 @@ export async function POST(request: Request) {
       !code ||
       !sameText(code.c, digest(client.id)) ||
       form.get("redirect_uri") !== code.r ||
+      // A code from a sign-in started under an older redirect rule.
+      !clientRedirect(client, code.r) ||
       !/^[A-Za-z0-9._~-]{43,128}$/.test(verifier)
     )
       return oauthError("invalid_grant")
