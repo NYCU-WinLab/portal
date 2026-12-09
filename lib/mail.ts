@@ -28,6 +28,7 @@ export const OUTBOX_MAIL_KINDS = [
   "approve_completed",
   "receipt_uploaded",
   "receipt_reminder",
+  "trip_reminder",
   "booking_invite",
   "booking_cancel",
   "meeting_teams_failed",

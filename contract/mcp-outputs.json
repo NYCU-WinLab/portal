@@ -11232,6 +11232,22 @@
     ],
     "type": "object"
   },
+  "remind_trip_member": {
+    "additionalProperties": false,
+    "properties": {
+      "tripId": {
+        "type": "string"
+      },
+      "userId": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "tripId",
+      "userId"
+    ],
+    "type": "object"
+  },
   "remove_bento_order_item": {
     "additionalProperties": false,
     "properties": {

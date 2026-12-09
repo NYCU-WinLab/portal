@@ -5,8 +5,11 @@ import { z } from "zod"
 
 import { isAdmin } from "@/lib/actions/authz"
 import { type Actor, defineAction } from "@/lib/actions/define"
+import { queueMail } from "@/lib/actions/mail"
+import { ACCOUNTING, reminderMessage } from "@/lib/actions/receipts"
 import { db } from "@/lib/db"
 import { signatures, tripFiles, trips, user } from "@/lib/db/schema"
+import { mailBody } from "@/lib/mail-body"
 import { processUpload } from "@/lib/pdf-sign"
 
 const id = z.uuid("id 格式不對")
@@ -407,6 +410,58 @@ export const deleteTrip = defineAction({
       .returning({ id: trips.id })
     if (removed.length === 0) throw new Refusal("找不到這趟出差")
     return { tripId }
+  },
+})
+
+export const remindTripMember = defineAction({
+  name: "remind_trip_member",
+  admin: "trip",
+  title: "提醒成員",
+  description:
+    "Emails one member who has uploaded files to a trip, for trip admins only: message is written by the caller, say what may be missing. The mail copies accounting@winlab.tw and replies go to the caller. Refused when the member has no file in that trip. Sends every time it runs; it keeps no reminder history.",
+  kind: "mutation",
+  input: z.object({ tripId: id, userId: id, message: reminderMessage }),
+  run: async (actor, input) => {
+    const trip = await findTrip(input.tripId)
+    return db.transaction(async (tx) => {
+      const [[to], [sender], [file]] = await Promise.all([
+        tx
+          .select({ email: user.email })
+          .from(user)
+          .where(eq(user.id, input.userId)),
+        tx
+          .select({ name: user.name, email: user.email })
+          .from(user)
+          .where(eq(user.id, actor.userId)),
+        tx
+          .select({ id: tripFiles.id })
+          .from(tripFiles)
+          .where(
+            and(
+              eq(tripFiles.tripId, input.tripId),
+              eq(tripFiles.userId, input.userId)
+            )
+          )
+          .limit(1),
+      ])
+      if (!to || !file) throw new Refusal("這位成員沒有上傳過這趟出差的檔案")
+      await queueMail(tx, {
+        to: [to.email],
+        cc: [ACCOUNTING],
+        replyTo: sender?.email,
+        kind: "trip_reminder",
+        subject: `[WinLab 出差] ${trip.name}`,
+        ...mailBody({
+          title: trip.name,
+          paragraphs: [`${sender?.name ?? "管理員"}留言：`, input.message],
+          action: {
+            label: "查看出差",
+            url: `${process.env.BETTER_AUTH_URL ?? "https://portal.winlab.tw"}/trip/${trip.id}`,
+          },
+        }),
+      })
+      return { tripId: input.tripId, userId: input.userId }
+    })
   },
 })
 
