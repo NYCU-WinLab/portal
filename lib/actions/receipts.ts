@@ -626,6 +626,68 @@ export const updateExpense = defineAction({
     }),
 })
 
+export const remindUploader = defineAction({
+  name: "remind_expense_uploader",
+  admin: "receipts",
+  title: "提醒上傳人",
+  description:
+    "Emails whoever added one expense (the member who created it, else the one who uploaded its first receipt), for receipts admins only: message is written by the caller, say what may be missing. The mail copies accounting@winlab.tw and replies go to the caller. Refused when the expense has no member behind it, such as an imported one. Sends every time it runs; it keeps no reminder history.",
+  kind: "mutation",
+  input: z.object({
+    expenseId: id,
+    message: z
+      .string()
+      .trim()
+      .min(1, "請寫訊息")
+      .max(1000, "訊息最多 1000 字")
+      .refine((text) => !text.includes("\0"), "訊息含有不能寄的字元"),
+  }),
+  run: async (actor, input) =>
+    db.transaction(async (tx) => {
+      const [expense] = await tx
+        .select({ item: expenses.item, createdBy: expenses.createdBy })
+        .from(expenses)
+        .where(eq(expenses.id, input.expenseId))
+      if (!expense) throw new Refusal("找不到這筆支出")
+      const [firstFile] = await tx
+        .select({ uploaderId: receipts.uploaderId })
+        .from(receiptExpenses)
+        .innerJoin(receipts, eq(receipts.id, receiptExpenses.receiptId))
+        .where(eq(receiptExpenses.expenseId, input.expenseId))
+        .orderBy(asc(receipts.createdAt))
+        .limit(1)
+      const memberId = expense.createdBy ?? firstFile?.uploaderId
+      if (!memberId) throw new Refusal("這筆支出沒有對應的成員，無法寄信")
+      const [[to], [sender]] = await Promise.all([
+        tx
+          .select({ email: user.email })
+          .from(user)
+          .where(eq(user.id, memberId)),
+        tx
+          .select({ name: user.name, email: user.email })
+          .from(user)
+          .where(eq(user.id, actor.userId)),
+      ])
+      if (!to) throw new Refusal("找不到這位成員")
+      await queueMail(tx, {
+        to: [to.email],
+        cc: [ACCOUNTING],
+        kind: "receipt_reminder",
+        replyTo: sender?.email,
+        subject: `[WinLab 收據] ${expense.item}`,
+        ...mailBody({
+          title: expense.item,
+          paragraphs: [`${sender?.name ?? "管理員"}留言：`, input.message],
+          action: {
+            label: "查看收據",
+            url: `${process.env.BETTER_AUTH_URL ?? "https://portal.winlab.tw"}/receipts`,
+          },
+        }),
+      })
+      return { id: input.expenseId }
+    }),
+})
+
 export const deleteExpense = defineAction({
   name: "delete_expense",
   admin: "receipts",

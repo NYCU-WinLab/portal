@@ -11220,6 +11220,18 @@
     ],
     "type": "object"
   },
+  "remind_expense_uploader": {
+    "additionalProperties": false,
+    "properties": {
+      "id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "id"
+    ],
+    "type": "object"
+  },
   "remove_bento_order_item": {
     "additionalProperties": false,
     "properties": {

@@ -582,6 +582,13 @@
       "when": 1796728429820,
       "tag": "0082_meeting_changes",
       "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1796804147819,
+      "tag": "0083_slim_rocket_raccoon",
+      "breakpoints": true
     }
   ]
 }
