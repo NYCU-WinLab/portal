@@ -9,17 +9,9 @@ import { genericOAuth, jwt } from "better-auth/plugins"
 import { db } from "@/lib/db"
 import * as schema from "@/lib/db/schema"
 
-// Required at run time. next build imports this module to collect routes,
-// so only that phase gets a placeholder.
-const baseURL =
-  process.env.BETTER_AUTH_URL ??
-  (process.env.NEXT_PHASE === "phase-production-build"
-    ? "http://localhost:3000"
-    : undefined)
-if (!baseURL) throw new Error("BETTER_AUTH_URL is not set")
+import { baseURL, mcpResource } from "@/lib/auth/resource"
 
-/** The MCP endpoint, as clients request it and tokens carry it in aud. */
-export const mcpResource = new URL("/mcp", baseURL).toString()
+export { mcpResource }
 
 // Keycloak (auth.winlab.tw, realm winlab) is the only way in: there are no
 // passwords here. The portal is also the OAuth 2.1 authorization server for
