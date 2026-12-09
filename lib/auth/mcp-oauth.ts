@@ -28,7 +28,11 @@ export { mcpResource }
 export const origin = new URL(mcpResource).origin
 export const issuer = origin
 export const callbackUrl = `${origin}/oauth/callback`
-export const cookieName = "portal-mcp-oauth"
+// __Host-: no other *.winlab.tw site can set or shadow it. Plain http (a
+// local test) cannot carry the prefix.
+export const cookieName = origin.startsWith("https:")
+  ? "__Host-portal-mcp-oauth"
+  : "portal-mcp-oauth"
 
 const keycloakIssuer = () => process.env.KEYCLOAK_ISSUER!
 export const upstreamClient = () =>
@@ -39,26 +43,29 @@ const upstreamScope = "openid offline_access"
 
 // ── Sealing ──────────────────────────────────────────────────────────────
 
-let keys: { seal: Buffer; mac: Buffer } | null = null
+type Kind = "client" | "consent" | "state" | "code"
+let keys: (Record<Kind, Buffer> & { mac: Buffer }) | null = null
 function key() {
   if (keys) return keys
   const secret = process.env.BETTER_AUTH_SECRET
   if (!secret) throw new Error("BETTER_AUTH_SECRET is not set")
   const derive = (info: string) =>
     Buffer.from(hkdfSync("sha256", secret, "", info, 32))
+  // One key per kind: a value sealed for one use never opens as another.
   keys = {
-    seal: derive("portal mcp oauth seal v1"),
+    client: derive("portal mcp oauth client v1"),
+    consent: derive("portal mcp oauth consent v1"),
+    state: derive("portal mcp oauth state v1"),
+    code: derive("portal mcp oauth code v1"),
     mac: derive("portal mcp oauth client secret v1"),
   }
   return keys
 }
 
-type Kind = "client" | "consent" | "state" | "code"
-
 /** value, encrypted and bound to its kind, as base64url. */
 export function seal(kind: Kind, value: object): string {
   const iv = randomBytes(12)
-  const cipher = createCipheriv("aes-256-gcm", key().seal, iv)
+  const cipher = createCipheriv("aes-256-gcm", key()[kind], iv)
   cipher.setAAD(Buffer.from(kind))
   const body = Buffer.concat([
     cipher.update(deflateRawSync(Buffer.from(JSON.stringify(value)))),
@@ -74,11 +81,12 @@ export function unseal<T extends { exp?: number }>(
 ): T | null {
   if (!text || text.length > 8192 || !/^[A-Za-z0-9_-]+$/.test(text)) return null
   const raw = Buffer.from(text, "base64url")
-  if (raw.length < 29) return null
+  // Only the one encoding seal made: base64url can carry spare bits.
+  if (raw.length < 29 || raw.toString("base64url") !== text) return null
   try {
     const decipher = createDecipheriv(
       "aes-256-gcm",
-      key().seal,
+      key()[kind],
       raw.subarray(0, 12)
     )
     decipher.setAAD(Buffer.from(kind))
@@ -304,15 +312,19 @@ export function readAuthorize(
 ):
   | { client: Client; flight: Omit<Flight, "b" | "exp"> }
   | { error: string; redirect?: string; state?: string } {
+  // Before the consent page, an error goes back to the client only on a
+  // redirect the lab set up: otherwise anyone could register a client and
+  // use this site to bounce people to any address (RFC 9700 4.11.2).
   const client = findClient(query.get("client_id"))
   const redirect = query.get("redirect_uri") ?? ""
   // Without a known client and redirect, nothing goes back to a client.
   if (!client || !clientRedirect(client, redirect))
     return { error: "invalid_client" }
   const state = query.get("state") ?? ""
+  const back = client.trusted.includes(redirect) ? { redirect, state } : {}
   const resources = query.getAll("resource")
   if (query.get("response_type") !== "code")
-    return { error: "unsupported_response_type", redirect, state }
+    return { error: "unsupported_response_type", ...back }
   if (
     query.get("code_challenge_method") !== "S256" ||
     !/^[A-Za-z0-9_-]{43}$/.test(query.get("code_challenge") ?? "") ||
@@ -320,7 +332,7 @@ export function readAuthorize(
     (resources.length === 1 && resources[0] !== mcpResource) ||
     state.length > 2048
   )
-    return { error: "invalid_request", redirect, state }
+    return { error: "invalid_request", ...back }
   return {
     client,
     flight: {
@@ -355,7 +367,7 @@ function readCookie(request: Request) {
 }
 
 export const setCookie = (value: string, seconds: number) =>
-  `${cookieName}=${value}; Path=/oauth; Max-Age=${seconds}; HttpOnly; SameSite=Lax${
+  `${cookieName}=${value}; Path=/; Max-Age=${seconds}; HttpOnly; SameSite=Lax${
     origin.startsWith("https:") ? "; Secure" : ""
   }`
 
@@ -445,6 +457,14 @@ export async function upstream(
 }
 
 export const noStore = { "cache-control": "no-store" }
+
+/** A request body up to 64 KB, or null: no endpoint here needs more. */
+export async function smallBody(request: Request) {
+  const length = Number(request.headers.get("content-length") ?? 0)
+  if (length > 65536) return null
+  const text = await request.text().catch(() => null)
+  return text !== null && text.length <= 65536 ? text : null
+}
 export const oauthError = (error: string, status = 400) =>
   Response.json({ error }, { status, headers: noStore })
 

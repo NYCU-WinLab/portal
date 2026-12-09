@@ -34,14 +34,23 @@ export default async function McpConsent({
       <StatusPage
         title={`允許 ${flight.n}（${destination(flight.r)}）以你的身分操作 Portal？`}
         action={
-          <form method="post" action="/oauth/approve" className="flex gap-3">
-            <input type="hidden" name="t" value={token as string} />
-            <Button type="submit" name="allow" value="no" variant="outline">
-              拒絕
-            </Button>
-            <Button type="submit" name="allow" value="yes">
-              允許
-            </Button>
+          <form
+            method="post"
+            action="/oauth/approve"
+            className="flex flex-col items-center gap-6"
+          >
+            <p className="text-muted-foreground">
+              只有你剛剛自己按了連接，才按允許。
+            </p>
+            <div className="flex gap-3">
+              <input type="hidden" name="t" value={token as string} />
+              <Button type="submit" name="allow" value="no" variant="outline">
+                拒絕
+              </Button>
+              <Button type="submit" name="allow" value="yes">
+                允許
+              </Button>
+            </div>
           </form>
         }
       />

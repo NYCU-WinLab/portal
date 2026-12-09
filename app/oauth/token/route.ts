@@ -6,6 +6,7 @@ import {
   oauthError,
   type SealedCode,
   sameText,
+  smallBody,
   unseal,
   upstream,
 } from "@/lib/auth/mcp-oauth"
@@ -13,7 +14,9 @@ import {
 // The token endpoint. Keycloak issues every token, as portal-mcp; this only
 // checks which client asks and that a code is that client's.
 export async function POST(request: Request) {
-  const form = new URLSearchParams(await request.text().catch(() => ""))
+  const text = await smallBody(request)
+  if (text === null) return oauthError("invalid_request")
+  const form = new URLSearchParams(text)
   const client = authenticate(request, form)
   if (!client) return oauthError("invalid_client", 401)
   const resources = form.getAll("resource")

@@ -174,18 +174,29 @@ describe("authorization requests", () => {
     const read = oauth.readAuthorize(authorizeQuery(id, "https://b.example/cb"))
     expect(read).toEqual({ error: "invalid_client" })
   })
-  test("plain PKCE, another resource or no challenge go back as errors", () => {
+  test("bad requests from a dynamic client never redirect (no open redirect)", () => {
     for (const extra of [
       { code_challenge_method: "plain" },
       { code_challenge: "short" },
       { resource: "https://other.example/mcp" },
+      { response_type: "token" },
     ]) {
       const read = oauth.readAuthorize(
         authorizeQuery(id, "https://a.example/cb", extra)
       )
-      expect("error" in read && read.error).toBe("invalid_request")
-      expect("redirect" in read && read.redirect).toBe("https://a.example/cb")
+      expect("error" in read && read.error).toBeTruthy()
+      expect("redirect" in read && read.redirect).toBeFalsy()
     }
+  })
+  test("portal-mcp on its fixed redirect gets errors back", () => {
+    const read = oauth.readAuthorize(
+      authorizeQuery("portal-mcp", "http://localhost:3118/callback", {
+        code_challenge_method: "plain",
+      })
+    )
+    expect("redirect" in read && read.redirect).toBe(
+      "http://localhost:3118/callback"
+    )
   })
 })
 
@@ -196,6 +207,8 @@ describe("sealing", () => {
     expect(oauth.unseal("consent", text)).toBeNull()
     expect(oauth.unseal("state", oauth.seal("state", { exp: 1 }))).toBeNull()
     expect(oauth.unseal("state", "!!")).toBeNull()
+    for (const extra of ["A", "x", "_"])
+      expect(oauth.unseal("state", text + extra)).toBeNull()
   })
   test("toClient keeps the client's query and names this issuer", () => {
     const url = new URL(

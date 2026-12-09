@@ -2,6 +2,7 @@ import {
   type Flight,
   keycloakAuthorize,
   noStore,
+  smallBody,
   oauthError,
   origin,
   sameBrowser,
@@ -12,7 +13,8 @@ import {
 // The consent page's answer. Only this site's own form, in the browser that
 // asked, counts: Origin must be this site and the cookie must match.
 export async function POST(request: Request) {
-  const form = await request.formData().catch(() => null)
+  const text = await smallBody(request)
+  const form = text === null ? null : new URLSearchParams(text)
   const flight = unseal<Flight>("consent", String(form?.get("t") ?? "") || null)
   if (
     !form ||

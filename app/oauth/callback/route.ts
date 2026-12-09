@@ -1,10 +1,10 @@
 import {
   clientCode,
-  cookieName,
   type Flight,
   fromKeycloak,
   noStore,
   sameBrowser,
+  setCookie,
   toClient,
   unseal,
 } from "@/lib/auth/mcp-oauth"
@@ -36,7 +36,7 @@ export function GET(request: Request) {
     headers: {
       ...noStore,
       location: toClient(flight.r, flight.s, params),
-      "set-cookie": `${cookieName}=; Path=/oauth; Max-Age=0`,
+      "set-cookie": setCookie("", 0),
     },
   })
 }

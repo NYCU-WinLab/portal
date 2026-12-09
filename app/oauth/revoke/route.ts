@@ -1,8 +1,15 @@
-import { authenticate, oauthError, upstream } from "@/lib/auth/mcp-oauth"
+import {
+  authenticate,
+  oauthError,
+  smallBody,
+  upstream,
+} from "@/lib/auth/mcp-oauth"
 
 // RFC 7009: a client signing out. Keycloak revokes the token.
 export async function POST(request: Request) {
-  const form = new URLSearchParams(await request.text().catch(() => ""))
+  const text = await smallBody(request)
+  if (text === null) return oauthError("invalid_request")
+  const form = new URLSearchParams(text)
   if (!authenticate(request, form)) return oauthError("invalid_client", 401)
   const token = form.get("token")
   if (!token) return oauthError("invalid_request")
