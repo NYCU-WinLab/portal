@@ -54,6 +54,7 @@ async function keycloakIds(userIds: string[]) {
  * nobody when Keycloak cannot answer, so no button shows.
  */
 async function remindableMembers(userIds: string[]) {
+  if (userIds.length === 0) return new Set<string>()
   try {
     const [subs, accounts, directory] = await Promise.all([
       keycloakIds(userIds),
