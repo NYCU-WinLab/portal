@@ -1,5 +1,5 @@
 import { Refusal } from "./define"
-import { and, asc, count, desc, eq, sql, sum } from "drizzle-orm"
+import { and, asc, count, desc, eq, inArray, sql, sum } from "drizzle-orm"
 import { zipSync } from "fflate"
 import { z } from "zod"
 
@@ -8,8 +8,10 @@ import { type Actor, defineAction } from "@/lib/actions/define"
 import { queueMail } from "@/lib/actions/mail"
 import { ACCOUNTING, reminderMessage } from "@/lib/actions/receipts"
 import { db } from "@/lib/db"
-import { signatures, tripFiles, trips, user } from "@/lib/db/schema"
+import { account, signatures, tripFiles, trips, user } from "@/lib/db/schema"
+import { findKeycloakUser, labDirectory, realmAccounts } from "@/lib/keycloak"
 import { mailBody } from "@/lib/mail-body"
+import { emitErrorLog } from "@/lib/otel"
 import { processUpload } from "@/lib/pdf-sign"
 
 const id = z.uuid("id 格式不對")
@@ -27,6 +29,57 @@ const description = z
   .max(200, "說明最多 200 字")
   .nullish()
   .transform((text) => text || null)
+
+/** Each member's Keycloak id, by portal user id. */
+async function keycloakIds(userIds: string[]) {
+  if (userIds.length === 0) return new Map<string, string>()
+  const rows = await db
+    .select({ userId: account.userId, sub: account.accountId })
+    .from(account)
+    .where(
+      and(eq(account.providerId, "keycloak"), inArray(account.userId, userIds))
+    )
+  return new Map(rows.map((row) => [row.userId, row.sub]))
+}
+
+/**
+ * The members a reminder may reach: an enabled Keycloak account that is
+ * not alumni. From Keycloak's 10 minute caches, for showing the button;
+ * nobody when Keycloak cannot answer, so no button shows.
+ */
+async function remindableMembers(userIds: string[]) {
+  try {
+    const [subs, accounts, directory] = await Promise.all([
+      keycloakIds(userIds),
+      realmAccounts(),
+      labDirectory(),
+    ])
+    const enabled = new Set(accounts.map((entry) => entry.id))
+    return new Set(
+      userIds.filter((userId) => {
+        const sub = subs.get(userId)
+        return (
+          !!sub && enabled.has(sub) && directory.get(sub)?.status !== "alumni"
+        )
+      })
+    )
+  } catch (error) {
+    emitErrorLog(error, { "trip.remindable": "keycloak unavailable" })
+    return new Set<string>()
+  }
+}
+
+/** The same rule read live, for deciding to send. Throws when Keycloak
+ * cannot answer, so nothing is sent on a guess. */
+async function stillInLab(userId: string) {
+  const sub = (await keycloakIds([userId])).get(userId)
+  if (!sub) return false
+  const [live, directory] = await Promise.all([
+    findKeycloakUser(sub),
+    labDirectory(),
+  ])
+  return live?.enabled === true && directory.get(sub)?.status !== "alumni"
+}
 
 async function findTrip(tripId: string) {
   const [trip] = await db.select().from(trips).where(eq(trips.id, tripId))
@@ -132,7 +185,7 @@ export const getTrip = defineAction({
   name: "get_trip",
   title: "出差內容",
   description:
-    "One trip with its files (id, filename, description, size in bytes, stamped when their handwritten signature was drawn on page 1, uploaded at): the signed-in member's own, or for a trip admin everyone's grouped by member. Use get_trip_file for a file's contents.",
+    "One trip with its files (id, filename, description, size in bytes, stamped when their handwritten signature was drawn on page 1, uploaded at): the signed-in member's own, or for a trip admin everyone's grouped by member, each with remindable (whether remind_trip_member may mail them: still in the lab with an enabled account). Use get_trip_file for a file's contents.",
   kind: "query",
   input: z.object({ tripId: id }),
   run: async (actor, { tripId }) => {
@@ -160,18 +213,29 @@ export const getTrip = defineAction({
       .orderBy(asc(user.name), desc(tripFiles.createdAt))
     const people = new Map<
       string,
-      { userId: string | null; name: string; files: typeof files }
+      {
+        userId: string | null
+        name: string
+        /** Whether a reminder may reach them: in the lab, account enabled. */
+        remindable: boolean
+        files: typeof files
+      }
     >()
     for (const file of files) {
       const key = file.userId ?? "left"
       const person = people.get(key) ?? {
         userId: file.userId,
         name: file.member ?? "已離開的成員",
+        remindable: false,
         files: [],
       }
       person.files.push(file)
       people.set(key, person)
     }
+    const ids = [...people.values()].flatMap((p) => p.userId ?? [])
+    const remindable = admin ? await remindableMembers(ids) : new Set<string>()
+    for (const person of people.values())
+      person.remindable = !!person.userId && remindable.has(person.userId)
     return {
       trip,
       admin,
@@ -418,11 +482,13 @@ export const remindTripMember = defineAction({
   admin: "trip",
   title: "提醒成員",
   description:
-    "Emails one member who has uploaded files to a trip, for trip admins only: message is written by the caller, say what may be missing. The mail copies accounting@winlab.tw and replies go to the caller. Refused when the member has no file in that trip. Sends every time it runs; it keeps no reminder history.",
+    "Emails one member who has uploaded files to a trip, for trip admins only: message is written by the caller, say what may be missing. The mail copies accounting@winlab.tw and replies go to the caller. Refused when the member has no file in that trip, or has left the lab or had their account disabled (people[].remindable in get_trip says which members may be reminded). Sends every time it runs; it keeps no reminder history.",
   kind: "mutation",
   input: z.object({ tripId: id, userId: id, message: reminderMessage }),
   run: async (actor, input) => {
     const trip = await findTrip(input.tripId)
+    if (!(await stillInLab(input.userId)))
+      throw new Refusal("這位成員已離開實驗室或帳號已停用，不能寄提醒")
     return db.transaction(async (tx) => {
       const [[to], [sender], [file]] = await Promise.all([
         tx

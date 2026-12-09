@@ -5999,10 +5999,10 @@
   {
     "name": "get_trip",
     "title": "出差內容",
-    "description": "One trip with its files (id, filename, description, size in bytes, stamped when their handwritten signature was drawn on page 1, uploaded at): the signed-in member's own, or for a trip admin everyone's grouped by member. Use get_trip_file for a file's contents.",
+    "description": "One trip with its files (id, filename, description, size in bytes, stamped when their handwritten signature was drawn on page 1, uploaded at): the signed-in member's own, or for a trip admin everyone's grouped by member, each with remindable (whether remind_trip_member may mail them: still in the lab with an enabled account). Use get_trip_file for a file's contents.",
     "kind": "query",
     "app": "trip",
-    "hash": "fd11f168706ebe3a",
+    "hash": "048b926e3594a364",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -6160,6 +6160,9 @@
               "name": {
                 "type": "string"
               },
+              "remindable": {
+                "type": "boolean"
+              },
               "userId": {
                 "anyOf": [
                   {
@@ -6174,6 +6177,7 @@
             "required": [
               "userId",
               "name",
+              "remindable",
               "files"
             ],
             "type": "object"
@@ -12619,7 +12623,7 @@
   {
     "name": "remind_trip_member",
     "title": "提醒成員",
-    "description": "Emails one member who has uploaded files to a trip, for trip admins only: message is written by the caller, say what may be missing. The mail copies accounting@winlab.tw and replies go to the caller. Refused when the member has no file in that trip. Sends every time it runs; it keeps no reminder history.",
+    "description": "Emails one member who has uploaded files to a trip, for trip admins only: message is written by the caller, say what may be missing. The mail copies accounting@winlab.tw and replies go to the caller. Refused when the member has no file in that trip, or has left the lab or had their account disabled (people[].remindable in get_trip says which members may be reminded). Sends every time it runs; it keeps no reminder history.",
     "kind": "mutation",
     "app": "trip",
     "admin": "trip",
