@@ -9,7 +9,7 @@ import {
 } from "node:crypto"
 import { deflateRawSync, inflateRawSync } from "node:zlib"
 
-import { mcpResource } from "@/lib/auth"
+import { mcpResource } from "@/lib/auth/resource"
 
 export { mcpResource }
 
