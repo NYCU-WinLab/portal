@@ -41,7 +41,15 @@ const id = z.uuid("id 格式不對")
 /** Largest file accepted, in bytes. */
 export const RECEIPT_FILE_LIMIT = 10 * 1024 * 1024
 /** Who hears about every new receipt. */
-const ACCOUNTING = "accounting@winlab.tw"
+export const ACCOUNTING = "accounting@winlab.tw"
+
+/** What an admin writes in a reminder mail. */
+export const reminderMessage = z
+  .string()
+  .trim()
+  .min(1, "請寫訊息")
+  .max(1000, "訊息最多 1000 字")
+  .refine((text) => !text.includes("\0"), "訊息含有不能寄的字元")
 
 const status = z.enum(Object.keys(expenseStatuses) as [ExpenseStatus])
 const depositAccount = z.enum(Object.keys(depositAccounts) as ["post", "esun"])
@@ -635,12 +643,7 @@ export const remindUploader = defineAction({
   kind: "mutation",
   input: z.object({
     expenseId: id,
-    message: z
-      .string()
-      .trim()
-      .min(1, "請寫訊息")
-      .max(1000, "訊息最多 1000 字")
-      .refine((text) => !text.includes("\0"), "訊息含有不能寄的字元"),
+    message: reminderMessage,
   }),
   run: async (actor, input) =>
     db.transaction(async (tx) => {

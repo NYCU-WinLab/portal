@@ -7,6 +7,7 @@ import {
   createTrip,
   deleteTrip,
   deleteTripFile,
+  remindTripMember,
   updateTrip,
   updateTripFile,
   uploadTripFile,
@@ -35,5 +36,6 @@ export const removeFile = async (fileId: string) =>
   call(deleteTripFile, { fileId })
 export const addTrip = async (input: unknown) =>
   call<{ id: string }>(createTrip, input)
+export const remind = async (input: unknown) => call(remindTripMember, input)
 export const editTrip = async (input: unknown) => call(updateTrip, input)
 export const removeTrip = async (tripId: string) => call(deleteTrip, { tripId })
