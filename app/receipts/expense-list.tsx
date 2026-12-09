@@ -12,11 +12,12 @@ import { Button } from "@/components/ui/button"
 import { AttachmentGroup } from "@/components/ui/attachment"
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
+import { Textarea } from "@/components/ui/textarea"
 import type { Expense } from "@/lib/actions/receipts"
 import { type ExpenseStatus, expenseStatuses } from "@/lib/receipts"
 import { report } from "@/lib/report"
 
-import { editExpense, removeExpense, upload } from "./actions"
+import { editExpense, remind, removeExpense, upload } from "./actions"
 import { amount, date, number, text, twd, usd } from "./format"
 import { ProjectCombobox } from "./project-combobox"
 import { ACCEPT, Choice, encode, FileItem, RowMenu, useFilters } from "./shared"
@@ -74,6 +75,7 @@ function ExpenseItem({
 }) {
   const [editing, setEditing] = React.useState(false)
   const [deleting, setDeleting] = React.useState(false)
+  const [reminding, setReminding] = React.useState(false)
   const [sending, setSending] = React.useState(false)
   const input = React.useRef<HTMLInputElement>(null)
   const usdExpense = expense.currency === "USD"
@@ -124,10 +126,32 @@ function ExpenseItem({
             <DropdownMenuItem onClick={() => setEditing(true)}>
               修改
             </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => setReminding(true)}>
+              提醒上傳人
+            </DropdownMenuItem>
             <DropdownMenuItem onClick={() => setDeleting(true)}>
               刪除
             </DropdownMenuItem>
           </RowMenu>
+          <FormDialog
+            open={reminding}
+            onOpenChange={setReminding}
+            title="提醒上傳人"
+            submitLabel="寄出"
+            onSubmit={(data) =>
+              report(
+                remind({
+                  expenseId: expense.id,
+                  message: text(data, "message"),
+                }),
+                "已寄出"
+              )
+            }
+          >
+            <FormField label="訊息" required>
+              <Textarea name="message" rows={5} maxLength={1000} />
+            </FormField>
+          </FormDialog>
           <FormDialog
             open={editing}
             onOpenChange={setEditing}

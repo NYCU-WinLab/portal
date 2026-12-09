@@ -1,0 +1,1 @@
+ALTER TABLE "mail_outbox" ADD COLUMN "cc" text[] DEFAULT '{}' NOT NULL;

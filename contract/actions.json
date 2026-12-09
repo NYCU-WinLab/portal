@@ -12576,6 +12576,47 @@
     }
   },
   {
+    "name": "remind_expense_uploader",
+    "title": "提醒上傳人",
+    "description": "Emails whoever added one expense (the member who created it, else the one who uploaded its first receipt), for receipts admins only: message is written by the caller, say what may be missing. The mail copies accounting@winlab.tw and replies go to the caller. Refused when the expense has no member behind it, such as an imported one. Sends every time it runs; it keeps no reminder history.",
+    "kind": "mutation",
+    "app": "receipts",
+    "admin": "receipts",
+    "hash": "53301e6ca243eb25",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "expenseId": {
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "type": "string"
+        },
+        "message": {
+          "maxLength": 1000,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "expenseId",
+        "message"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    }
+  },
+  {
     "name": "remove_bento_order_item",
     "title": "刪除餐點",
     "description": "Removes one line from an open order: the member's own, or anyone's for a bento admin. lineId comes from get_bento_order.",

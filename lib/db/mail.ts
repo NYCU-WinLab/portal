@@ -21,6 +21,11 @@ export const mailOutbox = pgTable(
       .array()
       .default(sql`'{}'`)
       .notNull(),
+    /** Visible copies, such as accounting on a reminder. */
+    cc: text()
+      .array()
+      .default(sql`'{}'`)
+      .notNull(),
     subject: text().notNull(),
     text: text().notNull(),
     html: text(),
