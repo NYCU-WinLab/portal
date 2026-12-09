@@ -458,12 +458,30 @@ export async function upstream(
 
 export const noStore = { "cache-control": "no-store" }
 
-/** A request body up to 64 KB, or null: no endpoint here needs more. */
+/** A request body up to 64 KB, or null: no endpoint here needs more. It
+ * stops reading at the limit, with or without a content-length. */
 export async function smallBody(request: Request) {
-  const length = Number(request.headers.get("content-length") ?? 0)
-  if (length > 65536) return null
-  const text = await request.text().catch(() => null)
-  return text !== null && text.length <= 65536 ? text : null
+  const limit = 65536
+  if (Number(request.headers.get("content-length") ?? 0) > limit) return null
+  if (!request.body) return ""
+  const reader = request.body.getReader()
+  const chunks: Uint8Array[] = []
+  let size = 0
+  try {
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      size += value.byteLength
+      if (size > limit) {
+        await reader.cancel()
+        return null
+      }
+      chunks.push(value)
+    }
+  } catch {
+    return null
+  }
+  return Buffer.concat(chunks).toString()
 }
 export const oauthError = (error: string, status = 400) =>
   Response.json({ error }, { status, headers: noStore })

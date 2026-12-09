@@ -39,9 +39,6 @@ export default async function McpConsent({
             action="/oauth/approve"
             className="flex flex-col items-center gap-6"
           >
-            <p className="text-muted-foreground">
-              只有你剛剛自己按了連接，才按允許。
-            </p>
             <div className="flex gap-3">
               <input type="hidden" name="t" value={token as string} />
               <Button type="submit" name="allow" value="no" variant="outline">
