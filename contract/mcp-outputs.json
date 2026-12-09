@@ -4157,6 +4157,9 @@
             "name": {
               "type": "string"
             },
+            "remindable": {
+              "type": "boolean"
+            },
             "userId": {
               "anyOf": [
                 {
@@ -4171,6 +4174,7 @@
           "required": [
             "userId",
             "name",
+            "remindable",
             "files"
           ],
           "type": "object"

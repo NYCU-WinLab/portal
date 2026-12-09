@@ -95,7 +95,12 @@ export default async function TripDetailPage({
                   actions={
                     person.userId && (
                       <>
-                        <RemindButton tripId={trip.id} userId={person.userId} />
+                        {person.remindable && (
+                          <RemindButton
+                            tripId={trip.id}
+                            userId={person.userId}
+                          />
+                        )}
                         <a
                           href={`/trip/${trip.id}/download?member=${person.userId}`}
                           className={buttonVariants({ variant: "outline" })}
