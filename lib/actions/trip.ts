@@ -9,7 +9,13 @@ import { queueMail } from "@/lib/actions/mail"
 import { ACCOUNTING, reminderMessage } from "@/lib/actions/receipts"
 import { db } from "@/lib/db"
 import { account, signatures, tripFiles, trips, user } from "@/lib/db/schema"
-import { findKeycloakUser, labDirectory, realmAccounts } from "@/lib/keycloak"
+import {
+  findKeycloakUser,
+  getKeycloakUserGroupPaths,
+  labDirectory,
+  labStatusOf,
+  realmAccounts,
+} from "@/lib/keycloak"
 import { mailBody } from "@/lib/mail-body"
 import { emitErrorLog } from "@/lib/otel"
 import { processUpload } from "@/lib/pdf-sign"
@@ -74,11 +80,16 @@ async function remindableMembers(userIds: string[]) {
 async function stillInLab(userId: string) {
   const sub = (await keycloakIds([userId])).get(userId)
   if (!sub) return false
-  const [live, directory] = await Promise.all([
-    findKeycloakUser(sub),
-    labDirectory(),
-  ])
-  return live?.enabled === true && directory.get(sub)?.status !== "alumni"
+  const live = await findKeycloakUser(sub)
+  if (live?.enabled !== true) return false
+  const paths = await getKeycloakUserGroupPaths(sub)
+  if (paths.some((path) => path === "/system" || path.startsWith("/system/")))
+    return false
+  // The same status labDirectory gives: alumni wins over a current group.
+  const status = labStatusOf(
+    paths.flatMap((path) => /^\/lab-member\/([a-z]+)$/.exec(path)?.[1] ?? [])
+  )
+  return status !== "alumni"
 }
 
 async function findTrip(tripId: string) {
