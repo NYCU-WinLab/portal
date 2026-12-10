@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test"
+import type { Flight } from "@/lib/auth/mcp-oauth"
 
 process.env.BETTER_AUTH_URL ??= "https://portal.example"
 process.env.BETTER_AUTH_SECRET ??= "test-secret-test-secret-test-secret"
@@ -296,5 +297,204 @@ describe("sealing", () => {
     expect(url.searchParams.get("x")).toBe("1")
     expect(url.searchParams.get("state")).toBe("s1")
     expect(url.searchParams.get("iss")).toBe(oauth.issuer)
+  })
+})
+
+describe("Muse, Meta's assistant (#434)", () => {
+  const muse = "https://agent.meta.ai/api/hatch/oauth/callback"
+  const museAlt = "https://muse.ai/api/hatch/oauth/callback"
+  const museBody = {
+    client_name: "Muse",
+    redirect_uris: [muse],
+    token_endpoint_auth_method: "none",
+    grant_types: ["authorization_code", "refresh_token"],
+    response_types: ["code"],
+  }
+
+  test("its two callbacks register, exactly", () => {
+    expect(oauth.allowedRedirect(muse)).toBe(true)
+    expect(oauth.allowedRedirect(museAlt)).toBe(true)
+    const r = oauth.register({ ...museBody, redirect_uris: [muse, museAlt] })
+    expect(r.ok).toBe(true)
+  })
+  test("near-misses and other https addresses are refused", () => {
+    for (const bad of [
+      "https://example.com/callback",
+      "https://agent.meta.ai.evil.com/api/hatch/oauth/callback",
+      "https://evil.com/agent.meta.ai/api/hatch/oauth/callback",
+      "http://agent.meta.ai/api/hatch/oauth/callback",
+      "https://agent.meta.ai/api/hatch/oauth/callback/",
+      "https://agent.meta.ai/api/hatch/oauth/callback?x=1",
+      "https://agent.meta.ai/api/hatch/oauth/callback#x",
+      "https://agent.meta.ai:443/api/hatch/oauth/callback",
+      "https://user@agent.meta.ai/api/hatch/oauth/callback",
+      "https://AGENT.META.AI/api/hatch/oauth/callback",
+      "https://agent.meta.ai/api/hatch/oauth/other",
+      "https://agent.meta.ai/api/hatch/oauth",
+      "https://meta.ai/api/hatch/oauth/callback",
+      "https://evil.meta.ai/api/hatch/oauth/callback",
+      "https://www.muse.ai/api/hatch/oauth/callback",
+    ]) {
+      expect([bad, oauth.allowedRedirect(bad)]).toEqual([bad, false])
+      expect(oauth.register({ ...museBody, redirect_uris: [bad] })).toEqual({
+        ok: false,
+        error: "invalid_redirect_uri",
+      })
+    }
+    expect(
+      oauth.register({ ...museBody, redirect_uris: [muse, "https://e.com/c"] })
+    ).toEqual({ ok: false, error: "invalid_redirect_uri" })
+  })
+  test("portal-mcp does not take it: Muse registers its own client", () => {
+    const preset = oauth.findClient("portal-mcp")!
+    expect(oauth.clientRedirect(preset, muse)).toBe(false)
+    expect(preset.trusted).not.toContain(muse)
+  })
+  test("the consent page names the client and agent.meta.ai", () => {
+    expect(oauth.destination(muse)).toBe("agent.meta.ai")
+    expect(oauth.destination(museAlt)).toBe("muse.ai")
+  })
+
+  test("sign-in with PKCE, end to end, with Keycloak simulated", async () => {
+    const { GET: authorize } = await import("@/app/oauth/authorize/route")
+    const { POST: approve } = await import("@/app/oauth/approve/route")
+    const { GET: callback } = await import("@/app/oauth/callback/route")
+    const { POST: token } = await import("@/app/oauth/token/route")
+    const site = oauth.origin
+
+    const r = oauth.register(museBody)
+    if (!r.ok) throw new Error(r.error)
+    const id = r.client.client_id as string
+    expect(r.client.client_secret).toBeUndefined()
+    expect(oauth.findClient(id)?.trusted).toEqual([])
+
+    // 1. Authorize: a Muse client always goes to the consent page first.
+    const start = authorize(
+      new Request(
+        `${site}/oauth/authorize?${authorizeQuery(id, muse, {
+          resource: oauth.mcpResource,
+          scope: "openid offline_access",
+        })}`
+      )
+    )
+    expect(start.status).toBe(302)
+    const consent = new URL(start.headers.get("location")!, site)
+    expect(consent.pathname).toBe("/oauth/consent")
+    const cookie = start.headers.get("set-cookie")!.split(";")[0]
+    const flight = oauth.unseal<Flight>(
+      "consent",
+      consent.searchParams.get("t")
+    )
+    expect(flight?.n).toBe("Muse")
+    expect(flight?.r).toBe(muse)
+
+    // 2. The person allows it: on to Keycloak, as portal-mcp, with Muse's
+    // own PKCE challenge and this site's callback.
+    const allowed = await approve(
+      new Request(`${site}/oauth/approve`, {
+        method: "POST",
+        headers: {
+          origin: site,
+          cookie,
+          "content-type": "application/x-www-form-urlencoded",
+        },
+        body: new URLSearchParams({
+          t: consent.searchParams.get("t")!,
+          allow: "yes",
+        }).toString(),
+      })
+    )
+    expect(allowed.status).toBe(303)
+    const kc = new URL(allowed.headers.get("location")!)
+    expect(kc.origin + kc.pathname).toBe(
+      `${process.env.KEYCLOAK_ISSUER}/protocol/openid-connect/auth`
+    )
+    expect(kc.searchParams.get("client_id")).toBe("portal-mcp")
+    expect(kc.searchParams.get("redirect_uri")).toBe(oauth.callbackUrl)
+    expect(kc.searchParams.get("code_challenge")).toBe(challenge)
+
+    // 3. Keycloak comes back: the browser goes to Muse with a sealed code.
+    const back = callback(
+      new Request(
+        `${oauth.callbackUrl}?${new URLSearchParams({
+          state: kc.searchParams.get("state")!,
+          code: "kc-code-1",
+          iss: process.env.KEYCLOAK_ISSUER!,
+        })}`,
+        { headers: { cookie } }
+      )
+    )
+    expect(back.status).toBe(302)
+    const toMuse = new URL(back.headers.get("location")!)
+    expect(toMuse.origin + toMuse.pathname).toBe(muse)
+    expect(toMuse.searchParams.get("state")).toBe("s1")
+    expect(toMuse.searchParams.get("iss")).toBe(oauth.issuer)
+    const code = toMuse.searchParams.get("code")!
+
+    // 4. Muse redeems the code with its verifier; Keycloak gets the
+    // verifier to check against the challenge it was given.
+    const sent: URLSearchParams[] = []
+    const realFetch = globalThis.fetch
+    globalThis.fetch = (async (_url: unknown, init?: RequestInit) => {
+      sent.push(new URLSearchParams(String(init?.body)))
+      return Response.json({
+        access_token: "at",
+        refresh_token: "rt",
+        token_type: "Bearer",
+      })
+    }) as typeof fetch
+    const verifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
+    const redeem = (form: Record<string, string>) =>
+      token(
+        new Request(`${site}/oauth/token`, {
+          method: "POST",
+          headers: { "content-type": "application/x-www-form-urlencoded" },
+          body: new URLSearchParams(form).toString(),
+        })
+      )
+    const good = {
+      grant_type: "authorization_code",
+      client_id: id,
+      code,
+      redirect_uri: muse,
+      code_verifier: verifier,
+      resource: oauth.mcpResource,
+    }
+    try {
+      // Wrong redirect, another client, or no verifier: refused here.
+      const other = oauth.register(museBody)
+      if (!other.ok) throw new Error(other.error)
+      for (const bad of [
+        { redirect_uri: museAlt },
+        { client_id: other.client.client_id as string },
+        { code_verifier: "" },
+      ]) {
+        const res = await redeem({ ...good, ...bad })
+        expect(res.status).toBeGreaterThanOrEqual(400)
+      }
+      expect(sent).toHaveLength(0)
+
+      const res = await redeem(good)
+      expect(res.status).toBe(200)
+      expect(
+        ((await res.json()) as { access_token: string }).access_token
+      ).toBe("at")
+      expect(sent).toHaveLength(1)
+      expect(sent[0].get("client_id")).toBe("portal-mcp")
+      expect(sent[0].get("code")).toBe("kc-code-1")
+      expect(sent[0].get("code_verifier")).toBe(verifier)
+      expect(sent[0].get("redirect_uri")).toBe(oauth.callbackUrl)
+
+      // Refresh goes the same way.
+      const refreshed = await redeem({
+        grant_type: "refresh_token",
+        client_id: id,
+        refresh_token: "rt",
+      })
+      expect(refreshed.status).toBe(200)
+      expect(sent[1].get("grant_type")).toBe("refresh_token")
+    } finally {
+      globalThis.fetch = realFetch
+    }
   })
 })

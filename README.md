@@ -60,7 +60,7 @@ portal.winlab.tw deploys on every push to `main`. The release workflow pushes th
    ```
 
 4. For MCP, create a public OpenID Connect client in the same realm (`portal-mcp`): standard flow with PKCE S256, the redirect URIs `http://localhost:3118/callback` and `https://claude.ai/api/mcp/auth_callback`, and an audience mapper that adds `<BETTER_AUTH_URL>/mcp` to the access token. [NYCU-WinLab/pki](https://github.com/NYCU-WinLab/pki) `keycloak/apply-mcp-client.sh` does this from a JSON file.
-5. Sign in on the website once, so your account exists here. Then add the MCP server to a client, for example `claude mcp add --transport http portal <BETTER_AUTH_URL>/mcp --client-id portal-mcp --callback-port 3118`, and ask it to call `whoami`. In claude.ai, choose "use your own OAuth client" and enter `portal-mcp`.
+5. Sign in on the website once, so your account exists here. Then add the MCP server to a client, for example `claude mcp add --transport http portal <BETTER_AUTH_URL>/mcp --client-id portal-mcp --callback-port 3118`, and ask it to call `whoami`. In claude.ai, choose "use your own OAuth client" and enter `portal-mcp`. Other clients (the Gemini app, Muse, any client on this machine) register themselves and see a consent page first.
 
 ## Configure
 
