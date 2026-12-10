@@ -134,12 +134,23 @@ const geminiRelay =
   /^https:\/\/oauth-redirect(?:-sandbox|-test)?\.googleusercontent\.com\/[ra]\/user_bound_custom-mcp-(?:\w|-)+$/
 
 // Hosted callbacks the lab set up, matched exactly: claude.ai's connector
-// (it sends both hosts) and the lab plugin's fixed loopback port.
+// (it sends both hosts), Muse, Meta's assistant (issue 434: agent.meta.ai
+// forwards to muse.ai, both Meta's), and the lab plugin's fixed loopback
+// port. These only let a client register: its sign-in still asks on the
+// consent page, which names the client and the redirect's host.
 const claudeCallbacks = [
   "https://claude.ai/api/mcp/auth_callback",
   "https://claude.com/api/mcp/auth_callback",
 ]
-const hosted = new Set([...claudeCallbacks, "http://localhost:3118/callback"])
+const museCallbacks = [
+  "https://agent.meta.ai/api/hatch/oauth/callback",
+  "https://muse.ai/api/hatch/oauth/callback",
+]
+const hosted = new Set([
+  ...claudeCallbacks,
+  ...museCallbacks,
+  "http://localhost:3118/callback",
+])
 
 // portal-mcp, the client the lab plugin and the claude.ai team connector
 // already name. Its fixed redirects match the Keycloak client (NYCU-WinLab/
@@ -175,8 +186,8 @@ function loopbackRedirect(value: string) {
   }
 }
 
-/** A redirect URI a dynamic client may register (issue 431): a hosted callback
- * (exact), loopback http, or the Gemini relay. Every other https address and
+/** A redirect URI a dynamic client may register (issues 431, 434): a hosted
+ * callback (exact: Claude, Muse), loopback http, or the Gemini relay. Every other https address and
  * every native app scheme is refused, so a sign-in never goes to an address
  * nobody set up. The consent page still shows where it goes. */
 export function allowedRedirect(value: unknown): value is string {
@@ -356,6 +367,15 @@ export function readAuthorize(
       p: query.get("code_challenge")!,
     },
   }
+}
+
+/** Where a redirect sends the person's access, in their words, for the
+ * consent page: an https redirect by its host. */
+export function destination(redirect: string) {
+  const url = new URL(redirect)
+  if (url.protocol === "http:") return "這台電腦上的程式"
+  if (url.protocol === "https:") return url.hostname
+  return url.protocol.slice(0, -1)
 }
 
 export const newCookie = () => randomBytes(32).toString("base64url")

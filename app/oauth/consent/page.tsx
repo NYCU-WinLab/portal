@@ -1,17 +1,9 @@
 import { PortalShell } from "@/components/portal-shell"
 import { StatusPage } from "@/components/status-page"
 import { Button } from "@/components/ui/button"
-import { type Flight, unseal } from "@/lib/auth/mcp-oauth"
+import { destination, type Flight, unseal } from "@/lib/auth/mcp-oauth"
 
 export const dynamic = "force-dynamic"
-
-// Where the client's redirect sends the person's access, in their words.
-function destination(redirect: string) {
-  const url = new URL(redirect)
-  if (url.protocol === "http:") return "這台電腦上的程式"
-  if (url.protocol === "https:") return url.hostname
-  return url.protocol.slice(0, -1)
-}
 
 // Asked before Keycloak, for every MCP client the lab did not set up: the
 // answer goes to /oauth/approve, which checks it came from this page.
