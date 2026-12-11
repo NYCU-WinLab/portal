@@ -1,7 +1,7 @@
 import { PlusIcon } from "lucide-react"
 
 import { EmptyState } from "@/components/empty-state"
-import { PageHeader } from "@/components/page-header"
+import { PageHeader, SectionHeader } from "@/components/page-header"
 import { PortalShell } from "@/components/portal-shell"
 import { Button } from "@/components/ui/button"
 import { runAction } from "@/lib/actions/define"
@@ -16,12 +16,12 @@ export const dynamic = "force-dynamic"
 
 export default async function Playlists() {
   const actor = await requireActor("/music/playlists")
-  const { playlists } = await runAction(listPlaylists, actor, {})
+  const { playlists, shared } = await runAction(listPlaylists, actor, {})
   return (
     <PortalShell page={musicPage} nav={musicNav}>
       <div className="flex flex-col gap-8">
         <PageHeader
-          title="我的歌單"
+          title="歌單"
           actions={
             <NewPlaylistDialog
               trigger={
@@ -34,11 +34,14 @@ export default async function Playlists() {
           }
         />
         {playlists.length ? (
-          <div className="flex flex-wrap gap-4">
-            {playlists.map((playlist) => (
-              <PlaylistCard key={playlist.id} playlist={playlist} />
-            ))}
-          </div>
+          <section className="flex flex-col gap-4">
+            <SectionHeader title="我的歌單" />
+            <div className="flex flex-wrap gap-4">
+              {playlists.map((playlist) => (
+                <PlaylistCard key={playlist.id} playlist={playlist} />
+              ))}
+            </div>
+          </section>
         ) : (
           <EmptyState
             noun="歌單"
@@ -48,6 +51,16 @@ export default async function Playlists() {
               </p>
             }
           />
+        )}
+        {shared.length > 0 && (
+          <section className="flex flex-col gap-4">
+            <SectionHeader title="大家公開的歌單" />
+            <div className="flex flex-wrap gap-4">
+              {shared.map((playlist) => (
+                <PlaylistCard key={playlist.id} playlist={playlist} byOwner />
+              ))}
+            </div>
+          </section>
         )}
       </div>
     </PortalShell>

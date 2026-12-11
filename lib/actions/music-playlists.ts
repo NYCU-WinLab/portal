@@ -1,6 +1,8 @@
-// A member's own playlists: private like likes, and queued whole with
-// queue_playlist. A song is saved in music_tracks before it joins one.
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm"
+// A member's own playlists, queued whole with queue_playlist. A private one
+// is seen by its owner only; a public one by every member, who may queue it,
+// and only its owner changes it. A song is saved in music_tracks before it
+// joins one.
+import { and, asc, desc, eq, inArray, ne, type SQL, sql } from "drizzle-orm"
 import { z } from "zod"
 
 import { defineAction, Refusal } from "@/lib/actions/define"
@@ -21,6 +23,7 @@ import {
   musicPlaylists,
   musicQueueItems,
   musicTracks,
+  user,
 } from "@/lib/db/schema"
 import { getPlaylist, parseLink, type Track } from "@/lib/youtube"
 
@@ -31,15 +34,25 @@ const SONG_MAX = 500
 
 const playlistId = z.uuid("找不到這個歌單")
 const title = z.string().trim().min(1, "歌單要有名稱").max(100)
+const visibility = z.enum(["private", "public"])
 
-/** The caller's playlist, or a refusal: someone else's is not found. */
-async function ownPlaylist(tx: Tx | typeof db, userId: string, id: string) {
+/** A playlist the caller may see: their own, or a public one. Someone else's
+ * private playlist reads as missing, so its id tells nothing. */
+async function visiblePlaylist(tx: Tx | typeof db, userId: string, id: string) {
   const [row] = await tx
     .select()
     .from(musicPlaylists)
-    .where(and(eq(musicPlaylists.id, id), eq(musicPlaylists.ownerId, userId)))
+    .where(eq(musicPlaylists.id, id))
     .limit(1)
-  if (!row) throw new Refusal("找不到這個歌單")
+  if (!row || (row.ownerId !== userId && row.visibility !== "public"))
+    throw new Refusal("找不到這個歌單")
+  return row
+}
+
+/** The caller's own playlist, or a refusal. */
+async function ownPlaylist(tx: Tx | typeof db, userId: string, id: string) {
+  const row = await visiblePlaylist(tx, userId, id)
+  if (row.ownerId !== userId) throw new Refusal("只有建立歌單的人能改它")
   return row
 }
 
@@ -88,10 +101,27 @@ async function appendSongs(tx: Tx, id: string, ids: string[]) {
 /** The caller's playlists, newest change first, with a count and up to four
  * covers each. */
 export async function playlistsOf(userId: string, limit = PLAYLIST_MAX) {
+  return cards(eq(musicPlaylists.ownerId, userId), limit)
+}
+
+/** Other members' public playlists, newest change first, with who made each. */
+export async function publicPlaylistsOf(userId: string, limit = PLAYLIST_MAX) {
+  return cards(
+    and(
+      eq(musicPlaylists.visibility, "public"),
+      ne(musicPlaylists.ownerId, userId)
+    ),
+    limit
+  )
+}
+
+async function cards(where: SQL | undefined, limit: number) {
   const rows = await db
     .select({
       id: musicPlaylists.id,
       title: musicPlaylists.title,
+      visibility: musicPlaylists.visibility,
+      owner: user.name,
       updatedAt: musicPlaylists.updatedAt,
       count: sql<number>`count(${musicPlaylistItems.videoId})::int`,
       covers: sql<
@@ -104,8 +134,9 @@ export async function playlistsOf(userId: string, limit = PLAYLIST_MAX) {
       eq(musicPlaylistItems.playlistId, musicPlaylists.id)
     )
     .leftJoin(musicTracks, eq(musicTracks.videoId, musicPlaylistItems.videoId))
-    .where(eq(musicPlaylists.ownerId, userId))
-    .groupBy(musicPlaylists.id)
+    .innerJoin(user, eq(user.id, musicPlaylists.ownerId))
+    .where(where)
+    .groupBy(musicPlaylists.id, user.name)
     .orderBy(desc(musicPlaylists.updatedAt))
     .limit(limit)
   return rows.map((row) => ({
@@ -118,21 +149,28 @@ export const listPlaylists = defineAction({
   name: "list_playlists",
   title: "我的歌單",
   description:
-    "The caller's own playlists, most recently changed first: id, title, how many songs and up to four cover images. Playlists are private to the member who made them.",
+    "The caller's own playlists (playlists) and other members' public ones (shared), most recently changed first: id, title, visibility (private or public), owner's name, how many songs and up to four cover images. Anyone may queue a public playlist; only its owner changes it.",
   kind: "query",
   input: z.object({}),
-  run: async (actor) => ({ playlists: await playlistsOf(actor.userId) }),
+  run: async (actor) => ({
+    playlists: await playlistsOf(actor.userId),
+    shared: await publicPlaylistsOf(actor.userId),
+  }),
 })
 
 export const getPlaylistSongs = defineAction({
   name: "get_playlist",
   title: "歌單內容",
   description:
-    "One of the caller's playlists with its songs in order, each with title, artist, duration and whether the caller liked it. Queue it whole with queue_playlist.",
+    "A playlist the caller may see (their own or a public one) with its songs in order, each with title, artist, duration and whether the caller liked it; mine says whether the caller owns it. Queue it whole with queue_playlist.",
   kind: "query",
   input: z.object({ playlistId }),
   run: async (actor, input) => {
-    const playlist = await ownPlaylist(db, actor.userId, input.playlistId)
+    const playlist = await visiblePlaylist(db, actor.userId, input.playlistId)
+    const [owner] = await db
+      .select({ name: user.name })
+      .from(user)
+      .where(eq(user.id, playlist.ownerId))
     const songs = await db
       .select({ track: musicTracks })
       .from(musicPlaylistItems)
@@ -152,6 +190,9 @@ export const getPlaylistSongs = defineAction({
         id: playlist.id,
         title: playlist.title,
         source: playlist.source,
+        visibility: playlist.visibility,
+        owner: owner?.name ?? null,
+        mine: playlist.ownerId === actor.userId,
       },
       songs: songs.map(({ track }) => ({
         track,
@@ -236,6 +277,89 @@ export const renamePlaylist = defineAction({
   },
 })
 
+export const setPlaylistVisibility = defineAction({
+  name: "set_playlist_visibility",
+  title: "公開或隱藏歌單",
+  description:
+    "Make one of the caller's playlists public (every member sees it and may queue it, only the caller changes it) or private (only the caller sees it).",
+  kind: "mutation",
+  idempotent: true,
+  input: z.object({ playlistId, visibility }),
+  run: async (actor, input) => {
+    await ownPlaylist(db, actor.userId, input.playlistId)
+    await db
+      .update(musicPlaylists)
+      .set({ visibility: input.visibility, updatedAt: new Date() })
+      .where(eq(musicPlaylists.id, input.playlistId))
+    return { playlistId: input.playlistId, visibility: input.visibility }
+  },
+})
+
+export const movePlaylistSong = defineAction({
+  name: "move_in_playlist",
+  title: "調整歌單順序",
+  description:
+    "Move a song (video id) in one of the caller's playlists so it comes right before the song `before` (a video id in the same playlist), or to the end when `before` is left out.",
+  kind: "mutation",
+  idempotent: true,
+  input: z.object({ playlistId, videoId, before: videoId.optional() }),
+  run: async (actor, input) =>
+    db.transaction(async (tx) => {
+      const playlist = await ownPlaylist(tx, actor.userId, input.playlistId)
+      await tx.execute(
+        sql`select 1 from ${musicPlaylists} where id = ${playlist.id} for update`
+      )
+      const songs = await tx
+        .select({
+          videoId: musicPlaylistItems.videoId,
+          sort: musicPlaylistItems.sort,
+        })
+        .from(musicPlaylistItems)
+        .where(eq(musicPlaylistItems.playlistId, playlist.id))
+        .orderBy(asc(musicPlaylistItems.sort))
+      if (!songs.some((song) => song.videoId === input.videoId))
+        throw new Refusal("這首不在歌單裡")
+      if (input.before === input.videoId) return { moved: false }
+      const others = songs.filter((song) => song.videoId !== input.videoId)
+      const at = input.before
+        ? others.findIndex((song) => song.videoId === input.before)
+        : others.length
+      if (at < 0) throw new Refusal("要排在前面的那首不在歌單裡")
+      const setSort = (id: string, sort: number) =>
+        tx
+          .update(musicPlaylistItems)
+          .set({ sort })
+          .where(
+            and(
+              eq(musicPlaylistItems.playlistId, playlist.id),
+              eq(musicPlaylistItems.videoId, id)
+            )
+          )
+      const prev = others[at - 1]?.sort
+      const next = others[at]?.sort
+      if (prev !== undefined && next !== undefined && next - prev < 1e-6) {
+        // Halving runs out after enough moves into one gap: number them again.
+        others.splice(at, 0, { videoId: input.videoId, sort: 0 })
+        for (const [index, song] of others.entries())
+          await setSort(song.videoId, index + 1)
+      } else {
+        await setSort(
+          input.videoId,
+          prev === undefined
+            ? (next ?? 1) - 1
+            : next === undefined
+              ? prev + 1
+              : (prev + next) / 2
+        )
+      }
+      await tx
+        .update(musicPlaylists)
+        .set({ updatedAt: new Date() })
+        .where(eq(musicPlaylists.id, playlist.id))
+      return { moved: true }
+    }),
+})
+
 export const deletePlaylist = defineAction({
   name: "delete_playlist",
   title: "刪除歌單",
@@ -298,17 +422,22 @@ export const queuePlaylist = defineAction({
   name: "queue_playlist",
   title: "整張加入佇列",
   description:
-    "Queue every song of one of the caller's playlists at the end, in the playlist's order. Songs already in the queue are skipped. Waiting recommendations (added_as auto) give way and are taken out.",
+    "Queue every song of a playlist the caller may see (their own or a public one) at the end, in the playlist's order, or in random order with shuffle. Songs already in the queue are skipped. Waiting recommendations (added_as auto) give way and are taken out.",
   kind: "mutation",
-  input: z.object({ playlistId }),
+  input: z.object({ playlistId, shuffle: z.boolean().default(false) }),
   run: async (actor, input) => {
-    const playlist = await ownPlaylist(db, actor.userId, input.playlistId)
+    const playlist = await visiblePlaylist(db, actor.userId, input.playlistId)
     const songs = await db
       .select({ videoId: musicPlaylistItems.videoId })
       .from(musicPlaylistItems)
       .where(eq(musicPlaylistItems.playlistId, playlist.id))
       .orderBy(asc(musicPlaylistItems.sort))
     if (!songs.length) throw new Refusal("這個歌單是空的")
+    if (input.shuffle)
+      for (let i = songs.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1))
+        ;[songs[i], songs[j]] = [songs[j], songs[i]]
+      }
     return withQueue(async (tx) => {
       await dropRecommendations(tx)
       let { end } = await sortKeys(tx)

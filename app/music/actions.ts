@@ -24,9 +24,11 @@ import {
   createPlaylist,
   deletePlaylist,
   listPlaylists,
+  movePlaylistSong,
   queuePlaylist,
   removeFromPlaylist,
   renamePlaylist,
+  setPlaylistVisibility,
 } from "@/lib/actions/music-playlists"
 import { requireActor } from "@/lib/auth/session"
 
@@ -69,3 +71,6 @@ export const dropPlaylist = async (input: unknown) =>
 export const keep = async (input: unknown) => call(addToPlaylist, input)
 export const unkeep = async (input: unknown) => call(removeFromPlaylist, input)
 export const queueList = async (input: unknown) => call(queuePlaylist, input)
+export const share = async (input: unknown) =>
+  call(setPlaylistVisibility, input)
+export const moveSong = async (input: unknown) => call(movePlaylistSong, input)

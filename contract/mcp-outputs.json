@@ -4348,6 +4348,19 @@
           "id": {
             "type": "string"
           },
+          "mine": {
+            "type": "boolean"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
           "source": {
             "anyOf": [
               {
@@ -4360,12 +4373,22 @@
           },
           "title": {
             "type": "string"
+          },
+          "visibility": {
+            "enum": [
+              "private",
+              "public"
+            ],
+            "type": "string"
           }
         },
         "required": [
           "id",
           "title",
-          "source"
+          "source",
+          "visibility",
+          "owner",
+          "mine"
         ],
         "type": "object"
       },
@@ -10438,11 +10461,21 @@
             "id": {
               "type": "string"
             },
+            "owner": {
+              "type": "string"
+            },
             "title": {
               "type": "string"
             },
             "updatedAt": {
               "format": "date-time",
+              "type": "string"
+            },
+            "visibility": {
+              "enum": [
+                "private",
+                "public"
+              ],
               "type": "string"
             }
           },
@@ -10450,6 +10483,55 @@
             "covers",
             "id",
             "title",
+            "visibility",
+            "owner",
+            "updatedAt",
+            "count"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "shared": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "count": {
+              "type": "number"
+            },
+            "covers": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "id": {
+              "type": "string"
+            },
+            "owner": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "updatedAt": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "visibility": {
+              "enum": [
+                "private",
+                "public"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "covers",
+            "id",
+            "title",
+            "visibility",
+            "owner",
             "updatedAt",
             "count"
           ],
@@ -10459,7 +10541,8 @@
       }
     },
     "required": [
-      "playlists"
+      "playlists",
+      "shared"
     ],
     "type": "object"
   },
@@ -12018,6 +12101,18 @@
     ],
     "type": "object"
   },
+  "move_in_playlist": {
+    "additionalProperties": false,
+    "properties": {
+      "moved": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "moved"
+    ],
+    "type": "object"
+  },
   "move_meeting": {
     "additionalProperties": false,
     "properties": {
@@ -12255,11 +12350,21 @@
             "id": {
               "type": "string"
             },
+            "owner": {
+              "type": "string"
+            },
             "title": {
               "type": "string"
             },
             "updatedAt": {
               "format": "date-time",
+              "type": "string"
+            },
+            "visibility": {
+              "enum": [
+                "private",
+                "public"
+              ],
               "type": "string"
             }
           },
@@ -12267,6 +12372,8 @@
             "covers",
             "id",
             "title",
+            "visibility",
+            "owner",
             "updatedAt",
             "count"
           ],
@@ -14007,6 +14114,26 @@
     },
     "required": [
       "paused"
+    ],
+    "type": "object"
+  },
+  "set_playlist_visibility": {
+    "additionalProperties": false,
+    "properties": {
+      "playlistId": {
+        "type": "string"
+      },
+      "visibility": {
+        "enum": [
+          "private",
+          "public"
+        ],
+        "type": "string"
+      }
+    },
+    "required": [
+      "playlistId",
+      "visibility"
     ],
     "type": "object"
   },

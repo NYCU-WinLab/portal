@@ -13,7 +13,7 @@ import { AddButtons } from "../../add-songs"
 import { LikeButton } from "../../like-button"
 import { musicNav, musicPage } from "../../nav"
 import { Cover, length } from "../../song"
-import { PlaylistActions, RemoveSong } from "./playlist-actions"
+import { MoveSong, PlaylistActions, RemoveSong } from "./playlist-actions"
 
 export const dynamic = "force-dynamic"
 
@@ -36,18 +36,29 @@ export default async function PlaylistPage({
     <PortalShell page={musicPage} nav={musicNav}>
       <div className="flex flex-col gap-8">
         <PageHeader
-          title={playlist.title}
+          title={
+            <>
+              {playlist.title}
+              {(!playlist.mine || playlist.visibility === "public") && (
+                <span className="text-muted-foreground">
+                  {playlist.mine ? "，公開" : `，${playlist.owner} 建立`}
+                </span>
+              )}
+            </>
+          }
           actions={
             <PlaylistActions
               playlistId={playlist.id}
               title={playlist.title}
               count={songs.length}
+              mine={playlist.mine}
+              visibility={playlist.visibility}
             />
           }
         />
         {songs.length ? (
           <ol className="flex flex-col">
-            {songs.map(({ track, liked }) => (
+            {songs.map(({ track, liked }, i) => (
               <li
                 key={track.videoId}
                 className="flex items-center gap-4 border-b border-border py-3"
@@ -63,7 +74,24 @@ export default async function PlaylistPage({
                 </div>
                 <LikeButton videoId={track.videoId} liked={liked} />
                 <AddButtons videoId={track.videoId} />
-                <RemoveSong playlistId={playlist.id} videoId={track.videoId} />
+                {playlist.mine && (
+                  <>
+                    <MoveSong
+                      playlistId={playlist.id}
+                      videoId={track.videoId}
+                      up={songs[i - 1]?.track.videoId ?? null}
+                      down={
+                        i === songs.length - 1
+                          ? null
+                          : (songs[i + 2]?.track.videoId ?? "end")
+                      }
+                    />
+                    <RemoveSong
+                      playlistId={playlist.id}
+                      videoId={track.videoId}
+                    />
+                  </>
+                )}
               </li>
             ))}
           </ol>
