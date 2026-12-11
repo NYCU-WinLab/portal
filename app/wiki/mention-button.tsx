@@ -28,7 +28,7 @@ export function MentionButton({
         })
       }
     >
-      {hidden ? "恢復我在這頁" : "把我從這頁拿掉"}
+      {hidden ? "恢復" : "拿掉"}
     </Button>
   )
 }

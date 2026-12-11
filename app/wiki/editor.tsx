@@ -198,11 +198,6 @@ function MemberField({
           ))}
         </SelectContent>
       </Select>
-      <p className="text-muted-foreground">
-        {locked
-          ? "只有本人或管理員能改綁定的成員"
-          : "成員只能綁定自己；綁定後可以把自己從提到他的頁面拿掉"}
-      </p>
     </div>
   )
 }

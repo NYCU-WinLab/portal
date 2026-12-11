@@ -43,7 +43,7 @@ export default async function WikiTimeline() {
         />
         {months.length === 0 && (
           <p className="text-muted-foreground">
-            還沒有事件。在分類選「事件」寫一頁，用 [[people/名字]] 連到人物。
+            還沒有事件，按「記一件事」開始。
           </p>
         )}
         {months.map((key) => (

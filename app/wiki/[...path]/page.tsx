@@ -117,7 +117,9 @@ export default async function WikiPage({
             </p>
             {page.mine && (
               <div className="flex flex-wrap items-center gap-3">
-                {page.mine.hidden && <Badge variant="outline">已拿掉你</Badge>}
+                <span className="text-muted-foreground">
+                  {page.mine.hidden ? "已拿掉你" : "這頁提到你"}
+                </span>
                 <MentionButton path={page.path} hidden={page.mine.hidden} />
               </div>
             )}
