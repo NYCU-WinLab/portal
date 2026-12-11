@@ -372,6 +372,12 @@ import {
   restorePhotoLabels,
   updatePhotoLabels,
 } from "@/lib/actions/gallery-labels"
+import {
+  addMemberAlias,
+  listMemberAliases,
+  removeMemberAlias,
+  resolveMember,
+} from "@/lib/actions/member-aliases"
 import { listLabMembers } from "@/lib/actions/members"
 import { listLabMeetingStats } from "@/lib/actions/stats"
 import { whoami } from "@/lib/actions/users"
@@ -415,7 +421,13 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
   },
   {
     app: "members",
-    actions: [listLabMembers],
+    actions: [
+      listLabMembers,
+      resolveMember,
+      listMemberAliases,
+      addMemberAlias,
+      removeMemberAlias,
+    ],
   },
   {
     app: "leave",

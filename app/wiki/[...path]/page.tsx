@@ -101,7 +101,13 @@ export default async function WikiPage({
             {page.member && (
               <p className="flex items-center gap-3">
                 <MemberAvatar id={page.member.id} name={page.member.name} />
-                <span>{page.member.name}</span>
+                <Link
+                  prefetch
+                  href={`/members?q=${encodeURIComponent(page.member.name)}`}
+                  className="-my-2 py-2 hover:underline"
+                >
+                  {page.member.name}
+                </Link>
               </p>
             )}
             <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-muted-foreground">

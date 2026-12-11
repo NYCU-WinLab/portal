@@ -276,6 +276,22 @@
       }
     ]
   },
+  "add_member_alias": {
+    "additionalProperties": false,
+    "properties": {
+      "alias": {
+        "type": "string"
+      },
+      "user_id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "user_id",
+      "alias"
+    ],
+    "type": "object"
+  },
   "add_paper": {
     "additionalProperties": false,
     "properties": {
@@ -9061,6 +9077,12 @@
     "items": {
       "additionalProperties": false,
       "properties": {
+        "aliases": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
         "cohort": {
           "anyOf": [
             {
@@ -9131,8 +9153,28 @@
             }
           ]
         },
+        "user_id": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
         "username": {
           "type": "string"
+        },
+        "wiki": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
         }
       },
       "required": [
@@ -9145,7 +9187,10 @@
         "student_id",
         "status",
         "cohort",
-        "title"
+        "title",
+        "user_id",
+        "aliases",
+        "wiki"
       ],
       "type": "object"
     },
@@ -9876,6 +9921,25 @@
     },
     "required": [
       "bookings"
+    ],
+    "type": "object"
+  },
+  "list_member_aliases": {
+    "additionalProperties": false,
+    "properties": {
+      "aliases": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "user_id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "user_id",
+      "aliases"
     ],
     "type": "object"
   },
@@ -13577,6 +13641,18 @@
       }
     ]
   },
+  "remove_member_alias": {
+    "additionalProperties": false,
+    "properties": {
+      "removed": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "removed"
+    ],
+    "type": "object"
+  },
   "remove_member_avatar": {
     "additionalProperties": false,
     "properties": {
@@ -13743,6 +13819,89 @@
     "required": [
       "ok",
       "version"
+    ],
+    "type": "object"
+  },
+  "resolve_member": {
+    "additionalProperties": false,
+    "properties": {
+      "exact": {
+        "type": "boolean"
+      },
+      "members": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "aliases": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "email": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            },
+            "matched": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "name": {
+              "type": "string"
+            },
+            "name_en": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "username": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "wiki": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "required": [
+            "matched",
+            "id",
+            "name",
+            "username",
+            "email",
+            "name_en",
+            "aliases",
+            "wiki"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "exact",
+      "members"
     ],
     "type": "object"
   },

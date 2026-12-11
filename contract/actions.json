@@ -529,6 +529,49 @@
     }
   },
   {
+    "name": "add_member_alias",
+    "title": "新增暱稱",
+    "description": "Adds a name a member is called by (a nickname, GitHub login or English name, up to 40 characters) so resolve_member finds them. Without user_id it is the signed-in member's own; portal admins may name any member (user_id from list_members). An alias belongs to one member: one that is already another member's name, account, email, English name, wiki page title or alias is refused. Adding one the member already has changes nothing.",
+    "kind": "mutation",
+    "app": "members",
+    "hash": "a0136876cb4918f4",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "alias": {
+          "maxLength": 40,
+          "minLength": 1,
+          "type": "string"
+        },
+        "user_id": {
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "alias"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "alias": {
+          "type": "string"
+        },
+        "user_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "user_id",
+        "alias"
+      ],
+      "type": "object"
+    }
+  },
+  {
     "name": "add_paper",
     "title": "新增論文",
     "description": "Admins only. Adds a paper presenters may choose: title, optional link, venue (e.g. NSDI'24) and tagIds from list_paper_tags.",
@@ -10619,10 +10662,10 @@
   {
     "name": "list_lab_members",
     "title": "成員通訊錄",
-    "description": "The lab's member directory from Keycloak: every enabled account in a /lab-member status group, current members and alumni, except those Keycloak marks as not people (the /system group). Each has id (Keycloak id), name (Chinese), name_en, username, email, phone, student_id, status (teacher, assistant, doctoral, master, undergrad or alumni), cohort (ROC admission year, from the /lab-member/<year> group) and title (博三 or 碩二 for a graduate student in a cohort group, 專題生 for current undergraduates, else the position Keycloak holds, or null; a graduate student with no cohort group has cohort null and falls back to the position). Sorted by status, then cohort, then name.",
+    "description": "The lab's member directory from Keycloak: every enabled account in a /lab-member status group, current members and alumni, except those Keycloak marks as not people (the /system group). Each has id (Keycloak id), name (Chinese), name_en, username, email, phone, student_id, status (teacher, assistant, doctoral, master, undergrad or alumni), cohort (ROC admission year, from the /lab-member/<year> group) title (博三 or 碩二 for a graduate student in a cohort group, 專題生 for current undergraduates, else the position Keycloak holds, or null; a graduate student with no cohort group has cohort null and falls back to the position), user_id (portal user id, null for someone who never signed in to the portal), aliases (nicknames, see resolve_member) and wiki (their wiki person page path, or null). Sorted by status, then cohort, then name.",
     "kind": "query",
     "app": "members",
-    "hash": "aa62a0c592781e76",
+    "hash": "6c618ff172bac1e7",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {},
@@ -10632,6 +10675,12 @@
       "items": {
         "additionalProperties": false,
         "properties": {
+          "aliases": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "cohort": {
             "anyOf": [
               {
@@ -10702,8 +10751,28 @@
               }
             ]
           },
+          "user_id": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
           "username": {
             "type": "string"
+          },
+          "wiki": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
           }
         },
         "required": [
@@ -10716,7 +10785,10 @@
           "student_id",
           "status",
           "cohort",
-          "title"
+          "title",
+          "user_id",
+          "aliases",
+          "wiki"
         ],
         "type": "object"
       },
@@ -11499,6 +11571,44 @@
       },
       "required": [
         "bookings"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "list_member_aliases",
+    "title": "成員暱稱",
+    "description": "One member's aliases, oldest first. Without user_id, the signed-in member's own.",
+    "kind": "query",
+    "app": "members",
+    "hash": "502c71a07f79c5bf",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "user_id": {
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "aliases": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "user_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "user_id",
+        "aliases"
       ],
       "type": "object"
     }
@@ -15828,6 +15938,45 @@
     }
   },
   {
+    "name": "remove_member_alias",
+    "title": "移除暱稱",
+    "description": "Removes one alias (any case) from a member. Without user_id it is the signed-in member's own; portal admins may name any member.",
+    "kind": "mutation",
+    "app": "members",
+    "hash": "81f77eed8b48b030",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "alias": {
+          "maxLength": 40,
+          "minLength": 1,
+          "type": "string"
+        },
+        "user_id": {
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "alias"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "removed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "removed"
+      ],
+      "type": "object"
+    }
+  },
+  {
     "name": "remove_member_avatar",
     "title": "移除成員頭像",
     "description": "Portal admins only: removes one member's avatar (user_id from list_members).",
@@ -16208,6 +16357,111 @@
       "required": [
         "id",
         "version"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "resolve_member",
+    "title": "找成員",
+    "description": "Turns a name for a person into lab members: a Chinese or English name, a nickname (球球, cindy, mike), a Keycloak account, a GitHub login, an email, or the title of their wiki person page. Call it before acting on a person the member named, and take the id from it. Exact matches (any case) come first; with none, members whose names contain the text (two characters or more), with exact false. More than one member means the name is ambiguous: ask the member which one, never pick. Each member has id, name, username, email, name_en, aliases, wiki (their person page path, or null) and matched (the fields that matched).",
+    "kind": "query",
+    "app": "members",
+    "hash": "72820c28a8688154",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "name": {
+          "maxLength": 100,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "exact": {
+          "type": "boolean"
+        },
+        "members": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "aliases": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "email": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "matched": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "name": {
+                "type": "string"
+              },
+              "name_en": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "username": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "wiki": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "matched",
+              "id",
+              "name",
+              "username",
+              "email",
+              "name_en",
+              "aliases",
+              "wiki"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "exact",
+        "members"
       ],
       "type": "object"
     }

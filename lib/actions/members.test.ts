@@ -42,6 +42,16 @@ mock.module("@/lib/keycloak", () => ({
     ]),
 }))
 
+mock.module("@/lib/actions/member-aliases", () => ({
+  memberExtras: async () =>
+    new Map([
+      [
+        "master",
+        { user_id: "u-master", aliases: ["mike"], wiki: "people/mike" },
+      ],
+    ]),
+}))
+
 const { listLabMembers } = await import("@/lib/actions/members")
 const actor = { userId: "test" } as Parameters<typeof listLabMembers.run>[0]
 
@@ -74,4 +84,19 @@ test("titles: 碩X from the cohort group, 專題生 for undergrads, else positio
     alumnus: "94專題生",
   })
   expect(members.find((m) => m.id === "master-no-cohort")?.cohort).toBeNull()
+})
+
+test("adds the portal user, aliases and person page when there is one", async () => {
+  const members = await listLabMembers.run(actor, {})
+  const master = members.find((m) => m.id === "master")
+  expect(master).toMatchObject({
+    user_id: "u-master",
+    aliases: ["mike"],
+    wiki: "people/mike",
+  })
+  expect(members.find((m) => m.id === "undergrad")).toMatchObject({
+    user_id: null,
+    aliases: [],
+    wiki: null,
+  })
 })
