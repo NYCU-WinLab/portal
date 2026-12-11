@@ -43,7 +43,7 @@ import {
 const ONLINE_MS = 45_000
 
 // A YouTube video id as is; other sources carry a prefix (bilibili:, twitch:).
-const videoId = z.union(
+export const videoId = z.union(
   [
     z.string().regex(/^[\w-]{11}$/),
     z.string().regex(new RegExp(bilibili.ID_PATTERN)),
@@ -53,7 +53,7 @@ const videoId = z.union(
 )
 
 /** One song's details from the source its id names. */
-function trackOf(id: string): Promise<Track> {
+export function trackOf(id: string): Promise<Track> {
   if (id.startsWith("bilibili:")) return bilibili.getTrack(id)
   if (id.startsWith("twitch:")) return twitch.getTrack(id)
   return getTrack(id)

@@ -902,6 +902,61 @@
     }
   },
   {
+    "name": "add_to_playlist",
+    "title": "加進歌單",
+    "description": "Add a song (video id, as add_song takes it) to the end of one of the caller's playlists. A song already in it stays where it is. At most 500 songs per playlist.",
+    "kind": "mutation",
+    "app": "music",
+    "hash": "5ad42f6ef9bf1f00",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "playlistId": {
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "type": "string"
+        },
+        "videoId": {
+          "anyOf": [
+            {
+              "pattern": "^[\\w-]{11}$",
+              "type": "string"
+            },
+            {
+              "pattern": "^bilibili:(BV[0-9A-Za-z]{10})(?:_p(\\d{1,3}))?$",
+              "type": "string"
+            },
+            {
+              "pattern": "^twitch:([a-z0-9_]{1,25})$",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "required": [
+        "playlistId",
+        "videoId"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "added": {
+          "type": "boolean"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "added",
+        "title"
+      ],
+      "type": "object"
+    }
+  },
+  {
     "name": "book_appointment",
     "title": "預約會議",
     "description": "Books a meeting with a member in one of their free appointment slots (list_appointment_slots): date, start_time and title; it lasts their slot length. It is an ordinary portal meeting organized by the signed-in member with the member booked as the attendee: a meet.winlab.tw room, recorded with a transcript, and calendar invites mailed to both. online_only (default true) books no room; false also books a CS department room (free first, a paid one only with allow_paid). Either side can cancel it with cancel_meeting. Read back the member, date, time, title and room or online, and get a yes first: it mails them.",
@@ -1952,6 +2007,71 @@
     }
   },
   {
+    "name": "create_playlist",
+    "title": "建立歌單",
+    "description": "Make a playlist of the caller's own. Give a title, and optionally the songs to start with (video ids, as add_song takes them) or a YouTube / YouTube Music playlist link or id to copy; a copy takes YouTube's title when none is given. At most 100 playlists per member and 500 songs each.",
+    "kind": "mutation",
+    "app": "music",
+    "hash": "5e8fd0beef83ccc0",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "title": {
+          "maxLength": 100,
+          "minLength": 1,
+          "type": "string"
+        },
+        "videoIds": {
+          "default": [],
+          "items": {
+            "anyOf": [
+              {
+                "pattern": "^[\\w-]{11}$",
+                "type": "string"
+              },
+              {
+                "pattern": "^bilibili:(BV[0-9A-Za-z]{10})(?:_p(\\d{1,3}))?$",
+                "type": "string"
+              },
+              {
+                "pattern": "^twitch:([a-z0-9_]{1,25})$",
+                "type": "string"
+              }
+            ]
+          },
+          "maxItems": 500,
+          "type": "array"
+        },
+        "youtube": {
+          "maxLength": 300,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "playlistId": {
+          "type": "string"
+        },
+        "songs": {
+          "type": "number"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "playlistId",
+        "title",
+        "songs"
+      ],
+      "type": "object"
+    }
+  },
+  {
     "name": "create_trip",
     "title": "新增出差",
     "description": "Opens a trip for uploads (trip admins only): a name such as 2026 ICRA 橫濱 and an optional description (dates, subsidy cap, notes).",
@@ -2459,6 +2579,40 @@
       },
       "required": [
         "id"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "delete_playlist",
+    "title": "刪除歌單",
+    "description": "Delete one of the caller's playlists. Its songs stay in the queue and in likes; only the list goes.",
+    "kind": "mutation",
+    "app": "music",
+    "hash": "dabaef5a91b3ee97",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "playlistId": {
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "playlistId"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "deleted": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "deleted"
       ],
       "type": "object"
     }
@@ -6232,6 +6386,128 @@
       },
       "required": [
         "meeting"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "get_playlist",
+    "title": "歌單內容",
+    "description": "One of the caller's playlists with its songs in order, each with title, artist, duration and whether the caller liked it. Queue it whole with queue_playlist.",
+    "kind": "query",
+    "app": "music",
+    "hash": "48ef41173cec2597",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "playlistId": {
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "playlistId"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "playlist": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "source": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "title": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "title",
+            "source"
+          ],
+          "type": "object"
+        },
+        "songs": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "liked": {
+                "type": "boolean"
+              },
+              "track": {
+                "additionalProperties": false,
+                "properties": {
+                  "artist": {
+                    "type": "string"
+                  },
+                  "createdAt": {
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  "durationS": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
+                  },
+                  "thumbnail": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "videoId": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "videoId",
+                  "title",
+                  "artist",
+                  "durationS",
+                  "thumbnail",
+                  "createdAt"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "track",
+              "liked"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "playlist",
+        "songs"
       ],
       "type": "object"
     }
@@ -11714,6 +11990,63 @@
     }
   },
   {
+    "name": "list_playlists",
+    "title": "我的歌單",
+    "description": "The caller's own playlists, most recently changed first: id, title, how many songs and up to four cover images. Playlists are private to the member who made them.",
+    "kind": "query",
+    "app": "music",
+    "hash": "234b63aad667b054",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {},
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "playlists": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "count": {
+                "type": "number"
+              },
+              "covers": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "updatedAt": {
+                "format": "date-time",
+                "type": "string"
+              }
+            },
+            "required": [
+              "covers",
+              "id",
+              "title",
+              "updatedAt",
+              "count"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "playlists"
+      ],
+      "type": "object"
+    }
+  },
+  {
     "name": "list_presenters",
     "title": "報告順序",
     "description": "The presenter list in turn order: doctoral students, then master's students, each by cohort (ROC admission year) and then by position. status and cohort come live from Keycloak; inRotation is false for anyone no longer a doctoral or master's student, who is skipped for presenting and asking. The same list supplies the questioners.",
@@ -13488,6 +13821,302 @@
     }
   },
   {
+    "name": "music_home",
+    "title": "點歌首頁",
+    "description": "The rows of the music home page for the caller: favorites (liked songs first, then the songs they picked most), their own playlists, recommended (what members who picked the same songs also picked), recent (what members picked in the last 7 days, by how many), and lab: who is in the lab now (a card swipe in the last 4 hours, no times) with a mix of their favorites. Queue a song with add_song, a playlist with queue_playlist.",
+    "kind": "query",
+    "app": "music",
+    "hash": "e397fc53153684fe",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {},
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "favorites": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "artist": {
+                "type": "string"
+              },
+              "durationS": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
+              },
+              "thumbnail": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "title": {
+                "type": "string"
+              },
+              "videoId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "videoId",
+              "title",
+              "artist",
+              "durationS",
+              "thumbnail"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "lab": {
+          "additionalProperties": false,
+          "properties": {
+            "people": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "songs": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "by": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name"
+                    ],
+                    "type": "object"
+                  },
+                  "track": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "artist": {
+                        "type": "string"
+                      },
+                      "durationS": {
+                        "anyOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "type": "number"
+                          }
+                        ]
+                      },
+                      "thumbnail": {
+                        "anyOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "type": "string"
+                          }
+                        ]
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "videoId": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "videoId",
+                      "title",
+                      "artist",
+                      "durationS",
+                      "thumbnail"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "track",
+                  "by"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "people",
+            "songs"
+          ],
+          "type": "object"
+        },
+        "playlists": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "count": {
+                "type": "number"
+              },
+              "covers": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "updatedAt": {
+                "format": "date-time",
+                "type": "string"
+              }
+            },
+            "required": [
+              "covers",
+              "id",
+              "title",
+              "updatedAt",
+              "count"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "recent": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "artist": {
+                "type": "string"
+              },
+              "durationS": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
+              },
+              "thumbnail": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "title": {
+                "type": "string"
+              },
+              "videoId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "videoId",
+              "title",
+              "artist",
+              "durationS",
+              "thumbnail"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "recommended": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "artist": {
+                "type": "string"
+              },
+              "durationS": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
+              },
+              "thumbnail": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "title": {
+                "type": "string"
+              },
+              "videoId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "videoId",
+              "title",
+              "artist",
+              "durationS",
+              "thumbnail"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "favorites",
+        "playlists",
+        "recommended",
+        "recent",
+        "lab"
+      ],
+      "type": "object"
+    }
+  },
+  {
     "name": "now_playing",
     "title": "正在播放",
     "description": "The song playing on the lab HomePod: title, artist, who added it and how (queue, next or cut_in), whether the caller liked it, position in seconds, paused, volume (0-100), autoplay (recommend a song when the queue runs dry) and whether the player on the lab network is online.",
@@ -13778,6 +14407,48 @@
     }
   },
   {
+    "name": "queue_playlist",
+    "title": "整張加入佇列",
+    "description": "Queue every song of one of the caller's playlists at the end, in the playlist's order. Songs already in the queue are skipped. Waiting recommendations (added_as auto) give way and are taken out.",
+    "kind": "mutation",
+    "app": "music",
+    "hash": "f878940c63c4497a",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "playlistId": {
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "playlistId"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "added": {
+          "type": "number"
+        },
+        "title": {
+          "type": "string"
+        },
+        "total": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "added",
+        "total",
+        "title"
+      ],
+      "type": "object"
+    }
+  },
+  {
     "name": "rate_bento_dish",
     "title": "評分",
     "description": "Gives a dish 1 to 5 stars as the signed-in member, replacing their earlier stars for it. Only a dish the member has ordered before can be rated; menuItemId comes from a line in get_bento_order. Ask the member for the stars; never rate for them.",
@@ -13965,6 +14636,57 @@
       },
       "required": [
         "source_id"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "removed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "removed"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "remove_from_playlist",
+    "title": "移出歌單",
+    "description": "Take a song (video id) out of one of the caller's playlists. Taking out a song that is not in it changes nothing.",
+    "kind": "mutation",
+    "app": "music",
+    "hash": "b60ef006f92c626e",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "playlistId": {
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "type": "string"
+        },
+        "videoId": {
+          "anyOf": [
+            {
+              "pattern": "^[\\w-]{11}$",
+              "type": "string"
+            },
+            {
+              "pattern": "^bilibili:(BV[0-9A-Za-z]{10})(?:_p(\\d{1,3}))?$",
+              "type": "string"
+            },
+            {
+              "pattern": "^twitch:([a-z0-9_]{1,25})$",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "required": [
+        "playlistId",
+        "videoId"
       ],
       "type": "object"
     },
@@ -14437,6 +15159,50 @@
       "required": [
         "id",
         "name"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "rename_playlist",
+    "title": "歌單改名",
+    "description": "Rename one of the caller's playlists (id from list_playlists). Its songs and their order stay as they are.",
+    "kind": "mutation",
+    "app": "music",
+    "hash": "edde841e452349ea",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "playlistId": {
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 100,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "playlistId",
+        "title"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "playlistId": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "playlistId",
+        "title"
       ],
       "type": "object"
     }

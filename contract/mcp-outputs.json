@@ -396,6 +396,22 @@
     ],
     "type": "object"
   },
+  "add_to_playlist": {
+    "additionalProperties": false,
+    "properties": {
+      "added": {
+        "type": "boolean"
+      },
+      "title": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "added",
+      "title"
+    ],
+    "type": "object"
+  },
   "book_appointment": {
     "additionalProperties": false,
     "properties": {
@@ -849,6 +865,26 @@
     ],
     "type": "object"
   },
+  "create_playlist": {
+    "additionalProperties": false,
+    "properties": {
+      "playlistId": {
+        "type": "string"
+      },
+      "songs": {
+        "type": "number"
+      },
+      "title": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "playlistId",
+      "title",
+      "songs"
+    ],
+    "type": "object"
+  },
   "create_trip": {
     "additionalProperties": false,
     "properties": {
@@ -1055,6 +1091,18 @@
     },
     "required": [
       "id"
+    ],
+    "type": "object"
+  },
+  "delete_playlist": {
+    "additionalProperties": false,
+    "properties": {
+      "deleted": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "deleted"
     ],
     "type": "object"
   },
@@ -4288,6 +4336,106 @@
     },
     "required": [
       "meeting"
+    ],
+    "type": "object"
+  },
+  "get_playlist": {
+    "additionalProperties": false,
+    "properties": {
+      "playlist": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "source"
+        ],
+        "type": "object"
+      },
+      "songs": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "liked": {
+              "type": "boolean"
+            },
+            "track": {
+              "additionalProperties": false,
+              "properties": {
+                "artist": {
+                  "type": "string"
+                },
+                "createdAt": {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "durationS": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "thumbnail": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "title": {
+                  "type": "string"
+                },
+                "videoId": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "videoId",
+                "title",
+                "artist",
+                "durationS",
+                "thumbnail",
+                "createdAt"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "track",
+            "liked"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "playlist",
+      "songs"
     ],
     "type": "object"
   },
@@ -10271,6 +10419,50 @@
     ],
     "type": "object"
   },
+  "list_playlists": {
+    "additionalProperties": false,
+    "properties": {
+      "playlists": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "count": {
+              "type": "number"
+            },
+            "covers": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "id": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "updatedAt": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          "required": [
+            "covers",
+            "id",
+            "title",
+            "updatedAt",
+            "count"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "playlists"
+    ],
+    "type": "object"
+  },
   "list_presenters": {
     "additionalProperties": false,
     "properties": {
@@ -11899,6 +12091,289 @@
     ],
     "type": "object"
   },
+  "music_home": {
+    "additionalProperties": false,
+    "properties": {
+      "favorites": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "artist": {
+              "type": "string"
+            },
+            "durationS": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "thumbnail": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "title": {
+              "type": "string"
+            },
+            "videoId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "videoId",
+            "title",
+            "artist",
+            "durationS",
+            "thumbnail"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "lab": {
+        "additionalProperties": false,
+        "properties": {
+          "people": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "songs": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "by": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "type": "object"
+                },
+                "track": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "artist": {
+                      "type": "string"
+                    },
+                    "durationS": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ]
+                    },
+                    "thumbnail": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "videoId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "videoId",
+                    "title",
+                    "artist",
+                    "durationS",
+                    "thumbnail"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "track",
+                "by"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "people",
+          "songs"
+        ],
+        "type": "object"
+      },
+      "playlists": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "count": {
+              "type": "number"
+            },
+            "covers": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "id": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "updatedAt": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          "required": [
+            "covers",
+            "id",
+            "title",
+            "updatedAt",
+            "count"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "recent": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "artist": {
+              "type": "string"
+            },
+            "durationS": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "thumbnail": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "title": {
+              "type": "string"
+            },
+            "videoId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "videoId",
+            "title",
+            "artist",
+            "durationS",
+            "thumbnail"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "recommended": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "artist": {
+              "type": "string"
+            },
+            "durationS": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "thumbnail": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "title": {
+              "type": "string"
+            },
+            "videoId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "videoId",
+            "title",
+            "artist",
+            "durationS",
+            "thumbnail"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "favorites",
+      "playlists",
+      "recommended",
+      "recent",
+      "lab"
+    ],
+    "type": "object"
+  },
   "now_playing": {
     "additionalProperties": false,
     "properties": {
@@ -12128,6 +12603,26 @@
     ],
     "type": "object"
   },
+  "queue_playlist": {
+    "additionalProperties": false,
+    "properties": {
+      "added": {
+        "type": "number"
+      },
+      "title": {
+        "type": "string"
+      },
+      "total": {
+        "type": "number"
+      }
+    },
+    "required": [
+      "added",
+      "total",
+      "title"
+    ],
+    "type": "object"
+  },
   "rate_bento_dish": {
     "additionalProperties": false,
     "properties": {
@@ -12233,6 +12728,18 @@
     "type": "object"
   },
   "remove_calendar_source": {
+    "additionalProperties": false,
+    "properties": {
+      "removed": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "removed"
+    ],
+    "type": "object"
+  },
+  "remove_from_playlist": {
     "additionalProperties": false,
     "properties": {
       "removed": {
@@ -12509,6 +13016,22 @@
     "required": [
       "id",
       "name"
+    ],
+    "type": "object"
+  },
+  "rename_playlist": {
+    "additionalProperties": false,
+    "properties": {
+      "playlistId": {
+        "type": "string"
+      },
+      "title": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "playlistId",
+      "title"
     ],
     "type": "object"
   },
