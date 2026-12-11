@@ -2,6 +2,7 @@ import { and, asc, desc, eq, ilike, or, sql } from "drizzle-orm"
 import { z } from "zod"
 
 import { defineAction, Refusal } from "@/lib/actions/define"
+import { lintPage } from "@/lib/wiki/lint"
 import { db } from "@/lib/db"
 import { user, wikiPages, wikiRevisions } from "@/lib/db/schema"
 import {
@@ -153,7 +154,7 @@ export const saveWikiPage = defineAction({
   name: "save_wiki_page",
   title: "存 Wiki 頁",
   description:
-    "Create or change a wiki page; it is live at once and the old text stays as a revision anyone can restore. Read the page with get_wiki_page first and pass its revision as baseRevision, so a change made meanwhile is not overwritten (leave it out only for a new page). reason is one sentence saying why. verified true also records that you checked the page against reality today.",
+    "Create or change a wiki page; it is live at once. It is refused, with what to change, when it breaks the writing rules a program can check (writing/wiki-style): lowercase kebab path, a Chinese noun-phrase title of at most 20 units with no numbering or brackets, names cased as listed (WinLab, prplOS, BlueField, Kubernetes), a space between Chinese and Latin text, a one-line summary, no # heading, and closing ## 相關頁面 and ## 來源 sections and the old text stays as a revision anyone can restore. Read the page with get_wiki_page first and pass its revision as baseRevision, so a change made meanwhile is not overwritten (leave it out only for a new page). reason is one sentence saying why. verified true also records that you checked the page against reality today.",
   kind: "mutation",
   additive: true,
   input: z.object({
@@ -166,8 +167,13 @@ export const saveWikiPage = defineAction({
     baseRevision: z.number().int().min(1).optional(),
     verified: z.boolean().default(false),
   }),
-  run: async (actor, input) =>
-    db.transaction(async (tx) => {
+  run: async (actor, input) => {
+    const problems = lintPage(input)
+    if (problems.length)
+      throw new Refusal(
+        `還不能存，請照 writing/wiki-style 改：\n${problems.map((p) => `- ${p.message}`).join("\n")}`
+      )
+    return db.transaction(async (tx) => {
       const [current] = await tx
         .select({ id: wikiPages.id, revision: wikiPages.revision })
         .from(wikiPages)
@@ -205,7 +211,8 @@ export const saveWikiPage = defineAction({
         reason: input.reason,
       })
       return { path: input.path, revision }
-    }),
+    })
+  },
 })
 
 export const verifyWikiPage = defineAction({

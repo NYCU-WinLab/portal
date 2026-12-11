@@ -46,8 +46,8 @@ function OutlineLinks({ outline }: { outline: Heading[] }) {
 }
 
 // One wiki page: who owns it, when it was last checked, where its facts
-// come from, then the text. ?edit opens the editor; ?toc=side puts the
-// outline in the left margin on a wide screen (a layout to compare).
+// come from, then the text. The outline sits in the left margin on a wide
+// screen and folds above the text below that. ?edit opens the editor.
 export default async function WikiPage({
   params,
   searchParams,
@@ -70,11 +70,10 @@ export default async function WikiPage({
       </PortalShell>
     )
 
-  const side = query.toc === "side"
   const toc = page.outline.filter((h) => h.level <= 3)
   return (
     <PortalShell page={wikiPage}>
-      {side && toc.length > 2 && (
+      {toc.length > 2 && (
         <nav
           aria-label="本頁段落"
           className="fixed top-24 left-4 hidden w-44 xl:block"
@@ -133,8 +132,8 @@ export default async function WikiPage({
           )}
         </div>
         {page.summary && <p>{page.summary}</p>}
-        {!side && toc.length > 2 && (
-          <ul>
+        {toc.length > 2 && (
+          <ul className="xl:hidden">
             <ExpandRow summary={<span className="font-medium">本頁段落</span>}>
               <OutlineLinks outline={toc} />
             </ExpandRow>
