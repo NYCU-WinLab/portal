@@ -61,10 +61,38 @@ export function PickSongs({
         placeholder="搜尋歌名，或貼上 YouTube 連結"
         aria-label="搜尋要加進歌單的歌"
       />
-      {searching && !shown && <p className="text-muted-foreground">搜尋中…</p>}
-      {shown && (
-        <ul className="flex max-h-64 flex-col overflow-y-auto">
-          {shown.map((track) => (
+      {/* Both lists keep a fixed height, so the dialog does not grow or
+          move while songs are picked. */}
+      <ul className="flex h-52 flex-col overflow-y-auto">
+        {!shown && (
+          <li className="py-2 text-muted-foreground">
+            {searching ? "搜尋中…" : "搜尋歌曲，按 + 選進歌單"}
+          </li>
+        )}
+        {shown?.map((track) => (
+          <SongRow
+            key={track.videoId}
+            track={track}
+            action={
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="size-10"
+                aria-label={chosen.has(track.videoId) ? "取消選取" : "選取"}
+                aria-pressed={chosen.has(track.videoId)}
+                onClick={() => toggle(track)}
+              >
+                {chosen.has(track.videoId) ? <CheckIcon /> : <PlusIcon />}
+              </Button>
+            }
+          />
+        ))}
+      </ul>
+      <div className="flex flex-col gap-1">
+        <p className="text-muted-foreground">已選 {picked.length} 首</p>
+        <ol className="flex h-32 flex-col overflow-y-auto">
+          {picked.map((track) => (
             <SongRow
               key={track.videoId}
               track={track}
@@ -74,42 +102,16 @@ export function PickSongs({
                   variant="ghost"
                   size="icon"
                   className="size-10"
-                  aria-label={chosen.has(track.videoId) ? "取消選取" : "選取"}
-                  aria-pressed={chosen.has(track.videoId)}
+                  aria-label="移除"
                   onClick={() => toggle(track)}
                 >
-                  {chosen.has(track.videoId) ? <CheckIcon /> : <PlusIcon />}
+                  <XIcon />
                 </Button>
               }
             />
           ))}
-        </ul>
-      )}
-      {picked.length > 0 && (
-        <div className="flex flex-col gap-1">
-          <p className="text-muted-foreground">已選 {picked.length} 首</p>
-          <ol className="flex max-h-48 flex-col overflow-y-auto">
-            {picked.map((track) => (
-              <SongRow
-                key={track.videoId}
-                track={track}
-                action={
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="size-10"
-                    aria-label="移除"
-                    onClick={() => toggle(track)}
-                  >
-                    <XIcon />
-                  </Button>
-                }
-              />
-            ))}
-          </ol>
-        </div>
-      )}
+        </ol>
+      </div>
     </div>
   )
 }
