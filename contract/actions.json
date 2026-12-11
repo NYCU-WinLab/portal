@@ -889,6 +889,57 @@
     }
   },
   {
+    "name": "add_to_music_playlist",
+    "title": "加進歌單",
+    "description": "Add a song (same ids as add_song) to the end of the caller's own playlist. A song already in it stays where it is (added=false). At most 500 songs per playlist.",
+    "kind": "mutation",
+    "app": "music",
+    "hash": "4e249f413bddcb64",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "playlistId": {
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "type": "string"
+        },
+        "videoId": {
+          "anyOf": [
+            {
+              "pattern": "^[\\w-]{11}$",
+              "type": "string"
+            },
+            {
+              "pattern": "^bilibili:(BV[0-9A-Za-z]{10})(?:_p(\\d{1,3}))?$",
+              "type": "string"
+            },
+            {
+              "pattern": "^twitch:([a-z0-9_]{1,25})$",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "required": [
+        "playlistId",
+        "videoId"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "added": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "added"
+      ],
+      "type": "object"
+    }
+  },
+  {
     "name": "book_appointment",
     "title": "預約會議",
     "description": "Books a meeting with a member in one of their free appointment slots (list_appointment_slots): date, start_time and title; it lasts their slot length. It is an ordinary portal meeting organized by the signed-in member with the member booked as the attendee: a meet.winlab.tw room, recorded with a transcript, and calendar invites mailed to both. online_only (default true) books no room; false also books a CS department room (free first, a paid one only with allow_paid). Either side can cancel it with cancel_meeting. Read back the member, date, time, title and room or online, and get a yes first: it mails them.",
@@ -1939,6 +1990,56 @@
     }
   },
   {
+    "name": "create_music_playlist",
+    "title": "建立歌單",
+    "description": "Make a playlist owned by the caller. visibility private (default) keeps it to the caller; public lets every member see and queue it. fromLiked=true fills it with the caller's liked songs, newest like first. At most 50 playlists per member and 500 songs per playlist.",
+    "kind": "mutation",
+    "app": "music",
+    "hash": "dd2f59c4b77ec8f2",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "fromLiked": {
+          "default": false,
+          "type": "boolean"
+        },
+        "name": {
+          "maxLength": 60,
+          "minLength": 1,
+          "type": "string"
+        },
+        "visibility": {
+          "default": "private",
+          "enum": [
+            "private",
+            "public"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "count": {
+          "type": "number"
+        },
+        "playlistId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "playlistId",
+        "count"
+      ],
+      "type": "object"
+    }
+  },
+  {
     "name": "create_trip",
     "title": "新增出差",
     "description": "Opens a trip for uploads (trip admins only): a name such as 2026 ICRA 橫濱 and an optional description (dates, subsidy cap, notes).",
@@ -2376,6 +2477,40 @@
       },
       "required": [
         "date"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "delete_music_playlist",
+    "title": "刪除歌單",
+    "description": "Delete the caller's own playlist and its song list. Songs already queued from it stay in the queue.",
+    "kind": "mutation",
+    "app": "music",
+    "hash": "fe51923eddf67a06",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "playlistId": {
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "playlistId"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "ok": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "ok"
       ],
       "type": "object"
     }
@@ -5150,6 +5285,145 @@
         "days",
         "events",
         "feedUrl"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "get_music_playlist",
+    "title": "看歌單",
+    "description": "One playlist the caller may see (their own, or a public one): its name, visibility, owner, whether the caller owns it, and its songs in order, each with title, artist, duration and whether the caller liked it.",
+    "kind": "query",
+    "app": "music",
+    "hash": "e22c803361053338",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "playlistId": {
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "playlistId"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "playlist": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "mine": {
+              "type": "boolean"
+            },
+            "name": {
+              "type": "string"
+            },
+            "owner": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "updatedAt": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "visibility": {
+              "enum": [
+                "private",
+                "public"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "visibility",
+            "owner",
+            "mine",
+            "updatedAt"
+          ],
+          "type": "object"
+        },
+        "songs": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "liked": {
+                "type": "boolean"
+              },
+              "track": {
+                "additionalProperties": false,
+                "properties": {
+                  "artist": {
+                    "type": "string"
+                  },
+                  "createdAt": {
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  "durationS": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
+                  },
+                  "thumbnail": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "videoId": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "videoId",
+                  "title",
+                  "artist",
+                  "durationS",
+                  "thumbnail",
+                  "createdAt"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "track",
+              "liked"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "playlist",
+        "songs"
       ],
       "type": "object"
     }
@@ -9835,6 +10109,77 @@
     }
   },
   {
+    "name": "list_music_playlists",
+    "title": "歌單",
+    "description": "Playlists members made: scope=mine lists the caller's own (private and public), scope=public lists the public playlists of other members. Each has id, name, visibility, owner name, song count and when it last changed, most recent first. Open one with get_music_playlist; queue it with queue_music_playlist.",
+    "kind": "query",
+    "app": "music",
+    "hash": "4496e838ffc0ca03",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "scope": {
+          "default": "mine",
+          "enum": [
+            "mine",
+            "public"
+          ],
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "playlists": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "count": {
+                "type": "number"
+              },
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "owner": {
+                "type": "string"
+              },
+              "updatedAt": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "visibility": {
+                "enum": [
+                  "private",
+                  "public"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "visibility",
+              "owner",
+              "count",
+              "updatedAt"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "playlists"
+      ],
+      "type": "object"
+    }
+  },
+  {
     "name": "list_my_appointments",
     "title": "我的預約",
     "description": "The signed-in member's upcoming appointments, soonest first, in both directions: withMe (labmates booked a meeting with them) and byMe (they booked one with a labmate). Each has the booking id (cancel it with cancel_meeting, either side may), date, start and end (Asia/Taipei), startsAt (ISO), the title, and the other member's id (withId) and name (with).",
@@ -12102,6 +12447,73 @@
     }
   },
   {
+    "name": "move_in_music_playlist",
+    "title": "調整歌單順序",
+    "description": "Move a song in the caller's own playlist so it comes right before the song `before` (a video id in the same playlist), or to the end when `before` is left out.",
+    "kind": "mutation",
+    "app": "music",
+    "hash": "28bf4f0278a2e703",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "before": {
+          "anyOf": [
+            {
+              "pattern": "^[\\w-]{11}$",
+              "type": "string"
+            },
+            {
+              "pattern": "^bilibili:(BV[0-9A-Za-z]{10})(?:_p(\\d{1,3}))?$",
+              "type": "string"
+            },
+            {
+              "pattern": "^twitch:([a-z0-9_]{1,25})$",
+              "type": "string"
+            }
+          ]
+        },
+        "playlistId": {
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "type": "string"
+        },
+        "videoId": {
+          "anyOf": [
+            {
+              "pattern": "^[\\w-]{11}$",
+              "type": "string"
+            },
+            {
+              "pattern": "^bilibili:(BV[0-9A-Za-z]{10})(?:_p(\\d{1,3}))?$",
+              "type": "string"
+            },
+            {
+              "pattern": "^twitch:([a-z0-9_]{1,25})$",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "required": [
+        "playlistId",
+        "videoId"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "ok": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "ok"
+      ],
+      "type": "object"
+    }
+  },
+  {
     "name": "move_meeting",
     "title": "改會議時間",
     "description": "Moves one of the member's own one-off bookings (by id from list_meetings) to another date or time, keeping its title, attendees, agenda, links and meet.winlab.tw room. A room booking stays in its room when that room is open for the new span (a paid room only when no free room is), its own reservation counted as open (on the same day the old span is released first and taken back if the new one is refused); otherwise it gets the room /meetings would pick (free before paid) and keeps 08:00 to 22:00. A paid room needs allow_paid true, also to keep a paid room for longer or at another time, but not for less of the same span; an online-only one keeps its own limits (today to 90 days ahead, 30 to 300 minutes, no overlap with the member's other meetings). A refused move changes nothing; if the old span cannot be taken back either, the move fails saying so, and the booking keeps its time without a room (everyone gets that invite). Everyone gets the updated calendar invite by mail. One week of a standing meeting moves the same way, that week only, but not onto a day the series meets on: the series keeps its day and time, and the daily run never books the old day again. Only the member who booked it; not for the Monday lab meeting or an appointment booked through book_appointment (cancel and book again). room_error is set when the old department room could not be released: release it by hand in the department system. meet_error is set when meet kept the old time. Read back the new date, time and room, and get the member's yes first.",
@@ -12536,6 +12948,48 @@
     }
   },
   {
+    "name": "queue_music_playlist",
+    "title": "播放歌單",
+    "description": "Queue every song of a playlist the caller may see (their own or a public one) at the end, in the playlist's order or shuffled (shuffle=true), at most 200. Songs already in the queue are skipped. Waiting recommendations give way.",
+    "kind": "mutation",
+    "app": "music",
+    "hash": "fe853ef221b1ad98",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "playlistId": {
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "type": "string"
+        },
+        "shuffle": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "playlistId"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "added": {
+          "type": "number"
+        },
+        "total": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "added",
+        "total"
+      ],
+      "type": "object"
+    }
+  },
+  {
     "name": "rate_bento_dish",
     "title": "評分",
     "description": "Gives a dish 1 to 5 stars as the signed-in member, replacing their earlier stars for it. Only a dish the member has ordered before can be rated; menuItemId comes from a line in get_bento_order. Ask the member for the stars; never rate for them.",
@@ -12723,6 +13177,57 @@
       },
       "required": [
         "source_id"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "removed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "removed"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "remove_from_music_playlist",
+    "title": "移出歌單",
+    "description": "Take a song (by video id) out of the caller's own playlist. Removing a song that is not in it changes nothing.",
+    "kind": "mutation",
+    "app": "music",
+    "hash": "b60ef006f92c626e",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "playlistId": {
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "type": "string"
+        },
+        "videoId": {
+          "anyOf": [
+            {
+              "pattern": "^[\\w-]{11}$",
+              "type": "string"
+            },
+            {
+              "pattern": "^bilibili:(BV[0-9A-Za-z]{10})(?:_p(\\d{1,3}))?$",
+              "type": "string"
+            },
+            {
+              "pattern": "^twitch:([a-z0-9_]{1,25})$",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "required": [
+        "playlistId",
+        "videoId"
       ],
       "type": "object"
     },
@@ -15811,6 +16316,52 @@
           "type": "object"
         }
       ]
+    }
+  },
+  {
+    "name": "update_music_playlist",
+    "title": "修改歌單",
+    "description": "Rename the caller's own playlist or switch it between private and public (give either or both).",
+    "kind": "mutation",
+    "app": "music",
+    "hash": "9a211c6e435b0336",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "name": {
+          "maxLength": 60,
+          "minLength": 1,
+          "type": "string"
+        },
+        "playlistId": {
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "type": "string"
+        },
+        "visibility": {
+          "enum": [
+            "private",
+            "public"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "playlistId"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "ok": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "ok"
+      ],
+      "type": "object"
     }
   },
   {

@@ -16,6 +16,7 @@ import {
 import type { listQueue } from "@/lib/actions/music"
 
 import { add, clear, next, remove } from "./actions"
+import { AddToPlaylist } from "./add-to-playlist"
 import { LikeButton } from "./like-button"
 import { ok } from "./ok"
 import { addedAsLabel, addedLine, Cover, length } from "./song"
@@ -75,6 +76,7 @@ function Row({ item }: { item: Item }) {
       </div>
       <div className="flex shrink-0 gap-1">
         <LikeButton videoId={item.track.videoId} liked={item.liked} />
+        <AddToPlaylist videoId={item.track.videoId} />
         <DropdownMenu>
           <DropdownMenuTrigger
             render={<Button variant="ghost" size="icon" aria-label="更多" />}

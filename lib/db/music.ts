@@ -82,6 +82,47 @@ export const musicLikes = pgTable(
   ]
 )
 
+// A member's own playlist. private: only the owner sees it; public: every
+// member sees it and may queue it, and only the owner changes it.
+export const musicPlaylists = pgTable(
+  "music_playlists",
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    ownerId: uuid()
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    name: text().notNull(),
+    visibility: text({ enum: ["private", "public"] })
+      .notNull()
+      .default("private"),
+    createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index("music_playlists_owner").on(table.ownerId),
+    index("music_playlists_visibility").on(table.visibility, table.updatedAt),
+  ]
+)
+
+// The songs of a playlist in sort order; a song is in one playlist once.
+export const musicPlaylistSongs = pgTable(
+  "music_playlist_songs",
+  {
+    playlistId: uuid()
+      .notNull()
+      .references(() => musicPlaylists.id, { onDelete: "cascade" }),
+    videoId: text()
+      .notNull()
+      .references(() => musicTracks.videoId),
+    sort: doublePrecision().notNull(),
+    addedAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.playlistId, table.videoId] }),
+    index("music_playlist_songs_order").on(table.playlistId, table.sort),
+  ]
+)
+
 // What happened, newest first on the page: who added, cut in, skipped,
 // paused or turned the volume. detail holds counts, levels and playlist titles
 // from YouTube, never text

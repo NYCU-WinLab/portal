@@ -24,6 +24,7 @@ import { cn } from "@/lib/utils"
 
 import { autoplay, pause, previous, skip, volume } from "./actions"
 import { Lyrics } from "./lyrics"
+import { AddToPlaylist } from "./add-to-playlist"
 import { LikeButton } from "./like-button"
 import { LocalListening } from "./local-listening"
 import { ok } from "./ok"
@@ -122,7 +123,10 @@ export function NowPlaying({
           跳過
         </Button>
         {current && (
-          <LikeButton videoId={current.track.videoId} liked={current.liked} />
+          <>
+            <LikeButton videoId={current.track.videoId} liked={current.liked} />
+            <AddToPlaylist videoId={current.track.videoId} />
+          </>
         )}
         <Volume key={playing.volume} initial={playing.volume} />
         <label className="flex items-center gap-2">

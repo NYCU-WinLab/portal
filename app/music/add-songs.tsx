@@ -14,15 +14,16 @@ import {
 import type { searchMusic } from "@/lib/actions/music"
 
 import { add, addList, search } from "./actions"
+import { AddToPlaylist } from "./add-to-playlist"
 import { ok } from "./ok"
 import { Cover, length } from "./song"
 
 type Found = Awaited<ReturnType<typeof searchMusic.run>>
 
-// One box for everything: type a song to search YouTube Music, or paste a
-// link (a YouTube song or playlist, a Bilibili video, a live Twitch channel).
-// Results come as you type.
-export function AddSongs() {
+/** The search box's state: what was typed, what it found (null while the
+ * box is empty) and whether a search is under way. Results come 400 ms
+ * after the last keystroke; a slower, older answer is dropped. */
+export function useMusicSearch() {
   const [query, setQuery] = React.useState("")
   const [found, setFound] = React.useState<Found | null>(null)
   const [searching, setSearching] = React.useState(false)
@@ -47,6 +48,14 @@ export function AddSongs() {
     setQuery("")
     setFound(null)
   }
+  return { query, setQuery, shown, searching, clear }
+}
+
+// One box for everything: type a song to search YouTube Music, or paste a
+// link (a YouTube song or playlist, a Bilibili video, a live Twitch channel).
+// Results come as you type.
+export function AddSongs() {
+  const { query, setQuery, shown, searching, clear } = useMusicSearch()
 
   return (
     <section aria-label="點歌" className="flex flex-col gap-4">
@@ -97,7 +106,8 @@ const ways = [
   { as: "cut_in", label: "插播", Icon: ZapIcon, done: "插播中" },
 ] as const
 
-/** Queue, play next or cut in one song; onAdded runs after it worked. */
+/** Queue, play next or cut in one song, or put it in a playlist; onAdded
+ * runs after queueing worked. */
 export function AddButtons({
   videoId,
   onAdded = () => {},
@@ -133,6 +143,7 @@ export function AddButtons({
           <TooltipContent>{label}</TooltipContent>
         </Tooltip>
       ))}
+      <AddToPlaylist videoId={videoId} />
     </div>
   )
 }

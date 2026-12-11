@@ -6,10 +6,17 @@ import { type Action, errorMessage, runAction } from "@/lib/actions/define"
 import {
   addPlaylist,
   addSong,
+  addToMusicPlaylist,
   clearQueue,
+  createMusicPlaylist,
+  deleteMusicPlaylist,
   getLyrics,
   likeSong,
+  listMusicPlaylists,
+  moveInMusicPlaylist,
   playNext,
+  queueMusicPlaylist,
+  removeFromMusicPlaylist,
   removeSong,
   searchMusic,
   setAutoplay,
@@ -17,6 +24,7 @@ import {
   setVolume,
   skipSong,
   unlikeSong,
+  updateMusicPlaylist,
   previousSong,
 } from "@/lib/actions/music"
 import { requireActor } from "@/lib/auth/session"
@@ -52,3 +60,19 @@ export const autoplay = async (input: unknown) => call(setAutoplay, input)
 export const lyrics = async (input: unknown) => call(getLyrics, input)
 export const like = async (input: unknown) => call(likeSong, input)
 export const unlike = async (input: unknown) => call(unlikeSong, input)
+export const myPlaylists = async () =>
+  call(listMusicPlaylists, { scope: "mine" })
+export const createPlaylist = async (input: unknown) =>
+  call(createMusicPlaylist, input)
+export const updatePlaylist = async (input: unknown) =>
+  call(updateMusicPlaylist, input)
+export const deletePlaylist = async (input: unknown) =>
+  call(deleteMusicPlaylist, input)
+export const addToPlaylist = async (input: unknown) =>
+  call(addToMusicPlaylist, input)
+export const removeFromPlaylist = async (input: unknown) =>
+  call(removeFromMusicPlaylist, input)
+export const moveInPlaylist = async (input: unknown) =>
+  call(moveInMusicPlaylist, input)
+export const queuePlaylist = async (input: unknown) =>
+  call(queueMusicPlaylist, input)

@@ -21,7 +21,8 @@ function sentence(entry: Entry) {
     case "cut_in":
       return `插播${song}`
     case "playlist":
-      return `加入歌單〈${entry.detail?.title ?? ""}〉${entry.detail?.count ?? 0} 首`
+      // A member's own playlist carries no title: its name is member text.
+      return `加入歌單${entry.detail?.title ? `〈${entry.detail.title}〉` : ""} ${entry.detail?.count ?? 0} 首`
     case "skip":
       return `跳過${song}`
     case "previous":

@@ -396,6 +396,18 @@
     ],
     "type": "object"
   },
+  "add_to_music_playlist": {
+    "additionalProperties": false,
+    "properties": {
+      "added": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "added"
+    ],
+    "type": "object"
+  },
   "book_appointment": {
     "additionalProperties": false,
     "properties": {
@@ -849,6 +861,22 @@
     ],
     "type": "object"
   },
+  "create_music_playlist": {
+    "additionalProperties": false,
+    "properties": {
+      "count": {
+        "type": "number"
+      },
+      "playlistId": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "playlistId",
+      "count"
+    ],
+    "type": "object"
+  },
   "create_trip": {
     "additionalProperties": false,
     "properties": {
@@ -1031,6 +1059,18 @@
     },
     "required": [
       "date"
+    ],
+    "type": "object"
+  },
+  "delete_music_playlist": {
+    "additionalProperties": false,
+    "properties": {
+      "ok": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "ok"
     ],
     "type": "object"
   },
@@ -3297,6 +3337,123 @@
       "days",
       "events",
       "feedUrl"
+    ],
+    "type": "object"
+  },
+  "get_music_playlist": {
+    "additionalProperties": false,
+    "properties": {
+      "playlist": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "mine": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "visibility": {
+            "enum": [
+              "private",
+              "public"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "visibility",
+          "owner",
+          "mine",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "songs": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "liked": {
+              "type": "boolean"
+            },
+            "track": {
+              "additionalProperties": false,
+              "properties": {
+                "artist": {
+                  "type": "string"
+                },
+                "createdAt": {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "durationS": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "thumbnail": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "title": {
+                  "type": "string"
+                },
+                "videoId": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "videoId",
+                "title",
+                "artist",
+                "durationS",
+                "thumbnail",
+                "createdAt"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "track",
+            "liked"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "playlist",
+      "songs"
     ],
     "type": "object"
   },
@@ -8684,6 +8841,55 @@
     },
     "type": "array"
   },
+  "list_music_playlists": {
+    "additionalProperties": false,
+    "properties": {
+      "playlists": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "count": {
+              "type": "number"
+            },
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "owner": {
+              "type": "string"
+            },
+            "updatedAt": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "visibility": {
+              "enum": [
+                "private",
+                "public"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "visibility",
+            "owner",
+            "count",
+            "updatedAt"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "playlists"
+    ],
+    "type": "object"
+  },
   "list_my_appointments": {
     "additionalProperties": false,
     "properties": {
@@ -10858,6 +11064,18 @@
     ],
     "type": "object"
   },
+  "move_in_music_playlist": {
+    "additionalProperties": false,
+    "properties": {
+      "ok": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "ok"
+    ],
+    "type": "object"
+  },
   "move_meeting": {
     "additionalProperties": false,
     "properties": {
@@ -11160,6 +11378,22 @@
     ],
     "type": "object"
   },
+  "queue_music_playlist": {
+    "additionalProperties": false,
+    "properties": {
+      "added": {
+        "type": "number"
+      },
+      "total": {
+        "type": "number"
+      }
+    },
+    "required": [
+      "added",
+      "total"
+    ],
+    "type": "object"
+  },
   "rate_bento_dish": {
     "additionalProperties": false,
     "properties": {
@@ -11265,6 +11499,18 @@
     "type": "object"
   },
   "remove_calendar_source": {
+    "additionalProperties": false,
+    "properties": {
+      "removed": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "removed"
+    ],
+    "type": "object"
+  },
+  "remove_from_music_playlist": {
     "additionalProperties": false,
     "properties": {
       "removed": {
@@ -12695,6 +12941,18 @@
         "type": "object"
       }
     ]
+  },
+  "update_music_playlist": {
+    "additionalProperties": false,
+    "properties": {
+      "ok": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "ok"
+    ],
+    "type": "object"
   },
   "update_my_lab_meeting": {
     "additionalProperties": false,
