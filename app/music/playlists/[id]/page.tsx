@@ -36,16 +36,7 @@ export default async function PlaylistPage({
     <PortalShell page={musicPage} nav={musicNav}>
       <div className="flex flex-col gap-8">
         <PageHeader
-          title={
-            <>
-              {playlist.title}
-              {(!playlist.mine || playlist.visibility === "public") && (
-                <span className="text-muted-foreground">
-                  {playlist.mine ? "，公開" : `，${playlist.owner} 建立`}
-                </span>
-              )}
-            </>
-          }
+          title={playlist.title}
           actions={
             <PlaylistActions
               playlistId={playlist.id}
@@ -56,6 +47,11 @@ export default async function PlaylistPage({
             />
           }
         />
+        {(!playlist.mine || playlist.visibility === "public") && (
+          <p className="-mt-6 text-muted-foreground">
+            {playlist.mine ? "公開" : `${playlist.owner} 建立`}
+          </p>
+        )}
         {songs.length ? (
           <ol className="flex flex-col">
             {songs.map(({ track, liked }, i) => (
