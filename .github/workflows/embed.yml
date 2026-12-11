@@ -1,0 +1,29 @@
+name: embed
+
+# The album's embed service (embed/) is its own image, built only when its
+# files change. It runs on its own machine and is deployed by hand
+# (embed/compose.yaml), so nothing here ships it.
+on:
+  pull_request:
+    paths: ["embed/**", ".github/workflows/embed.yml"]
+  push:
+    branches: [main]
+    paths: ["embed/**", ".github/workflows/embed.yml"]
+
+jobs:
+  image:
+    uses: zyx1121/.github/.github/workflows/image.yml@main
+    permissions:
+      contents: read
+      packages: write
+    with:
+      images: '[{"name": "ghcr.io/nycu-winlab/portal-embed", "context": "embed"}]'
+
+  promote:
+    needs: [image]
+    uses: zyx1121/.github/.github/workflows/promote.yml@main
+    permissions:
+      contents: read
+      packages: write
+    with:
+      images: '["ghcr.io/nycu-winlab/portal-embed"]'

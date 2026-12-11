@@ -1,0 +1,29 @@
+# The embed service on its own machine (the Carrel machine gallery). Only the
+# portal may reach it: it listens on the machine's private address, the
+# firewall lets in only the portal's machine, and every POST needs
+# EMBED_TOKEN (the portal's GALLERY_EMBED_TOKEN). Deploy by hand:
+#   EMBED_VERSION=tree-<tree> EMBED_TOKEN=... docker compose up -d
+services:
+  embed:
+    image: ghcr.io/nycu-winlab/portal-embed:${EMBED_VERSION:?set EMBED_VERSION}
+    restart: unless-stopped
+    environment:
+      EMBED_TOKEN: ${EMBED_TOKEN:?set EMBED_TOKEN}
+      EMBED_THREADS: ${EMBED_THREADS:-2}
+    ports:
+      - ${EMBED_BIND:-10.200.14.14}:8000:8000
+    volumes:
+      - models:/models
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen('http://localhost:8000/')
+      interval: 10s
+      start_period: 600s
+      retries: 10
+
+volumes:
+  # The models, downloaded on first start (EmbeddingGemma 1.5 GB, faces 190 MB).
+  models:
