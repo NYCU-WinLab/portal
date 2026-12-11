@@ -180,6 +180,7 @@ export function MarkRead({
     return () => document.removeEventListener("visibilitychange", onVisible)
   }, [threadId, lastPost])
   return null
+}
 
 export function TaskControls({
   threadId,
