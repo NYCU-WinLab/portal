@@ -12,7 +12,7 @@ const row =
 const photoRow =
   "flex min-h-14 items-center gap-3 border-b border-border py-2 transition-colors duration-state hover:text-muted-foreground"
 
-/** A photo hit's picture: a face is round, a photo a rounded square. */
+/** A photo hit's picture: a face is a circle, a photo a soft square. */
 export function PhotoThumb({ hit }: { hit: SearchResult["photos"][number] }) {
   return (
     // eslint-disable-next-line @next/next/no-img-element -- served by /gallery/media behind the session
@@ -20,7 +20,7 @@ export function PhotoThumb({ hit }: { hit: SearchResult["photos"][number] }) {
       src={hit.thumb}
       alt=""
       loading="lazy"
-      className={`size-10 shrink-0 bg-muted object-cover ${hit.kind === "人物" ? "rounded-full" : "rounded-md"}`}
+      className={`size-10 shrink-0 bg-muted object-cover ${hit.kind === "人物" ? "rounded-full" : "rounded-control"}`}
     />
   )
 }
