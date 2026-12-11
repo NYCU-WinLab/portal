@@ -13,6 +13,17 @@ import { isLabMember } from "@/lib/auth/member"
 import { db, type Db } from "@/lib/db"
 import { queueInboxEvents } from "@/lib/actions/inbox-events"
 import {
+  blockersOf,
+  clientRef,
+  guardSend,
+  hold,
+  holdsSends,
+  notBlocked,
+  postByRef,
+  refuseBlocked,
+  registerHeldRunner,
+} from "@/lib/actions/inbox-safety"
+import {
   inboxPosts,
   inboxTasks,
   inboxRecipients,
@@ -112,8 +123,16 @@ async function othersIn(tx: Db | Tx, threadId: string, but: string) {
         ne(inboxRecipients.userId, but)
       )
     )
-  return rows.map((r) => r.id)
+  const blockers = await blockersOf(
+    tx,
+    but,
+    rows.map((r) => r.id)
+  )
+  return rows.map((r) => r.id).filter((id) => !blockers.has(id))
 }
+
+/** The fields a send returns when it went out (not held). */
+const notHeld = { held: false, pending_id: null }
 
 async function startThread(
   actor: Actor,
@@ -124,11 +143,15 @@ async function startThread(
     people: string[]
     role: "to" | "assignee"
     task?: { dueOn: string | null; gitlabUrl: string | null }
+    clientRef?: string
   }
-) {
+): Promise<{ id: string; duplicate: boolean }> {
   const now = new Date()
   const { origin, client } = originOf(actor)
   return db.transaction(async (tx) => {
+    await guardSend(tx, actor, { newPeople: thread.people })
+    const dup = await postByRef(tx, actor.userId, thread.clientRef)
+    if (dup) return { id: dup.threadId, duplicate: true }
     const [row] = await tx
       .insert(inboxThreads)
       .values({
@@ -148,6 +171,7 @@ async function startThread(
         body: thread.body,
         origin,
         client,
+        clientRef: thread.clientRef,
         createdAt: now,
       })
       .returning({ id: inboxPosts.id })
@@ -172,7 +196,7 @@ async function startThread(
     ])
     if (thread.task)
       await tx.insert(inboxTasks).values({ threadId: row.id, ...thread.task })
-    return row.id
+    return { id: row.id, duplicate: false }
   })
 }
 
@@ -180,7 +204,7 @@ export const sendMessage = defineAction({
   name: "send_message",
   title: "寄訊息",
   description:
-    "Sends a message to lab members: it appears in their inbox on /inbox and in their agents' list_my_inbox. Name recipients in to by id, account, email, name or nickname (resolve_member explains how names match; a name that fits more than one member is refused with the choices), and/or name a project group (slug from list_project_groups) the sender is in to send to all its members. The post is marked as sent by an agent with the client's self-reported name. It notifies people: confirm the recipients and text with the member first.",
+    "Sends a message to lab members: it appears in their inbox on /inbox and in their agents' list_my_inbox. Name recipients in to by id, account, email, name or nickname (resolve_member explains how names match; a name that fits more than one member is refused with the choices), and/or name a project group (slug from list_project_groups) the sender is in to send to all its members. The post is marked as sent by an agent with the client's self-reported name. It notifies people: confirm the recipients and text with the member first. Agent sends are limited to 30 posts and 10 new people an hour. Pass client_ref to make a retry safe. If the member holds agent sends, the result is held: true with a pending_id, and nothing reaches anyone until the member lets it go on /inbox.",
   kind: "mutation",
   input: z
     .object({
@@ -188,6 +212,7 @@ export const sendMessage = defineAction({
       group: z.string().trim().min(1).max(100).optional(),
       subject,
       body,
+      client_ref: clientRef,
     })
     .refine((v) => v.to.length > 0 || v.group, {
       message: "請選收件人",
@@ -202,14 +227,31 @@ export const sendMessage = defineAction({
     people.delete(actor.userId)
     if (people.size === 0) throw new Refusal("收件人只有你自己")
     await requireLabMembers([actor.userId, ...people.keys()])
-    const id = await startThread(actor, {
+    await refuseBlocked(actor.userId, [...people.keys()])
+    const recipients = [...people.values()]
+    const done = await postByRef(db, actor.userId, input.client_ref)
+    if (done)
+      return {
+        thread_id: done.threadId,
+        recipients,
+        ...notHeld,
+        duplicate: true,
+      }
+    if (await holdsSends(actor))
+      return {
+        thread_id: null,
+        recipients,
+        ...(await hold(actor, "send_message", input)),
+      }
+    const { id, duplicate } = await startThread(actor, {
       subject: input.subject,
       body: input.body,
       group: input.group ?? null,
       people: [...people.keys()],
       role: "to",
+      clientRef: input.client_ref,
     })
-    return { thread_id: id, recipients: [...people.values()] }
+    return { thread_id: id, recipients, ...notHeld, duplicate }
   },
 })
 
@@ -217,15 +259,22 @@ export const replyInbox = defineAction({
   name: "reply_inbox",
   title: "回覆訊息",
   description:
-    "Replies in an inbox thread the member is in (thread_id from list_my_inbox); everyone in the thread sees it. Marked as sent by an agent with the client's self-reported name. It notifies people: confirm the text with the member first.",
+    "Replies in an inbox thread the member is in (thread_id from list_my_inbox); everyone in the thread sees it. Marked as sent by an agent with the client's self-reported name. It notifies people: confirm the text with the member first. Agent sends are limited to 30 posts and 10 new people an hour. Pass client_ref to make a retry safe. If the member holds agent sends, the result is held: true with a pending_id, and nothing reaches anyone until the member lets it go on /inbox.",
   kind: "mutation",
-  input: z.object({ thread_id: threadId, body }),
+  input: z.object({ thread_id: threadId, body, client_ref: clientRef }),
   run: async (actor, input) => {
     await requireParticipant(actor, input.thread_id)
     await requireLabMembers([actor.userId])
+    const done = await postByRef(db, actor.userId, input.client_ref)
+    if (done) return { post_id: done.id, ...notHeld, duplicate: true }
+    if (await holdsSends(actor))
+      return { post_id: null, ...(await hold(actor, "reply_inbox", input)) }
     const now = new Date()
     const { origin, client } = originOf(actor)
     const post = await db.transaction(async (tx) => {
+      await guardSend(tx, actor)
+      const dup = await postByRef(tx, actor.userId, input.client_ref)
+      if (dup) return { ...dup, duplicate: true }
       const [row] = await tx
         .insert(inboxPosts)
         .values({
@@ -234,6 +283,7 @@ export const replyInbox = defineAction({
           body: input.body,
           origin,
           client,
+          clientRef: input.client_ref,
           createdAt: now,
         })
         .returning({ id: inboxPosts.id })
@@ -256,9 +306,9 @@ export const replyInbox = defineAction({
         { threadId: input.thread_id, postId: row.id },
         await othersIn(tx, input.thread_id, actor.userId)
       )
-      return row
+      return { ...row, duplicate: false }
     })
-    return { post_id: post.id }
+    return { post_id: post.id, ...notHeld, duplicate: post.duplicate }
   },
 })
 
@@ -268,6 +318,7 @@ const othersPostAfter = (after: unknown) => sql`exists (
   select 1 from ${inboxPosts} p
   where p.thread_id = ${inboxThreads.id}
     and p.author_id is distinct from ${inboxRecipients.userId}
+    and ${notBlocked(inboxRecipients.userId, sql`p.author_id`)}
     and p.created_at > coalesce(${after}, '-infinity'::timestamptz))`
 
 export const listMyInbox = defineAction({
@@ -543,7 +594,7 @@ export const createTask = defineAction({
   name: "create_task",
   title: "派工作",
   description:
-    "Asks members to do something: a thread of kind task, in their inbox, with status open. Name assignees in to as for send_message; each must share a project group with the member (list_project_groups), unless the member is a portal admin. due_on is a day (YYYY-MM-DD), gitlab_url an optional https link to the issue it is about. It notifies people: confirm the assignees, text and due day with the member first.",
+    "Asks members to do something: a thread of kind task, in their inbox, with status open. Name assignees in to as for send_message; each must share a project group with the member (list_project_groups), unless the member is a portal admin. due_on is a day (YYYY-MM-DD), gitlab_url an optional https link to the issue it is about. It notifies people: confirm the assignees, text and due day with the member first. Agent sends are limited to 30 posts and 10 new people an hour. Pass client_ref to make a retry safe. If the member holds agent sends, the result is held: true with a pending_id, and nothing reaches anyone until the member lets it go on /inbox.",
   kind: "mutation",
   input: z.object({
     to: z.array(z.string().trim().min(1).max(100)).min(1, "請選負責人").max(20),
@@ -551,6 +602,7 @@ export const createTask = defineAction({
     body,
     due_on: dueOn.optional(),
     gitlab_url: gitlabUrl.optional(),
+    client_ref: clientRef,
   }),
   run: async (actor, input) => {
     const people = (await resolveRecipients(actor, input.to)).filter(
@@ -560,7 +612,23 @@ export const createTask = defineAction({
     const ids = people.map((m) => m.id)
     await requireLabMembers([actor.userId, ...ids])
     await requireSharedGroup(actor, ids)
-    const id = await startThread(actor, {
+    await refuseBlocked(actor.userId, ids)
+    const assignees = people.map((m) => m.name)
+    const done = await postByRef(db, actor.userId, input.client_ref)
+    if (done)
+      return {
+        thread_id: done.threadId,
+        assignees,
+        ...notHeld,
+        duplicate: true,
+      }
+    if (await holdsSends(actor))
+      return {
+        thread_id: null,
+        assignees,
+        ...(await hold(actor, "create_task", input)),
+      }
+    const { id, duplicate } = await startThread(actor, {
       subject: input.subject,
       body: input.body,
       group: null,
@@ -570,8 +638,9 @@ export const createTask = defineAction({
         dueOn: input.due_on ?? null,
         gitlabUrl: input.gitlab_url ?? null,
       },
+      clientRef: input.client_ref,
     })
-    return { thread_id: id, assignees: people.map((m) => m.name) }
+    return { thread_id: id, assignees, ...notHeld, duplicate }
   },
 })
 
@@ -579,7 +648,7 @@ export const updateTask = defineAction({
   name: "update_task",
   title: "更新工作",
   description:
-    "Changes a task (thread_id from list_my_inbox, kind task): status (open, doing, blocked, done, cancelled), due_on (a day, or null to clear), gitlab_url (or null) and assignees (the full new list, named as for send_message; new ones must share a project group with the member). Only its creator or an assignee may. Each change is posted in the thread for everyone in it, so it notifies them.",
+    "Changes a task (thread_id from list_my_inbox, kind task): status (open, doing, blocked, done, cancelled), due_on (a day, or null to clear), gitlab_url (or null) and assignees (the full new list, named as for send_message; new ones must share a project group with the member). Only its creator or an assignee may. Each change is posted in the thread for everyone in it, so it notifies them. Agent sends are limited to 30 posts and 10 new people an hour. Pass client_ref to make a retry safe. If the member holds agent sends, the result is held: true with a pending_id, and nothing reaches anyone until the member lets it go on /inbox.",
   kind: "mutation",
   input: z.object({
     thread_id: threadId,
@@ -629,6 +698,10 @@ export const updateTask = defineAction({
       actor,
       added.map((m) => m.id)
     )
+    await refuseBlocked(
+      actor.userId,
+      added.map((m) => m.id)
+    )
 
     const lines: string[] = []
     if (input.status && input.status !== task.status)
@@ -644,12 +717,19 @@ export const updateTask = defineAction({
     if (removed.length)
       lines.push(`移除負責人：${removed.map((m) => m.name).join("、")}`)
     if (lines.length === 0)
-      return { thread_id: input.thread_id, changed: false }
+      return { thread_id: input.thread_id, changed: false, ...notHeld }
+    if (await holdsSends(actor))
+      return {
+        thread_id: input.thread_id,
+        changed: false,
+        ...(await hold(actor, "update_task", input)),
+      }
 
     const now = new Date()
     const { origin, client } = originOf(actor)
     const status = input.status ?? (task.status as TaskStatus)
     await db.transaction(async (tx) => {
+      await guardSend(tx, actor, { newPeople: added.map((m) => m.id) })
       await tx
         .update(inboxTasks)
         .set({
@@ -728,6 +808,11 @@ export const updateTask = defineAction({
           )
         )
     })
-    return { thread_id: input.thread_id, changed: true }
+    return { thread_id: input.thread_id, changed: true, ...notHeld }
   },
 })
+
+registerHeldRunner("send_message", sendMessage)
+registerHeldRunner("reply_inbox", replyInbox)
+registerHeldRunner("create_task", createTask)
+registerHeldRunner("update_task", updateTask)

@@ -1,22 +1,34 @@
 import { PageHeader } from "@/components/page-header"
 import { PortalShell } from "@/components/portal-shell"
 import { runAction } from "@/lib/actions/define"
+import { listMembers } from "@/lib/actions/admins"
 import { getInboxWebhook } from "@/lib/actions/inbox-events"
+import { getInboxSettings } from "@/lib/actions/inbox-safety"
 import { requireActor } from "@/lib/auth/session"
 
 import { inboxPage } from "../nav"
 import { when } from "../when"
+import { SafetyForm } from "./safety-form"
 import { WebhookForm } from "./webhook-form"
 
 export const dynamic = "force-dynamic"
 
 export default async function InboxSettingsPage() {
   const actor = await requireActor("/inbox/settings")
-  const { webhook } = await runAction(getInboxWebhook, actor, {})
+  const [{ webhook }, settings, members] = await Promise.all([
+    runAction(getInboxWebhook, actor, {}),
+    runAction(getInboxSettings, actor, {}),
+    runAction(listMembers, actor, {}),
+  ])
   return (
     <PortalShell page={inboxPage}>
       <div className="flex flex-col gap-8">
-        <PageHeader title="通知" />
+        <PageHeader title="設定" />
+        <SafetyForm
+          hold={settings.hold_agent_sends}
+          blocked={settings.blocked}
+          members={members.filter((m) => m.id !== actor.userId)}
+        />
         <WebhookForm
           url={webhook?.url ?? ""}
           saved={!!webhook}

@@ -12,11 +12,13 @@ import { PortalShell } from "@/components/portal-shell"
 import { listMembers } from "@/lib/actions/admins"
 import { runAction } from "@/lib/actions/define"
 import { listMyInbox } from "@/lib/actions/inbox"
+import { getInboxSettings } from "@/lib/actions/inbox-safety"
 import { requireActor } from "@/lib/auth/session"
 import { Badge } from "@/components/ui/badge"
 import { type TaskStatus, taskStatusLabel } from "@/lib/inbox-labels"
 
 import { NewMessage } from "./forms"
+import { type HeldSend, HeldSends } from "./held-sends"
 import { inboxPage } from "./nav"
 import { when } from "./when"
 
@@ -33,6 +35,13 @@ const statusBadge: Record<
   cancelled: "muted",
 }
 
+const heldLabel = {
+  send_message: "寄訊息",
+  reply_inbox: "回覆",
+  create_task: "派工作",
+  update_task: "更新工作",
+} as const
+
 export default async function InboxPage({
   searchParams,
 }: {
@@ -40,10 +49,17 @@ export default async function InboxPage({
 }) {
   const archived = (await searchParams).archived === "1"
   const actor = await requireActor("/inbox")
-  const [{ threads }, members] = await Promise.all([
+  const [{ threads }, members, settings] = await Promise.all([
     runAction(listMyInbox, actor, { archived, limit: 100 }),
     runAction(listMembers, actor, {}),
+    runAction(getInboxSettings, actor, {}),
   ])
+  const held: HeldSend[] = settings.held.map((h) => ({
+    id: h.id,
+    label: heldLabel[h.action],
+    summary: String(h.input.subject ?? h.input.body ?? h.input.status ?? ""),
+    client: h.client,
+  }))
   const unread = threads.filter((t) => t.unread).length
   const others = members.filter((m) => m.id !== actor.userId)
 
@@ -54,6 +70,12 @@ export default async function InboxPage({
           title={archived ? "封存" : "收件匣"}
           actions={<NewMessage members={others} />}
         />
+        {!archived && held.length > 0 && (
+          <section className="flex flex-col gap-2">
+            <h2 className="font-medium">待放行</h2>
+            <HeldSends sends={held} />
+          </section>
+        )}
         {!archived && threads.length > 0 && (
           <Focus>
             <FocusLabel>未讀</FocusLabel>
@@ -123,7 +145,7 @@ export default async function InboxPage({
             prefetch
             className="-my-2 py-2 text-muted-foreground hover:text-foreground"
           >
-            通知
+            設定
           </Link>
         </div>
       </div>

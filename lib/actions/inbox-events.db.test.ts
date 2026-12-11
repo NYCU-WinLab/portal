@@ -37,6 +37,8 @@ if (url) {
   mock.module("@/lib/inbox-webhook", () => ({
     ...hook,
     deliver: async (to: string, event: { id: number; body: string }) => {
+      // Only this file's webhooks: the database may hold others.
+      if (!to.includes(TAG)) return { ok: false, error: "not this test" }
       if (failing) return { ok: false, error: "HTTP 500" }
       posted.push({ url: to, id: event.id, body: event.body })
       return { ok: true }
@@ -138,7 +140,9 @@ test.skipIf(!url)(
   "the webhook posts what the stream reads, from when it was set",
   async () => {
     const { alice, bob } = people
-    await run(ev.setInboxWebhook, bob, { url: "https://hooks.example.com/bob" })
+    await run(ev.setInboxWebhook, bob, {
+      url: `https://${TAG}.example.com/bob`,
+    })
     await ev.sendWebhooks()
     expect(posted).toEqual([])
     await run(ib.sendMessage, alice, {
@@ -186,7 +190,9 @@ test.skipIf(!url)(
     expect(ev.backoffMs(1)).toBe(30_000)
     expect(ev.backoffMs(20)).toBe(6 * 3600_000)
     failing = false
-    await run(ev.setInboxWebhook, bob, { url: "https://hooks.example.com/bob" })
+    await run(ev.setInboxWebhook, bob, {
+      url: `https://${TAG}.example.com/bob`,
+    })
     const sent = posted.length
     await ev.sendWebhooks()
     // The missed events go out once it is on again.
