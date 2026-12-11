@@ -1,6 +1,7 @@
 import { AppShell } from "@/components/app-shell"
 import { LiveRefresh } from "@/components/live-refresh"
 import { ReleaseDialog } from "@/components/release-dialog"
+import { SearchPalette } from "@/components/search-palette"
 import { adminAppsOf, type Gated, visibleTo } from "@/lib/actions/authz"
 import { runAction } from "@/lib/actions/define"
 import { getUnseenReleaseNotes } from "@/lib/actions/releases"
@@ -84,6 +85,7 @@ export async function PortalShell({
       }
     >
       <LiveRefresh />
+      {session && <SearchPalette />}
       {unseen.notes.length > 0 && <ReleaseDialog notes={unseen.notes} />}
       {children}
     </AppShell>

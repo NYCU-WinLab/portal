@@ -4835,6 +4835,116 @@
     ],
     "type": "object"
   },
+  "get_wiki_page": {
+    "additionalProperties": false,
+    "properties": {
+      "body": {
+        "type": "string"
+      },
+      "category": {
+        "type": "string"
+      },
+      "categoryLabel": {
+        "type": "string"
+      },
+      "id": {
+        "type": "string"
+      },
+      "order": {
+        "type": "number"
+      },
+      "outline": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "level": {
+              "type": "number"
+            },
+            "slug": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "level",
+            "text",
+            "slug"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "owner": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      },
+      "path": {
+        "type": "string"
+      },
+      "revision": {
+        "type": "number"
+      },
+      "sensitive": {
+        "type": "boolean"
+      },
+      "sources": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "stale": {
+        "type": "boolean"
+      },
+      "summary": {
+        "type": "string"
+      },
+      "title": {
+        "type": "string"
+      },
+      "updatedAt": {
+        "format": "date-time",
+        "type": "string"
+      },
+      "verifiedAt": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "required": [
+      "categoryLabel",
+      "stale",
+      "outline",
+      "body",
+      "sources",
+      "revision",
+      "owner",
+      "path",
+      "category",
+      "title",
+      "summary",
+      "order",
+      "sensitive",
+      "verifiedAt",
+      "updatedAt",
+      "id"
+    ],
+    "type": "object"
+  },
   "grant_admin": {
     "additionalProperties": false,
     "properties": {
@@ -4899,6 +5009,26 @@
     "required": [
       "added",
       "skipped"
+    ],
+    "type": "object"
+  },
+  "import_wiki_page": {
+    "additionalProperties": false,
+    "properties": {
+      "path": {
+        "type": "string"
+      },
+      "revision": {
+        "type": "number"
+      },
+      "sensitive": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "path",
+      "revision",
+      "sensitive"
     ],
     "type": "object"
   },
@@ -11350,6 +11480,104 @@
     ],
     "type": "object"
   },
+  "list_wiki_pages": {
+    "items": {
+      "additionalProperties": false,
+      "properties": {
+        "category": {
+          "type": "string"
+        },
+        "order": {
+          "type": "number"
+        },
+        "path": {
+          "type": "string"
+        },
+        "sensitive": {
+          "type": "boolean"
+        },
+        "stale": {
+          "type": "boolean"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "verifiedAt": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "required": [
+        "stale",
+        "path",
+        "category",
+        "title",
+        "summary",
+        "order",
+        "sensitive",
+        "verifiedAt",
+        "updatedAt"
+      ],
+      "type": "object"
+    },
+    "type": "array"
+  },
+  "list_wiki_revisions": {
+    "items": {
+      "additionalProperties": false,
+      "properties": {
+        "author": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "createdAt": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "number"
+        },
+        "title": {
+          "type": "string"
+        },
+        "via": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "revision",
+        "title",
+        "author",
+        "via",
+        "reason",
+        "createdAt"
+      ],
+      "type": "object"
+    },
+    "type": "array"
+  },
   "load_gravatars": {
     "additionalProperties": false,
     "properties": {
@@ -12300,6 +12528,252 @@
     "required": [
       "id",
       "revision"
+    ],
+    "type": "object"
+  },
+  "save_wiki_page": {
+    "additionalProperties": false,
+    "properties": {
+      "path": {
+        "type": "string"
+      },
+      "revision": {
+        "type": "number"
+      },
+      "sensitive": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "path",
+      "revision",
+      "sensitive"
+    ],
+    "type": "object"
+  },
+  "search": {
+    "additionalProperties": false,
+    "properties": {
+      "actions": {
+        "items": {
+          "anyOf": [
+            {
+              "additionalProperties": false,
+              "properties": {
+                "danger": {
+                  "type": "boolean"
+                },
+                "href": {
+                  "enum": [
+                    "/approve",
+                    "/bento",
+                    "/door",
+                    "/leave",
+                    "/meetings",
+                    "/music",
+                    "/receipts",
+                    "/wiki?new=1"
+                  ],
+                  "type": "string"
+                },
+                "run": {
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "open_door"
+                      ],
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "title": {
+                  "enum": [
+                    "上傳收據",
+                    "寫 Wiki 頁",
+                    "訂便當",
+                    "請假",
+                    "送簽文件",
+                    "開門",
+                    "預約會議室",
+                    "點歌"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "title",
+                "href",
+                "run",
+                "danger"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "danger": {
+                  "type": "boolean"
+                },
+                "href": {
+                  "type": "string"
+                },
+                "run": {
+                  "type": "null"
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "title",
+                "href",
+                "run",
+                "danger"
+              ],
+              "type": "object"
+            }
+          ]
+        },
+        "type": "array"
+      },
+      "pages": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "href": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "title",
+            "href"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "photos": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "href": {
+              "type": "string"
+            },
+            "thumb": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "title",
+            "href",
+            "thumb"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "wiki": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "category": {
+              "type": "string"
+            },
+            "order": {
+              "type": "number"
+            },
+            "path": {
+              "type": "string"
+            },
+            "section": {
+              "anyOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "slug": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "slug",
+                    "title"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "sensitive": {
+              "type": "boolean"
+            },
+            "snippet": {
+              "type": "string"
+            },
+            "stale": {
+              "type": "boolean"
+            },
+            "summary": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "updatedAt": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "verifiedAt": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "required": [
+            "stale",
+            "section",
+            "snippet",
+            "path",
+            "category",
+            "title",
+            "summary",
+            "order",
+            "sensitive",
+            "verifiedAt",
+            "updatedAt"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "actions",
+      "wiki",
+      "pages",
+      "photos"
     ],
     "type": "object"
   },
@@ -13417,6 +13891,45 @@
       "id",
       "filename",
       "stamped"
+    ],
+    "type": "object"
+  },
+  "upload_wiki_file": {
+    "additionalProperties": false,
+    "properties": {
+      "bytes": {
+        "type": "number"
+      },
+      "name": {
+        "type": "string"
+      },
+      "url": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "name",
+      "url",
+      "bytes"
+    ],
+    "type": "object"
+  },
+  "verify_wiki_page": {
+    "additionalProperties": false,
+    "properties": {
+      "verifiedAt": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "required": [
+      "verifiedAt"
     ],
     "type": "object"
   },

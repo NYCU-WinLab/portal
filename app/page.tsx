@@ -2,6 +2,7 @@ import Link from "next/link"
 
 import { PageHeader, SectionHeader } from "@/components/page-header"
 import { PortalShell } from "@/components/portal-shell"
+import { SearchBox } from "@/components/search-palette"
 import { adminAppsOf, visibleTo } from "@/lib/actions/authz"
 import { listAnnouncements } from "@/lib/actions/bulletin"
 import { runAction } from "@/lib/actions/define"
@@ -51,6 +52,7 @@ export default async function Home() {
     <PortalShell>
       <div className="flex flex-col gap-12">
         <PageHeader title={`Hi, ${givenName(member.name)}`} />
+        <SearchBox />
         <NextMeeting meeting={meeting} />
         {fresh && (
           <section className="flex flex-col gap-2">

@@ -1,6 +1,7 @@
 import { decodeJwt } from "jose"
 
 import { adminAppsOf } from "@/lib/actions/authz"
+import { wikiDirectory } from "@/lib/actions/wiki"
 import { mcpResource } from "@/lib/auth"
 import { TokenRefused, verifyKeycloakToken } from "@/lib/auth/keycloak-token"
 import { legacyMcp } from "@/lib/auth/legacy-mcp"
@@ -85,6 +86,9 @@ export async function POST(request: Request) {
       extra: {
         userId: caller.userId,
         adminApps,
+        // The wiki's topics for the instructions; a broken read leaves
+        // them out rather than refusing the call.
+        wikiDirectory: await wikiDirectory().catch(() => ""),
         toolsets: [
           ...parseToolsets(
             new URL(request.url).searchParams.get("toolsets") ??

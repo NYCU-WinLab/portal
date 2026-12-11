@@ -296,7 +296,7 @@ export const serviceGroups: { title: string; apps: Service[] }[] = [
         label: "Wiki",
         name: "文件庫",
         emoji: "📚",
-        href: "https://wiki.winlab.tw",
+        href: "/wiki",
       },
     ],
   },
