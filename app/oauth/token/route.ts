@@ -11,7 +11,6 @@ import {
   unseal,
   upstream,
 } from "@/lib/auth/mcp-oauth"
-import { legacyRefresh } from "@/lib/auth/legacy-mcp"
 
 // The token endpoint. Keycloak issues every token, as portal-mcp; this only
 // checks which client asks and that a code is that client's.
@@ -22,7 +21,10 @@ export async function POST(request: Request) {
   const client = authenticate(request, form)
   if (!client) {
     if (form.get("grant_type") === "refresh_token")
-      return legacyRefresh(request, text)
+      return (await import("@/lib/auth/legacy-mcp")).legacyRefresh(
+        request,
+        text
+      )
     return oauthError("invalid_client", 401)
   }
   const resources = form.getAll("resource")

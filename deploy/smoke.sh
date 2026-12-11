@@ -23,7 +23,9 @@ test "$(curl -s -o /dev/null -w '%{http_code}' localhost:3000/)" = 307
 # Each response is read whole before grep: with pipefail, grep -q closing
 # the pipe early makes curl fail with exit 23 now and then.
 grep -q '"resource":"http://localhost:3000/mcp"' <<<"$(curl -sf localhost:3000/.well-known/oauth-protected-resource/mcp)"
-grep -q '"client_id_metadata_document_supported":true' <<<"$(curl -sf localhost:3000/.well-known/oauth-authorization-server/api/auth)"
+# Better Auth's old issuer path names the portal's own server (issue: a
+# client that cached it went to Better Auth's sign-in and ended on /).
+grep -q '"authorization_endpoint":"http://localhost:3000/oauth/authorize"' <<<"$(curl -sf localhost:3000/.well-known/oauth-authorization-server/api/auth)"
 test "$(curl -s -o /dev/null -w '%{http_code}' -X POST localhost:3000/mcp -H 'content-type: application/json' -d '{}')" = 401
 grep -qi 'www-authenticate: Bearer resource_metadata=' <<<"$(curl -s -D - -o /dev/null -X POST localhost:3000/mcp -H 'content-type: application/json' -d '{}')"
 # A toolsets query string must not change the resource a client is told to use.
