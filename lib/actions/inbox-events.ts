@@ -8,6 +8,7 @@ import { and, asc, eq, gt, isNull, lt, lte, max, sql } from "drizzle-orm"
 import { z } from "zod"
 
 import { onChange } from "@/lib/actions/changes"
+import { queueImmediateMail } from "@/lib/actions/inbox-mail"
 import { defineAction, Refusal, type Actor } from "@/lib/actions/define"
 import { db, type Db } from "@/lib/db"
 import { user } from "@/lib/db/auth-schema"
@@ -62,6 +63,7 @@ export async function queueInboxEvents(
   await tx
     .insert(inboxEvents)
     .values(userIds.map((userId) => ({ userId, type, ...at })))
+  await queueImmediateMail(tx, type, at, userIds)
 }
 
 export type InboxEvent = {

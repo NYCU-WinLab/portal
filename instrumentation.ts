@@ -40,6 +40,8 @@ export async function register() {
     const { startInboxWebhookSender } =
       await import("@/lib/actions/inbox-events")
     await startInboxWebhookSender()
+    const { startInboxDigest } = await import("@/lib/actions/inbox-mail")
+    startInboxDigest()
     const { startMemberSweep } = await import("@/lib/auth/member")
     startMemberSweep()
   }

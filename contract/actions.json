@@ -5177,7 +5177,7 @@
     "description": "The member's inbox settings: hold_agent_sends (when on, what an agent sends for them waits until they let it go on /inbox), the members they blocked, and the sends waiting for them (held: action, input, the client that sent it).",
     "kind": "query",
     "app": "inbox",
-    "hash": "e933ec2f200920df",
+    "hash": "c9427ce21df43923",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {},
@@ -5253,10 +5253,28 @@
         },
         "hold_agent_sends": {
           "type": "boolean"
+        },
+        "mail_messages": {
+          "enum": [
+            "daily",
+            "immediate",
+            "off"
+          ],
+          "type": "string"
+        },
+        "mail_tasks": {
+          "enum": [
+            "daily",
+            "immediate",
+            "off"
+          ],
+          "type": "string"
         }
       },
       "required": [
         "hold_agent_sends",
+        "mail_messages",
+        "mail_tasks",
         "blocked",
         "held"
       ],
@@ -19127,20 +19145,33 @@
   {
     "name": "set_inbox_settings",
     "title": "改收件匣設定",
-    "description": "Turns hold_agent_sends on or off. An agent may turn it on; only the member on the web may turn it off.",
+    "description": "Changes the member's inbox settings; each field is optional. hold_agent_sends: an agent may turn it on, only the member on the web may turn it off. mail_messages and mail_tasks: how the member hears of new messages and tasks by mail (immediate, daily for one digest after 08:00 Taipei time, off; defaults daily and immediate).",
     "kind": "mutation",
     "app": "inbox",
-    "hash": "256d23b14e098fb2",
+    "hash": "efeb609877ca700a",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
         "hold_agent_sends": {
           "type": "boolean"
+        },
+        "mail_messages": {
+          "enum": [
+            "immediate",
+            "daily",
+            "off"
+          ],
+          "type": "string"
+        },
+        "mail_tasks": {
+          "enum": [
+            "immediate",
+            "daily",
+            "off"
+          ],
+          "type": "string"
         }
       },
-      "required": [
-        "hold_agent_sends"
-      ],
       "type": "object"
     },
     "output": {
@@ -19148,10 +19179,28 @@
       "properties": {
         "hold_agent_sends": {
           "type": "boolean"
+        },
+        "mail_messages": {
+          "enum": [
+            "daily",
+            "immediate",
+            "off"
+          ],
+          "type": "string"
+        },
+        "mail_tasks": {
+          "enum": [
+            "daily",
+            "immediate",
+            "off"
+          ],
+          "type": "string"
         }
       },
       "required": [
-        "hold_agent_sends"
+        "hold_agent_sends",
+        "mail_messages",
+        "mail_tasks"
       ],
       "type": "object"
     }

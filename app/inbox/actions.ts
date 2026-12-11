@@ -67,3 +67,7 @@ export const block = async (member: string) =>
   call(blockInboxSender, { member })
 export const unblock = async (member: string) =>
   call(unblockInboxSender, { member })
+export const setMail = async (
+  field: "mail_messages" | "mail_tasks",
+  mode: string
+) => call(setInboxSettings, { [field]: mode })
