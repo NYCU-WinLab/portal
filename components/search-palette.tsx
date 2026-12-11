@@ -12,7 +12,7 @@ import {
 } from "@/app/search/actions"
 import { ConfirmDialog } from "@/components/confirm-dialog"
 import { Markdown } from "@/components/markdown"
-import { PhotoPreview, wikiHref } from "@/components/search-results"
+import { wikiHref } from "@/components/search-results"
 import { Badge } from "@/components/ui/badge"
 import {
   Command,
@@ -51,7 +51,7 @@ export function SearchBox({ defaultValue = "" }: { defaultValue?: string }) {
 }
 
 // Ctrl K (⌘K on a Mac) anywhere in the portal. Results arrive as the
-// member types, grouped like /search: actions, wiki, pages, photos.
+// member types, grouped like /search: actions, wiki, pages.
 export function SearchPalette() {
   const router = useRouter()
   const [open, setOpen] = React.useState(false)
@@ -178,11 +178,6 @@ export function SearchPalette() {
                 </CommandGroup>
               )}
             </CommandList>
-            {shown && (
-              <div className="px-2 pt-2">
-                <PhotoPreview />
-              </div>
-            )}
           </Command>
         </DialogContent>
       </Dialog>

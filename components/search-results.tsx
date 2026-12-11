@@ -77,28 +77,6 @@ export function SearchResults({ result }: { result: SearchResult }) {
           </ul>
         </section>
       )}
-      <PhotoPreview />
     </div>
-  )
-}
-
-/** Stand-in for the photo group until the album moves into the portal. */
-export function PhotoPreview() {
-  return (
-    <section className="flex flex-col gap-2 opacity-60">
-      <SectionHeader
-        title="照片"
-        actions={<Badge variant="muted">相簿上線後</Badge>}
-      />
-      <ul className="grid grid-cols-3 gap-2 sm:grid-cols-6">
-        {Array.from({ length: 6 }, (_, i) => (
-          <li
-            key={i}
-            aria-hidden
-            className="aspect-square rounded-control bg-muted"
-          />
-        ))}
-      </ul>
-    </section>
   )
 }
