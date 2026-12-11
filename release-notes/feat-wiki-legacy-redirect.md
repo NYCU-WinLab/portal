@@ -1,0 +1,1 @@
+- 舊 wiki(wiki.winlab.tw)關站了，舊網址會自動轉到 portal wiki 的同一頁。
