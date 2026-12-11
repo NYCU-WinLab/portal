@@ -1,7 +1,8 @@
 import { asc, desc, eq, sql } from "drizzle-orm"
 import { z } from "zod"
 
-import { defineAction, Refusal } from "@/lib/actions/define"
+import { isAdmin } from "@/lib/actions/authz"
+import { type Actor, defineAction, Refusal } from "@/lib/actions/define"
 import { pageLinks, writeLinks } from "@/lib/actions/wiki-links"
 import { db } from "@/lib/db"
 import { user, wikiFiles, wikiPages, wikiRevisions } from "@/lib/db/schema"
@@ -247,8 +248,24 @@ async function checkStoryFields(input: PageFields) {
 
 /** Writes one page and its new revision. Refuses a page that breaks the
  * writing rules, or one changed since baseRevision. */
+/** Who a person page is about decides who may take themselves off the
+ * pages naming them, so only that member (binding or unbinding themselves)
+ * or a portal admin changes it; anyone may still edit the text. */
+async function checkBinding(
+  actor: Actor,
+  stored: string | null,
+  next: string | null
+) {
+  if (next === stored) return
+  const own =
+    (stored === null && next === actor.userId) ||
+    (stored === actor.userId && next === null)
+  if (own || (await isAdmin(actor, "portal"))) return
+  throw new Refusal("人物頁綁定的成員只能由本人或管理員變更")
+}
+
 async function writePage(
-  actor: { userId: string; via: string },
+  actor: Actor,
   input: PageFields,
   check: { baseRevision?: number; any?: boolean }
 ) {
@@ -260,12 +277,25 @@ async function writePage(
   await checkStoryFields(input)
   const saved = await db.transaction(async (tx) => {
     const [current] = await tx
-      .select({ id: wikiPages.id, revision: wikiPages.revision })
+      .select({
+        id: wikiPages.id,
+        revision: wikiPages.revision,
+        memberId: wikiPages.memberId,
+      })
       .from(wikiPages)
       .where(eq(wikiPages.path, input.path))
       .for("update")
     if (current && !check.any && check.baseRevision !== current.revision)
       throw new Refusal("這頁剛被別人改過，請重新讀一次再改")
+    // Moved out of people, a page drops its member; left out, it keeps it.
+    const stored = current?.memberId ?? null
+    const memberId =
+      input.category !== "people"
+        ? null
+        : input.memberId !== undefined
+          ? input.memberId
+          : stored
+    await checkBinding(actor, stored, memberId)
     const fields = {
       category: input.category,
       title: input.title,
@@ -280,12 +310,8 @@ async function writePage(
       ...(input.verifiedAt !== undefined
         ? { verifiedAt: input.verifiedAt }
         : {}),
-      // Moved out of people or events, a page drops its member or day.
-      ...(input.category !== "people"
-        ? { memberId: null }
-        : input.memberId !== undefined
-          ? { memberId: input.memberId }
-          : {}),
+      memberId,
+      // Moved out of events, a page drops its day.
       ...(input.category !== "events"
         ? { happenedOn: null }
         : input.happenedOn !== undefined
@@ -323,7 +349,7 @@ export const saveWikiPage = defineAction({
   name: "save_wiki_page",
   title: "存 Wiki 頁",
   description:
-    "Create or change a wiki page; it is live at once and the old text stays as a revision. Read the page with get_wiki_page first and pass its revision as baseRevision, so a change made meanwhile is not overwritten (leave it out only for a new page). reason is one sentence saying why. verified true also records that you checked the page against reality today. A page whose text holds a password or key is marked sensitive by itself. It is refused, with what to change, when it breaks the writing rules a program can check (read writing/wiki-style first): a lowercase kebab path under a category, a Chinese noun-phrase title of at most 20 units with no numbering or brackets, names cased as listed (WinLab, prplOS, BlueField, Kubernetes), a space between Chinese and Latin text, a one-line summary, no # heading, and closing ## 相關頁面 and ## 來源 sections. Story pages (category people, events, places or lore) skip the summary, length and closing sections and may title a person in any script; their path sits under the category (people/cindy). Link to another page with [[path]] or [[path|label]]; pasted GitHub, GitLab and album URLs and /wiki/files pictures are recorded too, so each page lists what links to it. memberId ties a person page to a member (list_members gives ids; leave it out for someone outside the lab); happenedOn is an event's day. Leave either out to keep it, or pass null to clear it.",
+    "Create or change a wiki page; it is live at once and the old text stays as a revision. Read the page with get_wiki_page first and pass its revision as baseRevision, so a change made meanwhile is not overwritten (leave it out only for a new page). reason is one sentence saying why. verified true also records that you checked the page against reality today. A page whose text holds a password or key is marked sensitive by itself. It is refused, with what to change, when it breaks the writing rules a program can check (read writing/wiki-style first): a lowercase kebab path under a category, a Chinese noun-phrase title of at most 20 units with no numbering or brackets, names cased as listed (WinLab, prplOS, BlueField, Kubernetes), a space between Chinese and Latin text, a one-line summary, no # heading, and closing ## 相關頁面 and ## 來源 sections. Story pages (category people, events, places or lore) skip the summary, length and closing sections and may title a person in any script; their path sits under the category (people/cindy). Link to another page with [[path]] or [[path|label]]; pasted GitHub, GitLab and album URLs and /wiki/files pictures are recorded too, so each page lists what links to it. memberId ties a person page to a member (list_members gives ids; leave it out for someone outside the lab): only that member, binding or unbinding themselves, or a portal admin may change it, and moving a bound page out of people counts as unbinding. happenedOn is an event's day. Leave either out to keep it, or pass null to clear it.",
   kind: "mutation",
   additive: true,
   input: z.object({

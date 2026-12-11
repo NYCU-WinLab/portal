@@ -8,7 +8,6 @@ import { PageHeader } from "@/components/page-header"
 import { PortalShell } from "@/components/portal-shell"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { listMembers } from "@/lib/actions/admins"
 import { Refusal, runAction } from "@/lib/actions/define"
 import { getWikiPage, listWikiPages } from "@/lib/actions/wiki"
 import { requireActor } from "@/lib/auth/session"
@@ -16,6 +15,7 @@ import { renderLinks } from "@/lib/wiki/links"
 import { categoryLabel, isStory } from "@/lib/wiki/pages"
 
 import { Editor } from "../editor"
+import { bindableMembers } from "../members"
 import { LinkedFrom } from "../linked-from"
 import { MentionButton } from "../mention-button"
 import { wikiPage } from "../nav"
@@ -54,12 +54,12 @@ export default async function WikiPage({
   ])
 
   if ("edit" in query) {
-    const members = await runAction(listMembers, actor, {})
+    const { members, locked } = await bindableMembers(actor, page.memberId)
     return (
       <PortalShell page={wikiPage}>
         <div className="flex flex-col gap-12">
           <PageHeader title={`編輯：${page.title}`} />
-          <Editor page={page} members={members} />
+          <Editor page={page} members={members} memberLocked={locked} />
         </div>
       </PortalShell>
     )

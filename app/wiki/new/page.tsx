@@ -1,12 +1,11 @@
 import { PageHeader } from "@/components/page-header"
 import { PortalShell } from "@/components/portal-shell"
-import { listMembers } from "@/lib/actions/admins"
-import { runAction } from "@/lib/actions/define"
 import { requireActor } from "@/lib/auth/session"
 import { wikiPath } from "@/lib/wiki/links"
 import { categoryKeys } from "@/lib/wiki/pages"
 
 import { Editor } from "../editor"
+import { bindableMembers } from "../members"
 import { wikiPage } from "../nav"
 
 export const dynamic = "force-dynamic"
@@ -23,7 +22,7 @@ export default async function NewWikiPage({
   const category = categoryKeys.find((k) => k === folder) ?? "life"
   // ?path=events alone starts a page in that folder.
   const path = given === category ? `${category}/` : given
-  const members = await runAction(listMembers, actor, {})
+  const { members } = await bindableMembers(actor, null)
   return (
     <PortalShell page={wikiPage}>
       <div className="flex flex-col gap-12">

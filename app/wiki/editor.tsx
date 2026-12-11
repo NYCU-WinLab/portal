@@ -29,6 +29,7 @@ type Member = { id: string; name: string }
 export function Editor({
   page,
   members,
+  memberLocked = false,
 }: {
   page: {
     path: string
@@ -41,6 +42,8 @@ export function Editor({
     happenedOn?: string | null
   }
   members: Member[]
+  /** The page is bound to someone else and this member may not change it. */
+  memberLocked?: boolean
 }) {
   const [category, setCategory] = React.useState(page.category)
   const [memberId, setMemberId] = React.useState(page.memberId ?? NOT_MEMBER)
@@ -109,6 +112,7 @@ export function Editor({
       {category === "people" && (
         <MemberField
           members={members}
+          locked={memberLocked}
           value={memberId}
           onChange={setMemberId}
         />
@@ -162,10 +166,12 @@ export function Editor({
 function MemberField({
   members,
   value,
+  locked,
   onChange,
 }: {
   members: Member[]
   value: string
+  locked: boolean
   onChange: (id: string) => void
 }) {
   const options = [
@@ -179,6 +185,7 @@ function MemberField({
         value={value}
         onValueChange={(v) => onChange(String(v))}
         items={options}
+        disabled={locked}
       >
         <SelectTrigger className="w-full">
           <SelectValue />
@@ -191,6 +198,11 @@ function MemberField({
           ))}
         </SelectContent>
       </Select>
+      <p className="text-muted-foreground">
+        {locked
+          ? "只有本人或管理員能改綁定的成員"
+          : "成員只能綁定自己；綁定後可以把自己從提到他的頁面拿掉"}
+      </p>
     </div>
   )
 }
