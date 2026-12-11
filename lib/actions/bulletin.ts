@@ -1,11 +1,18 @@
-import { desc, eq, sql } from "drizzle-orm"
+import { Refusal } from "./define"
+import { and, desc, eq, isNull, sql } from "drizzle-orm"
 import { z } from "zod"
 
 import { defineAction } from "@/lib/actions/define"
-import { mailStatus, queueMail } from "@/lib/actions/mail"
+import { queueMail } from "@/lib/actions/mail"
+import { mailStatus } from "@/lib/mail-outbox"
 import { mailBody } from "@/lib/mail-body"
 import { db } from "@/lib/db"
-import { announcements, mailOutbox, user } from "@/lib/db/schema"
+import {
+  announcementReads,
+  announcements,
+  mailOutbox,
+  user,
+} from "@/lib/db/schema"
 import { labDirectory } from "@/lib/keycloak"
 
 const id = z.uuid("id 格式不對")
@@ -55,6 +62,7 @@ export const listAnnouncements = defineAction({
         mailId: announcements.mailId,
         sentAt: mailOutbox.sentAt,
         attempts: mailOutbox.attempts,
+        nextAttemptAt: mailOutbox.nextAttemptAt,
         recipients: sql<number>`cardinality(${mailOutbox.bcc})`,
       })
       .from(announcements)
@@ -64,10 +72,13 @@ export const listAnnouncements = defineAction({
       .limit(limit)
     return {
       announcements: rows.map(
-        ({ mailId, sentAt, attempts, recipients, ...post }) => ({
+        ({ mailId, sentAt, attempts, nextAttemptAt, recipients, ...post }) => ({
           ...post,
           mail: mailId
-            ? { status: mailStatus({ sentAt, attempts }), recipients }
+            ? {
+                status: mailStatus({ sentAt, attempts, nextAttemptAt }),
+                recipients,
+              }
             : null,
         })
       ),
@@ -86,10 +97,15 @@ export const createAnnouncement = defineAction({
   run: async (actor, post) => {
     const bcc = post.notify ? await labEmails() : []
     if (post.notify && bcc.length === 0)
-      throw new Error("找不到實驗室成員的信箱，沒有發出")
+      throw new Refusal("找不到實驗室成員的信箱，沒有發出")
     return db.transaction(async (tx) => {
       const mailId = post.notify
-        ? await queueMail(tx, { to: [], bcc, ...announcementMail(post) })
+        ? await queueMail(tx, {
+            kind: "announcement",
+            to: [],
+            bcc,
+            ...announcementMail(post),
+          })
         : null
       const [created] = await tx
         .insert(announcements)
@@ -119,7 +135,7 @@ export const updateAnnouncement = defineAction({
       .set({ title, content, updatedAt: sql`now()` })
       .where(eq(announcements.id, id))
       .returning({ id: announcements.id })
-    if (!updated) throw new Error("找不到這則公告")
+    if (!updated) throw new Refusal("找不到這則公告")
     return updated
   },
 })
@@ -131,6 +147,7 @@ export const deleteAnnouncement = defineAction({
   description:
     "Deletes an announcement from the board, for portal admins only. Mail already sent stays in members' inboxes; mail still queued is not sent.",
   kind: "mutation",
+  idempotent: true,
   input: z.object({ id }),
   run: async (actor, { id }) => {
     return db.transaction(async (tx) => {
@@ -138,7 +155,7 @@ export const deleteAnnouncement = defineAction({
         .delete(announcements)
         .where(eq(announcements.id, id))
         .returning({ id: announcements.id, mailId: announcements.mailId })
-      if (!removed) throw new Error("找不到這則公告")
+      if (!removed) throw new Refusal("找不到這則公告")
       if (removed.mailId)
         await tx
           .delete(mailOutbox)
@@ -147,5 +164,116 @@ export const deleteAnnouncement = defineAction({
           )
       return { id: removed.id }
     })
+  },
+})
+
+/** Announcements count as unread for this long, at most. */
+const UNREAD_DAYS = 30
+
+/** A member's unread announcements of the last 30 days, newest first. */
+export async function unreadAnnouncements(userId: string, since?: Date) {
+  const rows = await db
+    .select({
+      id: announcements.id,
+      title: announcements.title,
+      content: announcements.content,
+      author: user.name,
+      at: announcements.createdAt,
+    })
+    .from(announcements)
+    .leftJoin(user, eq(user.id, announcements.authorId))
+    .leftJoin(
+      announcementReads,
+      and(
+        eq(announcementReads.announcementId, announcements.id),
+        eq(announcementReads.userId, userId)
+      )
+    )
+    .where(
+      and(
+        isNull(announcementReads.userId),
+        sql`${announcements.createdAt} > now() - make_interval(days => ${UNREAD_DAYS})`,
+        since ? sql`${announcements.createdAt} > ${since}` : undefined
+      )
+    )
+    .orderBy(desc(announcements.createdAt))
+  return rows.map((r) => ({
+    id: r.id,
+    title: r.title,
+    author: r.author,
+    at: r.at.toISOString(),
+    snippet: [...r.content].slice(0, 200).join(""),
+  }))
+}
+
+export const getAnnouncement = defineAction({
+  name: "get_announcement",
+  title: "看公告",
+  description:
+    "One lab announcement by id (from list_announcements or list_my_inbox): title, full content, author, created_at and whether the member has read it on the web. Reading it here does not mark it read.",
+  kind: "query",
+  input: z.object({ id }),
+  run: async (actor, input) => {
+    const [row] = await db
+      .select({
+        id: announcements.id,
+        title: announcements.title,
+        content: announcements.content,
+        author: user.name,
+        createdAt: announcements.createdAt,
+        readAt: announcementReads.readAt,
+      })
+      .from(announcements)
+      .leftJoin(user, eq(user.id, announcements.authorId))
+      .leftJoin(
+        announcementReads,
+        and(
+          eq(announcementReads.announcementId, announcements.id),
+          eq(announcementReads.userId, actor.userId)
+        )
+      )
+      .where(eq(announcements.id, input.id))
+    if (!row) throw new Refusal("找不到這則公告")
+    return {
+      id: row.id,
+      title: row.title,
+      content: row.content,
+      author: row.author,
+      created_at: row.createdAt.toISOString(),
+      read: !!row.readAt,
+    }
+  },
+})
+
+export const markAnnouncementRead = defineAction({
+  name: "mark_announcement_read",
+  title: "公告標成已讀",
+  description:
+    "Marks an announcement read (or unread, with unread true) for the signed-in member, as if they had opened it on /inbox. Only when the member says so: an agent reading an announcement is not the member reading it.",
+  kind: "mutation",
+  idempotent: true,
+  quiet: true,
+  input: z.object({ id, unread: z.boolean().default(false) }),
+  run: async (actor, input) => {
+    const [exists] = await db
+      .select({ id: announcements.id })
+      .from(announcements)
+      .where(eq(announcements.id, input.id))
+    if (!exists) throw new Refusal("找不到這則公告")
+    if (input.unread)
+      await db
+        .delete(announcementReads)
+        .where(
+          and(
+            eq(announcementReads.userId, actor.userId),
+            eq(announcementReads.announcementId, input.id)
+          )
+        )
+    else
+      await db
+        .insert(announcementReads)
+        .values({ userId: actor.userId, announcementId: input.id })
+        .onConflictDoNothing()
+    return { id: input.id, unread: input.unread }
   },
 })

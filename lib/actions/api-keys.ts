@@ -1,3 +1,4 @@
+import { Refusal } from "./define"
 import { createHash, randomBytes } from "node:crypto"
 
 import { and, count, desc, eq, isNull, lt, or, sql } from "drizzle-orm"
@@ -5,8 +6,14 @@ import { z } from "zod"
 
 import { isAdmin } from "@/lib/actions/authz"
 import { type Actor, defineAction } from "@/lib/actions/define"
-import { apiAppKeys, type ApiApp } from "@/lib/api-apps"
+import { memberApiAppKeys, type ApiApp } from "@/lib/api-apps"
 import { checkServiceKey } from "@/lib/actions/service-keys"
+import {
+  checkStannySession,
+  revokeStannySession,
+  STANNY_ACTIONS,
+  STANNY_APPS,
+} from "@/lib/actions/stanny"
 import { isLabMember, isLabMemberNow } from "@/lib/auth/member"
 import { db } from "@/lib/db"
 import { apiKeys, user } from "@/lib/db/schema"
@@ -39,7 +46,7 @@ export const listApiKeys = defineAction({
   input: z.object({ all: z.boolean().default(false) }),
   run: async (actor, { all }) => {
     if (all && !(await keyAdmin(actor)))
-      throw new Error("只有 Portal 或門禁管理員能看所有人的金鑰")
+      throw new Refusal("只有 Portal 或門禁管理員能看所有人的金鑰")
     const keys = await db
       .select({
         id: apiKeys.id,
@@ -75,7 +82,7 @@ export const createApiKey = defineAction({
   input: z.object({
     name: z.string().trim().min(1, "請填名稱").max(60, "名稱最多 60 字"),
     apps: z
-      .array(z.enum(apiAppKeys))
+      .array(z.enum(memberApiAppKeys))
       .min(1, "至少選一個 app")
       .transform((apps) => [...new Set(apps)]),
   }),
@@ -91,7 +98,7 @@ export const createApiKey = defineAction({
         .from(apiKeys)
         .where(and(eq(apiKeys.userId, actor.userId), isNull(apiKeys.revokedAt)))
       if (active >= MAX_PER_MEMBER)
-        throw new Error(`每人最多 ${MAX_PER_MEMBER} 把金鑰，先撤銷不用的`)
+        throw new Refusal(`每人最多 ${MAX_PER_MEMBER} 把金鑰，先撤銷不用的`)
       const [created] = await tx
         .insert(apiKeys)
         .values({
@@ -113,6 +120,7 @@ export const revokeApiKey = defineAction({
   description:
     "Revokes one API key by id so it can no longer be used. A member revokes their own; a portal or door admin can revoke anyone's, so a leaked door key can be stopped. Fails when the key is not found or already revoked.",
   kind: "mutation",
+  idempotent: true,
   input: z.object({ id: z.uuid() }),
   run: async (actor, { id }) => {
     const admin = await keyAdmin(actor)
@@ -127,7 +135,7 @@ export const revokeApiKey = defineAction({
         )
       )
       .returning({ id: apiKeys.id, name: apiKeys.name })
-    if (!revoked) throw new Error("找不到這把金鑰")
+    if (!revoked) throw new Refusal("找不到這把金鑰")
     return revoked
   },
 })
@@ -140,6 +148,10 @@ export type ApiKeyCheck =
       apps: ApiApp[]
       // A service key's service; its userId is then the key's id.
       service?: string
+      // A Stanny session: only these actions, whatever the apps allow,
+      // and never the member's admin rights.
+      actions?: readonly string[]
+      agent?: "stanny"
     }
   | { ok: false; status: 401 | 403 | 503; error: string }
 
@@ -167,6 +179,27 @@ export async function checkApiKey(
       service: key.service,
     }
   }
+  if (token.startsWith("wst_")) {
+    const session = await checkStannySession(token)
+    if (!session) return unauthorized
+    // Asked of Keycloak every time, as for the door: no cache, no grace.
+    try {
+      if (!(await isLabMemberNow(session.userId))) {
+        await revokeStannySession(session.id)
+        return { ok: false, status: 403, error: "not a lab member" }
+      }
+    } catch {
+      return { ok: false, status: 503, error: "cannot confirm membership now" }
+    }
+    return {
+      ok: true,
+      userId: session.userId,
+      keyId: session.id,
+      apps: [...STANNY_APPS],
+      actions: STANNY_ACTIONS,
+      agent: "stanny",
+    }
+  }
   if (!TOKEN.test(token)) return unauthorized
   const live = and(
     eq(apiKeys.tokenHash, hash(token)),
@@ -192,7 +225,7 @@ export async function checkApiKey(
     userId: row.userId,
     keyId: row.id,
     apps: row.apps.filter((app): app is ApiApp =>
-      (apiAppKeys as string[]).includes(app)
+      (memberApiAppKeys as string[]).includes(app)
     ),
   }
 }

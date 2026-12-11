@@ -1,3 +1,4 @@
+import { Refusal } from "./define"
 import { AsyncLocalStorage } from "node:async_hooks"
 
 import {
@@ -37,6 +38,7 @@ import {
   bookingLeases,
   roomBookings,
   roomMeetingRequests,
+  roomSeries,
   user,
 } from "@/lib/db/schema"
 import {
@@ -59,7 +61,9 @@ import {
 import {
   daySlots,
   mergeRuns,
+  openRooms,
   pickRoom,
+  type Busy,
   type Slot,
 } from "@/lib/rooms/availability"
 import {
@@ -82,6 +86,7 @@ import {
   isCalendarDay,
   endMinutesOf,
   minutesOf,
+  occurrencesBetween,
   ONLINE_AHEAD_DAYS,
   onlineSpanProblem,
   spanProblem,
@@ -95,17 +100,36 @@ import {
 const day = z.string().refine(isCalendarDay, "日期要是 YYYY-MM-DD")
 const time = z.string().regex(/^\d{2}:\d{2}$/, "時間要是 HH:MM")
 
-/** The department's free and busy rooms on each day, on the 30-minute grid. */
-export async function availability(days: string[], fresh = false) {
+/**
+ * The department's free and busy rooms on each day, on the 30-minute grid.
+ * except is a reservation of the lab's to count as open: the one a move
+ * gives up, so the meeting can stay in its room.
+ */
+export async function availability(
+  days: string[],
+  fresh = false,
+  except?: { room: string; start: string; end: string }
+) {
   const rooms = await listRooms()
   const busy = await listBusy(
     rooms.filter((room) => room.active).map((room) => room.name),
     days,
     fresh
   )
+  const ours = (b: Busy) =>
+    except !== undefined &&
+    b.room === except.room &&
+    b.subscriber === labAccount() &&
+    Date.parse(b.start) >= Date.parse(except.start) &&
+    Date.parse(b.end) <= Date.parse(except.end)
   return days.map((date) => ({
     date,
-    slots: daySlots(rooms, busy.get(date) ?? [], date, labAccount()),
+    slots: daySlots(
+      rooms,
+      (busy.get(date) ?? []).filter((b) => !ours(b)),
+      date,
+      labAccount()
+    ),
   }))
 }
 
@@ -167,6 +191,7 @@ async function bookingsBetween(from: string, to: string) {
       groupName: roomBookings.groupName,
       attendees: roomBookings.attendees,
       seriesId: roomBookings.seriesId,
+      seriesDate: roomBookings.seriesDate,
       labMeetingId: roomBookings.meetingId,
       requestedBy: roomBookings.requestedBy,
       requestedByName: user.name,
@@ -217,8 +242,8 @@ export const listProjectGroups = defineAction({
 
 async function gitlabPathOf(groupName: string) {
   const group = (await projectGroups()).find((g) => g.name === groupName)
-  if (!group) throw new Error(`沒有「${groupName}」這個專案群組`)
-  if (!group.gitlabPath) throw new Error(`「${group.label}」沒有連到 GitLab`)
+  if (!group) throw new Refusal(`沒有「${groupName}」這個專案群組`)
+  if (!group.gitlabPath) throw new Refusal(`「${group.label}」沒有連到 GitLab`)
   return group.gitlabPath
 }
 
@@ -246,14 +271,14 @@ async function resolveEpic(
   forSeries: boolean
 ) {
   if (!ref) return { issueRefs: [], deliverables: [] as string[] }
-  if (!groupName) throw new Error("要先選專案群組才能選 Epic")
+  if (!groupName) throw new Refusal("要先選專案群組才能選 Epic")
   const path = await gitlabPathOf(groupName)
   const iid = epicIid(ref, path)
-  if (iid === null) throw new Error("Epic 不屬於這個群組")
+  if (iid === null) throw new Refusal("Epic 不屬於這個群組")
   const epic = await getEpic(path, iid)
-  if (!epic) throw new Error(`Epic &${iid} 不存在`)
+  if (!epic) throw new Refusal(`Epic &${iid} 不存在`)
   if (forSeries && epic.kind !== "sync")
-    throw new Error("固定會議只能選 Sync 類的 Epic")
+    throw new Refusal("固定會議只能選 Sync 類的 Epic")
   const issues = await epicIssues(path, epic)
   return {
     issueRefs: [`${path}&${epic.iid}`],
@@ -274,9 +299,9 @@ export const getEpicDeliverables = defineAction({
   run: async (_actor, { group, epic }) => {
     const path = await gitlabPathOf(group)
     const iid = epicIid(epic, path)
-    if (iid === null) throw new Error("Epic 不屬於這個群組")
+    if (iid === null) throw new Refusal("Epic 不屬於這個群組")
     const found = await getEpic(path, iid)
-    if (!found) throw new Error(`Epic &${iid} 不存在`)
+    if (!found) throw new Refusal(`Epic &${iid} 不存在`)
     const issues = await epicIssues(path, found)
     return {
       kind: found.kind,
@@ -319,7 +344,7 @@ export async function resolveAttendees(input: {
   let out: Attendee[] = []
   if (input.group && input.inviteGroup) {
     const group = (await projectGroups()).find((g) => g.name === input.group)
-    if (!group) throw new Error(`沒有「${input.group}」這個專案群組`)
+    if (!group) throw new Refusal(`沒有「${input.group}」這個專案群組`)
     out = mergeAttendees(
       out,
       group.members.map((m) => ({
@@ -350,10 +375,10 @@ export async function resolveAttendees(input: {
         },
       ])
   }
-  if (unknown.length) throw new Error(`找不到成員：${unknown.join("、")}`)
+  if (unknown.length) throw new Refusal(`找不到成員：${unknown.join("、")}`)
   if (input.includeAdvisor) {
     const advisor = everyone.find((m) => m.username === ADVISOR_USERNAME)
-    if (!advisor) throw new Error("找不到老師的帳號")
+    if (!advisor) throw new Refusal("找不到老師的帳號")
     // No username: the advisor never names the recording's project.
     out = mergeAttendees(out, [{ name: advisor.name, email: advisor.email }])
   }
@@ -421,6 +446,10 @@ function inviteMail(
     booking.attendees
   ).map((a) => a.email)
   return {
+    kind:
+      method === "CANCEL"
+        ? ("booking_cancel" as const)
+        : ("booking_invite" as const),
     to,
     replyTo: organizer.email,
     subject: `[WinLab 會議] ${method === "CANCEL" ? "已取消" : movedFrom ? "改時間" : "邀請"}：${plainTitle(booking)}（${when}）`,
@@ -570,6 +599,7 @@ export async function placeBooking(input: NewBooking) {
             issueRefs: input.issueRefs,
             deliverables: input.deliverables,
             seriesId: input.seriesId,
+            seriesDate: input.seriesId ? input.date : null,
             meetingId: input.meetingId,
             place: input.place,
             requestedBy: input.organizer.id,
@@ -628,7 +658,7 @@ export async function withLease<T>(
       .returning({ key: bookingLeases.key })
     if (taken.length) break
     if (attempt >= 120)
-      throw new Error("同一時段的另一筆預約還在處理，稍後再試")
+      throw new Refusal("同一時段的另一筆預約還在處理，稍後再試")
     await new Promise((resolve) => setTimeout(resolve, 500))
   }
   try {
@@ -662,8 +692,26 @@ export async function organizerOf(userId: string) {
     })
     .from(user)
     .where(eq(user.id, userId))
-  if (!me) throw new Error("找不到你的帳號")
+  if (!me) throw new Refusal("找不到你的帳號")
   return me
+}
+
+/** The room the member chose, when it is open for the whole span. */
+export function chosenRoom(
+  slots: Slot[],
+  start: string,
+  end: string,
+  room: string,
+  allowPaid: boolean
+) {
+  const picked = openRooms(slots, start, end).find(
+    (open) => open.room.toUpperCase() === room.toUpperCase()
+  )
+  if (!picked)
+    throw new Refusal(`${room} 這段時間沒有從頭到尾都空著，換間教室或換個時段`)
+  if (picked.paid && !allowPaid)
+    throw new Refusal(`${picked.room} 是付費教室，同意付費才能借`)
+  return picked
 }
 
 /** The room the page would pick for a span, or why there is none. */
@@ -672,12 +720,16 @@ export function roomFor(
   start: string,
   end: string,
   allowPaid: boolean,
-  instead = "換個時段或改成線上"
+  instead = "換個時段或改成線上",
+  /** The room a move is in: kept when it is open for the whole span. */
+  prefer?: string,
+  /** The span fits inside what was already paid for in prefer. */
+  paidFor = false
 ) {
-  const picked = pickRoom(slots, start, end)
-  if (!picked) throw new Error(`這段時間沒有教室從頭到尾都空著，${instead}`)
-  if (picked.paid && !allowPaid)
-    throw new Error(`只剩付費教室 ${picked.room}，同意付費才能借`)
+  const picked = pickRoom(slots, start, end, prefer)
+  if (!picked) throw new Refusal(`這段時間沒有教室從頭到尾都空著，${instead}`)
+  if (picked.paid && !allowPaid && !(paidFor && picked.room === prefer))
+    throw new Refusal(`只剩付費教室 ${picked.room}，同意付費才能借`)
   return picked
 }
 
@@ -717,7 +769,7 @@ async function refuseClash(
     (row) => row.id !== except && spansOverlap(row, { start, end })
   )
   if (clash)
-    throw new Error(
+    throw new Refusal(
       `你 ${clash.start} 到 ${clash.end} 已有「${plainTitle(clash)}」`
     )
 }
@@ -726,7 +778,7 @@ export const bookMeeting = defineAction({
   name: "book_meeting",
   title: "新增會議",
   description:
-    "Books a meeting as the member, 新增會議 on /meetings: a CS department room through the lab's shared account (the room /meetings would pick: open for the whole span, free before paid; a paid room only with allow_paid true, since the department charges for it), or no room with online_only. Every booking also gets a meet.winlab.tw room, recorded automatically with a transcript and meeting notes filed in GitLab, and every attendee and the member get a calendar invite by mail. Times are Asia/Taipei HH:MM on the 30-minute grid. A room booking runs between 08:00 and 22:00 (check list_room_availability first). An online_only meeting may be at any time from today to 90 days ahead, 30 to 300 minutes, ending by 24:00, and is refused when it overlaps another meeting the member booked or an appointment a labmate booked with them. attendees are portal user ids, emails or usernames; group is a project group's slug from list_project_groups, whose members are invited too unless invite_group_members is false, and which names the project the recording files under. epic (an iid from list_group_epics) needs a group linked to GitLab. include_advisor has no default because it mails the advisor. repeat weekly or biweekly makes it a standing meeting from date on instead (list_standing_meetings): each occurrence is booked 7 days ahead, with a room (free first, else paid) or, with online_only, only its meet.winlab.tw meeting; epic may then only be a sync epic, and the answer is the standing meeting's id, how many occurrences were booked at once and why others were not. Never book the Monday lab meeting here; the portal books it itself. Read back the date, time, room or online, title, attendees, advisor and the recording, and get the member's yes first.",
+    "Books a meeting as the member, 新增會議 on /meetings: a CS department room through the lab's shared account (the room the member names in room, or else the one /meetings would pick: open for the whole span, free before paid; a paid room only with allow_paid true, since the department charges for it), or no room with online_only. Every booking also gets a meet.winlab.tw room, recorded automatically with a transcript and meeting notes filed in GitLab, and every attendee and the member get a calendar invite by mail. Times are Asia/Taipei HH:MM on the 30-minute grid. A room booking runs between 08:00 and 22:00 (check list_room_availability first). An online_only meeting may be at any time from today to 90 days ahead, 30 to 300 minutes, ending by 24:00, and is refused when it overlaps another meeting the member booked or an appointment a labmate booked with them. attendees are portal user ids, emails or usernames; group is a project group's slug from list_project_groups, whose members are invited too unless invite_group_members is false, and which names the project the recording files under. epic (an iid from list_group_epics) needs a group linked to GitLab. include_advisor has no default because it mails the advisor. repeat weekly or biweekly makes it a standing meeting from date on instead (list_standing_meetings): each occurrence is booked 7 days ahead, with a room (free first, else paid) or, with online_only, only its meet.winlab.tw meeting; epic may then only be a sync epic, and the answer is the standing meeting's id, how many occurrences were booked at once and why others were not. Never book the Monday lab meeting here; the portal books it itself. Read back the date, time, room or online, title, attendees, advisor and the recording, and get the member's yes first.",
   kind: "mutation",
   input: z.object({
     date: day,
@@ -750,17 +802,36 @@ export const bookMeeting = defineAction({
       ),
     epic: z.string().trim().min(1).nullish(),
     repeat: z.enum(["none", "weekly", "biweekly"]).default("none"),
+    room: z
+      .string()
+      .trim()
+      .min(1)
+      .nullish()
+      .describe(
+        "the department room to book, such as 600A, when the member names one; it must be open for the whole span (list_room_availability). Leave it out to let the portal pick. Not for online_only or repeat"
+      ),
   }),
   run: async (actor, input) => {
+    if (input.room && (input.online_only || input.repeat !== "none"))
+      throw new Refusal(
+        input.online_only
+          ? "線上會議不借教室，不能指定教室"
+          : "固定會議每次自動挑教室，不能指定教室"
+      )
+    // Money and a link mailed to everyone are not for a voice command (Stanny).
+    if (actor.agent && (input.allow_paid || input.external_url))
+      throw new Refusal(
+        "Stanny 不能訂付費教室或加外部連結，請到 /meetings 操作"
+      )
     const externalUrl = externalMeetingUrl(input.external_url)
     const online = input.online_only
     const problem = online
       ? onlineSpanProblem(input.start_time, input.end_time)
       : spanProblem(input.start_time, input.end_time)
-    if (problem) throw new Error(problem)
-    if (input.date < todayInTaipei()) throw new Error("不能借過去的日期")
+    if (problem) throw new Refusal(problem)
+    if (input.date < todayInTaipei()) throw new Refusal("不能借過去的日期")
     if (online && input.date > addDays(todayInTaipei(), ONLINE_AHEAD_DAYS))
-      throw new Error(`線上會議最多預約 ${ONLINE_AHEAD_DAYS} 天後`)
+      throw new Refusal(`線上會議最多預約 ${ONLINE_AHEAD_DAYS} 天後`)
     if (input.repeat !== "none") {
       const standing = await createStandingMeeting(
         actor.userId,
@@ -816,7 +887,7 @@ export const bookMeeting = defineAction({
               eq(roomBookings.endTime, input.end_time)
             )
           )
-        if (standing) throw new Error("你的固定會議已經借好這個時段了")
+        if (standing) throw new Refusal("你的固定會議已經借好這個時段了")
         if (input.online_only)
           await refuseClash(
             actor.userId,
@@ -826,14 +897,20 @@ export const bookMeeting = defineAction({
           )
         // Picked from a fresh read, not the grid the member clicked
         // minutes ago, and inside the lock.
-        const room = input.online_only
+        const slots = input.online_only
           ? null
-          : roomFor(
-              (await availability([input.date], true))[0].slots,
-              input.start_time,
-              input.end_time,
-              input.allow_paid
-            )
+          : (await availability([input.date], true))[0].slots
+        const room = !slots
+          ? null
+          : input.room
+            ? chosenRoom(
+                slots,
+                input.start_time,
+                input.end_time,
+                input.room,
+                input.allow_paid
+              )
+            : roomFor(slots, input.start_time, input.end_time, input.allow_paid)
         const booking = await placeBooking({
           date: input.date,
           startTime: input.start_time,
@@ -888,7 +965,7 @@ export const getBookingAgenda = defineAction({
           eq(roomMeetingRequests.kind, "create")
         )
       )
-    if (!row) throw new Error("沒有這個預約")
+    if (!row) throw new Refusal("沒有這個預約")
     const { booking } = row
     const { items, gitlab } = await bookingAgenda(booking)
     return {
@@ -909,19 +986,27 @@ export const listInvitedBookings = defineAction({
   name: "list_invited_bookings",
   title: "受邀的線上會議",
   description:
-    "The meet booking ids (room-booking-…, the create request's id) of the online bookings meet made a room for that list a member, by username, among their attendees, newest first, at most 500. An attendee saved without a username (the advisor) matches by the member's email. meet calls this so an invited member can open the meeting's recording even when they never joined the room. Every member sees every booking's attendees in list_meetings, so any member may read it.",
+    "The meet booking ids (room-booking-…, the create request's id) of the online bookings meet made a room for that list a member, by username, among their attendees, newest first, at most 500. An attendee saved without a username (the advisor) matches by the email, in any case, of the member who signed in most recently with that username. meet calls this so an invited member can open the meeting's recording even when they never joined the room. Every member sees every booking's attendees in list_meetings, so any member may read it.",
   kind: "query",
   input: z.object({ username: z.string().trim().min(1).max(64) }),
   run: async (_actor, { username }) => {
+    // users.username is not unique: a Keycloak rename leaves the old row
+    // with the old name until that member signs in again, and a new account
+    // may take the name meanwhile. The row signed in most recently holds the
+    // name now; any other row would match someone else's bookings by email.
     const [member] = await db
       .select({ email: user.email })
       .from(user)
       .where(eq(user.username, username))
+      .orderBy(desc(user.updatedAt), desc(user.createdAt))
+      .limit(1)
     const invited = [
       sql`${roomBookings.attendees} @> ${JSON.stringify([{ username }])}::jsonb`,
+      // Email case is not significant: an attendee saved as Alice@… is
+      // the member alice@….
       ...(member?.email
         ? [
-            sql`${roomBookings.attendees} @> ${JSON.stringify([{ email: member.email }])}::jsonb`,
+            sql`exists (select 1 from jsonb_array_elements(${roomBookings.attendees}) as attendee where lower(attendee->>'email') = lower(${member.email}))`,
           ]
         : []),
     ]
@@ -959,7 +1044,7 @@ export const cancelMeeting = defineAction({
       .select()
       .from(roomBookings)
       .where(and(eq(roomBookings.id, id), eq(roomBookings.status, "booked")))
-    if (!booking) throw new Error("找不到這筆預約，或已經取消")
+    if (!booking) throw new Refusal("找不到這筆預約，或已經取消")
     if (booking.requestedBy !== actor.userId) {
       // The member booked through their appointment schedule may cancel too.
       const [appointment] = await db
@@ -967,10 +1052,12 @@ export const cancelMeeting = defineAction({
         .from(appointments)
         .where(eq(appointments.bookingId, booking.id))
       if (appointment?.ownerId !== actor.userId)
-        throw new Error("只能取消自己的預約")
+        throw new Refusal("只能取消自己的預約")
     }
     if (booking.meetingId)
-      throw new Error("這是週一 Lab Meeting 的會議，請到 /meetings 請管理員改")
+      throw new Refusal(
+        "這是週一 Lab Meeting 的會議，請到 /meetings 請管理員改"
+      )
     return cancelBooking(booking, actor.userId)
   },
 })
@@ -979,7 +1066,7 @@ export const moveMeeting = defineAction({
   name: "move_meeting",
   title: "改會議時間",
   description:
-    "Moves one of the member's own one-off bookings (by id from list_meetings) to another date or time, keeping its title, attendees, agenda, links and meet.winlab.tw room. A room booking gets the room /meetings would pick for the new span (free before paid; a paid room only with allow_paid true) and keeps 08:00 to 22:00; an online-only one keeps its own limits (today to 90 days ahead, 30 to 300 minutes, no overlap with the member's other meetings). The new room is reserved before the old one is released, so a refused move changes nothing. Everyone gets the updated calendar invite by mail. Only the member who booked it; not for the Monday lab meeting, an occurrence of a standing meeting or an appointment booked through book_appointment (cancel and book again). room_error is set when the old department room could not be released: release it by hand in the department system. meet_error is set when meet kept the old time. Read back the new date, time and room, and get the member's yes first.",
+    "Moves one of the member's own one-off bookings (by id from list_meetings) to another date or time, keeping its title, attendees, agenda, links and meet.winlab.tw room. A room booking stays in its room when that room is open for the new span (a paid room only when no free room is), its own reservation counted as open (on the same day the old span is released first and taken back if the new one is refused); otherwise it gets the room /meetings would pick (free before paid) and keeps 08:00 to 22:00. A paid room needs allow_paid true, also to keep a paid room for longer or at another time, but not for less of the same span; an online-only one keeps its own limits (today to 90 days ahead, 30 to 300 minutes, no overlap with the member's other meetings). A refused move changes nothing; if the old span cannot be taken back either, the move fails saying so, and the booking keeps its time without a room (everyone gets that invite). Everyone gets the updated calendar invite by mail. One week of a standing meeting moves the same way, that week only, but not onto a day the series meets on: the series keeps its day and time, and the daily run never books the old day again. Only the member who booked it; not for the Monday lab meeting or an appointment booked through book_appointment (cancel and book again). room_error is set when the old department room could not be released: release it by hand in the department system. meet_error is set when meet kept the old time. Read back the new date, time and room, and get the member's yes first.",
   kind: "mutation",
   input: z.object({
     id: z.uuid("id 是預約的 id"),
@@ -993,48 +1080,72 @@ export const moveMeeting = defineAction({
   // would leave a room held or meet on an older time.
   run: (actor, input) =>
     withLease(`booking ${input.id}`, async () => {
+      if (actor.agent && input.allow_paid)
+        throw new Refusal(
+          "Stanny 不能訂付費教室或加外部連結，請到 /meetings 操作"
+        )
       const [booking] = await db
         .select()
         .from(roomBookings)
         .where(
           and(eq(roomBookings.id, input.id), eq(roomBookings.status, "booked"))
         )
-      if (!booking) throw new Error("找不到這筆預約，或已經取消")
+      if (!booking) throw new Refusal("找不到這筆預約，或已經取消")
       if (booking.requestedBy !== actor.userId)
-        throw new Error("只有發起人能改時間")
+        throw new Refusal("只有發起人能改時間")
       if (booking.meetingId)
-        throw new Error("週一 Lab Meeting 請到 /meetings 由報告人或管理員改")
-      if (booking.seriesId)
-        throw new Error("固定會議的單場不能改時間，請取消這場再另外預約")
+        throw new Refusal("週一 Lab Meeting 請到 /meetings 由報告人或管理員改")
       const [appointment] = await db
         .select({ bookingId: appointments.bookingId })
         .from(appointments)
         .where(eq(appointments.bookingId, booking.id))
       if (appointment)
-        throw new Error("透過預約時段約的會議不能改時間，請取消後重新預約")
+        throw new Refusal("透過預約時段約的會議不能改時間，請取消後重新預約")
       const today = todayInTaipei()
-      if (booking.date < today) throw new Error("過去的會議不能改時間")
+      if (booking.date < today) throw new Refusal("過去的會議不能改時間")
+      // A week moved onto a day its series meets on would sit beside that
+      // day's own week, and the daily run would hold a second room.
+      if (booking.seriesId && input.date !== booking.seriesDate) {
+        const [series] = await db
+          .select()
+          .from(roomSeries)
+          .where(eq(roomSeries.id, booking.seriesId))
+        if (series && occurrencesBetween(series, input.date, input.date).length)
+          throw new Refusal("那天本來就有這個固定會議，請改到別天")
+      }
       if (
         booking.date === input.date &&
         booking.startTime === input.start_time &&
         booking.endTime === input.end_time
       )
-        throw new Error("時間沒有變")
+        throw new Refusal("時間沒有變")
       const hasRoom = Boolean(booking.room)
       const problem = hasRoom
         ? spanProblem(input.start_time, input.end_time)
         : onlineSpanProblem(input.start_time, input.end_time)
-      if (problem) throw new Error(problem)
-      if (input.date < today) throw new Error("不能改到過去的日期")
+      if (problem) throw new Refusal(problem)
+      if (input.date < today) throw new Refusal("不能改到過去的日期")
       if (!hasRoom && input.date > addDays(today, ONLINE_AHEAD_DAYS))
-        throw new Error(`線上會議最多預約 ${ONLINE_AHEAD_DAYS} 天後`)
+        throw new Refusal(`線上會議最多預約 ${ONLINE_AHEAD_DAYS} 天後`)
       if (hasRoom && !bookingConfigured())
         throw new Error("Portal 還沒設定系上借用帳號，現在不能改教室時段")
       if (await meetingPending(booking.id))
-        throw new Error("線上會議室還在建立，稍後再改")
+        throw new Refusal("線上會議室還在建立，稍後再改")
       const organizer = await organizerOf(actor.userId)
 
-      const { moved, paid } = await withBookingLock(
+      // The department reservation the booking holds now.
+      const old =
+        booking.externalId && booking.room
+          ? {
+              id: booking.externalId,
+              span: {
+                room: booking.room,
+                start: taipeiIso(booking.date, booking.startTime),
+                end: taipeiIso(booking.date, booking.endTime),
+              },
+            }
+          : null
+      const { moved, paid, released } = await withBookingLock(
         actor.userId,
         input.date,
         async () => {
@@ -1046,14 +1157,21 @@ export const moveMeeting = defineAction({
               input.end_time,
               booking.id
             )
-          // Picked from a fresh read, inside the lock, as a new booking is.
+          // Picked from a fresh read, inside the lock, as a new booking is,
+          // counting the room it gives up as open: it stays there when it
+          // can.
           const room = hasRoom
             ? roomFor(
-                (await availability([input.date], true))[0].slots,
+                (await availability([input.date], true, old?.span))[0].slots,
                 input.start_time,
                 input.end_time,
                 input.allow_paid,
-                "換個時段"
+                "換個時段",
+                booking.room ?? undefined,
+                // Paying for more of the room is asked again; less is not.
+                input.date === booking.date &&
+                  input.start_time >= booking.startTime &&
+                  input.end_time <= booking.endTime
               )
             : null
           const save = (externalId: string | null) =>
@@ -1081,18 +1199,101 @@ export const moveMeeting = defineAction({
                   )
                 )
                 .returning()
-              if (!row) throw new Error("這筆預約剛被取消或改過，重新整理再試")
+              if (!row)
+                throw new Refusal("這筆預約剛被取消或改過，重新整理再試")
               await queueMail(
                 tx,
                 inviteMail(row, organizer, "REQUEST", booking)
               )
               return row
             })
-          if (!room) return { moved: await save(null), paid: false }
+          if (!room)
+            return { moved: await save(null), paid: false, released: false }
           const reservation = {
             room: room.room,
             start: taipeiIso(input.date, input.start_time),
             end: taipeiIso(input.date, input.end_time),
+          }
+          // Same room, overlapping span: the department system cannot hold
+          // both, and has no edit, so the old one goes first. Its span is
+          // taken back when the new one is refused.
+          if (
+            old &&
+            room.room === old.span.room &&
+            input.date === booking.date &&
+            spansOverlap(
+              { start: booking.startTime, end: booking.endTime },
+              { start: input.start_time, end: input.end_time }
+            )
+          ) {
+            const restore = async () => {
+              const back = await reserveOrClean(old.span).catch(() => null)
+              if (back) {
+                await db
+                  .update(roomBookings)
+                  .set({ externalId: back })
+                  .where(eq(roomBookings.id, booking.id))
+                return
+              }
+              // Nothing holds the room now: the booking keeps its time
+              // without a room, and everyone gets the invite that says so.
+              await db.transaction(async (tx) => {
+                const [row] = await tx
+                  .update(roomBookings)
+                  .set({
+                    room: null,
+                    externalId: null,
+                    inviteSequence: sql`${roomBookings.inviteSequence} + 1`,
+                  })
+                  .where(eq(roomBookings.id, booking.id))
+                  .returning()
+                if (row)
+                  await queueMail(
+                    tx,
+                    inviteMail(row, organizer, "REQUEST", booking)
+                  )
+              })
+              throw new Error(
+                `${old.span.room} 退掉後借不回來，這場目前沒有教室，請重新借教室或改成線上`
+              )
+            }
+            // A release with no clear answer may still have gone through:
+            // the room's reservations say which.
+            const releaseOld = async () => {
+              try {
+                await release(old.id, old.span)
+              } catch (error) {
+                const left = await findLabReservations(old.span).catch(
+                  () => null
+                )
+                if (left === null)
+                  throw new Error(
+                    `系上借用系統沒有回應，請到系上借用系統確認 ${old.span.room} 還在不在`
+                  )
+                if (left.includes(old.id)) throw error
+              }
+            }
+            const moved = await withLease(
+              `room ${room.room} ${input.date}`,
+              async () => {
+                await releaseOld()
+                let externalId: string
+                try {
+                  externalId = await reserveOrClean(reservation)
+                } catch (error) {
+                  await restore()
+                  throw error
+                }
+                try {
+                  return await save(externalId)
+                } catch (error) {
+                  await release(externalId, reservation).catch(() => {})
+                  await restore()
+                  throw error
+                }
+              }
+            )
+            return { moved, paid: room.paid, released: true }
           }
           const moved = await withLease(
             `room ${room.room} ${input.date}`,
@@ -1106,19 +1307,15 @@ export const moveMeeting = defineAction({
               }
             }
           )
-          return { moved, paid: room.paid }
+          return { moved, paid: room.paid, released: false }
         }
       )
 
       // The new room is held and recorded; only now let the old one go.
       let roomError: string | null = null
-      if (booking.externalId && booking.room)
+      if (old && !released)
         try {
-          await release(booking.externalId, {
-            room: booking.room,
-            start: taipeiIso(booking.date, booking.startTime),
-            end: taipeiIso(booking.date, booking.endTime),
-          })
+          await release(old.id, old.span)
         } catch {
           roomError = `${dayLabel(booking.date)} ${booking.startTime} 的 ${booking.room} 沒退掉，請到系上借用系統取消`
         }
@@ -1191,7 +1388,7 @@ export async function cancelBooking(
       .from(roomBookings)
       .where(eq(roomBookings.id, read.id))
     if (!booking || booking.status !== "booked")
-      throw new Error("這筆預約已經取消")
+      throw new Refusal("這筆預約已經取消")
     if (booking.externalId && booking.room)
       await release(booking.externalId, {
         room: booking.room,
@@ -1200,11 +1397,11 @@ export async function cancelBooking(
       })
     const cancelled = await db.transaction(async (tx) => {
       const row = await markCancelled(tx, booking, cancelledBy, notify)
-      if (!row) throw new Error("這筆預約已經取消")
+      if (!row) throw new Refusal("這筆預約已經取消")
       // A move that outlived the lease holds another room now: keep the
       // booking, rather than cancel it with that room still held.
       if (row.externalId !== booking.externalId)
-        throw new Error("這筆預約剛改過時間，重新整理再試")
+        throw new Refusal("這筆預約剛改過時間，重新整理再試")
       return row
     })
     const teamsError = await cancelTeamsMeeting(cancelled)
@@ -1212,21 +1409,28 @@ export async function cancelBooking(
   })
 }
 
-/** For the series page: the bookings that already hold these occurrences. */
-export async function seriesBookings(seriesIds: string[], dates: string[]) {
-  if (!seriesIds.length || !dates.length) return []
+/**
+ * Every booking, kept or cancelled, that settles a week of these series
+ * from today on: the week it stands for (seriesDate) and when it is held,
+ * which differ once the week was moved.
+ */
+export async function seriesBookings(seriesIds: string[]) {
+  if (!seriesIds.length) return []
   return db
     .select({
       seriesId: roomBookings.seriesId,
+      seriesDate: roomBookings.seriesDate,
       date: roomBookings.date,
+      startTime: roomBookings.startTime,
+      endTime: roomBookings.endTime,
       room: roomBookings.room,
+      status: roomBookings.status,
     })
     .from(roomBookings)
     .where(
       and(
-        eq(roomBookings.status, "booked"),
         inArray(roomBookings.seriesId, seriesIds),
-        inArray(roomBookings.date, dates)
+        gte(roomBookings.seriesDate, todayInTaipei())
       )
     )
 }

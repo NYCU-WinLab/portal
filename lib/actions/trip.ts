@@ -1,11 +1,23 @@
-import { and, asc, count, desc, eq, sql, sum } from "drizzle-orm"
+import { Refusal } from "./define"
+import { and, asc, count, desc, eq, inArray, sql, sum } from "drizzle-orm"
 import { zipSync } from "fflate"
 import { z } from "zod"
 
 import { isAdmin } from "@/lib/actions/authz"
 import { type Actor, defineAction } from "@/lib/actions/define"
+import { queueMail } from "@/lib/actions/mail"
+import { ACCOUNTING, reminderMessage } from "@/lib/actions/receipts"
 import { db } from "@/lib/db"
-import { signatures, tripFiles, trips, user } from "@/lib/db/schema"
+import { account, signatures, tripFiles, trips, user } from "@/lib/db/schema"
+import {
+  findKeycloakUser,
+  getKeycloakUserGroupPaths,
+  labDirectory,
+  labStatusOf,
+  realmAccounts,
+} from "@/lib/keycloak"
+import { mailBody } from "@/lib/mail-body"
+import { emitErrorLog } from "@/lib/otel"
 import { processUpload } from "@/lib/pdf-sign"
 
 const id = z.uuid("id 格式不對")
@@ -24,9 +36,66 @@ const description = z
   .nullish()
   .transform((text) => text || null)
 
+/** Each member's Keycloak id, by portal user id. */
+async function keycloakIds(userIds: string[]) {
+  if (userIds.length === 0) return new Map<string, string>()
+  const rows = await db
+    .select({ userId: account.userId, sub: account.accountId })
+    .from(account)
+    .where(
+      and(eq(account.providerId, "keycloak"), inArray(account.userId, userIds))
+    )
+  return new Map(rows.map((row) => [row.userId, row.sub]))
+}
+
+/**
+ * The members a reminder may reach: an enabled Keycloak account that is
+ * not alumni. From Keycloak's 10 minute caches, for showing the button;
+ * nobody when Keycloak cannot answer, so no button shows.
+ */
+async function remindableMembers(userIds: string[]) {
+  if (userIds.length === 0) return new Set<string>()
+  try {
+    const [subs, accounts, directory] = await Promise.all([
+      keycloakIds(userIds),
+      realmAccounts(),
+      labDirectory(),
+    ])
+    const enabled = new Set(accounts.map((entry) => entry.id))
+    return new Set(
+      userIds.filter((userId) => {
+        const sub = subs.get(userId)
+        return (
+          !!sub && enabled.has(sub) && directory.get(sub)?.status !== "alumni"
+        )
+      })
+    )
+  } catch (error) {
+    emitErrorLog(error, { "trip.remindable": "keycloak unavailable" })
+    return new Set<string>()
+  }
+}
+
+/** The same rule read live, for deciding to send. Throws when Keycloak
+ * cannot answer, so nothing is sent on a guess. */
+async function stillInLab(userId: string) {
+  const sub = (await keycloakIds([userId])).get(userId)
+  if (!sub) return false
+  const live = await findKeycloakUser(sub)
+  if (live?.enabled !== true) return false
+  const paths = await getKeycloakUserGroupPaths(sub)
+  if (paths.some((path) => path === "/system" || path.startsWith("/system/")))
+    return false
+  // The same status labDirectory gives: alumni wins over a current group.
+  const status = labStatusOf(
+    paths.flatMap((path) => /^\/lab-member\/([a-z]+)$/.exec(path)?.[1] ?? [])
+  )
+  return status !== "alumni"
+}
+
 async function findTrip(tripId: string) {
   const [trip] = await db.select().from(trips).where(eq(trips.id, tripId))
-  if (!trip) throw new Error("找不到這趟出差")
+  if (!trip) throw new Refusal("找不到這趟出差")
   return trip
 }
 
@@ -47,7 +116,7 @@ async function findFile(actor: Actor, fileId: string) {
   // Someone else's file is not found, rather than forbidden, so ids leak
   // nothing.
   if (!file || (file.userId !== actor.userId && !admin))
-    throw new Error("找不到這個檔案")
+    throw new Refusal("找不到這個檔案")
   return { file, admin, mine: file.userId === actor.userId }
 }
 
@@ -128,7 +197,7 @@ export const getTrip = defineAction({
   name: "get_trip",
   title: "出差內容",
   description:
-    "One trip with its files (id, filename, description, size in bytes, stamped when their handwritten signature was drawn on page 1, uploaded at): the signed-in member's own, or for a trip admin everyone's grouped by member. Use get_trip_file for a file's contents.",
+    "One trip with its files (id, filename, description, size in bytes, stamped when their handwritten signature was drawn on page 1, uploaded at): the signed-in member's own, or for a trip admin everyone's grouped by member, each with remindable (whether remind_trip_member may mail them: still in the lab with an enabled account). Use get_trip_file for a file's contents.",
   kind: "query",
   input: z.object({ tripId: id }),
   run: async (actor, { tripId }) => {
@@ -156,18 +225,29 @@ export const getTrip = defineAction({
       .orderBy(asc(user.name), desc(tripFiles.createdAt))
     const people = new Map<
       string,
-      { userId: string | null; name: string; files: typeof files }
+      {
+        userId: string | null
+        name: string
+        /** Whether a reminder may reach them: in the lab, account enabled. */
+        remindable: boolean
+        files: typeof files
+      }
     >()
     for (const file of files) {
       const key = file.userId ?? "left"
       const person = people.get(key) ?? {
         userId: file.userId,
         name: file.member ?? "已離開的成員",
+        remindable: false,
         files: [],
       }
       person.files.push(file)
       people.set(key, person)
     }
+    const ids = [...people.values()].flatMap((p) => p.userId ?? [])
+    const remindable = admin ? await remindableMembers(ids) : new Set<string>()
+    for (const person of people.values())
+      person.remindable = !!person.userId && remindable.has(person.userId)
     return {
       trip,
       admin,
@@ -223,7 +303,7 @@ export const exportTripFiles = defineAction({
         )
       )
       .orderBy(asc(tripFiles.createdAt))
-    if (rows.length === 0) throw new Error("還沒有檔案")
+    if (rows.length === 0) throw new Refusal("還沒有檔案")
     const entries: Record<string, Uint8Array> = {}
     for (const row of rows) {
       // No separators, and never "." or ".." so no entry leaves its folder.
@@ -251,6 +331,7 @@ export const uploadTripFile = defineAction({
   title: "上傳檔案",
   description: `Uploads one receipt to an open trip as the signed-in member: a PDF or JPEG as base64 (a JPEG becomes a one-page PDF; convert PNGs to JPEG first). Their saved handwritten signature is drawn on page 1 if they chose so. Up to ${TRIP_FILE_LIMIT / 1024 / 1024} MB, with an optional description such as "3/14 飯店住宿".`,
   kind: "mutation",
+  additive: true,
   input: z.object({
     tripId: id,
     filename: z.string().trim().min(1, "缺檔名").max(200),
@@ -263,10 +344,10 @@ export const uploadTripFile = defineAction({
     { tripId, filename, contentType, base64, description }
   ) => {
     const trip = await findTrip(tripId)
-    if (trip.status !== "open") throw new Error("這趟出差已經關了")
+    if (trip.status !== "open") throw new Refusal("這趟出差已經關了")
     const raw = Buffer.from(base64, "base64")
     if (raw.length > TRIP_FILE_LIMIT)
-      throw new Error(
+      throw new Refusal(
         `檔案最大 ${TRIP_FILE_LIMIT / 1024 / 1024} MB，這個 ${(raw.length / 1024 / 1024).toFixed(1)} MB`
       )
     // Converting, checking and stamping the file happen in the PDF worker.
@@ -305,8 +386,8 @@ export const updateTripFile = defineAction({
   input: z.object({ fileId: id, description }),
   run: async (actor, { fileId, description }) => {
     const { file, mine } = await findFile(actor, fileId)
-    if (!mine) throw new Error("只能改自己的檔案")
-    if (file.status !== "open") throw new Error("這趟出差已經關了")
+    if (!mine) throw new Refusal("只能改自己的檔案")
+    if (file.status !== "open") throw new Refusal("這趟出差已經關了")
     await db
       .update(tripFiles)
       .set({ description })
@@ -321,11 +402,12 @@ export const deleteTripFile = defineAction({
   description:
     "Deletes a trip file: the member's own while the trip is open, or anyone's at any time for a trip admin. It cannot be undone.",
   kind: "mutation",
+  idempotent: true,
   input: z.object({ fileId: id }),
   run: async (actor, { fileId }) => {
     const { file, admin, mine } = await findFile(actor, fileId)
     if (!admin && !(mine && file.status === "open"))
-      throw new Error("這趟出差已經關了")
+      throw new Refusal("這趟出差已經關了")
     await db.delete(tripFiles).where(eq(tripFiles.id, fileId))
     return { fileId }
   },
@@ -348,6 +430,7 @@ export const createTrip = defineAction({
   description:
     "Opens a trip for uploads (trip admins only): a name such as 2026 ICRA 橫濱 and an optional description (dates, subsidy cap, notes).",
   kind: "mutation",
+  additive: true,
   input: z.object(tripFields),
   run: async (actor, input) => {
     const [created] = await db
@@ -382,7 +465,7 @@ export const updateTrip = defineAction({
       })
       .where(eq(trips.id, tripId))
       .returning({ id: trips.id, status: trips.status })
-    if (!updated) throw new Error("找不到這趟出差")
+    if (!updated) throw new Refusal("找不到這趟出差")
     return updated
   },
 })
@@ -394,14 +477,69 @@ export const deleteTrip = defineAction({
   description:
     "Deletes a trip with every file in it (trip admins only). It cannot be undone; confirm with the member first.",
   kind: "mutation",
+  idempotent: true,
   input: z.object({ tripId: id }),
   run: async (actor, { tripId }) => {
     const removed = await db
       .delete(trips)
       .where(eq(trips.id, tripId))
       .returning({ id: trips.id })
-    if (removed.length === 0) throw new Error("找不到這趟出差")
+    if (removed.length === 0) throw new Refusal("找不到這趟出差")
     return { tripId }
+  },
+})
+
+export const remindTripMember = defineAction({
+  name: "remind_trip_member",
+  admin: "trip",
+  title: "提醒成員",
+  description:
+    "Emails one member who has uploaded files to a trip, for trip admins only: message is written by the caller, say what may be missing. The mail copies accounting@winlab.tw and replies go to the caller. Refused when the member has no file in that trip, or has left the lab or had their account disabled (people[].remindable in get_trip says which members may be reminded). Sends every time it runs; it keeps no reminder history.",
+  kind: "mutation",
+  input: z.object({ tripId: id, userId: id, message: reminderMessage }),
+  run: async (actor, input) => {
+    const trip = await findTrip(input.tripId)
+    if (!(await stillInLab(input.userId)))
+      throw new Refusal("這位成員已離開實驗室或帳號已停用，不能寄提醒")
+    return db.transaction(async (tx) => {
+      const [[to], [sender], [file]] = await Promise.all([
+        tx
+          .select({ email: user.email })
+          .from(user)
+          .where(eq(user.id, input.userId)),
+        tx
+          .select({ name: user.name, email: user.email })
+          .from(user)
+          .where(eq(user.id, actor.userId)),
+        tx
+          .select({ id: tripFiles.id })
+          .from(tripFiles)
+          .where(
+            and(
+              eq(tripFiles.tripId, input.tripId),
+              eq(tripFiles.userId, input.userId)
+            )
+          )
+          .limit(1),
+      ])
+      if (!to || !file) throw new Refusal("這位成員沒有上傳過這趟出差的檔案")
+      await queueMail(tx, {
+        to: [to.email],
+        cc: [ACCOUNTING],
+        replyTo: sender?.email,
+        kind: "trip_reminder",
+        subject: `[WinLab 出差] ${trip.name}`,
+        ...mailBody({
+          title: trip.name,
+          paragraphs: [`${sender?.name ?? "管理員"}留言：`, input.message],
+          action: {
+            label: "查看出差",
+            url: `${process.env.BETTER_AUTH_URL ?? "https://portal.winlab.tw"}/trip/${trip.id}`,
+          },
+        }),
+      })
+      return { tripId: input.tripId, userId: input.userId }
+    })
   },
 })
 

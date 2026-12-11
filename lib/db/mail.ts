@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm"
 import {
+  boolean,
   index,
   integer,
   pgTable,
@@ -20,6 +21,11 @@ export const mailOutbox = pgTable(
       .array()
       .default(sql`'{}'`)
       .notNull(),
+    /** Visible copies, such as accounting on a reminder. */
+    cc: text()
+      .array()
+      .default(sql`'{}'`)
+      .notNull(),
     subject: text().notNull(),
     text: text().notNull(),
     html: text(),
@@ -31,10 +37,18 @@ export const mailOutbox = pgTable(
     lastError: text(),
     createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
     sentAt: timestamp({ withTimezone: true }),
+    // The body holds a secret (a link token): blank text and html once the
+    // mail is sent or given up on.
+    redactAfterSend: boolean().default(false).notNull(),
+    // What the mail is for (see OUTBOX_MAIL_KINDS in lib/mail.ts). The default
+    // stays: an older image that does not know the column still inserts rows.
+    kind: text().notNull().default("legacy"),
+    // When the sender may try the mail next; null means never again.
+    nextAttemptAt: timestamp({ withTimezone: true }).defaultNow(),
   },
   (table) => [
     index()
-      .on(table.createdAt)
+      .on(table.nextAttemptAt)
       .where(sql`${table.sentAt} is null`),
   ]
 )

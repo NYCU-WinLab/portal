@@ -16,9 +16,12 @@ export function length(seconds: number | null | undefined) {
 export function Cover({
   src,
   className,
+  bare = false,
 }: {
   src: string | null
   className?: string
+  /** No corners of its own, for a tile in a mosaic that has them. */
+  bare?: boolean
 }) {
   return src ? (
     // eslint-disable-next-line @next/next/no-img-element -- remote cover art at its own size
@@ -28,7 +31,8 @@ export function Cover({
       loading="lazy"
       referrerPolicy="no-referrer"
       className={cn(
-        "shrink-0 rounded-control bg-muted object-cover",
+        "shrink-0 bg-muted object-cover",
+        !bare && "rounded-control",
         className
       )}
     />

@@ -3,10 +3,14 @@
 // calls it, after a mail is queued in mail_outbox.
 import { createTransport, type Transporter } from "nodemailer"
 
+import type { MailKind } from "@/lib/applications/domain/constants"
+
 export type Mail = {
   to: string[]
   /** Recipients who must not see each other, such as the whole lab. */
   bcc?: string[]
+  /** Copies every recipient sees. */
+  cc?: string[]
   subject: string
   text: string
   html?: string
@@ -17,9 +21,37 @@ export type Mail = {
   icsMethod?: "REQUEST" | "CANCEL"
 }
 
+/** What each queued mail is for; stored in mail_outbox.kind. */
+export const OUTBOX_MAIL_KINDS = [
+  "announcement",
+  "approve_requested",
+  "approve_completed",
+  "receipt_uploaded",
+  "receipt_reminder",
+  "trip_reminder",
+  "booking_invite",
+  "booking_cancel",
+  "meeting_teams_failed",
+  "meeting_gitlab_failed",
+  "series_booking_failed",
+  "lab_meeting_title_reminder",
+  "lab_meeting_announcement",
+  "invitation",
+  "inbox_item",
+  "inbox_digest",
+] as const
+
+export type OutboxMailKind =
+  (typeof OUTBOX_MAIL_KINDS)[number] | `application_${MailKind}`
+
 /** A mail as actions queue it: always with the html from mailBody
  * (lib/mail-body.ts), so every mail has the ui.winlab.tw look. */
-export type QueuedMail = Mail & { html: string }
+export type QueuedMail = Mail & {
+  html: string
+  kind: OutboxMailKind
+  /** The body holds a secret: the outbox blanks it once sent or given up. */
+  redactAfterSend?: boolean
+}
 
 let transport: Transporter | null = null
 
@@ -54,7 +86,8 @@ export async function sendMail(mail: Mail) {
       : undefined,
   }
   if (redirect) {
-    const meant = mail.to.length + (mail.bcc?.length ?? 0)
+    const meant =
+      mail.to.length + (mail.cc?.length ?? 0) + (mail.bcc?.length ?? 0)
     await transport.sendMail({
       from,
       to: redirect,
@@ -62,6 +95,8 @@ export async function sendMail(mail: Mail) {
       text: mail.text,
       html: mail.html,
       ...extras,
+      // A reply to a redirected test mail must not reach the real sender.
+      replyTo: redirect,
     })
     return
   }
@@ -69,6 +104,7 @@ export async function sendMail(mail: Mail) {
   await transport.sendMail({
     from,
     to: mail.to.length ? mail.to : from,
+    cc: mail.cc,
     bcc: mail.bcc,
     subject: mail.subject,
     text: mail.text,

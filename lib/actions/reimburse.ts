@@ -1,3 +1,4 @@
+import { Refusal } from "./define"
 import { desc, eq, sql } from "drizzle-orm"
 import { z } from "zod"
 
@@ -23,7 +24,7 @@ async function memberName(applicantId: string) {
     .select({ name: user.name })
     .from(user)
     .where(eq(user.id, applicantId))
-  if (!member) throw new Error("找不到這位成員")
+  if (!member) throw new Refusal("找不到這位成員")
   return member.name
 }
 
@@ -229,6 +230,7 @@ export const addReimburseEgress = defineAction({
   description:
     "Records money paid back to a member (reimburse admins only): applicantId (list_members), item, amount and invoiceDate; transferDate once the money is sent (null while owed) and the bank transferFee the lab paid on top. Confirm the entry with the member first.",
   kind: "mutation",
+  additive: true,
   input: z.object(egressFields),
   run: async (actor, input) => {
     const applicantName = await memberName(input.applicantId)
@@ -265,7 +267,7 @@ export const updateReimburseEgress = defineAction({
       .set({ ...changes, ...applicant })
       .where(eq(reimburseEgress.id, entryId))
       .returning({ id: reimburseEgress.id })
-    if (!updated) throw new Error("找不到這筆支出")
+    if (!updated) throw new Refusal("找不到這筆支出")
     return updated
   },
 })
@@ -277,13 +279,14 @@ export const deleteReimburseEgress = defineAction({
   description:
     "Deletes an egress entry (reimburse admins only). It cannot be undone; confirm with the member first.",
   kind: "mutation",
+  idempotent: true,
   input: z.object({ entryId: id }),
   run: async (actor, { entryId }) => {
     const removed = await db
       .delete(reimburseEgress)
       .where(eq(reimburseEgress.id, entryId))
       .returning({ id: reimburseEgress.id })
-    if (removed.length === 0) throw new Error("找不到這筆支出")
+    if (removed.length === 0) throw new Refusal("找不到這筆支出")
     return { entryId }
   },
 })
@@ -302,6 +305,7 @@ export const addReimburseIngress = defineAction({
   description:
     "Records money coming into the lab fund (reimburse admins only): date, amount in whole NT$ and an optional note.",
   kind: "mutation",
+  additive: true,
   input: z.object({ date: isoDate, amount, note }),
   run: async (actor, input) => {
     const [created] = await db
@@ -331,7 +335,7 @@ export const updateReimburseIngress = defineAction({
       .set(changes)
       .where(eq(reimburseIngress.id, entryId))
       .returning({ id: reimburseIngress.id })
-    if (!updated) throw new Error("找不到這筆收入")
+    if (!updated) throw new Refusal("找不到這筆收入")
     return updated
   },
 })
@@ -343,13 +347,14 @@ export const deleteReimburseIngress = defineAction({
   description:
     "Deletes an ingress entry (reimburse admins only). It cannot be undone; confirm with the member first.",
   kind: "mutation",
+  idempotent: true,
   input: z.object({ entryId: id }),
   run: async (actor, { entryId }) => {
     const removed = await db
       .delete(reimburseIngress)
       .where(eq(reimburseIngress.id, entryId))
       .returning({ id: reimburseIngress.id })
-    if (removed.length === 0) throw new Error("找不到這筆收入")
+    if (removed.length === 0) throw new Refusal("找不到這筆收入")
     return { entryId }
   },
 })

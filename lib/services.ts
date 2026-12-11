@@ -53,7 +53,7 @@ export const serviceGroups: { title: string; apps: Service[] }[] = [
         label: "Gallery",
         name: "相簿",
         emoji: "🖼️",
-        href: "https://gallery.winlab.tw",
+        href: "/gallery",
       },
       {
         key: "games",
@@ -61,6 +61,13 @@ export const serviceGroups: { title: string; apps: Service[] }[] = [
         name: "遊戲",
         emoji: "🎮",
         href: "/games",
+      },
+      {
+        key: "inbox",
+        label: "Inbox",
+        name: "收件匣",
+        emoji: "📥",
+        href: "/inbox",
       },
       {
         key: "leave",
@@ -96,6 +103,13 @@ export const serviceGroups: { title: string; apps: Service[] }[] = [
         name: "點歌",
         emoji: "🎵",
         href: "/music",
+      },
+      {
+        key: "stanny",
+        label: "Stanny",
+        name: "語音助理",
+        emoji: "🎙️",
+        href: "/stanny",
       },
       {
         key: "website",
@@ -167,6 +181,14 @@ export const serviceGroups: { title: string; apps: Service[] }[] = [
         href: "/api-keys",
       },
       {
+        key: "applications",
+        label: "Applications",
+        name: "帳號申請",
+        emoji: "📝",
+        href: "/applications",
+        admin: "accounts",
+      },
+      {
         key: "developers",
         label: "Developers",
         name: "開發者應用",
@@ -199,6 +221,13 @@ export const serviceGroups: { title: string; apps: Service[] }[] = [
   {
     title: "工具",
     apps: [
+      {
+        key: "aintern",
+        label: "AIntern",
+        name: "AI 實習生",
+        emoji: "🧑‍💻",
+        href: "https://aintern.winlab.tw",
+      },
       {
         key: "carrel",
         label: "Carrel",
@@ -274,7 +303,7 @@ export const serviceGroups: { title: string; apps: Service[] }[] = [
         label: "Wiki",
         name: "文件庫",
         emoji: "📚",
-        href: "https://wiki.winlab.tw",
+        href: "/wiki",
       },
     ],
   },

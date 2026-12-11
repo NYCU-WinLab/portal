@@ -1,3 +1,4 @@
+import { Refusal } from "./define"
 import {
   and,
   asc,
@@ -8,11 +9,15 @@ import {
   isNotNull,
   isNull,
   lte,
+  or,
+  sql,
 } from "drizzle-orm"
+import { alias } from "drizzle-orm/pg-core"
 import { z } from "zod"
 
 import { defineAction } from "@/lib/actions/define"
 import { cancelLabMeeting, releaseWeek } from "@/lib/actions/meetings-mail"
+import { db } from "@/lib/db"
 import {
   isoDate,
   optionalText,
@@ -26,11 +31,13 @@ import {
   QUESTIONERS_PER_WEEK,
 } from "@/lib/actions/meetings-shared"
 import {
+  meetingChanges,
   meetingKinds,
   meetingQuestioners,
   meetings,
   roomBookings,
   semesters,
+  user,
 } from "@/lib/db/schema"
 import { taipeiToday } from "@/lib/leave-dates"
 import { addDays, semesterOf } from "@/lib/semester"
@@ -69,9 +76,9 @@ export const generateSemester = defineAction({
     )
     const off = new Map(holidays.map(({ date, reason }) => [date, reason]))
     for (const date of off.keys())
-      if (!dates.includes(date)) throw new Error(`${date} 不在這學期的週次裡`)
+      if (!dates.includes(date)) throw new Refusal(`${date} 不在這學期的週次裡`)
     const window = semesterOf(start)
-    return changeSchedule(async (tx) => {
+    return changeSchedule(actor, "generate_semester", async (tx) => {
       await tx
         .delete(semesters)
         .where(
@@ -103,6 +110,7 @@ export const addLabMeeting = defineAction({
   title: "新增一週",
   description: `Admins only. Adds one meeting on date; its week label comes from the semester (generate_semester). kind is regular (default), thesis, speaker or holiday; holiday says why there is no meeting.`,
   kind: "mutation",
+  additive: true,
   input: z.object({
     date: isoDate,
     kind: kind.default("regular"),
@@ -110,8 +118,8 @@ export const addLabMeeting = defineAction({
     title: optionalText(300),
   }),
   run: async (actor, { date, kind, holiday, title }) => {
-    if (kind === "holiday" && !holiday) throw new Error("請填放假原因")
-    return changeSchedule(async (tx) => {
+    if (kind === "holiday" && !holiday) throw new Refusal("請填放假原因")
+    return changeSchedule(actor, "add_lab_meeting", async (tx) => {
       const [added] = await tx
         .insert(meetings)
         .values({
@@ -122,7 +130,7 @@ export const addLabMeeting = defineAction({
         })
         .onConflictDoNothing()
         .returning({ date: meetings.date })
-      if (!added) throw new Error(`${date} 已經有會議`)
+      if (!added) throw new Refusal(`${date} 已經有會議`)
       return added
     })
   },
@@ -150,7 +158,7 @@ export const updateLabMeeting = defineAction({
     startsAt: time.optional(),
   }),
   run: async (actor, { date, newDate, ...input }) => {
-    return changeSchedule(async (tx) => {
+    return changeSchedule(actor, "update_lab_meeting", async (tx) => {
       const meeting = await meetingOn(tx, date)
       const next = { ...meeting }
       for (const [key, value] of Object.entries(input))
@@ -159,7 +167,7 @@ export const updateLabMeeting = defineAction({
       // A kind change drops what the new kind cannot have.
       if (next.kind !== "holiday") next.holiday = null
       if (next.kind === "holiday" && !next.holiday)
-        throw new Error("請填放假原因")
+        throw new Refusal("請填放假原因")
       if (next.kind === "holiday" || next.kind === "speaker")
         next.presenterId = null
       if (next.kind !== "regular") next.paperId = null
@@ -169,7 +177,8 @@ export const updateLabMeeting = defineAction({
       try {
         await tx.update(meetings).set(change).where(eq(meetings.id, id))
       } catch (error) {
-        if (isUniqueViolation(error)) throw new Error(`${next.date} 已經有會議`)
+        if (isUniqueViolation(error))
+          throw new Refusal(`${next.date} 已經有會議`)
         throw error
       }
       // A Teams meeting already made for the old date, time or place.
@@ -196,9 +205,10 @@ export const deleteLabMeeting = defineAction({
   description:
     "Admins only. Removes the meeting on date with its questioners. Other weeks do not move.",
   kind: "mutation",
+  idempotent: true,
   input: z.object({ date: isoDate }),
   run: async (actor, { date }) => {
-    return changeSchedule(async (tx) => {
+    return changeSchedule(actor, "delete_lab_meeting", async (tx) => {
       const meeting = await meetingOn(tx, date)
       // Read before the delete unlinks the booking.
       const held = await releaseWeek(tx, meeting.id, [date], actor.userId)
@@ -231,15 +241,15 @@ export const swapLabMeetings = defineAction({
   kind: "mutation",
   input: z.object({ first: isoDate, second: isoDate }),
   run: async (actor, { first, second }) => {
-    if (first === second) throw new Error("請選兩個不同的週")
+    if (first === second) throw new Refusal("請選兩個不同的週")
     if (semesterOf(first).start !== semesterOf(second).start)
-      throw new Error("只能交換同一學期的兩週")
-    return changeSchedule(async (tx) => {
+      throw new Refusal("只能交換同一學期的兩週")
+    return changeSchedule(actor, "swap_lab_meetings", async (tx) => {
       const a = await meetingOn(tx, first)
       const b = await meetingOn(tx, second)
       for (const row of [a, b])
         if (row.kind === "holiday" || row.kind === "speaker")
-          throw new Error(`${row.date} 是放假或演講週，不能交換`)
+          throw new Refusal(`${row.date} 是放假或演講週，不能交換`)
       const pick = (row: typeof a) =>
         Object.fromEntries(swapped.map((key) => [key, row[key]]))
       await tx.update(meetings).set(pick(b)).where(eq(meetings.id, a.id))
@@ -274,12 +284,12 @@ export const fillPresenters = defineAction({
     "Admins only. Fills every regular week from today on that has no presenter yet with presenters from the presenter list (list_presenters), in turn, starting after the last member already scheduled. Weeks someone already holds are left alone.",
   kind: "mutation",
   input: z.object({}),
-  run: async () => {
-    return changeSchedule(async (tx) => {
+  run: async (actor) => {
+    return changeSchedule(actor, "fill_presenters", async (tx) => {
       const turn = (await presenterRoster(tx))
         .filter((row) => row.inRotation)
         .map((row) => row.userId)
-      if (turn.length === 0) throw new Error("報告順序是空的")
+      if (turn.length === 0) throw new Refusal("報告順序是空的")
       const today = taipeiToday()
       const [last] = await tx
         .select({ presenterId: meetings.presenterId })
@@ -330,11 +340,11 @@ export const setQuestioners = defineAction({
       .max(QUESTIONERS_PER_WEEK, `每週最多 ${QUESTIONERS_PER_WEEK} 位`),
   }),
   run: async (actor, { date, userIds }) => {
-    return changeSchedule(async (tx) => {
+    return changeSchedule(actor, "set_questioners", async (tx) => {
       const meeting = await meetingOn(tx, date)
-      if (date < taipeiToday()) throw new Error(`${date} 已經過了`)
+      if (date < taipeiToday()) throw new Refusal(`${date} 已經過了`)
       if (userIds.includes(meeting.presenterId ?? ""))
-        throw new Error("報告人不能當自己那週的提問人")
+        throw new Refusal("報告人不能當自己那週的提問人")
       await tx
         .delete(meetingQuestioners)
         .where(eq(meetingQuestioners.meetingId, meeting.id))
@@ -349,5 +359,65 @@ export const setQuestioners = defineAction({
         )
       return { date }
     })
+  },
+})
+
+const changedMember = alias(user, "changed_member")
+
+export const listMeetingChanges = defineAction({
+  name: "list_meeting_changes",
+  admin: "meetings",
+  title: "會議異動紀錄",
+  description:
+    "Admins only. Who changed the lab meeting schedule or the presenter list, newest first: when, the member who acted (by; null for a service key, named in service), via (web, mcp or api), agent (stanny when Stanny acted for them), the action, and what changed. target week: date is the week (its new date when moved), member its presenter after the change (before it, when deleted), before and after hold only the fields that changed (presenterId, paperId, kind, date, manual questioners and so on; null when the week was added or deleted). target presenter: member is who was added, removed or moved in the presenter list, before and after hold their position. Narrow with date (one week, also under the date it had before a move) or memberId (their place in the list, and weeks they present or were taken off). Automatic questioner seats are not recorded; manual picks are, including ones dropped when their pick became the presenter.",
+  kind: "query",
+  input: z.object({
+    date: isoDate.optional(),
+    memberId: z.uuid().optional(),
+    limit: z.number().int().min(1).max(200).default(50),
+  }),
+  run: async (_actor, { date, memberId, limit }) => {
+    const rows = await db
+      .select({
+        id: meetingChanges.id,
+        at: meetingChanges.at,
+        by: user.name,
+        byId: meetingChanges.userId,
+        via: meetingChanges.via,
+        service: meetingChanges.service,
+        agent: meetingChanges.agent,
+        action: meetingChanges.action,
+        target: meetingChanges.target,
+        date: meetingChanges.date,
+        memberId: meetingChanges.memberId,
+        member: changedMember.name,
+        before: meetingChanges.before,
+        after: meetingChanges.after,
+      })
+      .from(meetingChanges)
+      .leftJoin(user, eq(user.id, meetingChanges.userId))
+      .leftJoin(changedMember, eq(changedMember.id, meetingChanges.memberId))
+      .where(
+        and(
+          // A moved week is also found by the date it had.
+          date
+            ? or(
+                eq(meetingChanges.date, date),
+                sql`${meetingChanges.before}->>'date' = ${date}`
+              )
+            : undefined,
+          // member is a week's presenter after the change; before holds the
+          // one taken off.
+          memberId
+            ? or(
+                eq(meetingChanges.memberId, memberId),
+                sql`${meetingChanges.before}->>'presenterId' = ${memberId}`
+              )
+            : undefined
+        )
+      )
+      .orderBy(desc(meetingChanges.at), desc(meetingChanges.id))
+      .limit(limit)
+    return { changes: rows }
   },
 })

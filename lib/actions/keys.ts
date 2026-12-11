@@ -1,3 +1,4 @@
+import { Refusal } from "./define"
 import { createHash, randomBytes } from "node:crypto"
 
 import { and, asc, count, desc, eq, inArray, sql } from "drizzle-orm"
@@ -19,8 +20,8 @@ import {
 import {
   findKeycloakUser,
   getKeycloakUserGroupPaths,
-  labStatuses,
   labDirectory,
+  labStatusOf,
   realmAccounts,
 } from "@/lib/keycloak"
 import {
@@ -70,6 +71,43 @@ const lockKeys = (tx: Tx, userId: string) =>
 const record = (tx: Tx, actor: Actor, change: Change) =>
   tx.insert(sshKeyChanges).values({ actorId: actor.userId, ...change })
 
+/**
+ * Takes a member's keys out of one service. A key on for a service means
+ * the member chose for it, but code before ssh_service_choices left such
+ * keys without a choice row; write it first, or the service would be read
+ * the member's first key, which they never turned on for it.
+ */
+const clearServiceKeys = async (tx: Tx, serviceId: string, userId: string) => {
+  await tx
+    .insert(sshServiceChoices)
+    .select(
+      tx
+        .select({
+          serviceId: sshKeyServices.serviceId,
+          userId: sshKeys.userId,
+          createdAt: sql`now()`.as("created_at"),
+        })
+        .from(sshKeyServices)
+        .innerJoin(sshKeys, eq(sshKeys.id, sshKeyServices.keyId))
+        .where(
+          and(
+            eq(sshKeyServices.serviceId, serviceId),
+            eq(sshKeys.userId, userId)
+          )
+        )
+        .limit(1)
+    )
+    .onConflictDoNothing()
+  await tx
+    .delete(sshKeyServices)
+    .where(
+      and(
+        eq(sshKeyServices.serviceId, serviceId),
+        sql`${sshKeyServices.keyId} in (select id from ssh_keys where user_id = ${userId})`
+      )
+    )
+}
+
 /** The line a machine puts in authorized_keys: the key and whose it is. */
 const line = (key: { type: string; blob: string }, username: string) =>
   `${key.type} ${key.blob} ${username}`
@@ -116,7 +154,7 @@ async function addKeys(
           .returning({ id: sshKeys.id, fingerprint: sshKeys.fingerprint })
       : []
     if (held + added.length > MAX_KEYS)
-      throw new Error(`最多 ${MAX_KEYS} 把金鑰`)
+      throw new Refusal(`最多 ${MAX_KEYS} 把金鑰`)
     for (const key of added)
       await record(tx, actor, {
         action: "add_key",
@@ -221,7 +259,7 @@ export const listMemberSshKeys = defineAction({
       .select({ id: user.id, username: user.username, name: user.name })
       .from(user)
       .where(sql`lower(${user.username}) = ${username.toLowerCase()}`)
-    if (!member?.username) throw new Error("找不到這個成員")
+    if (!member?.username) throw new Refusal("找不到這個成員")
     const keys = await db
       .select({
         type: sshKeys.type,
@@ -318,9 +356,9 @@ export const addSshKey = defineAction({
   }),
   run: async (actor, input) => {
     if (input.public_key.includes("PRIVATE KEY"))
-      throw new Error("這是私鑰，請貼上 .pub 檔的內容")
+      throw new Refusal("這是私鑰，請貼上 .pub 檔的內容")
     const key = parsePublicKey(input.public_key)
-    if (!key) throw new Error("這不是 SSH 公鑰，請貼上 .pub 檔的整行內容")
+    if (!key) throw new Refusal("這不是 SSH 公鑰，請貼上 .pub 檔的整行內容")
     const label = (input.label || key.comment || key.type).slice(0, 60)
     const [added] = await addKeys(
       actor,
@@ -334,7 +372,7 @@ export const addSshKey = defineAction({
       ],
       "paste"
     )
-    if (!added) throw new Error("這把金鑰已經加過了")
+    if (!added) throw new Refusal("這把金鑰已經加過了")
     return { id: added.id, fingerprint: added.fingerprint }
   },
 })
@@ -352,7 +390,7 @@ export const importSshKeys = defineAction({
   run: async (actor, { host, username }) => {
     const found = await hostedKeys(host, username)
     if (found.length === 0)
-      throw new Error(`${keyHosts[host].label} 的 ${username} 沒有公鑰`)
+      throw new Refusal(`${keyHosts[host].label} 的 ${username} 沒有公鑰`)
     const label = `${keyHosts[host].label} ${username}`.slice(0, 60)
     const added = await addKeys(
       actor,
@@ -395,7 +433,7 @@ export const updateSshKey = defineAction({
       })
       .where(and(eq(sshKeys.id, id), eq(sshKeys.userId, actor.userId)))
       .returning({ id: sshKeys.id })
-    if (!updated) throw new Error("找不到這把金鑰")
+    if (!updated) throw new Refusal("找不到這把金鑰")
     return { updated: true }
   },
 })
@@ -406,15 +444,34 @@ export const deleteSshKey = defineAction({
   description:
     "Deletes one of the signed-in member's SSH keys by id (from list_my_ssh_keys). Every service stops serving it on its next read. Fails when the key is not the member's.",
   kind: "mutation",
+  idempotent: true,
   input: z.object({ id: z.uuid() }),
   run: async (actor, { id }) =>
     db.transaction(async (tx) => {
       await lockKeys(tx, actor.userId)
+      // A key on for a service means the member chose for it. Code before
+      // ssh_service_choices left such keys without a choice row; write it
+      // now, or deleting the key would hand the service the member's first
+      // key, which they never turned on for it.
+      await tx
+        .insert(sshServiceChoices)
+        .select(
+          tx
+            .select({
+              serviceId: sshKeyServices.serviceId,
+              userId: sshKeys.userId,
+              createdAt: sql`now()`.as("created_at"),
+            })
+            .from(sshKeyServices)
+            .innerJoin(sshKeys, eq(sshKeys.id, sshKeyServices.keyId))
+            .where(and(eq(sshKeys.id, id), eq(sshKeys.userId, actor.userId)))
+        )
+        .onConflictDoNothing()
       const [deleted] = await tx
         .delete(sshKeys)
         .where(and(eq(sshKeys.id, id), eq(sshKeys.userId, actor.userId)))
         .returning({ fingerprint: sshKeys.fingerprint })
-      if (!deleted) throw new Error("找不到這把金鑰")
+      if (!deleted) throw new Refusal("找不到這把金鑰")
       await record(tx, actor, {
         action: "delete_key",
         userId: actor.userId,
@@ -446,7 +503,7 @@ export const setSshServiceKey = defineAction({
         .where(eq(sshKeys.userId, actor.userId))
         .orderBy(...oldestFirst)
       const key = mine.find((one) => one.id === id)
-      if (!key) throw new Error("找不到這把金鑰")
+      if (!key) throw new Refusal("找不到這把金鑰")
       const [service] = await tx
         .select({
           id: sshServices.id,
@@ -465,7 +522,7 @@ export const setSshServiceKey = defineAction({
       // A service the member may not use reads the same as one that does
       // not exist.
       if (!service || !(service.open || service.granted))
-        throw new Error("你不能用這個服務")
+        throw new Refusal("你不能用這個服務")
       const rows = await tx
         .select({ keyId: sshKeyServices.keyId })
         .from(sshKeyServices)
@@ -486,12 +543,19 @@ export const setSshServiceKey = defineAction({
         .returning({ userId: sshServiceChoices.userId })
       // Until now the service used the first key by default. Write that
       // down before changing anything, so turning a second key on adds to
-      // the first instead of replacing it.
+      // the first instead of replacing it. The row is a key the service
+      // reads, so it is recorded like any other use_key.
       if (chose.length > 0 && picked.size === 0) {
         await tx
           .insert(sshKeyServices)
           .values({ keyId: mine[0].id, serviceId: service.id })
         picked.add(mine[0].id)
+        await record(tx, actor, {
+          action: "use_key",
+          userId: actor.userId,
+          service: slug,
+          fingerprint: mine[0].fingerprint,
+        })
       }
       if (used && !picked.has(id)) {
         await tx
@@ -599,7 +663,7 @@ export const createSshService = defineAction({
         })
         .onConflictDoNothing({ target: sshServices.slug })
         .returning({ id: sshServices.id })
-      if (!created) throw new Error("這個代號已經有服務在用")
+      if (!created) throw new Refusal("這個代號已經有服務在用")
       await record(tx, actor, { action: "create_service", service: slug })
       return { id: created.id, slug, token }
     }),
@@ -623,7 +687,7 @@ export const rotateSshServiceKey = defineAction({
         .set({ tokenHash, prefix, lastReadAt: null })
         .where(eq(sshServices.id, id))
         .returning({ slug: sshServices.slug })
-      if (!service) throw new Error("找不到這個服務")
+      if (!service) throw new Refusal("找不到這個服務")
       await record(tx, actor, {
         action: "rotate_service",
         service: service.slug,
@@ -638,6 +702,7 @@ export const deleteSshService = defineAction({
   description:
     "Portal admins only: deletes a service by id, with its grants and every key's use of it. Its read key stops working at once. Members' keys themselves stay.",
   kind: "mutation",
+  idempotent: true,
   admin: "portal",
   input: z.object({ id: z.uuid() }),
   run: async (actor, { id }) =>
@@ -646,7 +711,7 @@ export const deleteSshService = defineAction({
         .delete(sshServices)
         .where(eq(sshServices.id, id))
         .returning({ slug: sshServices.slug })
-      if (!service) throw new Error("找不到這個服務")
+      if (!service) throw new Refusal("找不到這個服務")
       await record(tx, actor, {
         action: "delete_service",
         service: service.slug,
@@ -670,13 +735,13 @@ export const grantSshService = defineAction({
         .select({ slug: sshServices.slug, open: sshServices.open })
         .from(sshServices)
         .where(eq(sshServices.id, id))
-      if (!service) throw new Error("找不到這個服務")
-      if (service.open) throw new Error("這個服務所有成員都能用")
+      if (!service) throw new Refusal("找不到這個服務")
+      if (service.open) throw new Refusal("這個服務所有成員都能用")
       const [member] = await tx
         .select({ id: user.id })
         .from(user)
         .where(eq(user.id, user_id))
-      if (!member) throw new Error("找不到這個成員")
+      if (!member) throw new Refusal("找不到這個成員")
       const granted = await tx
         .insert(sshServiceGrants)
         .values({ serviceId: id, userId: user_id, grantedBy: actor.userId })
@@ -688,14 +753,7 @@ export const grantSshService = defineAction({
         // otherwise come back with this one. A member who chose before
         // stays chosen, so a key they turned off does not come back as the
         // default either: they turn one on again themselves.
-        await tx
-          .delete(sshKeyServices)
-          .where(
-            and(
-              eq(sshKeyServices.serviceId, id),
-              sql`${sshKeyServices.keyId} in (select id from ssh_keys where user_id = ${user_id})`
-            )
-          )
+        await clearServiceKeys(tx, id, user_id)
         await record(tx, actor, {
           action: "grant",
           userId: user_id,
@@ -712,6 +770,7 @@ export const revokeSshServiceGrant = defineAction({
   description:
     "Portal admins only: takes a service away from one member. Their keys leave the service with the grant, and its machines stop accepting them on their next read. Fails when the member holds no grant.",
   kind: "mutation",
+  idempotent: true,
   admin: "portal",
   input: z.object({ id: z.uuid(), user_id: z.uuid() }),
   run: async (actor, { id, user_id }) =>
@@ -726,16 +785,10 @@ export const revokeSshServiceGrant = defineAction({
           )
         )
         .returning({ serviceId: sshServiceGrants.serviceId })
-      if (!revoked) throw new Error("這個成員沒有這個服務")
-      // Their keys leave with the grant.
-      await tx
-        .delete(sshKeyServices)
-        .where(
-          and(
-            eq(sshKeyServices.serviceId, id),
-            sql`${sshKeyServices.keyId} in (select id from ssh_keys where user_id = ${user_id})`
-          )
-        )
+      if (!revoked) throw new Refusal("這個成員沒有這個服務")
+      // Their keys leave with the grant, and they stay chosen: a new grant
+      // starts with none of their keys, not their first key.
+      await clearServiceKeys(tx, id, user_id)
       const [service] = await tx
         .select({ slug: sshServices.slug })
         .from(sshServices)
@@ -1017,10 +1070,11 @@ export async function readCertificatePrincipals(
   const paths = await getKeycloakUserGroupPaths(sub)
   if (paths.some((path) => path === "/system" || path.startsWith("/system/")))
     return { member: false }
-  const current = paths.some((path) => {
-    const status = LAB_STATUS_GROUP.exec(path)?.[1]
-    return !!status && status !== "alumni" && isLabStatus(status)
-  })
+  // The same status labDirectory gives: alumni wins over a current group.
+  const status = labStatusOf(
+    paths.flatMap((path) => LAB_STATUS_GROUP.exec(path)?.[1] ?? [])
+  )
+  const current = !!status && status !== "alumni"
 
   const [member] = await db
     .select({ userId: account.userId })
@@ -1061,5 +1115,3 @@ export async function readCertificatePrincipals(
 
 const PROJECT_GROUP = /^\/winlab-projects\/([a-z0-9][a-z0-9-]{0,62})$/
 const LAB_STATUS_GROUP = /^\/lab-member\/([a-z]+)$/
-const isLabStatus = (name: string) =>
-  (labStatuses as readonly string[]).includes(name)

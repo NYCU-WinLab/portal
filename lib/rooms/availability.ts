@@ -111,13 +111,42 @@ export function compareRooms(a: string, b: string) {
 }
 
 /**
+ * Every room open for the whole span start..end, best first: free before
+ * paid, then the order of compareRooms. Empty when the span is off the grid.
+ */
+export function openRooms(
+  slots: Slot[],
+  start: string,
+  end: string
+): { room: string; paid: boolean }[] {
+  const span = slots.filter((slot) => slot.start >= start && slot.end <= end)
+  if (!span.length || span[0].start !== start || span.at(-1)!.end !== end)
+    return []
+  const throughout = (pick: (slot: Slot) => string[]) =>
+    span
+      .map(pick)
+      .reduce((open, rooms) => open.filter((room) => rooms.includes(room)))
+      .sort(compareRooms)
+  const free = throughout((slot) => slot.freeRooms)
+  const paid = throughout((slot) => slot.paidRooms).filter(
+    (room) => !free.includes(room)
+  )
+  return [
+    ...free.map((room) => ({ room, paid: false })),
+    ...paid.map((room) => ({ room, paid: true })),
+  ]
+}
+
+/**
  * The room /rooms would book for start..end: open for the whole span, free
  * tier before paid, then by floor. Null when no room is open throughout.
  */
 export function pickRoom(
   slots: Slot[],
   start: string,
-  end: string
+  end: string,
+  /** Kept when open throughout, whatever its floor: the room a move is in. */
+  prefer?: string
 ): { room: string; paid: boolean } | null {
   const span = slots.filter((slot) => slot.start >= start && slot.end <= end)
   if (!span.length || span[0].start !== start || span.at(-1)!.end !== end)
@@ -127,8 +156,13 @@ export function pickRoom(
       .map(pick)
       .reduce((open, rooms) => open.filter((room) => rooms.includes(room)))
       .sort(compareRooms)[0]
+  const openIn = (pick: (slot: Slot) => string[]) =>
+    prefer !== undefined && span.every((slot) => pick(slot).includes(prefer))
+  // Its room first within a tier: a free room still beats a paid one.
+  if (openIn((slot) => slot.freeRooms)) return { room: prefer!, paid: false }
   const free = throughout((slot) => slot.freeRooms)
   if (free) return { room: free, paid: false }
+  if (openIn((slot) => slot.paidRooms)) return { room: prefer!, paid: true }
   const paid = throughout((slot) => slot.paidRooms)
   return paid ? { room: paid, paid: true } : null
 }

@@ -1,3 +1,4 @@
+import { Refusal } from "./define"
 import { createHash, randomBytes } from "node:crypto"
 
 import { and, desc, eq, isNull, sql } from "drizzle-orm"
@@ -85,6 +86,7 @@ export const revokeServiceKey = defineAction({
   description:
     "Revokes one service key by id so the service can no longer call the portal with it. Portal admins only. Fails when the key is not found or already revoked.",
   kind: "mutation",
+  idempotent: true,
   admin: "portal",
   input: z.object({ id: z.uuid() }),
   run: async (actor, { id }) => {
@@ -93,7 +95,7 @@ export const revokeServiceKey = defineAction({
       .set({ revokedAt: new Date(), revokedBy: actor.userId })
       .where(and(eq(serviceKeys.id, id), isNull(serviceKeys.revokedAt)))
       .returning({ id: serviceKeys.id, service: serviceKeys.service })
-    if (!revoked) throw new Error("找不到這把金鑰")
+    if (!revoked) throw new Refusal("找不到這把金鑰")
     return revoked
   },
 })

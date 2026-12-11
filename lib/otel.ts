@@ -27,14 +27,20 @@ export function emitErrorLog(
 export async function traced<T>(
   name: string,
   attributes: Record<string, string | number | boolean>,
-  fn: () => Promise<T>
+  fn: () => Promise<T>,
+  /** True for a failure that is the caller's to fix (a refused request),
+   * not the service's: it ends the span with refused=true and no ERROR. */
+  expected?: (error: unknown) => boolean
 ): Promise<T> {
   return tracer.startActiveSpan(name, { attributes }, async (span) => {
     try {
       return await fn()
     } catch (error) {
-      span.recordException(error as Error)
-      span.setStatus({ code: SpanStatusCode.ERROR })
+      if (expected?.(error)) span.setAttribute("refused", true)
+      else {
+        span.recordException(error as Error)
+        span.setStatus({ code: SpanStatusCode.ERROR })
+      }
       throw error
     } finally {
       span.end()
@@ -58,4 +64,22 @@ export function recordRefusal(
   if (attributes["http.status"] === 429)
     span.setStatus({ code: SpanStatusCode.ERROR })
   span.end()
+}
+
+/** Adds attributes to the active span (ids, counts and outcomes only);
+ * a no-op outside a span. */
+export function setSpanAttributes(
+  attributes: Record<string, string | number | boolean | undefined>
+) {
+  const span = trace.getActiveSpan()
+  if (!span) return
+  for (const [key, value] of Object.entries(attributes))
+    if (value !== undefined) span.setAttribute(key, value)
+}
+
+/** Marks the active span failed without throwing through it. The message
+ * is fixed text from the caller, never an error from a service, which can
+ * carry addresses. */
+export function markSpanError(message: string) {
+  trace.getActiveSpan()?.setStatus({ code: SpanStatusCode.ERROR, message })
 }

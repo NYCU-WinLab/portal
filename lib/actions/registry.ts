@@ -4,6 +4,17 @@ import {
   listMembers,
   revokeAdmin,
 } from "@/lib/actions/admins"
+import { search } from "@/lib/actions/search"
+import {
+  getWikiPage,
+  importWikiPage,
+  listWikiPages,
+  listWikiRevisions,
+  saveWikiPage,
+  uploadWikiFile,
+  verifyWikiPage,
+} from "@/lib/actions/wiki"
+import { listWikiTimeline, setMyWikiMention } from "@/lib/actions/wiki-links"
 import {
   addBentoOrderItem,
   closeBentoOrder,
@@ -17,6 +28,7 @@ import {
   removeBentoOrderItem,
   reopenBentoOrder,
 } from "@/lib/actions/bento"
+import { getBentoRecap, markBentoRecapSeen } from "@/lib/actions/bento-recap"
 import {
   createBentoRestaurant,
   deleteBentoRestaurant,
@@ -31,7 +43,9 @@ import {
 import {
   createAnnouncement,
   deleteAnnouncement,
+  getAnnouncement,
   listAnnouncements,
+  markAnnouncementRead,
   updateAnnouncement,
 } from "@/lib/actions/bulletin"
 import {
@@ -70,6 +84,31 @@ import {
 import type { Action } from "@/lib/actions/define"
 import type { ApiApp } from "@/lib/api-apps"
 import { listHomePins, setHomePin } from "@/lib/actions/home"
+import {
+  acceptLabApplication,
+  confirmLabApplication,
+  createLabApplicationInvite,
+  getApplicationSettings,
+  getLabApplicationForConfirm,
+  getLabApplicationForEdit,
+  getLabApplicationInvite,
+  getLabApplicationStatus,
+  listApplicationSettings,
+  listLabApplicationInvites,
+  listLabApplications,
+  rejectLabApplication,
+  requestLabApplicationChanges,
+  resubmitLabApplication,
+  retryLabApplicationProvisioning,
+  revokeLabApplicationInvite,
+  sendLabApplicationLink,
+  setApplicationMailGroup,
+  setApplicationNotifiee,
+  setApplySiteUrl,
+  submitLabApplication,
+  updateLabApplication,
+  withdrawLabApplication,
+} from "@/lib/actions/applications"
 import { sendInvitation } from "@/lib/actions/invitations"
 import { getDoorStatus, listDoorEvents, openDoor } from "@/lib/actions/door"
 import { listMyDoorCards, listMyDoorEvents } from "@/lib/actions/door-mine"
@@ -90,13 +129,17 @@ import {
 import {
   createDoorPhrase,
   deleteDoorPhrase,
-  deleteDoorVoiceClip,
-  getDoorVoiceClip,
   listDoorPhrases,
-  listDoorVoiceClips,
   updateDoorPhrase,
 } from "@/lib/actions/door-phrases"
+import {
+  deleteDoorVoiceClip,
+  getDoorVoiceClip,
+  listDoorVoiceClips,
+  listDoorVoices,
+} from "@/lib/actions/door-voice"
 import { createApiKey, listApiKeys, revokeApiKey } from "@/lib/actions/api-keys"
+import { startStannySession } from "@/lib/actions/stanny"
 import {
   createServiceKey,
   listServiceKeys,
@@ -131,6 +174,7 @@ import {
 } from "@/lib/actions/groups"
 import { listGameLeaderboard, recordGameScore } from "@/lib/actions/games"
 import { deleteIpUser, listIpUsers, saveIpUser } from "@/lib/actions/ip-users"
+import { listMailOutbox } from "@/lib/actions/mail-outbox"
 import {
   authorizeDeveloperApp,
   deleteDeveloperApp,
@@ -139,6 +183,8 @@ import {
   listDeveloperApps,
   listDeveloperScopeRequests,
   listMyAuthorizations,
+  moveDeveloperAppToKeycloak,
+  recoverDeveloperAppToken,
   registerDeveloperApp,
   requestDeveloperScopes,
   reviewDeveloperScopes,
@@ -158,6 +204,7 @@ import {
   deleteLabMeeting,
   fillPresenters,
   generateSemester,
+  listMeetingChanges,
   setQuestioners,
   swapLabMeetings,
   updateLabMeeting,
@@ -181,9 +228,17 @@ import {
 } from "@/lib/actions/presenters"
 import { getProfile } from "@/lib/actions/profile"
 import {
+  addExpense,
+  createClaim,
+  deleteExpense,
   deleteReceipt,
   getReceiptFile,
+  listClaims,
+  listExpenses,
   listReceipts,
+  remindUploader,
+  updateClaim,
+  updateExpense,
   updateReceipt,
   uploadReceipt,
 } from "@/lib/actions/receipts"
@@ -205,6 +260,7 @@ import {
   createTrip,
   deleteTrip,
   deleteTripFile,
+  remindTripMember,
   exportTripFiles,
   getTrip,
   getTripFile,
@@ -264,6 +320,19 @@ import {
   skipSong,
   unlikeSong,
 } from "@/lib/actions/music"
+import { musicHome } from "@/lib/actions/music-home"
+import {
+  addToPlaylist,
+  createPlaylist,
+  deletePlaylist,
+  getPlaylistSongs,
+  listPlaylists,
+  movePlaylistSong,
+  queuePlaylist,
+  removeFromPlaylist,
+  renamePlaylist,
+  setPlaylistVisibility,
+} from "@/lib/actions/music-playlists"
 import { listAssets } from "@/lib/actions/assets"
 import {
   getMemberCalendar,
@@ -283,6 +352,57 @@ import {
   listMyAppointments,
   setAppointmentSchedule,
 } from "@/lib/actions/appointments"
+import {
+  deletePhoto,
+  getPhoto,
+  getPhotoFile,
+  listPhotos,
+  listPhotoUploaders,
+  setPhotoReaction,
+  updatePhoto,
+  uploadPhoto,
+} from "@/lib/actions/gallery"
+import {
+  getFace,
+  labelFaces,
+  listFaceGroups,
+  listPhotoPeople,
+} from "@/lib/actions/gallery-faces"
+import {
+  addPhotoTag,
+  listPhotoLabelRevisions,
+  restorePhotoLabels,
+  updatePhotoLabels,
+} from "@/lib/actions/gallery-labels"
+import {
+  archiveInboxItem,
+  createTask,
+  getInboxThread,
+  listMyInbox,
+  markInboxRead,
+  replyInbox,
+  sendMessage,
+  updateTask,
+} from "@/lib/actions/inbox"
+import {
+  getInboxWebhook,
+  pingInboxEvents,
+  removeInboxWebhook,
+  setInboxWebhook,
+} from "@/lib/actions/inbox-events"
+import {
+  blockInboxSender,
+  getInboxSettings,
+  releaseInboxSend,
+  setInboxSettings,
+  unblockInboxSender,
+} from "@/lib/actions/inbox-safety"
+import {
+  addMemberAlias,
+  listMemberAliases,
+  removeMemberAlias,
+  resolveMember,
+} from "@/lib/actions/member-aliases"
 import { listLabMembers } from "@/lib/actions/members"
 import { listLabMeetingStats } from "@/lib/actions/stats"
 import { whoami } from "@/lib/actions/users"
@@ -291,6 +411,21 @@ import { whoami } from "@/lib/actions/users"
  * (lib/api-apps.ts). app null: never through an API key, for actions
  * that manage access. MCP lists them in this order. */
 export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
+  {
+    app: "wiki",
+    actions: [
+      search,
+      listWikiPages,
+      getWikiPage,
+      listWikiRevisions,
+      saveWikiPage,
+      importWikiPage,
+      verifyWikiPage,
+      uploadWikiFile,
+      listWikiTimeline,
+      setMyWikiMention,
+    ],
+  },
   {
     app: "profile",
     actions: [
@@ -311,7 +446,35 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
   },
   {
     app: "members",
-    actions: [listLabMembers],
+    actions: [
+      listLabMembers,
+      resolveMember,
+      listMemberAliases,
+      addMemberAlias,
+      removeMemberAlias,
+    ],
+  },
+  {
+    app: "inbox",
+    actions: [
+      listMyInbox,
+      getInboxThread,
+      sendMessage,
+      replyInbox,
+      markInboxRead,
+      archiveInboxItem,
+      createTask,
+      updateTask,
+      getInboxWebhook,
+      setInboxWebhook,
+      removeInboxWebhook,
+      pingInboxEvents,
+      getInboxSettings,
+      setInboxSettings,
+      blockInboxSender,
+      unblockInboxSender,
+      releaseInboxSend,
+    ],
   },
   {
     app: "leave",
@@ -340,6 +503,8 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
     app: "bulletin",
     actions: [
       listAnnouncements,
+      getAnnouncement,
+      markAnnouncementRead,
       createAnnouncement,
       updateAnnouncement,
       deleteAnnouncement,
@@ -355,9 +520,17 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
   {
     app: "receipts",
     actions: [
+      listExpenses,
+      listClaims,
       listReceipts,
       getReceiptFile,
       uploadReceipt,
+      addExpense,
+      updateExpense,
+      deleteExpense,
+      remindUploader,
+      createClaim,
+      updateClaim,
       updateReceipt,
       deleteReceipt,
     ],
@@ -378,6 +551,7 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       getMyDoorGreeting,
       setDoorSuffix,
       setDoorSpeakName,
+      listDoorVoices,
       listDoorSounds,
       getDoorSound,
       uploadDoorSound,
@@ -417,6 +591,7 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       swapLabMeetings,
       fillPresenters,
       setQuestioners,
+      listMeetingChanges,
       addPaper,
       updatePaper,
       deletePaper,
@@ -451,6 +626,8 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       getBentoRestaurant,
       getBentoMenuImage,
       getBentoStats,
+      getBentoRecap,
+      markBentoRecapSeen,
       addBentoOrderItem,
       removeBentoOrderItem,
       rateBentoDish,
@@ -492,6 +669,7 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       uploadTripFile,
       updateTripFile,
       deleteTripFile,
+      remindTripMember,
       createTrip,
       updateTrip,
       deleteTrip,
@@ -514,6 +692,24 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
   {
     app: "invitations",
     actions: [sendInvitation],
+  },
+  {
+    // The first nine are for the apply site's service key only (they refuse
+    // anyone else); the last two are for signed-in portal and accounts admins.
+    app: "applications",
+    actions: [
+      submitLabApplication,
+      getLabApplicationForConfirm,
+      confirmLabApplication,
+      getLabApplicationStatus,
+      sendLabApplicationLink,
+      withdrawLabApplication,
+      getLabApplicationForEdit,
+      resubmitLabApplication,
+      getLabApplicationInvite,
+      getApplicationSettings,
+      setApplySiteUrl,
+    ],
   },
   {
     // Its own app so a service key (viewer.winlab.tw's presence avatars)
@@ -550,6 +746,7 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       listDoorCardChanges,
       setMailGroupManager,
       listIpUsers,
+      listMailOutbox,
       saveIpUser,
       deleteIpUser,
       listDeveloperApps,
@@ -560,6 +757,8 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       rotateDeveloperSecret,
       setDeveloperAppEnabled,
       deleteDeveloperApp,
+      moveDeveloperAppToKeycloak,
+      recoverDeveloperAppToken,
       requestDeveloperScopes,
       listDeveloperScopeRequests,
       reviewDeveloperScopes,
@@ -572,6 +771,7 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       revokeAdmin,
       listApiKeys,
       createApiKey,
+      startStannySession,
       revokeApiKey,
       listServiceKeys,
       createServiceKey,
@@ -590,6 +790,20 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       importSshKeys,
       deleteSshKey,
       setSshServiceKey,
+      // The account-application review, its invites and its settings: accounts admins
+      // only, so no API key or service key may reach them.
+      listLabApplications,
+      updateLabApplication,
+      requestLabApplicationChanges,
+      acceptLabApplication,
+      retryLabApplicationProvisioning,
+      rejectLabApplication,
+      listApplicationSettings,
+      setApplicationNotifiee,
+      setApplicationMailGroup,
+      createLabApplicationInvite,
+      listLabApplicationInvites,
+      revokeLabApplicationInvite,
     ],
   },
   {
@@ -618,6 +832,38 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       setAutoplay,
       likeSong,
       unlikeSong,
+      musicHome,
+      listPlaylists,
+      getPlaylistSongs,
+      createPlaylist,
+      renamePlaylist,
+      setPlaylistVisibility,
+      deletePlaylist,
+      addToPlaylist,
+      removeFromPlaylist,
+      movePlaylistSong,
+      queuePlaylist,
+    ],
+  },
+  {
+    app: "gallery",
+    actions: [
+      listPhotos,
+      getPhoto,
+      getPhotoFile,
+      listPhotoUploaders,
+      uploadPhoto,
+      updatePhoto,
+      deletePhoto,
+      setPhotoReaction,
+      updatePhotoLabels,
+      addPhotoTag,
+      listPhotoLabelRevisions,
+      restorePhotoLabels,
+      listPhotoPeople,
+      listFaceGroups,
+      labelFaces,
+      getFace,
     ],
   },
 ]
@@ -635,6 +881,10 @@ export const appOfAction = new Map(
  * as player_<event>. */
 export const backgroundChanges: Record<string, ApiApp | null> = {
   "player_*": "music",
+  lab_application_provisioning: null,
+  lab_application_retention: null,
+  // The mail sender's own announcement (MAIL_CHANGE): /admins/mail only.
+  mail_outbox: null,
   autoplay: "music",
   card_swipe: "door",
   compare_door_cards: null,

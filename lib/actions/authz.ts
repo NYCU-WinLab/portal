@@ -1,3 +1,4 @@
+import { Refusal } from "@/lib/refusal"
 import { and, eq, inArray } from "drizzle-orm"
 import { forbidden } from "next/navigation"
 
@@ -14,6 +15,8 @@ import { admins } from "@/lib/db/schema"
 /** Whether the member administers app, directly or as a portal admin
  * (except for the apps in ownAdminsOnly). */
 export async function isAdmin(actor: Actor, app: AdminApp) {
+  // Stanny acts with the member's own rights only (lib/actions/stanny.ts).
+  if (actor.agent) return false
   const [row] = await db
     .select({ app: admins.app })
     .from(admins)
@@ -35,12 +38,13 @@ export async function isAdmin(actor: Actor, app: AdminApp) {
 /** The one check every admin-only action starts with. */
 export async function requireAdmin(actor: Actor, app: AdminApp) {
   if (!(await isAdmin(actor, app)))
-    throw new Error(`需要 ${adminApps[app]} 管理員權限`)
+    throw new Refusal(`需要 ${adminApps[app]} 管理員權限`)
 }
 
 /** Every app the member administers, by the same rule as isAdmin: what
  * the home page and the app navs show them. */
 export async function adminAppsOf(actor: Actor) {
+  if (actor.agent) return new Set<AdminApp>()
   const rows = await db
     .select({ app: admins.app })
     .from(admins)

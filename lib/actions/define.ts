@@ -5,6 +5,7 @@ import { announceChange } from "@/lib/actions/changes"
 import type { AdminApp } from "@/lib/apps"
 import { reloadGreetings } from "@/lib/display"
 import { traced } from "@/lib/otel"
+import { Refusal } from "@/lib/refusal"
 
 /**
  * Who is acting: the signed-in member, and whether through a page, an MCP
@@ -19,6 +20,12 @@ export type Actor = {
   // Set when a service key runs the action: the service's name. userId is
   // then the key's id, not a member.
   service?: string
+  // Set when Stanny runs the action for the member (lib/actions/stanny.ts):
+  // the member's own rights, never their admin rights.
+  agent?: "stanny"
+  // The name the calling client gives itself (User-Agent), for the inbox
+  // to show beside an agent's post. Self-reported.
+  client?: string
 }
 
 /**
@@ -40,6 +47,15 @@ export type Action<
   description: string
   /** query reads, mutation writes; MCP marks queries read-only. */
   kind: "query" | "mutation"
+  /** Set on a mutation that only adds its own new record and changes,
+   * replaces or removes nothing else, sends no mail and touches no outside
+   * system or the door. MCP marks it non-destructive, so a client may run it
+   * without asking; every other mutation stays destructive. */
+  additive?: true
+  /** Set on a mutation that leaves the same state when run again with the
+   * same input (a set, a remove of one record). MCP sends idempotentHint, so
+   * a client may retry it safely. */
+  idempotent?: true
   input: Input
   run: (actor: Actor, input: z.infer<Input>) => Promise<Output>
   /** Only this app's admins may run it at all: runAction refuses anyone
@@ -54,6 +70,8 @@ export type Action<
    * so it does not refresh every open page in the lab. */
   quiet?: true
 }
+
+export { Refusal }
 
 /** Names of every action created, for the registry check. */
 export const defined = new Set<string>()
@@ -86,7 +104,8 @@ export async function runAction<Input extends z.ZodObject, Output>(
       if (action.kind === "mutation" && action.refreshesDoorPanel)
         void reloadGreetings()
       return result
-    }
+    },
+    (error) => error instanceof Refusal || error instanceof z.ZodError
   )
 }
 

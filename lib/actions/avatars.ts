@@ -1,3 +1,4 @@
+import { Refusal } from "./define"
 import { eq, isNull } from "drizzle-orm"
 import { z } from "zod"
 
@@ -54,7 +55,7 @@ export const loadMyGravatar = defineAction({
       .from(user)
       .where(eq(user.id, actor.userId))
     const bytes = me && (await gravatarImage(me.email))
-    if (!bytes) throw new Error("這個信箱沒有 Gravatar")
+    if (!bytes) throw new Refusal("這個信箱沒有 Gravatar")
     return { version: await store(actor.userId, bytes) }
   },
 })
@@ -90,6 +91,7 @@ export const removeMyAvatar = defineAction({
   description:
     "Removes the signed-in member's avatar; their initial shows instead.",
   kind: "mutation",
+  idempotent: true,
   input: z.object({}),
   run: async (actor) => {
     await db.delete(memberAvatars).where(eq(memberAvatars.userId, actor.userId))
@@ -104,6 +106,7 @@ export const removeMemberAvatar = defineAction({
   description:
     "Portal admins only: removes one member's avatar (user_id from list_members).",
   kind: "mutation",
+  idempotent: true,
   input: z.object({ user_id: member }),
   run: async (actor, input) => {
     const removed = await db

@@ -1,47 +1,140 @@
-import { createMcpHandler, McpServer } from "@modelcontextprotocol/server"
+import {
+  createMcpHandler,
+  McpServer,
+  type StandardSchemaWithJSON,
+} from "@modelcontextprotocol/server"
+import type { z } from "zod"
 
-import { runAction } from "@/lib/actions/define"
+import { runAction, type Action } from "@/lib/actions/define"
 import type { AdminApp } from "@/lib/apps"
-import { actions } from "@/lib/actions/registry"
+import { asJson, servedOutput } from "@/lib/mcp/output"
+import {
+  callableActions,
+  listedActions,
+  routing,
+  toolsetNames,
+} from "@/lib/mcp/toolsets"
 
-export const instructions =
-  "WinLab portal (NYCU Wireless Internet Lab). Every tool acts as the signed-in member, with exactly the permissions the web app gives them. Start with whoami."
+export const instructions = [
+  "WinLab portal (NYCU Wireless Internet Lab). Every tool acts as the signed-in member, with exactly the permissions the web app gives them. Start with whoami.",
+  "Tools by area: Monday lab meetings, presenters and papers (*_lab_meeting*, *_presenter*, *_paper*); booking rooms and meetings with members (book_meeting, *_meeting, *_appointment*, list_room_availability); calendars (*_calendar*); lunch orders (*_bento_*); the lab's music player, which the whole lab hears (*_song, *_queue, play_next, set_volume); the door: cards, opening it and what it says or plays (*_door_*, open_door); conference trips and their receipts (*_trip*); the lab fund (*_reimburse_*); accounting receipts (*_receipt*); documents sent round for signatures (*_approve_*); mailing lists (*_mail_group*); announcements (*_announcement*); messages and tasks between members and their agents (send_message, reply_inbox, create_task, update_task, *_inbox*); leave from a lab meeting (*_leave*); SSH keys (*_ssh_*); profile and avatars (get_profile, *_avatar*); the lab's photo album, who is in each photo and reactions (*_photo*, *_face*).",
+  "The lab wiki holds how the lab's own systems, processes and words work. For anything about them (B09, Carrel, prplOS, BlueField, 口試, 便當, an internal name), call search first and read the page with get_wiki_page (one section when the page is long) before answering from general knowledge; cite the page as https://portal.winlab.tw/wiki/<path>. When you learn something the wiki lacks, write it with save_wiki_page after reading the wiki page writing/wiki-style.",
+  "When the member names a person (a name, a nickname such as 球球 or mike, an account or a GitHub login), call resolve_member first and use the id it returns; when it returns more than one member, ask which one.",
+  "Take ids from a list_ or get_ tool, never guess them. Tools marked destructive change or remove data, mail people or act on the door: confirm those with the member first.",
+  routing,
+].join("\n")
+
+/** Drops the regex zod adds next to format uuid: about 20 KB of tools/list
+ * that tells an agent nothing format uuid does not. Validation is
+ * unchanged: the SDK still runs zod, and runAction parses again. */
+function withoutUuidPatterns(schema: unknown): unknown {
+  if (Array.isArray(schema)) return schema.map(withoutUuidPatterns)
+  if (!schema || typeof schema !== "object") return schema
+  const out: Record<string, unknown> = {}
+  const node = schema as Record<string, unknown>
+  for (const [key, value] of Object.entries(node))
+    if (!(key === "pattern" && node.format === "uuid"))
+      out[key] = withoutUuidPatterns(value)
+  return out
+}
+
+/** The action's zod input as MCP serves it: zod validates, the advertised
+ * JSON Schema leaves out the uuid patterns. */
+export function servedInput(input: z.ZodObject): StandardSchemaWithJSON {
+  const std = input["~standard"]
+  return {
+    "~standard": {
+      ...std,
+      jsonSchema: {
+        input: (options) => withoutUuidPatterns(std.jsonSchema.input(options)),
+        output: (options) =>
+          withoutUuidPatterns(std.jsonSchema.output(options)),
+      },
+    },
+  } as StandardSchemaWithJSON
+}
+
+/** Hints a client may use to decide what to run without asking. Every
+ * mutation is destructive unless the action says it only adds, and
+ * idempotent only when the action says so. */
+export function annotationsOf(action: Action) {
+  if (action.kind === "query") return { readOnlyHint: true }
+  return {
+    readOnlyHint: false,
+    destructiveHint: !action.additive,
+    idempotentHint: action.idempotent === true,
+  }
+}
 
 // A fresh server per request, built from the action registry, so there is
 // no hand-kept tool list to drift away from the pages. A member's list
 // leaves out the tools only other apps' admins may run (extra.adminApps,
-// from app/mcp/route.ts); runAction refuses those anyway. Serves both the
-// 2026-07-28 protocol and 2025-era clients.
+// from app/mcp/route.ts); runAction refuses those anyway. tools/list shows
+// every tool unless the client named toolsets (extra.toolsets); every tool
+// the member may run stays callable by name. Name toolsets in the
+// X-Portal-Toolsets header; ?toolsets= works for plain requests, but keep it
+// out of the OAuth `resource`, which must be exactly /mcp. Serves both the 2026-07-28
+// protocol and 2025-era clients.
 export const mcpHandler = createMcpHandler(({ authInfo }) => {
   const userId = authInfo?.extra?.userId
+  const client = authInfo?.extra?.client as string | undefined
   const adminOf = new Set(
     (authInfo?.extra?.adminApps as AdminApp[] | undefined) ?? []
   )
+  const toolsets = new Set(
+    (authInfo?.extra?.toolsets as string[] | undefined) ?? toolsetNames
+  )
+  const listed = new Set(listedActions(adminOf, toolsets).map((a) => a.name))
+  const topics = authInfo?.extra?.wikiDirectory as string | undefined
   const server = new McpServer(
     { name: "winlab-portal", version: "0.1.0" },
-    { instructions }
+    {
+      instructions: topics
+        ? `${instructions}\nWiki topics, by category:\n${topics}`
+        : instructions,
+    }
   )
-  for (const action of actions) {
-    if (action.mcpExcludedBecause) continue
-    if (action.admin && !adminOf.has(action.admin)) continue
+  // The SDK lists every registered tool, so cut the list down on its way out.
+  const setHandler = server.server.setRequestHandler.bind(server.server)
+  server.server.setRequestHandler = ((method: string, handler: never) =>
+    setHandler(
+      method as never,
+      (method === "tools/list"
+        ? async (...args: unknown[]) => {
+            const result = await (handler as (...a: unknown[]) => unknown)(
+              ...args
+            )
+            const { tools } = result as { tools: { name: string }[] }
+            return {
+              ...(result as object),
+              tools: tools.filter((t) => listed.has(t.name)),
+            }
+          }
+        : handler) as never
+    )) as typeof server.server.setRequestHandler
+  for (const action of callableActions(adminOf)) {
     server.registerTool(
       action.name,
       {
         title: action.title,
         description: action.description,
-        inputSchema: action.input,
-        annotations: { readOnlyHint: action.kind === "query" },
+        inputSchema: servedInput(action.input),
+        outputSchema: servedOutput(action.name),
+        annotations: annotationsOf(action),
       },
       async (input) => {
         if (typeof userId !== "string") throw new Error("not signed in")
         const result = await runAction(
           action,
-          { userId, via: "mcp" },
+          { userId, via: "mcp", client },
           input ?? {}
         )
+        // An action that returns nothing answers null: JSON.stringify of
+        // undefined is no string, and a client rejects content without text.
+        const json = asJson(result)
         return {
-          content: [{ type: "text", text: JSON.stringify(result) }],
-          structuredContent: result as Record<string, unknown>,
+          content: [{ type: "text", text: JSON.stringify(json) }],
+          structuredContent: json as Record<string, unknown>,
         }
       }
     )

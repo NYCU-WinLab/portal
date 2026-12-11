@@ -1,0 +1,2 @@
+ALTER TABLE "music_playlists" ADD COLUMN "visibility" text DEFAULT 'private' NOT NULL;--> statement-breakpoint
+CREATE INDEX "music_playlists_public" ON "music_playlists" USING btree ("visibility","updated_at");

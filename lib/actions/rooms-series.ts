@@ -4,6 +4,7 @@
 // and books the same way, so every week still gets its own invite. A daily run in the server process
 // does it; a new series books its first week at once, which the daily run
 // (looking only 7 days out) would never reach.
+import { Refusal } from "./define"
 import { and, asc, eq, gt, gte, inArray, isNull, lt, lte } from "drizzle-orm"
 import { z } from "zod"
 
@@ -88,7 +89,7 @@ export const listStandingMeetings = defineAction({
   name: "list_standing_meetings",
   title: "固定會議",
   description:
-    "Every standing meeting on /meetings: title, weekday (0 Sunday), start time, duration, every week or every other week (anchorDate is a day it meets on, fixing which weeks), attendees, whether the advisor is invited, whether it is active, who made it, and its next occurrence with the room already held for it (booked false until the daily run books it, 7 days ahead). Every member sees every series; only its creator can pause or delete it, and its creator or any member of its project group can edit its external link and agenda with update_meeting.",
+    "Every standing meeting on /meetings: title, weekday (0 Sunday), start time, duration, every week or every other week (anchorDate is a day it meets on, fixing which weeks), attendees, whether the advisor is invited, whether it is active, who made it, its next occurrence with the room already held for it (booked false until the daily run books it, 7 days ahead; nextHeld is when that week really meets, which differs once the week was moved), and settled, the weeks from today on that already have a booking, kept or cancelled. Every member sees every series; only its creator can pause or delete it, and its creator or any member of its project group can edit its external link and agenda with update_meeting.",
   kind: "query",
   input: z.object({}),
   run: async () => {
@@ -104,15 +105,13 @@ export const listStandingMeetings = defineAction({
         series.active ? nextOccurrence(rule(series), today) : null,
       ])
     )
-    const held = await seriesBookings(
-      rows.map(({ series }) => series.id),
-      [...new Set([...next.values()].filter((d) => d !== null))]
-    )
+    const held = await seriesBookings(rows.map(({ series }) => series.id))
     return {
       series: rows.map(({ series, createdByName }) => {
         const nextDate = next.get(series.id) ?? null
-        const booking = held.find(
-          (b) => b.seriesId === series.id && b.date === nextDate
+        const mine = held.filter((b) => b.seriesId === series.id)
+        const booking = mine.find(
+          (b) => b.seriesDate === nextDate && b.status === "booked"
         )
         return {
           id: series.id,
@@ -135,6 +134,16 @@ export const listStandingMeetings = defineAction({
           nextDate,
           nextBooked: Boolean(booking),
           nextRoom: booking?.room ?? null,
+          // Where the next week really is, once it was moved.
+          nextHeld: booking
+            ? {
+                date: booking.date,
+                startTime: booking.startTime,
+                endTime: booking.endTime,
+              }
+            : null,
+          // Weeks from today on that a booking settles, kept or cancelled.
+          settled: [...new Set(mine.map((b) => b.seriesDate!))],
         }
       }),
     }
@@ -202,7 +211,7 @@ async function roomForOccurrence(
   // picked; it is only logged.
   const stray = await strayLabHold(slots, date, series.startTime, endTime)
   if (stray?.exact)
-    throw new Error(
+    throw new Refusal(
       `系上已有實驗室帳號借的 ${stray.room}，portal 沒有這筆紀錄，可能是之前的預約沒收到回應；請確認後自己借或取消`
     )
   if (stray)
@@ -232,7 +241,10 @@ async function bookOccurrence(
     .select({ id: roomBookings.id })
     .from(roomBookings)
     .where(
-      and(eq(roomBookings.seriesId, series.id), eq(roomBookings.date, date))
+      and(
+        eq(roomBookings.seriesId, series.id),
+        eq(roomBookings.seriesDate, date)
+      )
     )
   if (held) return "skipped"
   const endTime = seriesEnd(series)!
@@ -282,7 +294,7 @@ async function bookOccurrence(
           spansOverlap(row, { start: series.startTime, end: endTime })
         )
         if (clash)
-          throw new Error(
+          throw new Refusal(
             `你 ${clash.start} 到 ${clash.end} 已有「${plainTitle(clash)}」`
           )
       }
@@ -321,6 +333,7 @@ async function bookOccurrence(
     emitErrorLog(error, { "room_series.id": series.id })
     if (notify)
       await queueMail(db, {
+        kind: "series_booking_failed",
         to: [owner.email],
         subject: series.onlineOnly
           ? `[WinLab 會議] 固定會議這週沒建成：${plainTitle(series)}`
@@ -395,7 +408,7 @@ export async function createStandingMeeting(
     : input.online_only
       ? onlineSpanProblem(input.start_time, endTime)
       : spanProblem(input.start_time, endTime)
-  if (problem) throw new Error(problem)
+  if (problem) throw new Refusal(problem)
   const group = input.group ?? null
   // The advisor joins each occurrence, read fresh, not frozen here.
   const attendees = await resolveAttendees({
@@ -407,15 +420,15 @@ export async function createStandingMeeting(
   let issueRefs: string[] = []
   let deliverables: string[] = []
   if (input.epic) {
-    if (!group) throw new Error("要先選專案群組才能選 Epic")
+    if (!group) throw new Refusal("要先選專案群組才能選 Epic")
     const path = (await projectGroups()).find(
       (g) => g.name === group
     )?.gitlabPath
-    if (!path) throw new Error("這個群組沒有連到 GitLab")
+    if (!path) throw new Refusal("這個群組沒有連到 GitLab")
     const iid = epicIid(input.epic, path)
     const epic = iid === null ? null : await getEpic(path, iid)
-    if (!epic) throw new Error("Epic 不存在或不屬於這個群組")
-    if (epic.kind !== "sync") throw new Error("固定會議只能選 Sync 類的 Epic")
+    if (!epic) throw new Refusal("Epic 不存在或不屬於這個群組")
+    if (epic.kind !== "sync") throw new Refusal("固定會議只能選 Sync 類的 Epic")
     issueRefs = [`${path}&${epic.iid}`]
     deliverables = deliverablesOf(
       (await epicIssues(path, epic)).flatMap((i) => i.deliverables)
@@ -426,8 +439,8 @@ export async function createStandingMeeting(
   const today = todayInTaipei()
   if (input.start_date !== undefined) {
     if (weekdayOf(input.start_date) !== input.weekday)
-      throw new Error("第一場的日期要在那個星期")
-    if (input.start_date < today) throw new Error("不能從過去的日期開始")
+      throw new Refusal("第一場的日期要在那個星期")
+    if (input.start_date < today) throw new Refusal("不能從過去的日期開始")
   }
   const [series] = await db
     .insert(roomSeries)
@@ -473,8 +486,9 @@ async function ownSeries(actorId: string, id: string) {
     .select()
     .from(roomSeries)
     .where(eq(roomSeries.id, id))
-  if (!series) throw new Error("找不到這個固定會議")
-  if (series.createdBy !== actorId) throw new Error("只能改自己建立的固定會議")
+  if (!series) throw new Refusal("找不到這個固定會議")
+  if (series.createdBy !== actorId)
+    throw new Refusal("只能改自己建立的固定會議")
   return series
 }
 
@@ -529,19 +543,23 @@ export const updateMeeting = defineAction({
       message: "booking 和 series 要剛好給一個",
     }),
   run: async (actor, input) => {
+    if (actor.agent && input.external_url)
+      throw new Refusal(
+        "Stanny 不能訂付費教室或加外部連結，請到 /meetings 操作"
+      )
     const patch: { externalUrl?: string | null; agenda?: string | null } = {}
     if (input.external_url !== undefined)
       patch.externalUrl = externalMeetingUrl(input.external_url)
     if (input.agenda !== undefined) patch.agenda = input.agenda || null
-    if (!Object.keys(patch).length) throw new Error("沒有要改的欄位")
+    if (!Object.keys(patch).length) throw new Refusal("沒有要改的欄位")
     if (input.series) {
       const [series] = await db
         .select()
         .from(roomSeries)
         .where(eq(roomSeries.id, input.series))
-      if (!series) throw new Error("找不到這個固定會議")
+      if (!series) throw new Refusal("找不到這個固定會議")
       if (!(await mayEdit(actor.userId, series)))
-        throw new Error("只有建立者和專案群組的成員能編輯")
+        throw new Refusal("只有建立者和專案群組的成員能編輯")
       const bookings = await db.transaction(async (tx) => {
         await tx
           .update(roomSeries)
@@ -571,16 +589,16 @@ export const updateMeeting = defineAction({
       .from(roomBookings)
       .where(eq(roomBookings.id, input.booking!))
     if (!booking || booking.status !== "booked")
-      throw new Error("找不到這筆預約，或已經取消")
+      throw new Refusal("找不到這筆預約，或已經取消")
     if (booking.meetingId)
-      throw new Error("週一 Lab Meeting 請到 /meetings 由報告人或管理員改")
+      throw new Refusal("週一 Lab Meeting 請到 /meetings 由報告人或管理員改")
     if (
       !(await mayEdit(actor.userId, {
         createdBy: booking.requestedBy,
         groupName: booking.groupName,
       }))
     )
-      throw new Error("只有發起人和專案群組的成員能編輯")
+      throw new Refusal("只有發起人和專案群組的成員能編輯")
     const [updated] = await db
       .update(roomBookings)
       .set(patch)
@@ -592,7 +610,7 @@ export const updateMeeting = defineAction({
         )
       )
       .returning({ id: roomBookings.id })
-    if (!updated) throw new Error("這筆預約剛被取消")
+    if (!updated) throw new Refusal("這筆預約剛被取消")
     return { booking: input.booking, ...patch, bookings: 1 }
   },
 })
@@ -603,6 +621,7 @@ export const deleteStandingMeeting = defineAction({
   description:
     "Deletes one of the member's own standing meetings. Occurrences already booked stay booked; cancel them one by one with cancel_meeting.",
   kind: "mutation",
+  idempotent: true,
   input: z.object({ id: z.uuid() }),
   run: async (actor, { id }) => {
     await ownSeries(actor.userId, id)
@@ -644,7 +663,7 @@ export async function runDailyRooms() {
           await db
             .select({
               seriesId: roomBookings.seriesId,
-              date: roomBookings.date,
+              date: roomBookings.seriesDate,
             })
             .from(roomBookings)
             .where(
@@ -653,8 +672,8 @@ export async function runDailyRooms() {
                   roomBookings.seriesId,
                   active.map((series) => series.id)
                 ),
-                gte(roomBookings.date, from),
-                lte(roomBookings.date, to)
+                gte(roomBookings.seriesDate, from),
+                lte(roomBookings.seriesDate, to)
               )
             )
         ).map((row) => `${row.seriesId} ${row.date}`)

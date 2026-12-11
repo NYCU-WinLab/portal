@@ -82,6 +82,50 @@ export const musicLikes = pgTable(
   ]
 )
 
+// A member's own playlist, queued whole with queue_playlist. private: only
+// its owner sees it; public: every member sees and may queue it, and only its
+// owner changes it. source is the YouTube playlist id it was copied from,
+// when it was.
+export const musicPlaylists = pgTable(
+  "music_playlists",
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    ownerId: uuid()
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    title: text().notNull(),
+    source: text(),
+    visibility: text({ enum: ["private", "public"] })
+      .notNull()
+      .default("private"),
+    createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index("music_playlists_owner").on(table.ownerId, table.updatedAt),
+    index("music_playlists_public").on(table.visibility, table.updatedAt),
+  ]
+)
+
+// A song in a playlist, once each, in sort order.
+export const musicPlaylistItems = pgTable(
+  "music_playlist_items",
+  {
+    playlistId: uuid()
+      .notNull()
+      .references(() => musicPlaylists.id, { onDelete: "cascade" }),
+    videoId: text()
+      .notNull()
+      .references(() => musicTracks.videoId),
+    sort: doublePrecision().notNull(),
+    createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.playlistId, table.videoId] }),
+    index("music_playlist_items_sort").on(table.playlistId, table.sort),
+  ]
+)
+
 // What happened, newest first on the page: who added, cut in, skipped,
 // paused or turned the volume. detail holds counts, levels and playlist titles
 // from YouTube, never text

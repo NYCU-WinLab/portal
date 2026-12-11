@@ -1,6 +1,7 @@
 import { AppShell } from "@/components/app-shell"
 import { LiveRefresh } from "@/components/live-refresh"
 import { ReleaseDialog } from "@/components/release-dialog"
+import { SearchPalette } from "@/components/search-palette"
 import { adminAppsOf, type Gated, visibleTo } from "@/lib/actions/authz"
 import { runAction } from "@/lib/actions/define"
 import { getUnseenReleaseNotes } from "@/lib/actions/releases"
@@ -32,6 +33,7 @@ export async function PortalShell({
     href: string
     tip: string
     also?: string[]
+    tone?: "primary"
   } & Gated)[]
   layout?: "column" | "spotlight" | "wide"
   children: React.ReactNode
@@ -63,11 +65,12 @@ export async function PortalShell({
         { label: "WinLab", href: "/", tip: "所有服務" },
         ...(page ? [page] : []),
       ]}
-      nav={shown?.map(({ label, href, tip, also }) => ({
+      nav={shown?.map(({ label, href, tip, also, tone }) => ({
         label,
         href,
         tip,
         also,
+        tone,
       }))}
       account={
         page
@@ -82,6 +85,7 @@ export async function PortalShell({
       }
     >
       <LiveRefresh />
+      {session && <SearchPalette />}
       {unseen.notes.length > 0 && <ReleaseDialog notes={unseen.notes} />}
       {children}
     </AppShell>

@@ -2,23 +2,49 @@
 // only realm-management view-users: it can look members up, never change
 // them. Members change their account in Keycloak's account console.
 
+import type { Email, Username } from "@/lib/applications/domain/values"
+import {
+  KeycloakUnavailable,
+  type KeycloakDirectory,
+  type KeycloakProvisioner,
+  type NewKeycloakUser,
+} from "@/lib/applications/ports"
+import { traced } from "@/lib/otel"
+
 const issuer = () => process.env.KEYCLOAK_ISSUER!
 const timeout = () => AbortSignal.timeout(5000)
 let cached: { token: string; expires: number } | null = null
 
+/** A network error or timeout reaching Keycloak is an outage, not a bug. */
+async function reach(path: string, request: () => Promise<Response>) {
+  let response: Response
+  try {
+    response = await request()
+  } catch (error) {
+    throw new KeycloakUnavailable(`Keycloak ${path} unreachable`, {
+      cause: error,
+    })
+  }
+  if (response.status >= 500)
+    throw new KeycloakUnavailable(`Keycloak ${path} ${response.status}`)
+  return response
+}
+
 async function adminToken() {
   if (cached && cached.expires > Date.now() + 10_000) return cached.token
-  const response = await fetch(`${issuer()}/protocol/openid-connect/token`, {
-    method: "POST",
-    headers: { "content-type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      grant_type: "client_credentials",
-      client_id: process.env.KEYCLOAK_CLIENT_ID!,
-      client_secret: process.env.KEYCLOAK_CLIENT_SECRET!,
-    }),
-    cache: "no-store",
-    signal: timeout(),
-  })
+  const response = await reach("token", () =>
+    fetch(`${issuer()}/protocol/openid-connect/token`, {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        grant_type: "client_credentials",
+        client_id: process.env.KEYCLOAK_CLIENT_ID!,
+        client_secret: process.env.KEYCLOAK_CLIENT_SECRET!,
+      }),
+      cache: "no-store",
+      signal: timeout(),
+    })
+  )
   if (!response.ok) throw new Error(`Keycloak token ${response.status}`)
   const body = (await response.json()) as {
     access_token: string
@@ -72,6 +98,18 @@ export async function findKeycloakUser(
 /** Where a member edits their own Keycloak account. */
 export const accountConsoleUrl = () => `${issuer()}/account`
 
+/**
+ * Keycloak's forgot-password page, which returns to the portal client.
+ * Throws when the issuer or the client id is unset.
+ */
+export function resetPasswordUrl(): string {
+  const base = issuer() as string | undefined
+  const clientId = process.env.KEYCLOAK_CLIENT_ID
+  if (!base || !clientId)
+    throw new Error("KEYCLOAK_ISSUER and KEYCLOAK_CLIENT_ID must be set")
+  return `${base.replace(/\/$/, "")}/login-actions/reset-credentials?client_id=${encodeURIComponent(clientId)}`
+}
+
 export const labStatuses = [
   "teacher",
   "assistant",
@@ -83,16 +121,35 @@ export const labStatuses = [
 export type LabStatus = (typeof labStatuses)[number]
 export type LabMember = { status?: LabStatus; cohort?: number; email?: string }
 
+// alumni first, so a graduate left in an old status group is never kept in;
+// then the order of labStatuses.
+const statusPrecedence: readonly LabStatus[] = [
+  "alumni",
+  ...labStatuses.filter((status) => status !== "alumni"),
+]
+
+/**
+ * The one status of someone in these /lab-member groups (names that are not
+ * a status are skipped), whatever order Keycloak lists them in.
+ */
+export function labStatusOf(names: Iterable<string>): LabStatus | undefined {
+  const held = new Set(names)
+  return statusPrecedence.find((status) => held.has(status))
+}
+
 const LAB_DIRECTORY_TTL_MS = 10 * 60 * 1000
 let directory: { members: Map<string, LabMember>; at: number } | null = null
 
 async function adminGet<T>(path: string): Promise<T> {
   const url = `${issuer().replace("/realms/", "/admin/realms/")}${path}`
-  const response = await fetch(url, {
-    headers: { authorization: `Bearer ${await adminToken()}` },
-    cache: "no-store",
-    signal: timeout(),
-  })
+  const token = await adminToken()
+  const response = await reach(path, () =>
+    fetch(url, {
+      headers: { authorization: `Bearer ${token}` },
+      cache: "no-store",
+      signal: timeout(),
+    })
+  )
   if (!response.ok) throw new Error(`Keycloak ${path} ${response.status}`)
   return (await response.json()) as T
 }
@@ -100,8 +157,9 @@ async function adminGet<T>(path: string): Promise<T> {
 /**
  * Status and cohort of everyone in the realm's /lab-member groups, by
  * Keycloak id: /lab-member/master gives the status, /lab-member/114 the
- * cohort (民國 admission year). Read live, cached for 10 minutes, so
- * nothing copies these into the database to drift.
+ * cohort (民國 admission year). Someone in two status groups gets the one
+ * labStatusOf picks. Read live, cached for 10 minutes, so nothing copies
+ * these into the database to drift.
  */
 export async function labDirectory(): Promise<Map<string, LabMember>> {
   if (directory && Date.now() - directory.at < LAB_DIRECTORY_TTL_MS)
@@ -121,7 +179,7 @@ export async function labDirectory(): Promise<Map<string, LabMember>> {
     for (const { id, email } of people) {
       const member = members.get(id) ?? {}
       if (email) member.email = email
-      if (status) member.status = status
+      if (status) member.status = labStatusOf([status, member.status ?? ""])
       if (cohort !== undefined) member.cohort = cohort
       members.set(id, member)
     }
@@ -305,10 +363,26 @@ export async function systemAccountIds(): Promise<Set<string>> {
   return system.ids
 }
 
+let systemNames: { names: Set<string>; at: number } | null = null
+
+/** Lowercase usernames of the /system group's accounts, for reserved names. */
+export async function systemAccountUsernames(): Promise<Set<string>> {
+  if (systemNames && Date.now() - systemNames.at < LAB_DIRECTORY_TTL_MS)
+    return systemNames.names
+  const group = await adminGet<{ id: string }>("/group-by-path/system")
+  const people = await adminGet<{ username: string }[]>(
+    `/groups/${group.id}/members?max=1000&briefRepresentation=true`
+  )
+  systemNames = {
+    names: new Set(people.map((p) => p.username.toLowerCase())),
+    at: Date.now(),
+  }
+  return systemNames.names
+}
+
 /**
  * Every enabled account in the realm except those in /system, with each
- * attribute's first value. Most alumni are in no /lab-member group, so the
- * member directory starts here, not from labDirectory(). Cached 10 minutes.
+ * attribute's first value. Cached 10 minutes.
  */
 export async function realmAccounts(): Promise<RealmAccount[]> {
   if (accounts && Date.now() - accounts.at < LAB_DIRECTORY_TTL_MS)
@@ -354,4 +428,465 @@ function displayName(person: {
     [person.firstName, person.lastName].filter(Boolean).join(" ") ||
     person.username
   )
+}
+
+type Span = <T>(
+  name: string,
+  attributes: Record<string, string | number | boolean>,
+  fn: () => Promise<T>
+) => Promise<T>
+
+type Fetch = (url: string, init: RequestInit) => Promise<Response>
+
+/**
+ * The fetch under Next's patch, looked up on each call because Next patches
+ * fetch per request, after this module loads. Next's patched fetch records
+ * the full URL, query included, in its own span, and these queries carry an
+ * applicant's email or username. Next keeps the fetch it wrapped on
+ * `_nextOriginalFetch` (node_modules/next/dist/server/lib/patch-fetch.js).
+ * @vercel/otel's fetch span is turned off for these URLs in
+ * instrumentation.ts.
+ */
+const unpatchedFetch: Fetch = (url, init) => {
+  const f = globalThis.fetch as typeof globalThis.fetch & {
+    _nextOriginalFetch?: typeof globalThis.fetch
+  }
+  return (f._nextOriginalFetch ?? f)(url, init)
+}
+
+/**
+ * A client of the realm for the account application: its own token per
+ * instance, one retry after a 401, and every HTTP call in a span named by
+ * method and path (never the query, which carries the email, username or
+ * application id being looked up). The portal client only reads; the
+ * `portal-provisioner` client, scoped to a group, also writes. That scope
+ * also hides everything else from it: every user search and every user it
+ * cannot see answers 403, never 404. So the provisioner takes a `reader`
+ * (the portal client) for its lookups and to tell a deleted user (reader
+ * 404, "user_gone") from one outside its scope ("forbidden"). A 5xx, a
+ * timeout or a dropped connection throws KeycloakUnavailable; any other
+ * unexpected answer throws a plain Error.
+ */
+export class KeycloakAdmin implements KeycloakDirectory, KeycloakProvisioner {
+  private token: { value: string; expires: number } | null = null
+  private readonly timeoutMs: number
+  private readonly http: Fetch
+  private readonly span: Span
+  private readonly base: string
+
+  constructor(
+    private readonly config: {
+      issuer: string
+      clientId: string
+      clientSecret: string
+      timeoutMs?: number
+      fetch?: typeof globalThis.fetch
+      span?: Span
+      /** Sent with execute-actions-email, so the link returns to the portal. */
+      actionsEmail?: { clientId?: string; redirectUri?: string }
+      /** Answers this client's lookups; the portal client, for the provisioner. */
+      reader?: KeycloakAdmin
+    }
+  ) {
+    this.timeoutMs = config.timeoutMs ?? 5000
+    this.http = config.fetch ?? unpatchedFetch
+    this.span = config.span ?? traced
+    this.base = config.issuer.replace("/realms/", "/admin/realms/")
+  }
+
+  forgetCaches(): void {
+    this.token = null
+  }
+
+  async emailExists(email: Email): Promise<boolean> {
+    const found = await this.get<{ email?: string }[]>(
+      "/users",
+      new URLSearchParams({ email: email.value, exact: "true" })
+    )
+    // Keycloak stores emails lowercase, but match on the answer, not on that.
+    return (found ?? []).some((u) => u.email?.toLowerCase() === email.value)
+  }
+
+  async usernamesTaken(names: readonly Username[]): Promise<Set<string>> {
+    const taken = new Set<string>()
+    await Promise.all(
+      names.map(async (name) => {
+        const wanted = name.value.toLowerCase()
+        const found = await this.get<{ username?: string }[]>(
+          "/users",
+          new URLSearchParams({ username: wanted, exact: "true" })
+        )
+        if ((found ?? []).some((u) => u.username?.toLowerCase() === wanted))
+          taken.add(wanted)
+      })
+    )
+    return taken
+  }
+
+  async groupExists(path: string): Promise<boolean> {
+    const segments = path.split("/").filter(Boolean).map(encodeURIComponent)
+    const found = await this.get<unknown>(
+      `/group-by-path/${segments.join("/")}`,
+      undefined,
+      true
+    )
+    return found !== null
+  }
+
+  async findByApplicationId(id: string): Promise<string | null> {
+    if (this.config.reader) return this.config.reader.findByApplicationId(id)
+    const found = await this.get<{ id: string }[]>(
+      "/users",
+      new URLSearchParams({
+        q: `portal_application_id:${id}`,
+        exact: "true",
+      })
+    )
+    return found?.[0]?.id ?? null
+  }
+
+  async createUser(user: NewKeycloakUser) {
+    const response = await this.send("POST", "/users", {
+      body: {
+        username: user.username,
+        email: user.email,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        enabled: false,
+        emailVerified: true,
+        attributes: user.attributes,
+        groups: user.groups,
+      },
+    })
+    if (response.status === 201) {
+      const id = response.headers.get("location")?.split("/").pop()
+      if (!id) throw new Error("Keycloak /users 201 without a Location")
+      return { ok: true, id } as const
+    }
+    // 403: a group the provisioner has no rights on, or none at all.
+    if (response.status === 400 || response.status === 403)
+      return { ok: false, reason: "invalid" } as const
+    if (response.status !== 409)
+      throw new Error(`Keycloak /users ${response.status}`)
+    // Keycloak's message does not say which field clashed, so ask.
+    const lookup = this.config.reader ?? this
+    const username = user.username.toLowerCase()
+    const byName = await lookup.get<{ username?: string }[]>(
+      "/users",
+      new URLSearchParams({ username, exact: "true" })
+    )
+    if ((byName ?? []).some((u) => u.username?.toLowerCase() === username))
+      return { ok: false, reason: "username_taken" } as const
+    const email = user.email.toLowerCase()
+    const byEmail = await lookup.get<{ email?: string }[]>(
+      "/users",
+      new URLSearchParams({ email, exact: "true" })
+    )
+    if ((byEmail ?? []).some((u) => u.email?.toLowerCase() === email))
+      return { ok: false, reason: "email_taken" } as const
+    throw new Error("Keycloak /users 409 without a matching user")
+  }
+
+  async readUser(id: string): ReturnType<KeycloakProvisioner["readUser"]> {
+    if (this.config.reader) return this.config.reader.readUser(id)
+    const u = await this.get<{
+      username: string
+      email?: string
+      enabled: boolean
+      attributes?: Record<string, string[]>
+    }>(`/users/${encodeURIComponent(id)}`, undefined, true)
+    if (!u) return null
+    return {
+      username: u.username,
+      email: u.email,
+      enabled: u.enabled,
+      attributes: u.attributes ?? {},
+    }
+  }
+
+  async joinGroup(id: string, path: string) {
+    const groupId = await this.groupId(path)
+    if (!groupId) return "group_missing" as const
+    const response = await this.send(
+      "PUT",
+      `/users/${encodeURIComponent(id)}/groups/${encodeURIComponent(groupId)}`
+    )
+    if (response.status === 404) return "user_gone" as const
+    if (response.status === 403) return this.whyJoinForbidden(id)
+    if (!response.ok) throw new Error(`Keycloak join group ${response.status}`)
+    return "ok" as const
+  }
+
+  async leaveGroup(id: string, path: string) {
+    const groupId = await this.groupId(path)
+    if (!groupId) throw new Error(`Keycloak has no group ${path}`)
+    const response = await this.send(
+      "DELETE",
+      `/users/${encodeURIComponent(id)}/groups/${encodeURIComponent(groupId)}`
+    )
+    if (response.status === 404) return "gone" as const
+    if (response.status === 403) return this.whyLeaveForbidden(id, path)
+    if (!response.ok) throw new Error(`Keycloak leave group ${response.status}`)
+    return "ok" as const
+  }
+
+  /**
+   * A leave answered 403: once the user left /provisioning the provisioner
+   * can no longer see them, so a rerun after the first leave lands here,
+   * and so does a provisioner whose permission was taken away. The reader
+   * tells them apart by whether the user is still in the group.
+   */
+  private async whyLeaveForbidden(
+    id: string,
+    path: string
+  ): Promise<"ok" | "gone" | "forbidden"> {
+    const reader = this.config.reader
+    if (!reader) return "forbidden"
+    if ((await reader.readUser(id)) === null) return "gone"
+    const memberOf = await reader.get<{ path: string }[]>(
+      `/users/${encodeURIComponent(id)}/groups`,
+      undefined,
+      true
+    )
+    if (memberOf === null) return "gone"
+    return memberOf.some((g) => g.path === path) ? "forbidden" : "ok"
+  }
+
+  async setEnabled(id: string, enabled: boolean) {
+    const response = await this.send(
+      "PUT",
+      `/users/${encodeURIComponent(id)}`,
+      {
+        body: { enabled },
+      }
+    )
+    if (response.status === 404) return "user_gone" as const
+    if (response.status === 403) return this.whyForbidden(id)
+    if (!response.ok) throw new Error(`Keycloak set enabled ${response.status}`)
+    return "ok" as const
+  }
+
+  async executeActionsEmail(
+    id: string,
+    opts: { lifespanSeconds: number; signal: AbortSignal }
+  ) {
+    const query = new URLSearchParams({
+      lifespan: String(opts.lifespanSeconds),
+    })
+    const { clientId, redirectUri } = this.config.actionsEmail ?? {}
+    if (clientId) query.set("client_id", clientId)
+    if (redirectUri) query.set("redirect_uri", redirectUri)
+    const response = await this.send(
+      "PUT",
+      `/users/${encodeURIComponent(id)}/execute-actions-email`,
+      { query, body: ["UPDATE_PASSWORD"], signal: opts.signal }
+    )
+    if (response.status === 404) return "user_gone" as const
+    if (response.status === 403) return this.whyForbidden(id)
+    if (response.status === 400) return "invalid" as const
+    if (!response.ok)
+      throw new Error(`Keycloak execute-actions-email ${response.status}`)
+    return "ok" as const
+  }
+
+  /**
+   * A write answered 403: the provisioner cannot see this user. The reader
+   * knows whether it was deleted or merely left /provisioning.
+   */
+  private async whyForbidden(id: string): Promise<"user_gone" | "forbidden"> {
+    const seen = await this.config.reader?.readUser(id)
+    return seen === null ? "user_gone" : "forbidden"
+  }
+
+  /**
+   * A join answered 403 although the reader still sees the user: either the
+   * user left /provisioning ("forbidden") or the provisioner has no
+   * permission on the target group ("group_forbidden", e.g. a new cohort
+   * not yet added to it). The reader's view of the user's groups tells them
+   * apart.
+   */
+  private async whyJoinForbidden(
+    id: string
+  ): Promise<"user_gone" | "forbidden" | "group_forbidden"> {
+    const reader = this.config.reader
+    if (!reader) return "forbidden"
+    if ((await reader.readUser(id)) === null) return "user_gone"
+    const memberOf = await reader.get<{ path: string }[]>(
+      `/users/${encodeURIComponent(id)}/groups`,
+      undefined,
+      true
+    )
+    if (memberOf === null) return "user_gone"
+    return memberOf.some((g) => g.path === "/provisioning")
+      ? "group_forbidden"
+      : "forbidden"
+  }
+
+  /**
+   * The group's id, or null when no group has this path. Read through the
+   * reader (the provisioner may lack view on a group it cannot manage, which
+   * must not look like a missing group).
+   */
+  private async groupId(path: string): Promise<string | null> {
+    const segments = path.split("/").filter(Boolean).map(encodeURIComponent)
+    const group = await (this.config.reader ?? this).get<{ id: string }>(
+      `/group-by-path/${segments.join("/")}`,
+      undefined,
+      true
+    )
+    return group?.id ?? null
+  }
+
+  private async accessToken(): Promise<string> {
+    if (this.token && this.token.expires > Date.now() + 10_000)
+      return this.token.value
+    const path = "/protocol/openid-connect/token"
+    const response = await this.call("POST", this.config.issuer + path, path, {
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        grant_type: "client_credentials",
+        client_id: this.config.clientId,
+        client_secret: this.config.clientSecret,
+      }),
+    })
+    if (!response.ok) throw new Error(`Keycloak token ${response.status}`)
+    const body = (await response.json()) as {
+      access_token: string
+      expires_in: number
+    }
+    this.token = {
+      value: body.access_token,
+      expires: Date.now() + body.expires_in * 1000,
+    }
+    return this.token.value
+  }
+
+  /** GET an admin path; null on 404 when `missingIsNull`. */
+  private async get<T>(
+    path: string,
+    query?: URLSearchParams,
+    missingIsNull = false
+  ): Promise<T | null> {
+    const response = await this.send("GET", path, { query })
+    if (response.status === 404 && missingIsNull) return null
+    if (!response.ok) throw new Error(`Keycloak ${path} ${response.status}`)
+    return (await response.json()) as T
+  }
+
+  /** One admin call with the bearer token, retried once after a 401. */
+  private async send(
+    method: string,
+    path: string,
+    opts: {
+      query?: URLSearchParams
+      body?: unknown
+      signal?: AbortSignal
+    } = {}
+  ): Promise<Response> {
+    const url = `${this.base}${path}${opts.query ? `?${opts.query}` : ""}`
+    const send = async () =>
+      this.call(method, url, path, {
+        headers: {
+          authorization: `Bearer ${await this.accessToken()}`,
+          ...(opts.body === undefined
+            ? {}
+            : { "content-type": "application/json" }),
+        },
+        body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
+        signal: opts.signal,
+      })
+    let response = await send()
+    // A token Keycloak dropped early: fetch a new one, once.
+    if (response.status === 401) {
+      this.token = null
+      response = await send()
+    }
+    return response
+  }
+
+  /** One HTTP call in a span; 5xx, timeout and network errors are Unavailable. */
+  private call(
+    method: string,
+    url: string,
+    path: string,
+    init: RequestInit
+  ): Promise<Response> {
+    return this.span(
+      `keycloak ${method} ${path}`,
+      { "http.request.method": method, "url.path": path },
+      async () => {
+        let response: Response
+        try {
+          response = await this.http(url, {
+            ...init,
+            method,
+            cache: "no-store",
+            // A caller's signal is its own deadline (the set-password mail
+            // waits on SMTP for up to the step's 30 s); the default applies
+            // only to calls that bring none.
+            signal: init.signal ?? AbortSignal.timeout(this.timeoutMs),
+          })
+        } catch (error) {
+          throw new KeycloakUnavailable(
+            `Keycloak ${method} ${path} unreachable`,
+            { cause: error }
+          )
+        }
+        if (response.status >= 500)
+          throw new KeycloakUnavailable(
+            `Keycloak ${method} ${path} ${response.status}`
+          )
+        return response
+      }
+    )
+  }
+}
+
+const readerKey = Symbol.for("portal.keycloakReader")
+
+/** The portal client's reader, made on first use and kept across reloads. */
+export function keycloakReader(): KeycloakAdmin {
+  const store = globalThis as unknown as Record<symbol, KeycloakAdmin>
+  return (store[readerKey] ??= new KeycloakAdmin({
+    issuer: issuer(),
+    clientId: process.env.KEYCLOAK_CLIENT_ID!,
+    clientSecret: process.env.KEYCLOAK_CLIENT_SECRET!,
+  }))
+}
+
+const provisionerKey = Symbol.for("portal.keycloakProvisioner")
+
+/**
+ * The `portal-provisioner` client, scoped to the provisioning group: the
+ * only Keycloak client that writes. Throws when its credentials are unset.
+ */
+export function keycloakProvisioner(): KeycloakAdmin {
+  const clientId = process.env.KEYCLOAK_PROVISIONER_CLIENT_ID
+  const clientSecret = process.env.KEYCLOAK_PROVISIONER_CLIENT_SECRET
+  if (!clientId || !clientSecret)
+    throw new Error("KEYCLOAK_PROVISIONER_CLIENT_ID and _SECRET must be set")
+  const store = globalThis as unknown as Record<symbol, KeycloakAdmin>
+  return (store[provisionerKey] ??= new KeycloakAdmin({
+    issuer: issuer(),
+    clientId,
+    clientSecret,
+    reader: keycloakReader(),
+    actionsEmail: {
+      clientId: process.env.KEYCLOAK_CLIENT_ID,
+      redirectUri: process.env.BETTER_AUTH_URL,
+    },
+  }))
+}
+
+/** Clears this module's caches and the clients' tokens. */
+export function forgetDirectoryCaches(): void {
+  cached = null
+  directory = null
+  projects = null
+  accounts = null
+  system = null
+  systemNames = null
+  const store = globalThis as unknown as Record<symbol, KeycloakAdmin>
+  store[readerKey]?.forgetCaches()
+  store[provisionerKey]?.forgetCaches()
 }

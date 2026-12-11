@@ -19,6 +19,17 @@ import {
   unlikeSong,
   previousSong,
 } from "@/lib/actions/music"
+import {
+  addToPlaylist,
+  createPlaylist,
+  deletePlaylist,
+  listPlaylists,
+  movePlaylistSong,
+  queuePlaylist,
+  removeFromPlaylist,
+  renamePlaylist,
+  setPlaylistVisibility,
+} from "@/lib/actions/music-playlists"
 import { requireActor } from "@/lib/auth/session"
 
 // Every page's writes, one wrapper each. A failure comes back as { error }
@@ -52,3 +63,14 @@ export const autoplay = async (input: unknown) => call(setAutoplay, input)
 export const lyrics = async (input: unknown) => call(getLyrics, input)
 export const like = async (input: unknown) => call(likeSong, input)
 export const unlike = async (input: unknown) => call(unlikeSong, input)
+export const playlists = async (input: unknown) => call(listPlaylists, input)
+export const newPlaylist = async (input: unknown) => call(createPlaylist, input)
+export const rename = async (input: unknown) => call(renamePlaylist, input)
+export const dropPlaylist = async (input: unknown) =>
+  call(deletePlaylist, input)
+export const keep = async (input: unknown) => call(addToPlaylist, input)
+export const unkeep = async (input: unknown) => call(removeFromPlaylist, input)
+export const queueList = async (input: unknown) => call(queuePlaylist, input)
+export const share = async (input: unknown) =>
+  call(setPlaylistVisibility, input)
+export const moveSong = async (input: unknown) => call(movePlaylistSong, input)

@@ -1,6 +1,7 @@
 import { z } from "zod"
 
 import { defineAction } from "@/lib/actions/define"
+import { memberExtras } from "@/lib/actions/member-aliases"
 import {
   type LabStatus,
   labDirectory,
@@ -10,44 +11,30 @@ import {
 import { taipeiToday } from "@/lib/leave-dates"
 import { gradeLabel } from "@/lib/semester"
 
-// The older `role` attribute, for accounts in no /lab-member status group
-// (most alumni). Anything else, such as 待確認, is "other".
-const roleStatus: Record<string, LabStatus> = {
-  professor: "teacher",
-  phd: "doctoral",
-  master: "master",
-  undergraduate: "undergrad",
-  alumni: "alumni",
-  assistant: "assistant",
-  staff: "assistant",
-}
-
-export const memberStatuses = [...labStatuses, "other"] as const
-export type MemberStatus = (typeof memberStatuses)[number]
+export type MemberStatus = LabStatus
 
 export const listLabMembers = defineAction({
   name: "list_lab_members",
   title: "成員通訊錄",
   description:
-    "The lab's member directory from Keycloak: every enabled account except those Keycloak marks as not people (the /system group), current members and alumni. Each has id (Keycloak id), name (Chinese), name_en, username, email, phone, student_id, status (teacher, assistant, doctoral, master, undergrad, alumni or other), cohort (ROC admission year) and title (博三 for students, else the position Keycloak holds). status and cohort come from the /lab-member groups, falling back to the role and admissionYear attributes. Sorted by status, then cohort, then name.",
+    "The lab's member directory from Keycloak: every enabled account in a /lab-member status group, current members and alumni, except those Keycloak marks as not people (the /system group). Each has id (Keycloak id), name (Chinese), name_en, username, email, phone, student_id, status (teacher, assistant, doctoral, master, undergrad or alumni), cohort (ROC admission year, from the /lab-member/<year> group) title (博三 or 碩二 for a graduate student in a cohort group, 專題生 for current undergraduates, else the position Keycloak holds, or null; a graduate student with no cohort group has cohort null and falls back to the position), user_id (portal user id, null for someone who never signed in to the portal), aliases (nicknames, see resolve_member) and wiki (their wiki person page path, or null). Sorted by status, then cohort, then name.",
   kind: "query",
   input: z.object({}),
   run: async () => {
-    const [accounts, directory] = await Promise.all([
+    const [accounts, directory, extras] = await Promise.all([
       realmAccounts(),
       labDirectory(),
+      memberExtras(),
     ])
     const today = taipeiToday()
-    const order = new Map(memberStatuses.map((status, i) => [status, i]))
+    const order = new Map(labStatuses.map((status, i) => [status, i]))
     return accounts
-      .map((account) => {
-        const attrs = account.attributes
+      .flatMap((account) => {
         const grouped = directory.get(account.id)
-        const status: MemberStatus =
-          grouped?.status ?? roleStatus[attrs.role ?? ""] ?? "other"
-        const cohort =
-          grouped?.cohort ??
-          (attrs.admissionYear ? Number(attrs.admissionYear) : null)
+        if (!grouped?.status) return []
+        const { status, cohort = null } = grouped
+        const attrs = account.attributes
+        const extra = extras.get(account.id)
         return {
           id: account.id,
           name: attrs.chinese_name ?? account.username,
@@ -59,15 +46,15 @@ export const listLabMembers = defineAction({
           phone: attrs.phone ?? null,
           student_id: attrs.student_id ?? null,
           status,
-          cohort: Number.isFinite(cohort) ? cohort : null,
+          cohort,
           title:
-            gradeLabel(
-              status,
-              Number.isFinite(cohort) ? cohort : null,
-              today
-            ) ??
+            gradeLabel(status, cohort, today) ??
+            (status === "undergrad" ? "專題生" : null) ??
             attrs.position ??
             null,
+          user_id: extra?.user_id ?? null,
+          aliases: extra?.aliases ?? [],
+          wiki: extra?.wiki ?? null,
         }
       })
       .sort(

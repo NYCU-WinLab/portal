@@ -13,7 +13,7 @@ curl -H "Authorization: Bearer wkk_…" "https://portal.winlab.tw/api/ssh-keys/s
 
 Without `?format=text` (or `Accept: text/plain`) the answer is JSON: `[{"username": "alice", "keys": ["ssh-ed25519 AAAA… alice"]}]`, or one such object for one member. Every answer carries an `ETag`; send it back as `If-None-Match` to get `304` while nothing changed.
 
-The text list of every member starts with one `cert-authority,principals="<usernames>"` line for the lab CA (ca.winlab.tw), naming every member the service lets in now. Such a member can then log in with a lab SSH certificate as well as a key, with nothing to change on the machine, and one taken out is refused at the next login. The one-member list has no such line.
+The text list of every member starts with `cert-authority,principals="<usernames>"` lines for the lab CA (ca.winlab.tw), naming every member the service lets in now, at most 40 per line: OpenSSH 9.1 reads only the first 40 names of a `principals=` option, so keep every such line, not just the first. Such a member can then log in with a lab SSH certificate as well as a key, with nothing to change on the machine, and one taken out is refused at the next login. The one-member list has no such line.
 
 | Status | Meaning |
 |--------|---------|
@@ -38,7 +38,9 @@ printf 'AuthorizedKeysCommand /usr/local/bin/portal-keys %%u\nAuthorizedKeysComm
 sudo sshd -t && sudo systemctl reload ssh
 ```
 
-`SHARED` lists the accounts every member of the service logs in to (B09's `p4user`); no other account is answered. Add `OWN=yes` to also let a member in to the local account that has their username. It skips accounts under uid 1000, but an account such as `ubuntu` or `admin` is then open to whoever holds that username in Keycloak, so set it only on a machine whose accounts are all members'. Check a login with a key before turning `PasswordAuthentication` off.
+`/var/cache/portal-keys` must exist and be writable by the `AuthorizedKeysCommandUser`: when it is not, `portal-keys` refuses every login, even while the portal answers, and writes why to the system log (`journalctl -t portal-keys`).
+
+`SHARED` lists the accounts every member of the service logs in to (B09's `p4user`); no other account is answered. Add `OWN=yes` to also let a member in to the local account that has their username. It skips accounts under uid 1000 and from 60000 up (`nobody` is 65534), but an account such as `ubuntu` or `admin` is then open to whoever holds that username in Keycloak, so set it only on a machine whose accounts are all members'. Check a login with a key before turning `PasswordAuthentication` off.
 
 A machine that cannot reach the portal serves the list it read last for one day (`MAX_AGE`, in minutes, in `/etc/portal-keys/env`), then nobody. To cut a member off during an outage, delete `/var/cache/portal-keys/<account>`. When the portal refuses the read key (`401`, `403`), the copy is deleted and nobody gets in until the machine holds a working key.
 

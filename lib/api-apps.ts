@@ -7,6 +7,7 @@ export const apiApps = {
   profile: "個人資料",
   members: "成員",
   bulletin: "公告",
+  inbox: "收件匣",
   leave: "請假",
   calendar: "行事曆",
   meetings: "會議",
@@ -24,17 +25,31 @@ export const apiApps = {
   invitations: "邀請信",
   avatars: "頭像",
   keys: "SSH 金鑰",
+  applications: "帳號申請",
+  wiki: "Wiki 與搜尋",
+  gallery: "相簿",
 } as const
 
 export type ApiApp = keyof typeof apiApps
 export const apiAppKeys = Object.keys(apiApps) as [ApiApp, ...ApiApp[]]
 
+// Apps a member's own key may name: applications is for the apply site's
+// service key only, so a member key never reaches the applicant actions.
+export const memberApiAppKeys = apiAppKeys.filter(
+  (a) => a !== "applications"
+) as [ApiApp, ...ApiApp[]]
+
 // The apps a service key can be allowed into: their actions never act as a
 // person (no profile, no "mine"), so a key that belongs to nobody can run
-// them. Add an app here only when every action in it is like that.
+// them. Add an app here only when every action in it is like that, or
+// refuses a service key itself: applications holds two member actions
+// (get_application_settings, set_apply_site_url) whose guard in
+// lib/actions/applications.ts refuses any actor with a service, and
+// scripts/service-apps.test.ts pins the list.
 export const serviceApps = [
   "invitations",
   "avatars",
+  "applications",
 ] as const satisfies ApiApp[]
 export type ServiceApp = (typeof serviceApps)[number]
 

@@ -13,10 +13,11 @@ export function proxy(request: NextRequest) {
       301
     )
   if (getSessionCookie(request)) return NextResponse.next()
-  // The change stream also takes an API key (the Mac app); the route
-  // checks it.
+  // The change stream (the Mac app) and the inbox stream (a member's
+  // agent) also take an API key; the route checks it.
   if (
-    request.nextUrl.pathname === "/api/events" &&
+    (request.nextUrl.pathname === "/api/events" ||
+      request.nextUrl.pathname === "/api/inbox/stream") &&
     request.headers.has("authorization")
   )
     return NextResponse.next()
@@ -29,15 +30,15 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Open: sign-in and consent (they handle their own state), the auth and
-  // MCP endpoints (they answer with OAuth errors, not redirects), Keycloak's
+  // Open: sign-in and consent (they handle their own state), the auth,
+  // MCP and MCP sign-in (/oauth) endpoints (they answer with OAuth errors, not redirects), Keycloak's
   // back-channel logout (a signed token), the card
   // reader's bridge (its own secret), the SSH key lists machines and API
   // keys read (a bearer key), calendar subscription links (a key in
   // the path), the about and privacy pages Google links to, discovery documents and static files,
   // including the door's home-screen manifest and icons, and the lab SSH
-  // certificate setup script (public/ssh-ca/setup.sh).
+  // certificate setup script (public/ssh-ca/setup.sh) and the S/MIME script (public/ca/smime.sh).
   matcher: [
-    "/((?!(?:sign-in|consent|privacy|about|api/auth|api/keycloak/backchannel-logout|api/door/(?:events|greetings|meeting|sounds|voice|open)|api/rooms|api/actions|api/ssh-keys|api/ssh-ca|api/calendar/feed|api/music/player|api/developers|rooms/join|mcp|\\.well-known|_next/static|_next/image)(?:/|$)|icon\\.png$|apple-icon\\.png$|ssh-ca/setup\\.sh$|door/(?:manifest\\.webmanifest|[\\w-]+\\.png)$).*)",
+    "/((?!(?:sign-in|consent|privacy|about|api/auth|api/gallery/upload|api/keycloak/backchannel-logout|api/door/(?:events|greetings|meeting|sounds|voice|open)|api/rooms|api/actions|api/ssh-keys|api/ssh-ca|api/calendar/feed|api/music/player|api/developers|rooms/join|mcp|oauth|\\.well-known|_next/static|_next/image)(?:/|$)|icon\\.png$|apple-icon\\.png$|ssh-ca/setup\\.sh$|ca/smime\\.sh$|door/(?:manifest\\.webmanifest|[\\w-]+\\.png)$).*)",
   ],
 }

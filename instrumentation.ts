@@ -20,8 +20,28 @@ export async function register() {
     startMeetingMailScheduler()
     const { startDoorCardsScheduler } = await import("@/lib/actions/door-cards")
     startDoorCardsScheduler()
+    const { startDoorVoiceJob } = await import("@/lib/actions/door-voice")
+    startDoorVoiceJob()
+    const { startApplicationProvisioner, startApplicationRetention } =
+      await import("@/lib/actions/applications/container")
+    startApplicationProvisioner()
+    startApplicationRetention()
     const { startCalendarSync } = await import("@/lib/actions/calendar")
     startCalendarSync()
+    // Album photos get their search vectors and faces here, only when
+    // GALLERY_EMBED_URL names the embed service.
+    const { startEmbedder } = await import("@/lib/actions/gallery-vectors")
+    startEmbedder()
+    const { startFaceFinder } = await import("@/lib/actions/gallery-faces")
+    startFaceFinder()
+    const { startLabeler } = await import("@/lib/actions/gallery-labels")
+    startLabeler()
+    // Inbox events go out to members' webhooks from here too.
+    const { startInboxWebhookSender } =
+      await import("@/lib/actions/inbox-events")
+    await startInboxWebhookSender()
+    const { startInboxDigest } = await import("@/lib/actions/inbox-mail")
+    startInboxDigest()
     const { startMemberSweep } = await import("@/lib/auth/member")
     startMemberSweep()
   }
@@ -35,12 +55,33 @@ export async function register() {
       .filter(([key, value]) => key && value)
   )
 
+  // KeycloakAdmin looks applicants up by email or username in the query
+  // (/users?email=…); a fetch span would record the full URL. Its own
+  // `keycloak GET /users` span carries the path only. Only these two lookups
+  // are ignored, so the member directory (/users?max=…) keeps its span.
+  const keycloakUsers = process.env.KEYCLOAK_ISSUER?.replace(
+    "/realms/",
+    "/admin/realms/"
+  ).concat("/users?")
+  // The set-password mail's query carries the portal URL and client id; the
+  // provisioner's `keycloak PUT …/execute-actions-email` span already covers it.
+  const keycloakLookups = keycloakUsers
+    ? [
+        `${keycloakUsers}email=`,
+        `${keycloakUsers}username=`,
+        `${keycloakUsers}q=`,
+        /\/admin\/realms\/[^/]+\/users\/[^/?]+\/execute-actions-email\?/,
+      ]
+    : []
+
   registerOTel({
     serviceName: process.env.OTEL_SERVICE_NAME ?? "portal",
     // LRCLIB answers 503 now and then and lrclib.ts retries it, so each failed
     // try would be an error span and an alert for a call that recovers.
     instrumentationConfig: {
-      fetch: { ignoreUrls: [/^https:\/\/lrclib\.net\//] },
+      fetch: {
+        ignoreUrls: [/^https:\/\/lrclib\.net\//, ...keycloakLookups],
+      },
     },
     spanProcessors: [],
     traceExporter: new OTLPHttpJsonTraceExporter({
