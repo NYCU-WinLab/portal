@@ -43,8 +43,8 @@ async function ownPlaylist(tx: Tx | typeof db, userId: string, id: string) {
   return row
 }
 
-/** The songs of these ids, fetched from their source when the lab has not
- * seen them yet. */
+/** The songs of these ids in the order given, fetched from their source when
+ * the lab has not seen them yet. */
 async function tracksOf(tx: Tx, ids: string[]): Promise<Track[]> {
   if (!ids.length) return []
   const known = await tx
@@ -56,7 +56,8 @@ async function tracksOf(tx: Tx, ids: string[]): Promise<Track[]> {
     ids.filter((id) => !have.has(id)).map((id) => trackOf(id))
   )
   await saveTracks(tx, fetched)
-  return [...known, ...fetched]
+  const byId = new Map([...known, ...fetched].map((t) => [t.videoId, t]))
+  return ids.flatMap((id) => byId.get(id) ?? [])
 }
 
 /** Appends songs not in the playlist yet, in the order given. */
