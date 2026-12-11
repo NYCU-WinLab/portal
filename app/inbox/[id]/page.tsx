@@ -5,10 +5,10 @@ import { Badge } from "@/components/ui/badge"
 import { PageHeader } from "@/components/page-header"
 import { PortalShell } from "@/components/portal-shell"
 import { Refusal, runAction } from "@/lib/actions/define"
-import { getInboxThread, markInboxRead } from "@/lib/actions/inbox"
+import { getInboxThread } from "@/lib/actions/inbox"
 import { requireActor } from "@/lib/auth/session"
 
-import { ReplyForm, ThreadActions } from "../forms"
+import { MarkRead, ReplyForm, ThreadActions } from "../forms"
 import { inboxPage } from "../nav"
 import { when } from "../when"
 
@@ -28,8 +28,6 @@ export default async function ThreadPage({
     if (error instanceof Refusal || error instanceof ZodError) notFound()
     throw error
   })
-  // The member opened it: read up to now.
-  await runAction(markInboxRead, actor, { thread_id: id })
   const others = thread.participants.filter((p) => p.id !== actor.userId)
 
   return (
@@ -64,6 +62,7 @@ export default async function ThreadPage({
           ))}
         </ol>
         <ReplyForm threadId={id} />
+        <MarkRead threadId={id} lastPost={thread.posts.at(-1)?.id ?? ""} />
       </div>
     </PortalShell>
   )

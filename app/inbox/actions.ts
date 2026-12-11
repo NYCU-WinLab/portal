@@ -32,3 +32,10 @@ export const archive = async (thread_id: string, archived: boolean) =>
   call(archiveInboxItem, { thread_id, archived })
 export const markUnread = async (thread_id: string) =>
   call(markInboxRead, { thread_id, unread: true })
+
+// Read as the member sees the thread: no revalidation, the page is already
+// showing it, and a refresh here would only render it again.
+export async function markRead(thread_id: string) {
+  const actor = await requireActor("/inbox")
+  await runAction(markInboxRead, actor, { thread_id }).catch(() => {})
+}
