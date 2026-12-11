@@ -28,6 +28,12 @@ export async function register() {
     startApplicationRetention()
     const { startCalendarSync } = await import("@/lib/actions/calendar")
     startCalendarSync()
+    // Album photos get their search vectors and faces here, only when
+    // GALLERY_EMBED_URL names the embed service.
+    const { startEmbedder } = await import("@/lib/actions/gallery-vectors")
+    startEmbedder()
+    const { startFaceFinder } = await import("@/lib/actions/gallery-faces")
+    startFaceFinder()
     const { startMemberSweep } = await import("@/lib/auth/member")
     startMemberSweep()
   }

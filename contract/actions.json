@@ -2584,6 +2584,40 @@
     }
   },
   {
+    "name": "delete_photo",
+    "title": "刪除照片",
+    "description": "Deletes a photo with its files, reactions and faces. Only the uploader or a gallery admin. Cannot be undone.",
+    "kind": "mutation",
+    "app": "gallery",
+    "hash": "3b512b670b23b81c",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    }
+  },
+  {
     "name": "delete_playlist",
     "title": "刪除歌單",
     "description": "Delete one of the caller's playlists. Its songs stay in the queue and in likes; only the list goes.",
@@ -6391,6 +6425,220 @@
     }
   },
   {
+    "name": "get_photo",
+    "title": "照片",
+    "description": "One photo with everything around it: uploader, the other photos of its sequence, the members it shows (people, with their faces in it), reaction counts and the caller's own reaction, and whether the caller may edit it.",
+    "kind": "query",
+    "app": "gallery",
+    "hash": "be75c17755f30ddd",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "bytes": {
+          "type": "number"
+        },
+        "canEdit": {
+          "type": "boolean"
+        },
+        "contentType": {
+          "type": "string"
+        },
+        "createdAt": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "durationSeconds": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number"
+            }
+          ]
+        },
+        "height": {
+          "type": "number"
+        },
+        "id": {
+          "type": "string"
+        },
+        "isAdmin": {
+          "type": "boolean"
+        },
+        "mediaType": {
+          "type": "string"
+        },
+        "myReaction": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "original": {
+          "type": "string"
+        },
+        "people": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "faceIds": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "memberId": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "memberId",
+              "name",
+              "faceIds"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "reactions": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "reaction": {
+                "type": "string"
+              },
+              "userId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "reaction",
+              "userId",
+              "name"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "sequence": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "height": {
+                "type": "number"
+              },
+              "id": {
+                "type": "string"
+              },
+              "mediaType": {
+                "type": "string"
+              },
+              "width": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "id",
+              "mediaType",
+              "width",
+              "height"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "sequenceId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "takenAt": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "uploaderId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "uploaderName": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "width": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "sequence",
+        "people",
+        "reactions",
+        "myReaction",
+        "canEdit",
+        "isAdmin",
+        "original",
+        "contentType",
+        "bytes",
+        "createdAt",
+        "id",
+        "name",
+        "mediaType",
+        "width",
+        "height",
+        "durationSeconds",
+        "sequenceId",
+        "takenAt",
+        "uploaderId",
+        "uploaderName"
+      ],
+      "type": "object"
+    }
+  },
+  {
     "name": "get_playlist",
     "title": "歌單內容",
     "description": "A playlist the caller may see (their own or a public one) with its songs in order, each with title, artist, duration and whether the caller liked it; mine says whether the caller owns it. Queue it whole with queue_playlist.",
@@ -7648,6 +7896,63 @@
         "path",
         "revision",
         "sensitive"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "label_faces",
+    "title": "命名人臉",
+    "description": "Names faces as one member (a portal user id from list_members), or with memberId null marks them as nobody to name (a stranger, or not a face). Faces close to a named one are then named the same. Gallery admins only.",
+    "kind": "mutation",
+    "app": "gallery",
+    "admin": "gallery",
+    "hash": "61f2b8faa4a4acc3",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "faceIds": {
+          "items": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "maxItems": 1000,
+          "minItems": 1,
+          "type": "array"
+        },
+        "memberId": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "faceIds",
+        "memberId"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "matched": {
+          "type": "number"
+        },
+        "named": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "named",
+        "matched"
       ],
       "type": "object"
     }
@@ -9631,6 +9936,55 @@
         "projects",
         "totalTwd",
         "withoutTwd"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "list_face_groups",
+    "title": "待命名的臉",
+    "description": "Faces nobody has named yet, grouped by likeness (each group is likely one person), largest group first. Gallery admins only; name a group with label_faces.",
+    "kind": "query",
+    "app": "gallery",
+    "admin": "gallery",
+    "hash": "446d1ecdf30450d2",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {},
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "groups": {
+          "items": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "photoId": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "photoId"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "unnamed": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "unnamed",
+        "groups"
       ],
       "type": "object"
     }
@@ -11841,6 +12195,228 @@
       "required": [
         "showPresented",
         "papers"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "list_photo_people",
+    "title": "人物",
+    "description": "Members who appear in photos (their faces named by an admin, or matched to ones an admin named), with how many photos show them, most first. coverFaceId is a face to show for them; filter list_photos by memberId for their photos.",
+    "kind": "query",
+    "app": "gallery",
+    "hash": "f50fcca2a61ff171",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {},
+      "type": "object"
+    },
+    "output": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "coverFaceId": {
+            "type": "string"
+          },
+          "memberId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "photoCount": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "memberId",
+          "name",
+          "photoCount",
+          "coverFaceId"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    }
+  },
+  {
+    "name": "list_photo_uploaders",
+    "title": "上傳者",
+    "description": "Members who uploaded at least one photo, with how many, most first. Use an id as uploaderId in list_photos.",
+    "kind": "query",
+    "app": "gallery",
+    "hash": "a15b38afbfb5b177",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {},
+      "type": "object"
+    },
+    "output": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "type": "number"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "count"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    }
+  },
+  {
+    "name": "list_photos",
+    "title": "照片牆",
+    "description": "The wall, newest taken first, 48 cards per page (pass offset for the next page; nextOffset is null at the end). A card is a photo, or the first photo of a sequence uploaded together (sequenceSize > 1; get_photo lists the rest). Filters: query (photo name or uploader name as text, and what photos show by meaning, e.g. \"birthday cake\"; best matches first), uploaderId, memberId (photos that show this member, from list_photo_people).",
+    "kind": "query",
+    "app": "gallery",
+    "hash": "38a54f7be5747986",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "memberId": {
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "type": "string"
+        },
+        "offset": {
+          "default": 0,
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "query": {
+          "maxLength": 100,
+          "type": "string"
+        },
+        "uploaderId": {
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "nextOffset": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number"
+            }
+          ]
+        },
+        "photos": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "durationSeconds": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
+              },
+              "height": {
+                "type": "number"
+              },
+              "id": {
+                "type": "string"
+              },
+              "mediaType": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "reactionCounts": {
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "properties": {},
+                "type": "object"
+              },
+              "sequenceId": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "sequenceSize": {
+                "type": "number"
+              },
+              "takenAt": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "uploaderId": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "uploaderName": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "width": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "sequenceSize",
+              "reactionCounts",
+              "id",
+              "name",
+              "mediaType",
+              "width",
+              "height",
+              "durationSeconds",
+              "sequenceId",
+              "takenAt",
+              "uploaderId",
+              "uploaderName"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "photos",
+        "nextOffset"
       ],
       "type": "object"
     }
@@ -17099,6 +17675,82 @@
     }
   },
   {
+    "name": "set_photo_reaction",
+    "title": "回應照片",
+    "description": "Sets the caller's reaction to a photo (like, love, haha, wow, sad, angry, point, cheers), replacing any earlier one; null removes it.",
+    "kind": "mutation",
+    "app": "gallery",
+    "hash": "168e26ea01d88d6e",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "photoId": {
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "type": "string"
+        },
+        "reaction": {
+          "anyOf": [
+            {
+              "enum": [
+                "like",
+                "love",
+                "haha",
+                "wow",
+                "sad",
+                "angry",
+                "point",
+                "cheers"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "photoId",
+        "reaction"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "photoId": {
+          "type": "string"
+        },
+        "reaction": {
+          "anyOf": [
+            {
+              "enum": [
+                "angry",
+                "cheers",
+                "haha",
+                "like",
+                "love",
+                "point",
+                "sad",
+                "wow"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "photoId",
+        "reaction"
+      ],
+      "type": "object"
+    }
+  },
+  {
     "name": "set_playlist_visibility",
     "title": "公開或隱藏歌單",
     "description": "Make one of the caller's playlists public (every member sees it and may queue it, only the caller changes it) or private (only the caller sees it).",
@@ -18651,6 +19303,50 @@
       "required": [
         "id",
         "title"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "update_photo",
+    "title": "編輯照片",
+    "description": "Renames a photo or changes when it was taken (ISO date-time). Only the uploader or a gallery admin.",
+    "kind": "mutation",
+    "app": "gallery",
+    "hash": "c0ee947d2490ac99",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "takenAt": {
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
       ],
       "type": "object"
     },

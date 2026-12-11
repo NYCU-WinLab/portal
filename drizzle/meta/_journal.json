@@ -631,6 +631,13 @@
       "when": 1796978450747,
       "tag": "0089_music_playlist_visibility",
       "breakpoints": true
+    },
+    {
+      "idx": 90,
+      "version": "7",
+      "when": 1796981511192,
+      "tag": "0090_gallery",
+      "breakpoints": true
     }
   ]
 }
