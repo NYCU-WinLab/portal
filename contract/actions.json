@@ -6916,10 +6916,10 @@
   {
     "name": "get_wiki_page",
     "title": "讀 Wiki 頁",
-    "description": "One page of the lab wiki, which holds how the lab's own systems and processes work (B09, Carrel, prplOS, 口試, 便當): read it before answering from general knowledge. path is the page or any of its old paths. Without section it returns the fields, the outline (heading level, text and slug) and the whole Markdown body; with section (a slug from the outline or from search, or the heading text) only that section, which saves tokens on a long page. Also owner, verifiedAt, stale, sensitive, sources and revision (pass it back as baseRevision when saving).",
+    "description": "One page of the lab wiki, which holds how the lab's own systems and processes work (B09, Carrel, prplOS, 口試, 便當) and the lab's own story (people, events, places, running jokes): read it before answering from general knowledge. path is the page or any of its old paths. Without section it returns the fields, the outline (heading level, text and slug) and the whole Markdown body; with section (a slug from the outline or from search, or the heading text) only that section, which saves tokens on a long page. Also owner, verifiedAt, stale, sensitive, sources, revision (pass it back as baseRevision when saving), memberId and member (a person page's member), happenedOn (an event's day), linkedFrom (pages linking here, newest story first; a member who took themselves off a page is not listed on their person page), photos (pictures and album pages on those pages), titles (the title of each page the text links to) and hidden (person pages whose member took themselves off this page: name them without a link).",
     "kind": "query",
     "app": "wiki",
-    "hash": "098a7c25492df7d8",
+    "hash": "849a0eaa47409cd2",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -6951,8 +6951,120 @@
         "categoryLabel": {
           "type": "string"
         },
+        "happenedOn": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "hidden": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
         "id": {
           "type": "string"
+        },
+        "linkedFrom": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "category": {
+                "type": "string"
+              },
+              "happenedOn": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "path": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "category",
+              "title",
+              "happenedOn"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "member": {
+          "anyOf": [
+            {
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ],
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "memberId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "mine": {
+          "anyOf": [
+            {
+              "additionalProperties": false,
+              "properties": {
+                "hidden": {
+                  "type": "boolean"
+                },
+                "person": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "person",
+                "hidden"
+              ],
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "oldPaths": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
         },
         "order": {
           "type": "number"
@@ -6993,6 +7105,29 @@
         "path": {
           "type": "string"
         },
+        "photos": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "page": {
+                "type": "string"
+              },
+              "stored": {
+                "type": "boolean"
+              },
+              "url": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "page",
+              "url",
+              "stored"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
         "revision": {
           "type": "number"
         },
@@ -7014,6 +7149,13 @@
         "title": {
           "type": "string"
         },
+        "titles": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "properties": {},
+          "type": "object"
+        },
         "updatedAt": {
           "format": "date-time",
           "type": "string"
@@ -7030,11 +7172,19 @@
         }
       },
       "required": [
+        "titles",
+        "hidden",
+        "member",
+        "mine",
+        "linkedFrom",
+        "photos",
         "categoryLabel",
         "stale",
         "outline",
         "body",
         "sources",
+        "oldPaths",
+        "memberId",
         "revision",
         "owner",
         "path",
@@ -7044,6 +7194,7 @@
         "order",
         "sensitive",
         "verifiedAt",
+        "happenedOn",
         "updatedAt",
         "id"
       ],
@@ -7057,7 +7208,7 @@
     "kind": "mutation",
     "app": "wiki",
     "admin": "portal",
-    "hash": "de7c77efd07bd49f",
+    "hash": "1243320d148540b0",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -7074,9 +7225,37 @@
             "projects",
             "infra",
             "graduation",
-            "tools"
+            "tools",
+            "people",
+            "events",
+            "places",
+            "lore"
           ],
           "type": "string"
+        },
+        "happenedOn": {
+          "anyOf": [
+            {
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "memberId": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "oldPaths": {
           "items": {
@@ -12863,10 +13042,10 @@
   {
     "name": "list_wiki_pages",
     "title": "Wiki 目錄",
-    "description": "Every page of the lab wiki, by category in reading order: path, category, title, summary, sensitive (holds credentials), verifiedAt (the day someone last checked it against reality, or null), stale (true when not verified in the last 180 days) and updatedAt. Use it to see what the wiki covers; use search to find a fact.",
+    "description": "Every page of the lab wiki, by category in reading order: path, category, title, summary, sensitive (holds credentials), verifiedAt (the day someone last checked it against reality, or null), stale (true when a document was not verified in the last 180 days; story pages never are), happenedOn (an event's day) and updatedAt. Use it to see what the wiki covers; use search to find a fact.",
     "kind": "query",
     "app": "wiki",
-    "hash": "1d4860736ae799ed",
+    "hash": "dd6590ca83db998e",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {},
@@ -12878,6 +13057,16 @@
         "properties": {
           "category": {
             "type": "string"
+          },
+          "happenedOn": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
           },
           "order": {
             "type": "number"
@@ -12921,6 +13110,7 @@
           "order",
           "sensitive",
           "verifiedAt",
+          "happenedOn",
           "updatedAt"
         ],
         "type": "object"
@@ -12988,6 +13178,60 @@
           "via",
           "reason",
           "createdAt"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    }
+  },
+  {
+    "name": "list_wiki_timeline",
+    "title": "編年史",
+    "description": "The lab's chronicle: wiki event pages (category events) by the day they happened, newest first, with path, title, summary and happenedOn. Read one with get_wiki_page; its linkedFrom and the links in its text lead to the people, places and running jokes involved.",
+    "kind": "query",
+    "app": "wiki",
+    "hash": "281876ecdccadf4b",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "limit": {
+          "default": 100,
+          "maximum": 500,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "output": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "happenedOn": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "path": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "title",
+          "summary",
+          "happenedOn"
         ],
         "type": "object"
       },
@@ -14363,10 +14607,10 @@
   {
     "name": "save_wiki_page",
     "title": "存 Wiki 頁",
-    "description": "Create or change a wiki page; it is live at once and the old text stays as a revision. Read the page with get_wiki_page first and pass its revision as baseRevision, so a change made meanwhile is not overwritten (leave it out only for a new page). reason is one sentence saying why. verified true also records that you checked the page against reality today. A page whose text holds a password or key is marked sensitive by itself. It is refused, with what to change, when it breaks the writing rules a program can check (read writing/wiki-style first): a lowercase kebab path under a category, a Chinese noun-phrase title of at most 20 units with no numbering or brackets, names cased as listed (WinLab, prplOS, BlueField, Kubernetes), a space between Chinese and Latin text, a one-line summary, no # heading, and closing ## 相關頁面 and ## 來源 sections.",
+    "description": "Create or change a wiki page; it is live at once and the old text stays as a revision. Read the page with get_wiki_page first and pass its revision as baseRevision, so a change made meanwhile is not overwritten (leave it out only for a new page). reason is one sentence saying why. verified true also records that you checked the page against reality today. A page whose text holds a password or key is marked sensitive by itself. It is refused, with what to change, when it breaks the writing rules a program can check (read writing/wiki-style first): a lowercase kebab path under a category, a Chinese noun-phrase title of at most 20 units with no numbering or brackets, names cased as listed (WinLab, prplOS, BlueField, Kubernetes), a space between Chinese and Latin text, a one-line summary, no # heading, and closing ## 相關頁面 and ## 來源 sections. Story pages (category people, events, places or lore) skip the summary, length and closing sections and may title a person in any script; their path sits under the category (people/cindy). Link to another page with [[path]] or [[path|label]]; pasted GitHub, GitLab and album URLs and /wiki/files pictures are recorded too, so each page lists what links to it. memberId ties a person page to a member (list_members gives ids; leave it out for someone outside the lab); happenedOn is an event's day. Leave either out to keep it, or pass null to clear it.",
     "kind": "mutation",
     "app": "wiki",
-    "hash": "3677a999beb47922",
+    "hash": "5a785d9cb697850f",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -14388,9 +14632,37 @@
             "projects",
             "infra",
             "graduation",
-            "tools"
+            "tools",
+            "people",
+            "events",
+            "places",
+            "lore"
           ],
           "type": "string"
+        },
+        "happenedOn": {
+          "anyOf": [
+            {
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "memberId": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "path": {
           "maxLength": 300,
@@ -14453,7 +14725,7 @@
     "description": "Search the whole portal at once, as the signed-in member: actions (things to do, with the page that does them; run names the tool that does it in place), wiki (lab wiki pages with the section of the first hit and a short snippet; open one with get_wiki_page and section), pages (announcements, lab-meeting papers and weeks) and photos (empty until the album moves into the portal). Every term must appear; quote a phrase to keep it whole. Search the wiki here first for anything about the lab's own systems, processes and words (B09, Carrel, prplOS, 口試, 便當, 報帳).",
     "kind": "query",
     "app": "wiki",
-    "hash": "ea960bf269278a83",
+    "hash": "af6da3f5819879d3",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -14615,6 +14887,16 @@
               "category": {
                 "type": "string"
               },
+              "happenedOn": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
               "order": {
                 "type": "number"
               },
@@ -14685,6 +14967,7 @@
               "order",
               "sensitive",
               "verifiedAt",
+              "happenedOn",
               "updatedAt"
             ],
             "type": "object"
@@ -15804,6 +16087,49 @@
       },
       "required": [
         "version"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "set_my_wiki_mention",
+    "title": "把我從這頁拿掉",
+    "description": "Take the signed-in member off a wiki page that links to their own person page (hidden true), or put them back (hidden false). A hidden page no longer lists on their person page, and on it their name shows without a link; the text itself is unchanged. Only works for the member whose person page it is.",
+    "kind": "mutation",
+    "app": "wiki",
+    "hash": "79cfdd2bc1f1dd28",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "hidden": {
+          "type": "boolean"
+        },
+        "path": {
+          "maxLength": 300,
+          "minLength": 1,
+          "pattern": "^[\\p{L}\\p{N}][\\p{L}\\p{N}._-]*(\\/[\\p{L}\\p{N}][\\p{L}\\p{N}._-]*)*$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "hidden"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "hidden": {
+          "type": "boolean"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "hidden"
       ],
       "type": "object"
     }

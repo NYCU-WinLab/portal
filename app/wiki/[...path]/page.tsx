@@ -3,16 +3,21 @@ import { notFound } from "next/navigation"
 
 import { ExpandRow } from "@/components/expand-row"
 import { Markdown } from "@/components/markdown"
+import { MemberAvatar } from "@/components/member-avatar"
 import { PageHeader } from "@/components/page-header"
 import { PortalShell } from "@/components/portal-shell"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { listMembers } from "@/lib/actions/admins"
 import { Refusal, runAction } from "@/lib/actions/define"
 import { getWikiPage, listWikiPages } from "@/lib/actions/wiki"
 import { requireActor } from "@/lib/auth/session"
-import { categoryLabel } from "@/lib/wiki/pages"
+import { renderLinks } from "@/lib/wiki/links"
+import { categoryLabel, isStory } from "@/lib/wiki/pages"
 
 import { Editor } from "../editor"
+import { LinkedFrom } from "../linked-from"
+import { MentionButton } from "../mention-button"
 import { wikiPage } from "../nav"
 import { WikiSidebar } from "../sidebar"
 import { Toc } from "../toc"
@@ -48,17 +53,25 @@ export default async function WikiPage({
     runAction(listWikiPages, actor, {}),
   ])
 
-  if ("edit" in query)
+  if ("edit" in query) {
+    const members = await runAction(listMembers, actor, {})
     return (
       <PortalShell page={wikiPage}>
         <div className="flex flex-col gap-12">
           <PageHeader title={`編輯：${page.title}`} />
-          <Editor page={page} />
+          <Editor page={page} members={members} />
         </div>
       </PortalShell>
     )
+  }
 
   const toc = page.outline.filter((h) => h.level <= 3)
+  const story = isStory(page.category)
+  const body = renderLinks(
+    page.body,
+    new Map(Object.entries(page.titles)),
+    new Set(page.hidden)
+  )
   return (
     <PortalShell page={wikiPage} layout="wide">
       <div className="mx-auto flex max-w-7xl justify-between gap-12">
@@ -85,16 +98,29 @@ export default async function WikiPage({
                 <VerifyButton path={page.path} />
               </div>
             )}
+            {page.member && (
+              <p className="flex items-center gap-3">
+                <MemberAvatar id={page.member.id} name={page.member.name} />
+                <span>{page.member.name}</span>
+              </p>
+            )}
             <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-muted-foreground">
               <span>{categoryLabel(page.category)}</span>
+              {page.happenedOn && <span>發生於 {day(page.happenedOn)}</span>}
               {page.sensitive && <Badge variant="outline">含帳密</Badge>}
-              <span>負責人 {page.owner ?? "未指定"}</span>
-              {!page.stale && page.verifiedAt && (
+              {!story && <span>負責人 {page.owner ?? "未指定"}</span>}
+              {!page.stale && page.verifiedAt && !story && (
                 <span>驗證於 {day(page.verifiedAt)}</span>
               )}
               <span>更新於 {day(page.updatedAt)}</span>
               <span>第 {page.revision} 版</span>
             </p>
+            {page.mine && (
+              <div className="flex flex-wrap items-center gap-3">
+                {page.mine.hidden && <Badge variant="outline">已拿掉你</Badge>}
+                <MentionButton path={page.path} hidden={page.mine.hidden} />
+              </div>
+            )}
             {page.sources.length > 0 && (
               <p className="flex flex-wrap gap-x-4 gap-y-1 text-muted-foreground">
                 <span>來源</span>
@@ -128,7 +154,8 @@ export default async function WikiPage({
               </ExpandRow>
             )}
           </ul>
-          <Markdown headingIds>{page.body}</Markdown>
+          <Markdown headingIds>{body}</Markdown>
+          <LinkedFrom pages={page.linkedFrom} photos={page.photos} />
         </article>
         <aside className="sticky top-24 hidden max-h-screen w-48 shrink-0 self-start overflow-y-auto pb-24 xl:block">
           {toc.length > 1 && (

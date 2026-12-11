@@ -42,9 +42,18 @@ export default async function WikiHome() {
         <PageHeader
           title="Wiki"
           actions={
-            <Button render={<Link href="/wiki/new" />} nativeButton={false}>
-              新增
-            </Button>
+            <>
+              <Button
+                variant="outline"
+                render={<Link prefetch href="/wiki/timeline" />}
+                nativeButton={false}
+              >
+                編年史
+              </Button>
+              <Button render={<Link href="/wiki/new" />} nativeButton={false}>
+                新增
+              </Button>
+            </>
           }
         />
         <SearchBox />

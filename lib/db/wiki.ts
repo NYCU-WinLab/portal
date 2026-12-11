@@ -40,12 +40,19 @@ export const wikiPages = pgTable(
     /** Holds credentials: members only, never in an export. */
     sensitive: boolean().notNull().default(false),
     body: text().notNull(),
+    /** A person page's member, when the person is one; one page each. */
+    memberId: uuid()
+      .unique()
+      .references(() => user.id, { onDelete: "set null" }),
+    /** The day an event page's story happened. */
+    happenedOn: date({ mode: "string" }),
     revision: integer().notNull().default(1),
     updatedAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
     updatedBy: uuid().references(() => user.id, { onDelete: "set null" }),
   },
   (table) => [
     index().on(table.category),
+    index().on(table.happenedOn),
     index("wiki_pages_title_trgm").using(
       "gin",
       sql`${table.title} gin_trgm_ops`
@@ -80,3 +87,37 @@ export const wikiFiles = pgTable("wiki_files", {
   uploadedBy: uuid().references(() => user.id, { onDelete: "set null" }),
   createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
 })
+
+// What each page's text links to (lib/wiki/links.ts: wiki:people/cindy,
+// file:…, github:…#12), rewritten with the page on every save, so a page
+// can list the pages that link to it. A target need not exist yet.
+export const wikiLinks = pgTable(
+  "wiki_links",
+  {
+    pageId: uuid()
+      .notNull()
+      .references(() => wikiPages.id, { onDelete: "cascade" }),
+    target: text().notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.pageId, table.target] }),
+    index().on(table.target),
+  ]
+)
+
+// A member who took themselves off a page that links to their person
+// page: the page no longer lists among theirs, and on it their name shows
+// without a link. Only the member themselves adds or removes one.
+export const wikiHiddenMentions = pgTable(
+  "wiki_hidden_mentions",
+  {
+    pageId: uuid()
+      .notNull()
+      .references(() => wikiPages.id, { onDelete: "cascade" }),
+    memberId: uuid()
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.pageId, table.memberId] })]
+)

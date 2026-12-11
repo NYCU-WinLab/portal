@@ -108,13 +108,16 @@ function Link({
   delete rest.node
   if (!href) return <span {...rest} />
   const local = href.startsWith("/") || href.startsWith("#")
+  // A wiki link to a page nobody wrote yet opens the form to write it.
+  const missing = href.startsWith("/wiki/new?")
   return (
     <a
       href={href}
       target={local ? undefined : "_blank"}
       rel="noreferrer"
       className={cn(
-        "break-words text-primary underline underline-offset-4 hover:decoration-2",
+        "break-words underline underline-offset-4 hover:decoration-2",
+        missing ? "text-destructive decoration-dashed" : "text-primary",
         className
       )}
       {...rest}

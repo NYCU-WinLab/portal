@@ -14,6 +14,10 @@ export const categories = [
   { key: "infra", label: "機房與 Carrel" },
   { key: "graduation", label: "畢業" },
   { key: "tools", label: "好東西" },
+  { key: "people", label: "人物" },
+  { key: "events", label: "事件" },
+  { key: "places", label: "地點" },
+  { key: "lore", label: "梗" },
 ] as const
 export type Category = (typeof categories)[number]["key"]
 export const categoryKeys = categories.map((c) => c.key) as [
@@ -22,6 +26,24 @@ export const categoryKeys = categories.map((c) => c.key) as [
 ]
 export const categoryLabel = (key: string) =>
   categories.find((c) => c.key === key)?.label ?? key
+
+/** The lab's own story: who, what happened, where, and its running jokes.
+ * These pages link to one another, never go stale and skip the document
+ * skeleton; they stay out of the topics MCP instructions list. */
+export const storyCategories: readonly string[] = [
+  "people",
+  "events",
+  "places",
+  "lore",
+]
+export const isStory = (category: string) => storyCategories.includes(category)
+
+/** Whether a page should be checked again: a document past its verified
+ * date; never a story page. */
+export const pageStale = (page: {
+  category: string
+  verifiedAt: string | null
+}) => !isStory(page.category) && isStale(page.verifiedAt)
 
 /** A page whose verified date is older than this is reported as stale. */
 export const STALE_AFTER_DAYS = 180

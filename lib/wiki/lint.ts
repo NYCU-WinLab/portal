@@ -1,3 +1,5 @@
+import { isStory } from "@/lib/wiki/pages"
+
 // The wiki's writing and naming rules that a program can judge. A save
 // that breaks one is refused with what to change, for a person and an
 // agent alike; writing/wiki-style explains the rest.
@@ -238,17 +240,45 @@ export function skeletonProblems(page: {
 /** Every rule a page breaks; an empty list means it may be saved. */
 export function lintPage(page: {
   path: string
+  category: string
   title: string
   summary: string
   body: string
 }): Problem[] {
   const text = prose(page.body)
+  const story = isStory(page.category)
   return [
     ...pathProblems(page.path),
-    ...titleProblems(page.title),
+    // A person is named as they are called, in any script; a story page
+    // is as long as the story, and links do the work of 相關頁面.
+    ...titleProblems(page.title).filter(
+      (p) =>
+        !story || (p.rule !== "title-language" && p.rule !== "title-parens")
+    ),
     ...nameProblems("摘要", page.summary),
     ...nameProblems("內文", text),
     ...spaceProblems("內文", text),
-    ...skeletonProblems(page),
+    ...(story ? storyProblems(page) : skeletonProblems(page)),
   ]
+}
+
+/** A story page sits under its category's folder and has a body. */
+function storyProblems(page: {
+  path: string
+  category: string
+  body: string
+}): Problem[] {
+  const problems: Problem[] = []
+  if (!page.path.startsWith(`${page.category}/`))
+    problems.push({
+      rule: "story-path",
+      message: `網址要放在「${page.category}/」底下，例如「${page.category}/${page.path.split("/").pop()}」`,
+    })
+  if (/^#\s/m.test(prose(page.body)))
+    problems.push({
+      rule: "no-h1",
+      message: "內文不放一級標題 #，頁面標題已經在頁首；段落從 ## 開始",
+    })
+  if (!page.body.trim()) problems.push({ rule: "empty", message: "內容是空的" })
+  return problems
 }
