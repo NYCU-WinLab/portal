@@ -215,6 +215,13 @@ export const serviceGroups: { title: string; apps: Service[] }[] = [
     title: "工具",
     apps: [
       {
+        key: "aintern",
+        label: "AIntern",
+        name: "AI 實習生",
+        emoji: "🧑‍💻",
+        href: "https://aintern.winlab.tw",
+      },
+      {
         key: "carrel",
         label: "Carrel",
         name: "虛擬機",
