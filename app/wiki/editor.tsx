@@ -20,11 +20,16 @@ import { categories } from "@/lib/wiki/pages"
 import { savePageAction } from "./actions"
 
 const items = categories.map((c) => ({ value: c.key, label: c.label }))
+const NOT_MEMBER = "none"
+
+type Member = { id: string; name: string }
 
 // The page as Markdown, with its few fields. Saving makes it live at once
 // and keeps the old text as a revision.
 export function Editor({
   page,
+  members,
+  memberLocked = false,
 }: {
   page: {
     path: string
@@ -33,9 +38,15 @@ export function Editor({
     summary: string
     body: string
     revision?: number
+    memberId?: string | null
+    happenedOn?: string | null
   }
+  members: Member[]
+  /** The page is bound to someone else and this member may not change it. */
+  memberLocked?: boolean
 }) {
   const [category, setCategory] = React.useState(page.category)
+  const [memberId, setMemberId] = React.useState(page.memberId ?? NOT_MEMBER)
   const [verified, setVerified] = React.useState(false)
   const [pending, start] = React.useTransition()
   const isNew = !page.revision
@@ -54,6 +65,14 @@ export function Editor({
             reason: String(form.get("reason")),
             baseRevision: page.revision,
             verified,
+            memberId:
+              category === "people" && memberId !== NOT_MEMBER
+                ? memberId
+                : null,
+            happenedOn:
+              category === "events"
+                ? String(form.get("happenedOn") ?? "") || null
+                : null,
           })
           if (error) toast.error(error)
         })
@@ -90,6 +109,25 @@ export function Editor({
           <Input id="path" name="path" defaultValue={page.path} required />
         </div>
       )}
+      {category === "people" && (
+        <MemberField
+          members={members}
+          locked={memberLocked}
+          value={memberId}
+          onChange={setMemberId}
+        />
+      )}
+      {category === "events" && (
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="happenedOn">發生日期</Label>
+          <Input
+            id="happenedOn"
+            name="happenedOn"
+            type="date"
+            defaultValue={page.happenedOn ?? ""}
+          />
+        </div>
+      )}
       <div className="flex flex-col gap-2">
         <Label htmlFor="summary">摘要</Label>
         <Input id="summary" name="summary" defaultValue={page.summary} />
@@ -121,5 +159,45 @@ export function Editor({
         </Button>
       </div>
     </form>
+  )
+}
+
+// Which member a person page is about; someone outside the lab has none.
+function MemberField({
+  members,
+  value,
+  locked,
+  onChange,
+}: {
+  members: Member[]
+  value: string
+  locked: boolean
+  onChange: (id: string) => void
+}) {
+  const options = [
+    { value: NOT_MEMBER, label: "不是實驗室成員" },
+    ...members.map((m) => ({ value: m.id, label: m.name })),
+  ]
+  return (
+    <div className="flex flex-col gap-2">
+      <Label>成員</Label>
+      <Select
+        value={value}
+        onValueChange={(v) => onChange(String(v))}
+        items={options}
+        disabled={locked}
+      >
+        <SelectTrigger className="w-full">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {options.map((o) => (
+            <SelectItem key={o.value} value={o.value}>
+              {o.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
   )
 }

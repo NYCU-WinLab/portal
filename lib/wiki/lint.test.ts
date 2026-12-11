@@ -11,6 +11,7 @@ import { looseTerms } from "@/lib/wiki/pages"
 
 const good = {
   path: "life/bento",
+  category: "life",
   title: "訂便當",
   summary: "每週一組會的便當怎麼訂、怎麼拿、怎麼分。",
   body: [
@@ -58,6 +59,32 @@ test("each broken rule is reported with how to fix it", () => {
   expect(rules({ body: good.body.replace("## 來源", "## 參考") })).toContain(
     "skeleton"
   )
+})
+
+test("a story page skips the document skeleton but keeps names and spacing", () => {
+  const story = {
+    path: "events/cindy-video-birthday",
+    category: "events",
+    title: "Cindy 視訊慶生",
+    summary: "",
+    body: "[[people/redycc|Redycc]] 要視訊幫 [[people/cindy|Cindy]] 慶生。",
+  }
+  expect(lintPage(story)).toEqual([])
+  expect(
+    lintPage({
+      ...story,
+      path: "people/redycc",
+      category: "people",
+      title: "Redycc (學姊)",
+    })
+  ).toEqual([])
+  const rules = (page: Partial<typeof story>) =>
+    lintPage({ ...story, ...page }).map((p) => p.rule)
+  expect(rules({ path: "life/cindy" })).toContain("story-path")
+  expect(rules({ body: "" })).toContain("empty")
+  expect(rules({ body: "# 標題" })).toContain("no-h1")
+  expect(rules({ title: "Winlab 編年史" })).toContain("name-case")
+  expect(rules({ body: "Redycc說 Cindy 在靠邀" })).toContain("cjk-space")
 })
 
 test("code, URLs and link targets keep their own spelling", () => {

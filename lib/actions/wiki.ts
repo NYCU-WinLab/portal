@@ -1,7 +1,9 @@
 import { asc, desc, eq, sql } from "drizzle-orm"
 import { z } from "zod"
 
-import { defineAction, Refusal } from "@/lib/actions/define"
+import { isAdmin } from "@/lib/actions/authz"
+import { type Actor, defineAction, Refusal } from "@/lib/actions/define"
+import { pageLinks, writeLinks } from "@/lib/actions/wiki-links"
 import { db } from "@/lib/db"
 import { user, wikiFiles, wikiPages, wikiRevisions } from "@/lib/db/schema"
 import { holdsSecret, lintPage } from "@/lib/wiki/lint"
@@ -10,10 +12,11 @@ import {
   categoryKeys,
   categoryLabel,
   hitSection,
-  isStale,
+  isStory,
   looseTerms,
   outline,
   pagePath,
+  pageStale,
   score,
   searchTerms,
   section,
@@ -31,6 +34,7 @@ const summaryColumns = {
   order: wikiPages.order,
   sensitive: wikiPages.sensitive,
   verifiedAt: wikiPages.verifiedAt,
+  happenedOn: wikiPages.happenedOn,
   updatedAt: wikiPages.updatedAt,
 }
 
@@ -41,7 +45,8 @@ const forgetDirectory = () => {
   directory = null
 }
 
-/** About one line per category: its page titles, for the MCP instructions. */
+/** About one line per document category: its page titles, for the MCP
+ * instructions. Story pages (people, events) are not topics to look up. */
 export async function wikiDirectory() {
   if (directory !== null) return directory
   const rows = await db
@@ -49,6 +54,7 @@ export async function wikiDirectory() {
     .from(wikiPages)
     .orderBy(asc(wikiPages.order), asc(wikiPages.title))
   directory = categories
+    .filter((c) => !isStory(c.key))
     .map((c) => {
       const titles = rows.filter((r) => r.category === c.key)
       if (!titles.length) return null
@@ -65,7 +71,7 @@ export const listWikiPages = defineAction({
   name: "list_wiki_pages",
   title: "Wiki 目錄",
   description:
-    "Every page of the lab wiki, by category in reading order: path, category, title, summary, sensitive (holds credentials), verifiedAt (the day someone last checked it against reality, or null), stale (true when not verified in the last 180 days) and updatedAt. Use it to see what the wiki covers; use search to find a fact.",
+    "Every page of the lab wiki, by category in reading order: path, category, title, summary, sensitive (holds credentials), verifiedAt (the day someone last checked it against reality, or null), stale (true when a document was not verified in the last 180 days; story pages never are), happenedOn (an event's day) and updatedAt. Use it to see what the wiki covers; use search to find a fact.",
   kind: "query",
   input: z.object({}),
   run: async () => {
@@ -73,7 +79,7 @@ export const listWikiPages = defineAction({
       .select(summaryColumns)
       .from(wikiPages)
       .orderBy(asc(wikiPages.order), asc(wikiPages.title))
-    return rows.map((row) => ({ ...row, stale: isStale(row.verifiedAt) }))
+    return rows.map((row) => ({ ...row, stale: pageStale(row) }))
   },
 })
 
@@ -122,7 +128,7 @@ export async function searchWiki(query: string, limit = 10) {
       const heading = hitSection(body, hits)
       return {
         ...page,
-        stale: isStale(page.verifiedAt),
+        stale: pageStale(page),
         section: heading && { slug: heading.slug, title: heading.text },
         snippet: snippet(body, hits, 120),
       }
@@ -133,13 +139,13 @@ export const getWikiPage = defineAction({
   name: "get_wiki_page",
   title: "讀 Wiki 頁",
   description:
-    "One page of the lab wiki, which holds how the lab's own systems and processes work (B09, Carrel, prplOS, 口試, 便當): read it before answering from general knowledge. path is the page or any of its old paths. Without section it returns the fields, the outline (heading level, text and slug) and the whole Markdown body; with section (a slug from the outline or from search, or the heading text) only that section, which saves tokens on a long page. Also owner, verifiedAt, stale, sensitive, sources and revision (pass it back as baseRevision when saving).",
+    "One page of the lab wiki, which holds how the lab's own systems and processes work (B09, Carrel, prplOS, 口試, 便當) and the lab's own story (people, events, places, running jokes): read it before answering from general knowledge. path is the page or any of its old paths. Without section it returns the fields, the outline (heading level, text and slug) and the whole Markdown body; with section (a slug from the outline or from search, or the heading text) only that section, which saves tokens on a long page. Also owner, verifiedAt, stale, sensitive, sources, revision (pass it back as baseRevision when saving), memberId and member (a person page's member), happenedOn (an event's day), linkedFrom (pages linking here, newest story first; a member who took themselves off a page is not listed on their person page), photos (pictures and album pages on those pages), titles (the title of each page the text links to) and hidden (person pages whose member took themselves off this page: name them without a link).",
   kind: "query",
   input: z.object({
     path: z.string().trim().min(1).max(300),
     section: z.string().trim().min(1).max(200).optional(),
   }),
-  run: async (_actor, input) => {
+  run: async (actor, input) => {
     const path = input.path.replace(/^\/+(wiki\/)?|\/+$/g, "")
     const [page] = await db
       .select({
@@ -147,6 +153,8 @@ export const getWikiPage = defineAction({
         ...summaryColumns,
         body: wikiPages.body,
         sources: wikiPages.sources,
+        oldPaths: wikiPages.oldPaths,
+        memberId: wikiPages.memberId,
         revision: wikiPages.revision,
         owner: user.name,
       })
@@ -163,9 +171,10 @@ export const getWikiPage = defineAction({
     return {
       ...fields,
       categoryLabel: categoryLabel(page.category),
-      stale: isStale(page.verifiedAt),
+      stale: pageStale(page),
       outline: outline(body),
       body: part,
+      ...(await pageLinks(actor, page)),
     }
   },
 })
@@ -201,6 +210,8 @@ const pageInput = {
   summary: z.string().trim().max(300).default(""),
   body: z.string().max(200_000),
   reason: z.string().trim().max(300).default(""),
+  memberId: z.uuid().nullable().optional(),
+  happenedOn: z.iso.date().nullable().optional(),
 }
 
 type PageFields = {
@@ -215,12 +226,46 @@ type PageFields = {
   oldPaths?: string[]
   verifiedAt?: string | null
   updatedAt?: Date
+  memberId?: string | null
+  happenedOn?: string | null
+}
+
+/** A member belongs on a person page, a day on an event page; refuses
+ * either elsewhere, and a member who already has a page. */
+async function checkStoryFields(input: PageFields) {
+  if (input.memberId && input.category !== "people")
+    throw new Refusal("只有人物頁可以綁定成員")
+  if (input.happenedOn && input.category !== "events")
+    throw new Refusal("只有事件頁有發生日期")
+  if (!input.memberId) return
+  const [taken] = await db
+    .select({ path: wikiPages.path })
+    .from(wikiPages)
+    .where(eq(wikiPages.memberId, input.memberId))
+  if (taken && taken.path !== input.path)
+    throw new Refusal(`這位成員已經有人物頁 ${taken.path}`)
 }
 
 /** Writes one page and its new revision. Refuses a page that breaks the
  * writing rules, or one changed since baseRevision. */
+/** Who a person page is about decides who may take themselves off the
+ * pages naming them, so only that member (binding or unbinding themselves)
+ * or a portal admin changes it; anyone may still edit the text. */
+async function checkBinding(
+  actor: Actor,
+  stored: string | null,
+  next: string | null
+) {
+  if (next === stored) return
+  const own =
+    (stored === null && next === actor.userId) ||
+    (stored === actor.userId && next === null)
+  if (own || (await isAdmin(actor, "portal"))) return
+  throw new Refusal("人物頁綁定的成員只能由本人或管理員變更")
+}
+
 async function writePage(
-  actor: { userId: string; via: string },
+  actor: Actor,
   input: PageFields,
   check: { baseRevision?: number; any?: boolean }
 ) {
@@ -229,14 +274,28 @@ async function writePage(
     throw new Refusal(
       `還不能存，請照 writing/wiki-style 改：\n${problems.map((p) => `- ${p.message}`).join("\n")}`
     )
+  await checkStoryFields(input)
   const saved = await db.transaction(async (tx) => {
     const [current] = await tx
-      .select({ id: wikiPages.id, revision: wikiPages.revision })
+      .select({
+        id: wikiPages.id,
+        revision: wikiPages.revision,
+        memberId: wikiPages.memberId,
+      })
       .from(wikiPages)
       .where(eq(wikiPages.path, input.path))
       .for("update")
     if (current && !check.any && check.baseRevision !== current.revision)
       throw new Refusal("這頁剛被別人改過，請重新讀一次再改")
+    // Moved out of people, a page drops its member; left out, it keeps it.
+    const stored = current?.memberId ?? null
+    const memberId =
+      input.category !== "people"
+        ? null
+        : input.memberId !== undefined
+          ? input.memberId
+          : stored
+    await checkBinding(actor, stored, memberId)
     const fields = {
       category: input.category,
       title: input.title,
@@ -251,6 +310,13 @@ async function writePage(
       ...(input.verifiedAt !== undefined
         ? { verifiedAt: input.verifiedAt }
         : {}),
+      memberId,
+      // Moved out of events, a page drops its day.
+      ...(input.category !== "events"
+        ? { happenedOn: null }
+        : input.happenedOn !== undefined
+          ? { happenedOn: input.happenedOn }
+          : {}),
     }
     const revision = (current?.revision ?? 0) + 1
     const [page] = current
@@ -263,6 +329,7 @@ async function writePage(
           .insert(wikiPages)
           .values({ ...fields, path: input.path, ownerId: actor.userId })
           .returning({ id: wikiPages.id, sensitive: wikiPages.sensitive })
+    await writeLinks(tx, page.id, input.body)
     await tx.insert(wikiRevisions).values({
       pageId: page.id,
       revision,
@@ -282,7 +349,7 @@ export const saveWikiPage = defineAction({
   name: "save_wiki_page",
   title: "存 Wiki 頁",
   description:
-    "Create or change a wiki page; it is live at once and the old text stays as a revision. Read the page with get_wiki_page first and pass its revision as baseRevision, so a change made meanwhile is not overwritten (leave it out only for a new page). reason is one sentence saying why. verified true also records that you checked the page against reality today. A page whose text holds a password or key is marked sensitive by itself. It is refused, with what to change, when it breaks the writing rules a program can check (read writing/wiki-style first): a lowercase kebab path under a category, a Chinese noun-phrase title of at most 20 units with no numbering or brackets, names cased as listed (WinLab, prplOS, BlueField, Kubernetes), a space between Chinese and Latin text, a one-line summary, no # heading, and closing ## 相關頁面 and ## 來源 sections.",
+    "Create or change a wiki page; it is live at once and the old text stays as a revision. Read the page with get_wiki_page first and pass its revision as baseRevision, so a change made meanwhile is not overwritten (leave it out only for a new page). reason is one sentence saying why. verified true also records that you checked the page against reality today. A page whose text holds a password or key is marked sensitive by itself. It is refused, with what to change, when it breaks the writing rules a program can check (read writing/wiki-style first): a lowercase kebab path under a category, a Chinese noun-phrase title of at most 20 units with no numbering or brackets, names cased as listed (WinLab, prplOS, BlueField, Kubernetes), a space between Chinese and Latin text, a one-line summary, no # heading, and closing ## 相關頁面 and ## 來源 sections. Story pages (category people, events, places or lore) skip the summary, length and closing sections and may title a person in any script; their path sits under the category (people/cindy). Link to another page with [[path]] or [[path|label]]; pasted GitHub, GitLab and album URLs and /wiki/files pictures are recorded too, so each page lists what links to it. memberId ties a person page to a member (list_members gives ids; leave it out for someone outside the lab): only that member, binding or unbinding themselves, or a portal admin may change it, and moving a bound page out of people counts as unbinding. happenedOn is an event's day. Leave either out to keep it, or pass null to clear it.",
   kind: "mutation",
   additive: true,
   input: z.object({
