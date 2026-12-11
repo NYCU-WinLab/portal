@@ -317,6 +317,17 @@ import {
   skipSong,
   unlikeSong,
 } from "@/lib/actions/music"
+import { musicHome } from "@/lib/actions/music-home"
+import {
+  addToPlaylist,
+  createPlaylist,
+  deletePlaylist,
+  getPlaylistSongs,
+  listPlaylists,
+  queuePlaylist,
+  removeFromPlaylist,
+  renamePlaylist,
+} from "@/lib/actions/music-playlists"
 import { listAssets } from "@/lib/actions/assets"
 import {
   getMemberCalendar,
@@ -733,6 +744,15 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       setAutoplay,
       likeSong,
       unlikeSong,
+      musicHome,
+      listPlaylists,
+      getPlaylistSongs,
+      createPlaylist,
+      renamePlaylist,
+      deletePlaylist,
+      addToPlaylist,
+      removeFromPlaylist,
+      queuePlaylist,
     ],
   },
 ]

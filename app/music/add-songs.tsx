@@ -13,7 +13,8 @@ import {
 } from "@/components/ui/tooltip"
 import type { searchMusic } from "@/lib/actions/music"
 
-import { add, addList, search } from "./actions"
+import { add, addList, newPlaylist, search } from "./actions"
+import { KeepButton } from "./keep"
 import { ok } from "./ok"
 import { Cover, length } from "./song"
 
@@ -133,6 +134,7 @@ export function AddButtons({
           <TooltipContent>{label}</TooltipContent>
         </Tooltip>
       ))}
+      <KeepButton videoId={videoId} />
     </div>
   )
 }
@@ -151,6 +153,20 @@ function PlaylistRow({
         <span className="truncate font-medium">{playlist.title}</span>
         <span className="text-muted-foreground">歌單，{playlist.count} 首</span>
       </div>
+      <Button
+        variant="outline"
+        disabled={pending}
+        onClick={async () => {
+          setPending(true)
+          const result = await newPlaylist({ youtube: playlist.id })
+          setPending(false)
+          if (!ok(result)) return
+          toast.success(`存成歌單 ${result.data!.title}`)
+          onAdded()
+        }}
+      >
+        存成歌單
+      </Button>
       <Button
         disabled={pending}
         onClick={async () => {
