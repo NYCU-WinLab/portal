@@ -49,7 +49,7 @@ export async function searchCards(query: string) {
   const dot = (column: SQLWrapper) =>
     q
       ? sql<number>`coalesce((select sum(a * b) from unnest(${column}, ${q}) as t(a, b)), 0)`
-      : sql<number>`0`
+      : sql<number>`0::real`
   const rows = await db
     .select({
       card: sql<string>`coalesce(${photos.sequenceId}, ${photos.id})`,
@@ -63,7 +63,11 @@ export async function searchCards(query: string) {
       autoDescription: labels.autoDescription,
       autoTags: labels.autoTags,
       hasVector: sql<boolean>`${photoVectors.photoId} is not null`,
-      meaning: sql<number>`${dot(photoVectors.image)} + ${NAME_WEIGHT} * ${dot(photoVectors.name)} + ${TEXT_WEIGHT} * ${dot(labels.textVector)}`,
+      // Without a query vector every dot is 0, so skip the weights: untyped
+      // parameters next to an integer 0 are inferred as integer and 0.3 fails.
+      meaning: q
+        ? sql<number>`${dot(photoVectors.image)} + ${NAME_WEIGHT}::real * ${dot(photoVectors.name)} + ${TEXT_WEIGHT}::real * ${dot(labels.textVector)}`
+        : sql<number>`0::real`,
     })
     .from(photos)
     .leftJoin(user, eq(user.id, photos.uploaderId))
@@ -108,7 +112,9 @@ export async function searchCards(query: string) {
       useMeaning && row.hasVector
         ? (Number(row.meaning) - mean) / sd
         : -Infinity
-    if (found === 0 && z < cutoff) continue
+    // No word hit and no meaning score (z is -Infinity) never counts, even
+    // while the cutoff is off: that is the text-only fallback.
+    if (found === 0 && (z === -Infinity || z < cutoff)) continue
     const all = terms.length > 0 && found === terms.length
     const card = cards.get(row.card)
     if (!card) cards.set(row.card, { all, words, z })
