@@ -16230,10 +16230,10 @@
   {
     "name": "search",
     "title": "搜尋",
-    "description": "Search the whole portal at once, as the signed-in member: actions (things to do, with the page that does them; run names the tool that does it in place), wiki (lab wiki pages with the section of the first hit and a short snippet; open one with get_wiki_page and section), pages (announcements, lab-meeting papers and weeks) and photos (empty until the album moves into the portal). Every term must appear; quote a phrase to keep it whole. Search the wiki here first for anything about the lab's own systems, processes and words (B09, Carrel, prplOS, 口試, 便當, 報帳).",
+    "description": "Search the whole portal at once, as the signed-in member: actions (things to do, with the page that does them; run names the tool that does it in place), wiki (lab wiki pages with the section of the first hit and a short snippet; open one with get_wiki_page and section), pages (announcements, lab-meeting papers and weeks) and photos (members in the album whose name matches, with a face as thumb, then photos by name, uploader or what they show; thumb is a /gallery/media path). Every term must appear; quote a phrase to keep it whole. Search the wiki here first for anything about the lab's own systems, processes and words (B09, Carrel, prplOS, 口試, 便當, 報帳).",
     "kind": "query",
     "app": "wiki",
-    "hash": "af6da3f5819879d3",
+    "hash": "e133e8f436dd3349",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -16367,24 +16367,66 @@
         },
         "photos": {
           "items": {
-            "additionalProperties": false,
-            "properties": {
-              "href": {
-                "type": "string"
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "detail": {
+                    "type": "string"
+                  },
+                  "href": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "const": "人物",
+                    "type": "string"
+                  },
+                  "thumb": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "title",
+                  "detail",
+                  "href",
+                  "thumb"
+                ],
+                "type": "object"
               },
-              "thumb": {
-                "type": "string"
-              },
-              "title": {
-                "type": "string"
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "detail": {
+                    "type": "string"
+                  },
+                  "href": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "const": "照片",
+                    "type": "string"
+                  },
+                  "thumb": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "title",
+                  "detail",
+                  "href",
+                  "thumb"
+                ],
+                "type": "object"
               }
-            },
-            "required": [
-              "title",
-              "href",
-              "thumb"
-            ],
-            "type": "object"
+            ]
           },
           "type": "array"
         },

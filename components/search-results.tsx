@@ -9,6 +9,22 @@ import { categoryLabel } from "@/lib/wiki/pages"
 const row =
   "flex min-h-14 flex-col justify-center gap-1 border-b border-border py-3 transition-colors duration-state hover:text-muted-foreground"
 
+const photoRow =
+  "flex min-h-14 items-center gap-3 border-b border-border py-2 transition-colors duration-state hover:text-muted-foreground"
+
+/** A photo hit's picture: a face is a circle, a photo a soft square. */
+export function PhotoThumb({ hit }: { hit: SearchResult["photos"][number] }) {
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- served by /gallery/media behind the session
+    <img
+      src={hit.thumb}
+      alt=""
+      loading="lazy"
+      className={`size-10 shrink-0 bg-muted object-cover ${hit.kind === "人物" ? "rounded-full" : "rounded-control"}`}
+    />
+  )
+}
+
 /** A wiki hit's link: the page, at the section of its first hit. */
 export const wikiHref = (hit: SearchResult["wiki"][number]) =>
   `/wiki/${hit.path}${hit.section ? `#${hit.section.slug}` : ""}`
@@ -53,6 +69,26 @@ export function SearchResults({ result }: { result: SearchResult }) {
                   </span>
                   <span className="text-muted-foreground">
                     {categoryLabel(hit.category)}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {result.photos.length > 0 && (
+        <section className="flex flex-col gap-2">
+          <SectionHeader title="相簿" />
+          <ul className="stagger-rise">
+            {result.photos.map((p) => (
+              <li key={p.href}>
+                <Link href={p.href} className={photoRow}>
+                  <PhotoThumb hit={p} />
+                  <span className="flex min-w-0 flex-col">
+                    <span className="truncate">{p.title}</span>
+                    <span className="truncate text-muted-foreground">
+                      {p.detail}
+                    </span>
                   </span>
                 </Link>
               </li>

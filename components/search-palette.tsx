@@ -12,7 +12,7 @@ import {
 } from "@/app/search/actions"
 import { ConfirmDialog } from "@/components/confirm-dialog"
 import { Markdown } from "@/components/markdown"
-import { wikiHref } from "@/components/search-results"
+import { PhotoThumb, wikiHref } from "@/components/search-results"
 import { Badge } from "@/components/ui/badge"
 import {
   Command,
@@ -51,7 +51,7 @@ export function SearchBox({ defaultValue = "" }: { defaultValue?: string }) {
 }
 
 // Ctrl K (⌘K on a Mac) anywhere in the portal. Results arrive as the
-// member types, grouped like /search: actions, wiki, pages.
+// member types, grouped like /search: actions, wiki, photos, pages.
 export function SearchPalette() {
   const router = useRouter()
   const [open, setOpen] = React.useState(false)
@@ -158,6 +158,26 @@ export function SearchPalette() {
                       </span>
                       <span className="line-clamp-2 text-muted-foreground">
                         <Markdown inline>{hit.snippet}</Markdown>
+                      </span>
+                    </CommandItem>
+                  ))}
+                </CommandGroup>
+              )}
+              {shown && shown.photos.length > 0 && (
+                <CommandGroup heading="相簿">
+                  {shown.photos.map((p) => (
+                    <CommandItem
+                      key={p.href}
+                      value={`photo ${p.href}`}
+                      onSelect={() => go(p.href)}
+                      className="h-auto gap-3 py-2"
+                    >
+                      <PhotoThumb hit={p} />
+                      <span className="flex min-w-0 flex-col">
+                        <span className="truncate">{p.title}</span>
+                        <span className="truncate text-muted-foreground">
+                          {p.detail}
+                        </span>
                       </span>
                     </CommandItem>
                   ))}
