@@ -948,7 +948,9 @@ export async function readServiceKeys(
       return null
     const current = paths.some((path) => {
       const status = LAB_STATUS_GROUP.exec(path)?.[1]
-      return !!status && status !== "alumni" && labStatusOf([status]) !== undefined
+      return (
+        !!status && status !== "alumni" && labStatusOf([status]) !== undefined
+      )
     })
     return !service.open || current ? candidate.username.toLowerCase() : null
   })
