@@ -673,6 +673,13 @@
       "when": 1796997934489,
       "tag": "0095_inbox_events",
       "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "7",
+      "when": 1796999164578,
+      "tag": "0096_inbox_safety",
+      "breakpoints": true
     }
   ]
 }

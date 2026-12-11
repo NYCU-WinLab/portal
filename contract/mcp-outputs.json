@@ -460,6 +460,31 @@
     ],
     "type": "object"
   },
+  "block_inbox_sender": {
+    "additionalProperties": false,
+    "properties": {
+      "blocked": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      }
+    },
+    "required": [
+      "blocked"
+    ],
+    "type": "object"
+  },
   "book_appointment": {
     "additionalProperties": false,
     "properties": {
@@ -934,23 +959,77 @@
     "type": "object"
   },
   "create_task": {
-    "additionalProperties": false,
-    "properties": {
-      "assignees": {
-        "items": {
-          "type": "string"
+    "anyOf": [
+      {
+        "additionalProperties": false,
+        "properties": {
+          "assignees": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "duplicate": {
+            "type": "boolean"
+          },
+          "held": {
+            "type": "boolean"
+          },
+          "pending_id": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "thread_id": {
+            "type": "null"
+          }
         },
-        "type": "array"
+        "required": [
+          "held",
+          "pending_id",
+          "duplicate",
+          "thread_id",
+          "assignees"
+        ],
+        "type": "object"
       },
-      "thread_id": {
-        "type": "string"
+      {
+        "additionalProperties": false,
+        "properties": {
+          "assignees": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "duplicate": {
+            "type": "boolean"
+          },
+          "held": {
+            "type": "boolean"
+          },
+          "pending_id": {
+            "type": "null"
+          },
+          "thread_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "duplicate",
+          "held",
+          "pending_id",
+          "thread_id",
+          "assignees"
+        ],
+        "type": "object"
       }
-    },
-    "required": [
-      "thread_id",
-      "assignees"
-    ],
-    "type": "object"
+    ]
   },
   "create_trip": {
     "additionalProperties": false,
@@ -3123,6 +3202,85 @@
       "kind",
       "deliverables",
       "issues"
+    ],
+    "type": "object"
+  },
+  "get_inbox_settings": {
+    "additionalProperties": false,
+    "properties": {
+      "blocked": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "name"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "held": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "action": {
+              "enum": [
+                "create_task",
+                "reply_inbox",
+                "send_message",
+                "update_task"
+              ],
+              "type": "string"
+            },
+            "client": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "created_at": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            },
+            "input": {
+              "additionalProperties": {},
+              "properties": {},
+              "type": "object"
+            }
+          },
+          "required": [
+            "id",
+            "action",
+            "input",
+            "client",
+            "created_at"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "hold_agent_sends": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "hold_agent_sends",
+      "blocked",
+      "held"
     ],
     "type": "object"
   },
@@ -14229,16 +14387,62 @@
     "type": "object"
   },
   "reply_inbox": {
-    "additionalProperties": false,
-    "properties": {
-      "post_id": {
-        "type": "string"
+    "anyOf": [
+      {
+        "additionalProperties": false,
+        "properties": {
+          "duplicate": {
+            "type": "boolean"
+          },
+          "held": {
+            "type": "boolean"
+          },
+          "pending_id": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "post_id": {
+            "type": "null"
+          }
+        },
+        "required": [
+          "held",
+          "pending_id",
+          "duplicate",
+          "post_id"
+        ],
+        "type": "object"
+      },
+      {
+        "additionalProperties": false,
+        "properties": {
+          "duplicate": {
+            "type": "boolean"
+          },
+          "held": {
+            "type": "boolean"
+          },
+          "pending_id": {
+            "type": "null"
+          },
+          "post_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "duplicate",
+          "held",
+          "pending_id"
+        ],
+        "type": "object"
       }
-    },
-    "required": [
-      "post_id"
-    ],
-    "type": "object"
+    ]
   },
   "request_developer_scopes": {
     "additionalProperties": false,
@@ -14985,23 +15189,77 @@
     "type": "object"
   },
   "send_message": {
-    "additionalProperties": false,
-    "properties": {
-      "recipients": {
-        "items": {
-          "type": "string"
+    "anyOf": [
+      {
+        "additionalProperties": false,
+        "properties": {
+          "duplicate": {
+            "type": "boolean"
+          },
+          "held": {
+            "type": "boolean"
+          },
+          "pending_id": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "recipients": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "thread_id": {
+            "type": "null"
+          }
         },
-        "type": "array"
+        "required": [
+          "held",
+          "pending_id",
+          "duplicate",
+          "thread_id",
+          "recipients"
+        ],
+        "type": "object"
       },
-      "thread_id": {
-        "type": "string"
+      {
+        "additionalProperties": false,
+        "properties": {
+          "duplicate": {
+            "type": "boolean"
+          },
+          "held": {
+            "type": "boolean"
+          },
+          "pending_id": {
+            "type": "null"
+          },
+          "recipients": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "thread_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "duplicate",
+          "held",
+          "pending_id",
+          "thread_id",
+          "recipients"
+        ],
+        "type": "object"
       }
-    },
-    "required": [
-      "thread_id",
-      "recipients"
-    ],
-    "type": "object"
+    ]
   },
   "set_application_mail_group": {
     "type": "null"
@@ -15277,6 +15535,18 @@
     "required": [
       "service",
       "pinned"
+    ],
+    "type": "object"
+  },
+  "set_inbox_settings": {
+    "additionalProperties": false,
+    "properties": {
+      "hold_agent_sends": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "hold_agent_sends"
     ],
     "type": "object"
   },
@@ -15568,6 +15838,31 @@
     "required": [
       "first",
       "second"
+    ],
+    "type": "object"
+  },
+  "unblock_inbox_sender": {
+    "additionalProperties": false,
+    "properties": {
+      "unblocked": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      }
+    },
+    "required": [
+      "unblocked"
     ],
     "type": "object"
   },
@@ -15960,20 +16255,67 @@
     "type": "object"
   },
   "update_task": {
-    "additionalProperties": false,
-    "properties": {
-      "changed": {
-        "type": "boolean"
+    "anyOf": [
+      {
+        "additionalProperties": false,
+        "properties": {
+          "changed": {
+            "type": "boolean"
+          },
+          "duplicate": {
+            "type": "boolean"
+          },
+          "held": {
+            "type": "boolean"
+          },
+          "pending_id": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "thread_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "held",
+          "pending_id",
+          "duplicate",
+          "thread_id",
+          "changed"
+        ],
+        "type": "object"
       },
-      "thread_id": {
-        "type": "string"
+      {
+        "additionalProperties": false,
+        "properties": {
+          "changed": {
+            "type": "boolean"
+          },
+          "held": {
+            "type": "boolean"
+          },
+          "pending_id": {
+            "type": "null"
+          },
+          "thread_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "held",
+          "pending_id",
+          "thread_id",
+          "changed"
+        ],
+        "type": "object"
       }
-    },
-    "required": [
-      "thread_id",
-      "changed"
-    ],
-    "type": "object"
+    ]
   },
   "update_trip": {
     "additionalProperties": false,

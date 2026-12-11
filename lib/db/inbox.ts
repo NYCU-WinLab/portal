@@ -1,15 +1,18 @@
 import { sql } from "drizzle-orm"
 import {
   bigint,
+  boolean,
   bigserial,
   check,
   date,
   index,
   integer,
+  jsonb,
   pgTable,
   primaryKey,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core"
 
@@ -55,10 +58,16 @@ export const inboxPosts = pgTable(
     body: text().notNull(),
     origin: text().notNull(),
     client: text(),
+    // The sender's own id for this post: the same one again from the same
+    // author returns the first post instead of a second.
+    clientRef: text(),
     createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [
     index().on(table.threadId, table.createdAt),
+    uniqueIndex("inbox_posts_client_ref")
+      .on(table.authorId, table.clientRef)
+      .where(sql`${table.clientRef} is not null`),
     check("inbox_posts_origin", sql`${table.origin} in ('human', 'agent')`),
     check(
       "inbox_posts_body",
@@ -168,4 +177,57 @@ export const inboxWebhooks = pgTable(
     createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [check("inbox_webhooks_url", sql`${table.url} like 'https://%'`)]
+)
+
+/** A member's inbox settings. hold_agent_sends: what their agents send
+ * waits in inbox_held_sends until the member lets it go on /inbox. */
+export const inboxSettings = pgTable("inbox_settings", {
+  userId: uuid()
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  holdAgentSends: boolean().default(false).notNull(),
+})
+
+/** A member who will not hear from another: new threads and tasks from
+ * them are refused, and their replies in shared threads stay quiet. */
+export const inboxBlocks = pgTable(
+  "inbox_blocks",
+  {
+    userId: uuid()
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    blockedId: uuid()
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.blockedId] })]
+)
+
+/** A send an agent made while its member holds agent sends: the action and
+ * its input, run as that agent once the member lets it go. Nothing of it
+ * reaches anyone before. */
+export const inboxHeldSends = pgTable(
+  "inbox_held_sends",
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    authorId: uuid()
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    action: text().notNull(),
+    input: jsonb().notNull(),
+    client: text(),
+    clientRef: text(),
+    createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index().on(table.authorId, table.createdAt),
+    uniqueIndex("inbox_held_sends_client_ref")
+      .on(table.authorId, table.clientRef)
+      .where(sql`${table.clientRef} is not null`),
+    check(
+      "inbox_held_sends_action",
+      sql`${table.action} in ('send_message', 'reply_inbox', 'create_task', 'update_task')`
+    ),
+  ]
 )

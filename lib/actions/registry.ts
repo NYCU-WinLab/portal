@@ -389,6 +389,13 @@ import {
   setInboxWebhook,
 } from "@/lib/actions/inbox-events"
 import {
+  blockInboxSender,
+  getInboxSettings,
+  releaseInboxSend,
+  setInboxSettings,
+  unblockInboxSender,
+} from "@/lib/actions/inbox-safety"
+import {
   addMemberAlias,
   listMemberAliases,
   removeMemberAlias,
@@ -460,6 +467,11 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       setInboxWebhook,
       removeInboxWebhook,
       pingInboxEvents,
+      getInboxSettings,
+      setInboxSettings,
+      blockInboxSender,
+      unblockInboxSender,
+      releaseInboxSend,
     ],
   },
   {
