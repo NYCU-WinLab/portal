@@ -18,8 +18,8 @@ type Search = {
   person?: string
 }
 
-// The wall and nothing above it. A person on a photo page, or
-// 我上傳的 on the profile, open it filtered; then one line says so.
+// The wall and nothing above it. A person (?person=) or your own uploads
+// (?mine) open it filtered; then one line says so.
 export default async function Wall({ searchParams }: PageProps<"/gallery">) {
   const search = (await searchParams) as Search
   // A mangled link shows the whole wall instead of failing.
