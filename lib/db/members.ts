@@ -31,7 +31,7 @@ export const memberAliases = pgTable(
     index().on(table.userId),
     check(
       "member_aliases_alias_shape",
-      sql`${table.alias} = btrim(${table.alias}) and char_length(${table.alias}) between 1 and 40`
+      sql`${table.alias} = btrim(${table.alias}) and char_length(${table.alias}) between 1 and 40 and ${table.alias} !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'`
     ),
   ]
 )

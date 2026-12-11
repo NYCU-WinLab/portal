@@ -144,6 +144,34 @@ test.skipIf(!url)("recipients must each mean one member", async () => {
   await refused(al.resolveRecipients(alice as never, [`${TAG}-`]))
 })
 
+test.skipIf(!url)(
+  "a member id is never an alias and always means that member",
+  async () => {
+    const message = await refused(
+      run(al.addMemberAlias, alice, { alias: bob.userId })
+    )
+    expect(message).toContain("id")
+    // Even an id-shaped alias already in the table cannot take over the id.
+    const inserted = await db
+      .insert(schema.memberAliases)
+      .values({ userId: alice.userId, alias: bob.userId.toUpperCase() })
+      .then(
+        () => true,
+        () => false
+      )
+    expect(inserted).toBe(false)
+    const to = await al.resolveRecipients(alice as never, [
+      bob.userId.toUpperCase(),
+    ])
+    expect(to.map((m) => m.id)).toEqual([bob.userId])
+    await refused(
+      al.resolveRecipients(alice as never, [
+        "00000000-0000-4000-8000-000000000000",
+      ])
+    )
+  }
+)
+
 test.skipIf(!url)("removing an alias forgets it", async () => {
   const { removed } = await run<{ removed: boolean }>(
     al.removeMemberAlias,
