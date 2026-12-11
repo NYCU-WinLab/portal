@@ -34,7 +34,7 @@ const steps: { title: string; text: string; command?: string }[] = [
 
 // Signed and encrypted mail (S/MIME) from the same CA, after step is set up.
 const mail = {
-  text: "設定好上面的步驟 1 後執行，會開瀏覽器登入，再請你設 .p12 的密碼。檔案在 ~/winlab-smime，效期 1 年。",
+  text: "設定好步驟 1 後執行",
   command: "curl -fsSL https://portal.winlab.tw/ca/smime.sh | sh",
 }
 
@@ -75,7 +75,9 @@ export default async function KeyCertificatesPage() {
         <section className="flex flex-col gap-2">
           <h2 className="text-muted-foreground">加密信件</h2>
           <div className="flex flex-col gap-2 border-b border-border py-4">
-            <span className="text-muted-foreground">{mail.text}</span>
+            <span className="max-w-prose text-muted-foreground">
+              {mail.text}
+            </span>
             <div className="flex items-start gap-4">
               <pre className="min-w-0 flex-1 font-mono break-all whitespace-pre-wrap">
                 {mail.command}
