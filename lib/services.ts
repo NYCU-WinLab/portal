@@ -53,7 +53,7 @@ export const serviceGroups: { title: string; apps: Service[] }[] = [
         label: "Gallery",
         name: "相簿",
         emoji: "🖼️",
-        href: "https://gallery.winlab.tw",
+        href: "/gallery",
       },
       {
         key: "games",
