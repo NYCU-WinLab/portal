@@ -4,6 +4,14 @@ import {
   listMembers,
   revokeAdmin,
 } from "@/lib/actions/admins"
+import { search } from "@/lib/actions/search"
+import {
+  getWikiPage,
+  listWikiPages,
+  listWikiRevisions,
+  saveWikiPage,
+  verifyWikiPage,
+} from "@/lib/actions/wiki"
 import {
   addBentoOrderItem,
   closeBentoOrder,
@@ -334,6 +342,17 @@ import { whoami } from "@/lib/actions/users"
  * (lib/api-apps.ts). app null: never through an API key, for actions
  * that manage access. MCP lists them in this order. */
 export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
+  {
+    app: "wiki",
+    actions: [
+      search,
+      listWikiPages,
+      getWikiPage,
+      listWikiRevisions,
+      saveWikiPage,
+      verifyWikiPage,
+    ],
+  },
   {
     app: "profile",
     actions: [

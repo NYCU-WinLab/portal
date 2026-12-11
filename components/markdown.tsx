@@ -6,6 +6,7 @@ import ReactMarkdown, { type Components, type Options } from "react-markdown"
 import remarkGfm from "remark-gfm"
 
 import { cn } from "@/lib/utils"
+import { slugify } from "@/lib/wiki/pages"
 
 // Text that a member or a model wrote, rendered as Markdown: bold, italics,
 // links (bare URLs too), lists, quotes, code and GFM tables. It is safe for
@@ -54,6 +55,30 @@ function trimCjkAutolinks() {
     }
   }
   return (tree: MdNode) => walk(tree)
+}
+
+// Gives each heading the anchor the wiki's outline uses (lib/wiki/pages.ts
+// slugify, with -1, -2 for repeats), so #section links land on it.
+function headingIds() {
+  return (tree: MdNode) => {
+    const seen = new Map<string, number>()
+    const text = (node: MdNode): string =>
+      node.value ?? (node.children ?? []).map(text).join("")
+    const walk = (node: MdNode) => {
+      for (const child of node.children ?? []) {
+        if (child.type === "heading") {
+          let slug = slugify(text(child))
+          const count = seen.get(slug) ?? 0
+          seen.set(slug, count + 1)
+          if (count) slug = `${slug}-${count}`
+          const data = ((child as { data?: Record<string, unknown> }).data ??=
+            {})
+          data.hProperties = { id: slug, className: "scroll-mt-24" }
+        } else walk(child)
+      }
+    }
+    walk(tree)
+  }
 }
 
 /** Drops any link whose scheme is not on the safe list. */
@@ -176,6 +201,7 @@ function Markdown({
   components,
   remarkPlugins,
   inline = false,
+  headingIds: withIds = false,
 }: {
   /** The Markdown source. */
   children: string
@@ -189,6 +215,8 @@ function Markdown({
   remarkPlugins?: Options["remarkPlugins"]
   /** One line of text, such as a list item: paragraphs render as spans. */
   inline?: boolean
+  /** Give headings anchors, for a long page with an outline. */
+  headingIds?: boolean
 }) {
   const merged = React.useMemo<Components>(
     () => ({
@@ -199,8 +227,13 @@ function Markdown({
     [components, inline]
   )
   const plugins = React.useMemo(
-    () => [remarkGfm, trimCjkAutolinks, ...(remarkPlugins ?? [])],
-    [remarkPlugins]
+    () => [
+      remarkGfm,
+      trimCjkAutolinks,
+      ...(withIds ? [headingIds] : []),
+      ...(remarkPlugins ?? []),
+    ],
+    [remarkPlugins, withIds]
   )
   const Root = inline ? "span" : "div"
   return (

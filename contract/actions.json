@@ -6914,6 +6914,132 @@
     }
   },
   {
+    "name": "get_wiki_page",
+    "title": "讀 Wiki 頁",
+    "description": "One wiki page by path. Without section it returns the fields, the outline (heading level, text and slug) and the whole Markdown body; with section (a slug from the outline or search, or the heading text) only that section's Markdown, which saves tokens on a long page. Also owner, verifiedAt, stale, sources and revision (pass it back as baseRevision when saving).",
+    "kind": "query",
+    "app": "wiki",
+    "hash": "01b03eca3f9b43ec",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "path": {
+          "maxLength": 300,
+          "minLength": 1,
+          "pattern": "^[\\p{L}\\p{N}][\\p{L}\\p{N}._-]*(\\/[\\p{L}\\p{N}][\\p{L}\\p{N}._-]*)*$",
+          "type": "string"
+        },
+        "section": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "body": {
+          "type": "string"
+        },
+        "category": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "outline": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "level": {
+                "type": "number"
+              },
+              "slug": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "level",
+              "text",
+              "slug"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "owner": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "path": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "number"
+        },
+        "sources": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "stale": {
+          "type": "boolean"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "verifiedAt": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "required": [
+        "stale",
+        "outline",
+        "body",
+        "sources",
+        "revision",
+        "owner",
+        "path",
+        "category",
+        "title",
+        "summary",
+        "verifiedAt",
+        "updatedAt",
+        "id"
+      ],
+      "type": "object"
+    }
+  },
+  {
     "name": "like_song",
     "title": "按愛心",
     "description": "Like a song by YouTube video id, so it is kept in the caller's own list (list_liked_songs). Likes are private to the caller and belong to the song, not to a queue item. Liking a liked song changes nothing. At most 500 songs per member.",
@@ -12600,6 +12726,132 @@
     }
   },
   {
+    "name": "list_wiki_pages",
+    "title": "Wiki 目錄",
+    "description": "Every page of the lab wiki: path, category, title, summary, verifiedAt (the day someone last checked it against reality, or null), stale (true when not verified in the last 180 days) and updatedAt. Use it to see what the wiki covers; use search to find a fact.",
+    "kind": "query",
+    "app": "wiki",
+    "hash": "d7d8b224304517f1",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {},
+      "type": "object"
+    },
+    "output": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "stale": {
+            "type": "boolean"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "verifiedAt": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "required": [
+          "stale",
+          "path",
+          "category",
+          "title",
+          "summary",
+          "verifiedAt",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    }
+  },
+  {
+    "name": "list_wiki_revisions",
+    "title": "Wiki 版本",
+    "description": "The saved versions of one wiki page, newest first: revision, title, author name, via (web, mcp or api), reason and createdAt.",
+    "kind": "query",
+    "app": "wiki",
+    "hash": "b2071ccadf794bb3",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "path": {
+          "maxLength": 300,
+          "minLength": 1,
+          "pattern": "^[\\p{L}\\p{N}][\\p{L}\\p{N}._-]*(\\/[\\p{L}\\p{N}][\\p{L}\\p{N}._-]*)*$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "author": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "number"
+          },
+          "title": {
+            "type": "string"
+          },
+          "via": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision",
+          "title",
+          "author",
+          "via",
+          "reason",
+          "createdAt"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    }
+  },
+  {
     "name": "load_gravatars",
     "title": "載入成員的 Gravatar",
     "description": "Portal admins only: gives every member without an avatar their Gravatar, when their portal email has one. Members who uploaded a picture keep it. Returns how many were checked and loaded.",
@@ -13961,6 +14213,335 @@
       },
       "required": [
         "version"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "save_wiki_page",
+    "title": "存 Wiki 頁",
+    "description": "Create or change a wiki page; it is live at once and the old text stays as a revision anyone can restore. Read the page with get_wiki_page first and pass its revision as baseRevision, so a change made meanwhile is not overwritten (leave it out only for a new page). reason is one sentence saying why. verified true also records that you checked the page against reality today.",
+    "kind": "mutation",
+    "app": "wiki",
+    "hash": "677019b75e6ac1e9",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "baseRevision": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "body": {
+          "maxLength": 200000,
+          "type": "string"
+        },
+        "category": {
+          "enum": [
+            "start",
+            "life",
+            "writing",
+            "research",
+            "infra",
+            "projects",
+            "graduation",
+            "admin"
+          ],
+          "type": "string"
+        },
+        "path": {
+          "maxLength": 300,
+          "minLength": 1,
+          "pattern": "^[\\p{L}\\p{N}][\\p{L}\\p{N}._-]*(\\/[\\p{L}\\p{N}][\\p{L}\\p{N}._-]*)*$",
+          "type": "string"
+        },
+        "reason": {
+          "default": "",
+          "maxLength": 300,
+          "type": "string"
+        },
+        "summary": {
+          "default": "",
+          "maxLength": 300,
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "verified": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "path",
+        "category",
+        "title",
+        "body"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "path",
+        "revision"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "search",
+    "title": "搜尋",
+    "description": "Search the whole portal at once, as the signed-in member: actions (things to do, with the page that does them; run names the tool that does it in place), wiki (lab wiki pages with the section of the first hit and a short snippet; open one with get_wiki_page and section), pages (announcements, lab-meeting papers and weeks) and photos (empty until the album moves into the portal). Every term must appear; quote a phrase to keep it whole. Search the wiki here first for anything about the lab's own systems, processes and words (B09, Carrel, prplOS, 口試, 便當, 報帳).",
+    "kind": "query",
+    "app": "wiki",
+    "hash": "bb5ead1376eb940b",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "limit": {
+          "default": 8,
+          "maximum": 20,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "query": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "actions": {
+          "items": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "danger": {
+                    "type": "boolean"
+                  },
+                  "href": {
+                    "enum": [
+                      "/approve",
+                      "/bento",
+                      "/door",
+                      "/leave",
+                      "/meetings",
+                      "/music",
+                      "/receipts",
+                      "/wiki?new=1"
+                    ],
+                    "type": "string"
+                  },
+                  "run": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "open_door"
+                        ],
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "title": {
+                    "enum": [
+                      "上傳收據",
+                      "寫 Wiki 頁",
+                      "訂便當",
+                      "請假",
+                      "送簽文件",
+                      "開門",
+                      "預約會議室",
+                      "點歌"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "title",
+                  "href",
+                  "run",
+                  "danger"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "danger": {
+                    "type": "boolean"
+                  },
+                  "href": {
+                    "type": "string"
+                  },
+                  "run": {
+                    "type": "null"
+                  },
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "title",
+                  "href",
+                  "run",
+                  "danger"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "type": "array"
+        },
+        "pages": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "href": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "title",
+              "href"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "photos": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "href": {
+                "type": "string"
+              },
+              "thumb": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "title",
+              "href",
+              "thumb"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "wiki": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "category": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "section": {
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "slug": {
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "slug",
+                      "title"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "snippet": {
+                "type": "string"
+              },
+              "stale": {
+                "type": "boolean"
+              },
+              "summary": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "updatedAt": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "verifiedAt": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "stale",
+              "section",
+              "snippet",
+              "path",
+              "category",
+              "title",
+              "summary",
+              "verifiedAt",
+              "updatedAt"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "actions",
+        "wiki",
+        "pages",
+        "photos"
       ],
       "type": "object"
     }
@@ -17152,6 +17733,48 @@
         "id",
         "filename",
         "stamped"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "verify_wiki_page",
+    "title": "標記已驗證",
+    "description": "Record that the page still matches reality today: run it after checking a page's facts (commands, hosts, steps) and finding them right. It changes no text.",
+    "kind": "mutation",
+    "app": "wiki",
+    "hash": "b8f2b4fd9eebe9e9",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "path": {
+          "maxLength": 300,
+          "minLength": 1,
+          "pattern": "^[\\p{L}\\p{N}][\\p{L}\\p{N}._-]*(\\/[\\p{L}\\p{N}][\\p{L}\\p{N}._-]*)*$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "verifiedAt": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "required": [
+        "verifiedAt"
       ],
       "type": "object"
     }
