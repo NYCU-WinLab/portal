@@ -4,47 +4,117 @@
 
 export type Problem = { rule: string; message: string }
 
-/** How each name is written, and the ways people get it wrong. */
-export const names: { name: string; wrong: RegExp }[] = [
-  { name: "WinLab", wrong: /\b(Winlab|winlab|WINLAB|WinLAB)\b/ },
-  { name: "WiseLab", wrong: /\b(Wiselab|wiselab|WISELAB)\b/ },
-  { name: "Carrel", wrong: /\b(carrel|CARREL)\b/ },
-  { name: "prplOS", wrong: /\b(prplos|PrplOS|PRPLOS|prplOs|PrplOs)\b/ },
-  { name: "prplMesh", wrong: /\b(prplmesh|PrplMesh|PRPLMESH)\b/ },
-  { name: "BlueField", wrong: /\b(Bluefield|bluefield|BLUEFIELD)\b/ },
-  { name: "Kubernetes", wrong: /\b(kubernetes|KUBERNETES)\b/ },
-  { name: "GitHub", wrong: /\b(Github|github|GITHUB)\b/ },
-  { name: "GitLab", wrong: /\b(Gitlab|gitlab|GITLAB)\b/ },
-  { name: "Keycloak", wrong: /\b(KeyCloak|keycloak|KEYCLOAK)\b/ },
-  { name: "OpenWrt", wrong: /\b(OpenWRT|openwrt|Openwrt|OPENWRT)\b/ },
-  { name: "TRex", wrong: /\b(Trex|T-Rex|T-REX|trex)\b/ },
-  { name: "O-RAN", wrong: /\b(ORAN|O-Ran|o-ran|Oran)\b/ },
-  { name: "NetBox", wrong: /\b(Netbox|netbox)\b/ },
-  { name: "Proxmox", wrong: /\b(proxmox|PROXMOX)\b/ },
-  { name: "Tofino", wrong: /\b(tofino|TOFINO)\b/ },
-  {
-    name: "Claude Code",
-    wrong: /\b(claude code|Claude code|claude-code CLI)\b/,
-  },
-  { name: "Docker", wrong: /\b(docker)\b(?![-./:])/ },
+/** How each name is written, and the ways people get it wrong. A word
+ * joined to a dot, slash, dash, @ or underscore is a host, path or command
+ * and keeps its own spelling. */
+const nameList: [string, string[]][] = [
+  ["WinLab", ["Winlab", "winlab", "WINLAB", "WinLAB"]],
+  ["WiseLab", ["Wiselab", "wiselab", "WISELAB"]],
+  ["Carrel", ["carrel", "CARREL"]],
+  ["prplOS", ["prplos", "PrplOS", "PRPLOS", "prplOs", "PrplOs"]],
+  ["prplMesh", ["prplmesh", "PrplMesh", "PRPLMESH"]],
+  ["BlueField", ["Bluefield", "bluefield", "BLUEFIELD"]],
+  ["Kubernetes", ["kubernetes", "KUBERNETES"]],
+  ["GitHub", ["Github", "github", "GITHUB"]],
+  ["GitLab", ["Gitlab", "gitlab", "GITLAB"]],
+  ["Keycloak", ["KeyCloak", "keycloak", "KEYCLOAK"]],
+  ["OpenWrt", ["OpenWRT", "openwrt", "Openwrt", "OPENWRT"]],
+  ["TRex", ["Trex", "T-Rex", "T-REX", "trex"]],
+  ["O-RAN", ["ORAN", "O-Ran", "o-ran", "Oran"]],
+  ["NetBox", ["Netbox", "netbox"]],
+  ["Proxmox", ["proxmox", "PROXMOX"]],
+  ["Tofino", ["tofino", "TOFINO"]],
 ]
+
+export const names = nameList.map(([name, wrong]) => ({
+  name,
+  wrong: new RegExp(`(?<![\\w./@-])(${wrong.join("|")})(?![\\w./@-])`),
+}))
+
+/** Replaces every misspelt name with its listed spelling. */
+export function fixNames(text: string) {
+  let out = text
+  for (const { name, wrong } of names)
+    out = out.replace(new RegExp(wrong.source, "g"), name)
+  return out
+}
+
+/** Inserts the space between Chinese and Latin letters or digits. */
+export const fixSpacing = (text: string) =>
+  text
+    .replace(/(\p{Script=Han})([A-Za-z0-9])/gu, "$1 $2")
+    .replace(/([A-Za-z0-9])(\p{Script=Han})/gu, "$1 $2")
+
+/** Text that sets a password, a token or a private key: a value right
+ * after the key that is not a placeholder (<…>, …, $VAR, {{…}}) or prose,
+ * a Kubernetes env value under a *_PASSWORD name, a private key block, or
+ * a page naming default credentials. */
+const SECRETS = [
+  /(?<!NO)(password|passwd|密碼|secret|token|\bpw)[ \t]*[:=：][ \t]*["']?(?![<.$*{\s"'])(?!\p{Script=Han})[^\s"'<>]{4,}/iu,
+  /_PASSWORD\b[\s\S]{0,40}?value:\s*["']?(?![<$])[^\s"']{3,}/,
+  /-----BEGIN [A-Z ]*PRIVATE KEY/,
+  /預設帳密|預設密碼|default password/i,
+]
+
+/** Whether a page holds credentials, so it is marked sensitive. */
+export const holdsSecret = (body: string) =>
+  SECRETS.some((pattern) => pattern.test(body))
 
 /** Path segments that are storage, drafts or tests, never pages. */
 const hiddenSegments =
-  /^(img|images?|assets?|.*-assets|zz-.*|test|tests|new-page|untitled|draft)$/
+  /^(img|images?|assets?|.*-assets|zz-.*|test|tests|new-page|untitled|draft|files|new)$/
 
 const CJK = "\\p{Script=Han}"
 const LATIN = "[A-Za-z0-9]"
 const missingSpace = new RegExp(`${CJK}${LATIN}|${LATIN}${CJK}`, "u")
 
-/** Prose only: code, URLs and link targets are written as they must be. */
+// What is not prose: inline code, link targets, URLs, and tokens joined by
+// a dot, slash, @ or underscore (hosts, paths, versions, commands).
+const NOT_PROSE =
+  /(`[^`]*`|\]\([^)]*\)|<?https?:\/\/[^\s)>]+>?|[\w-]*(?:[./@_][\w-]+)+)/
+
+/** Runs fix on the prose of a Markdown body only: never inside code
+ * blocks, indented code, inline code, link targets or URLs. */
+export function mapProse(body: string, fix: (text: string) => string) {
+  let fence: string | null = null
+  return body
+    .split("\n")
+    .map((line) => {
+      const open = line.match(/^\s*(`{3,}|~{3,})/)
+      if (open) {
+        if (!fence) fence = open[1][0]
+        else if (open[1][0] === fence) fence = null
+        return line
+      }
+      if (fence || /^( {4}|\t)/.test(line)) return line
+      return line
+        .split(NOT_PROSE)
+        .map((part, i) => (i % 2 ? part : fix(part)))
+        .join("")
+    })
+    .join("\n")
+}
+
+/** Prose only, the rest blanked: code, URLs and link targets are written
+ * as they must be. */
 export function prose(markdown: string) {
+  let fence: string | null = null
   return markdown
-    .replace(/^(```|~~~)[\s\S]*?^\1/gm, "")
-    .replace(/`[^`\n]*`/g, "")
-    .replace(/\]\([^)]*\)/g, "]")
-    .replace(/<?https?:\/\/[^\s)>]+>?/g, "")
-    .replace(/(^|\s)[\w.-]+\/[\w./-]+/g, "$1")
+    .split("\n")
+    .map((line) => {
+      const open = line.match(/^\s*(`{3,}|~{3,})/)
+      if (open) {
+        if (!fence) fence = open[1][0]
+        else if (open[1][0] === fence) fence = null
+        return ""
+      }
+      if (fence || /^( {4}|\t)/.test(line)) return ""
+      return line
+        .split(NOT_PROSE)
+        .map((part, i) => (i % 2 ? " " : part))
+        .join("")
+    })
+    .join("\n")
 }
 
 function nameProblems(where: string, text: string): Problem[] {
@@ -157,7 +227,7 @@ export function skeletonProblems(page: {
         rule: "skeleton",
         message: `最後要有「## ${name}」段落${name === "來源" ? "：事實從哪裡來(repo、文件、實測日期)" : "：列出 1 到 5 個相關的 wiki 頁"}`,
       })
-  if (prose(page.body).replace(/\s/g, "").length < 200)
+  if (page.body.replace(/\s/g, "").length < 200)
     problems.push({
       rule: "stub",
       message: "內容不到 200 字；分類本身就是資料夾，不需要空的索引頁",

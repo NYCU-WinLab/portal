@@ -6916,17 +6916,16 @@
   {
     "name": "get_wiki_page",
     "title": "讀 Wiki 頁",
-    "description": "One wiki page by path. Without section it returns the fields, the outline (heading level, text and slug) and the whole Markdown body; with section (a slug from the outline or search, or the heading text) only that section's Markdown, which saves tokens on a long page. Also owner, verifiedAt, stale, sources and revision (pass it back as baseRevision when saving).",
+    "description": "One page of the lab wiki, which holds how the lab's own systems and processes work (B09, Carrel, prplOS, 口試, 便當): read it before answering from general knowledge. path is the page or any of its old paths. Without section it returns the fields, the outline (heading level, text and slug) and the whole Markdown body; with section (a slug from the outline or from search, or the heading text) only that section, which saves tokens on a long page. Also owner, verifiedAt, stale, sensitive, sources and revision (pass it back as baseRevision when saving).",
     "kind": "query",
     "app": "wiki",
-    "hash": "01b03eca3f9b43ec",
+    "hash": "098a7c25492df7d8",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
         "path": {
           "maxLength": 300,
           "minLength": 1,
-          "pattern": "^[\\p{L}\\p{N}][\\p{L}\\p{N}._-]*(\\/[\\p{L}\\p{N}][\\p{L}\\p{N}._-]*)*$",
           "type": "string"
         },
         "section": {
@@ -6949,8 +6948,14 @@
         "category": {
           "type": "string"
         },
+        "categoryLabel": {
+          "type": "string"
+        },
         "id": {
           "type": "string"
+        },
+        "order": {
+          "type": "number"
         },
         "outline": {
           "items": {
@@ -6991,6 +6996,9 @@
         "revision": {
           "type": "number"
         },
+        "sensitive": {
+          "type": "boolean"
+        },
         "sources": {
           "items": {
             "type": "string"
@@ -7022,6 +7030,7 @@
         }
       },
       "required": [
+        "categoryLabel",
         "stale",
         "outline",
         "body",
@@ -7032,9 +7041,135 @@
         "category",
         "title",
         "summary",
+        "order",
+        "sensitive",
         "verifiedAt",
         "updatedAt",
         "id"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "import_wiki_page",
+    "title": "匯入 Wiki 頁",
+    "description": "Portal admins only: write a page moved from the old wiki with the fields save_wiki_page leaves alone: order within its category, sources, oldPaths (the old addresses that open it), verifiedAt and updatedAt from the old site. Overwrites any page at that path, keeping the old text as a revision. The writing rules apply as for save_wiki_page.",
+    "kind": "mutation",
+    "app": "wiki",
+    "admin": "portal",
+    "hash": "de7c77efd07bd49f",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "body": {
+          "maxLength": 200000,
+          "type": "string"
+        },
+        "category": {
+          "enum": [
+            "start",
+            "life",
+            "writing",
+            "research",
+            "projects",
+            "infra",
+            "graduation",
+            "tools"
+          ],
+          "type": "string"
+        },
+        "oldPaths": {
+          "items": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 20,
+          "type": "array"
+        },
+        "order": {
+          "maximum": 10000,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "path": {
+          "maxLength": 300,
+          "minLength": 1,
+          "pattern": "^[\\p{L}\\p{N}][\\p{L}\\p{N}._-]*(\\/[\\p{L}\\p{N}][\\p{L}\\p{N}._-]*)*$",
+          "type": "string"
+        },
+        "reason": {
+          "default": "",
+          "maxLength": 300,
+          "type": "string"
+        },
+        "sources": {
+          "items": {
+            "maxLength": 2048,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 50,
+          "type": "array"
+        },
+        "summary": {
+          "default": "",
+          "maxLength": 300,
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "updatedAt": {
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+          "type": "string"
+        },
+        "verifiedAt": {
+          "anyOf": [
+            {
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "path",
+        "category",
+        "title",
+        "body",
+        "order",
+        "sources",
+        "oldPaths",
+        "verifiedAt",
+        "updatedAt"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "number"
+        },
+        "sensitive": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "path",
+        "revision",
+        "sensitive"
       ],
       "type": "object"
     }
@@ -12728,10 +12863,10 @@
   {
     "name": "list_wiki_pages",
     "title": "Wiki 目錄",
-    "description": "Every page of the lab wiki: path, category, title, summary, verifiedAt (the day someone last checked it against reality, or null), stale (true when not verified in the last 180 days) and updatedAt. Use it to see what the wiki covers; use search to find a fact.",
+    "description": "Every page of the lab wiki, by category in reading order: path, category, title, summary, sensitive (holds credentials), verifiedAt (the day someone last checked it against reality, or null), stale (true when not verified in the last 180 days) and updatedAt. Use it to see what the wiki covers; use search to find a fact.",
     "kind": "query",
     "app": "wiki",
-    "hash": "d7d8b224304517f1",
+    "hash": "1d4860736ae799ed",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {},
@@ -12744,8 +12879,14 @@
           "category": {
             "type": "string"
           },
+          "order": {
+            "type": "number"
+          },
           "path": {
             "type": "string"
+          },
+          "sensitive": {
+            "type": "boolean"
           },
           "stale": {
             "type": "boolean"
@@ -12777,6 +12918,8 @@
           "category",
           "title",
           "summary",
+          "order",
+          "sensitive",
           "verifiedAt",
           "updatedAt"
         ],
@@ -14220,10 +14363,10 @@
   {
     "name": "save_wiki_page",
     "title": "存 Wiki 頁",
-    "description": "Create or change a wiki page; it is live at once and the old text stays as a revision anyone can restore. Read the page with get_wiki_page first and pass its revision as baseRevision, so a change made meanwhile is not overwritten (leave it out only for a new page). reason is one sentence saying why. verified true also records that you checked the page against reality today.",
+    "description": "Create or change a wiki page; it is live at once and the old text stays as a revision. Read the page with get_wiki_page first and pass its revision as baseRevision, so a change made meanwhile is not overwritten (leave it out only for a new page). reason is one sentence saying why. verified true also records that you checked the page against reality today. A page whose text holds a password or key is marked sensitive by itself. It is refused, with what to change, when it breaks the writing rules a program can check (read writing/wiki-style first): a lowercase kebab path under a category, a Chinese noun-phrase title of at most 20 units with no numbering or brackets, names cased as listed (WinLab, prplOS, BlueField, Kubernetes), a space between Chinese and Latin text, a one-line summary, no # heading, and closing ## 相關頁面 and ## 來源 sections.",
     "kind": "mutation",
     "app": "wiki",
-    "hash": "677019b75e6ac1e9",
+    "hash": "3677a999beb47922",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -14242,10 +14385,10 @@
             "life",
             "writing",
             "research",
-            "infra",
             "projects",
+            "infra",
             "graduation",
-            "admin"
+            "tools"
           ],
           "type": "string"
         },
@@ -14291,11 +14434,15 @@
         },
         "revision": {
           "type": "number"
+        },
+        "sensitive": {
+          "type": "boolean"
         }
       },
       "required": [
         "path",
-        "revision"
+        "revision",
+        "sensitive"
       ],
       "type": "object"
     }
@@ -14306,7 +14453,7 @@
     "description": "Search the whole portal at once, as the signed-in member: actions (things to do, with the page that does them; run names the tool that does it in place), wiki (lab wiki pages with the section of the first hit and a short snippet; open one with get_wiki_page and section), pages (announcements, lab-meeting papers and weeks) and photos (empty until the album moves into the portal). Every term must appear; quote a phrase to keep it whole. Search the wiki here first for anything about the lab's own systems, processes and words (B09, Carrel, prplOS, 口試, 便當, 報帳).",
     "kind": "query",
     "app": "wiki",
-    "hash": "bb5ead1376eb940b",
+    "hash": "ea960bf269278a83",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -14468,6 +14615,9 @@
               "category": {
                 "type": "string"
               },
+              "order": {
+                "type": "number"
+              },
               "path": {
                 "type": "string"
               },
@@ -14493,6 +14643,9 @@
                     "type": "null"
                   }
                 ]
+              },
+              "sensitive": {
+                "type": "boolean"
               },
               "snippet": {
                 "type": "string"
@@ -14529,6 +14682,8 @@
               "category",
               "title",
               "summary",
+              "order",
+              "sensitive",
               "verifiedAt",
               "updatedAt"
             ],
@@ -17733,6 +17888,52 @@
         "id",
         "filename",
         "stamped"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "upload_wiki_file",
+    "title": "上傳 Wiki 圖片",
+    "description": "Store a picture or PDF for wiki pages, up to 5 MB, as base64. A page shows it with ![alt](/wiki/files/<name>). name is lowercase kebab with its extension, for example b09-topology.png; an existing name is refused so a page never changes under someone else.",
+    "kind": "mutation",
+    "app": "wiki",
+    "hash": "deceb8903bb73faf",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "base64": {
+          "maxLength": 7000000,
+          "type": "string"
+        },
+        "name": {
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*\\.(png|jpe?g|gif|webp|svg|pdf)$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "base64"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "bytes": {
+          "type": "number"
+        },
+        "name": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "url",
+        "bytes"
       ],
       "type": "object"
     }

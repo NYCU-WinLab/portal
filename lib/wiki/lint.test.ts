@@ -1,6 +1,13 @@
 import { expect, test } from "bun:test"
 
-import { lintPage } from "@/lib/wiki/lint"
+import {
+  fixNames,
+  fixSpacing,
+  holdsSecret,
+  lintPage,
+  mapProse,
+} from "@/lib/wiki/lint"
+import { looseTerms } from "@/lib/wiki/pages"
 
 const good = {
   path: "life/bento",
@@ -60,4 +67,33 @@ test("code, URLs and link targets keep their own spelling", () => {
       body: `${good.body}\n\n\`winlab@winlab\` 與 [頁面](https://github.com/x)`,
     })
   ).toEqual([])
+})
+
+test("fixes names and spacing in prose only", () => {
+  const fix = (s: string) => mapProse(s, (t) => fixSpacing(fixNames(t)))
+  expect(fix("用2台Bluefield跑prplos")).toBe("用 2 台 BlueField 跑 prplOS")
+  expect(fix("連 carrel.winlab.tw 與 `prplos build`")).toBe(
+    "連 carrel.winlab.tw 與 `prplos build`"
+  )
+  expect(fix("```\nwinlab密碼\n```")).toBe("```\nwinlab密碼\n```")
+})
+
+test("marks pages that hold credentials, not ones that talk about them", () => {
+  expect(holdsSecret("- Password: hunter22")).toBe(true)
+  expect(holdsSecret("SONiC 預設帳密見管理者")).toBe(true)
+  expect(holdsSecret("-----BEGIN OPENSSH PRIVATE KEY-----")).toBe(true)
+  expect(holdsSecret("- name: DB_PASSWORD\n  value: s3cret")).toBe(true)
+  expect(holdsSecret("忘記密碼：在帳號頁重設")).toBe(false)
+  expect(holdsSecret("--password=<your-password>")).toBe(false)
+  expect(holdsSecret("ubuntu ALL=(ALL) NOPASSWD: ALL")).toBe(false)
+  expect(holdsSecret("password: $DB_PASSWORD")).toBe(false)
+})
+
+test("a whole question breaks into pairs of characters", () => {
+  expect(looseTerms(["口試要準備什麼"])).toEqual(["口試", "準備"])
+  expect(looseTerms(["怎麼連進", "b09", "機房"])).toEqual([
+    "連進",
+    "b09",
+    "機房",
+  ])
 })

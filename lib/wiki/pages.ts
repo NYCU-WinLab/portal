@@ -6,14 +6,14 @@ import { z } from "zod"
 
 /** The wiki's categories, in the order a member meets them. */
 export const categories = [
-  { key: "start", label: "新人入門" },
-  { key: "life", label: "實驗室生活" },
-  { key: "writing", label: "簡報與寫作" },
-  { key: "research", label: "研究工具" },
-  { key: "infra", label: "機房與服務" },
+  { key: "start", label: "新成員入門" },
+  { key: "life", label: "日常" },
+  { key: "writing", label: "寫作與簡報" },
+  { key: "research", label: "研究與設備" },
   { key: "projects", label: "計畫" },
+  { key: "infra", label: "機房與 Carrel" },
   { key: "graduation", label: "畢業" },
-  { key: "admin", label: "行政" },
+  { key: "tools", label: "好東西" },
 ] as const
 export type Category = (typeof categories)[number]["key"]
 export const categoryKeys = categories.map((c) => c.key) as [
@@ -139,6 +139,29 @@ const count = (text: string, term: string) => {
   )
     n++
   return n
+}
+
+// Words a question carries that say nothing about its subject.
+const filler =
+  /請問|怎麼|如何|什麼|甚麼|哪裡|哪個|哪些|為什麼|有沒有|是否|可以|需要|一下|要去|嗎|呢|吧|的|了|要|在|是|和|與|跟|我|你/g
+
+/** Looser terms for a question that matched nothing whole: each run of
+ * Chinese split into overlapping pairs of characters (口試流程 → 口試,
+ * 試流, 流程), filler words dropped, other words kept. */
+export function looseTerms(terms: string[]): string[] {
+  const out = new Set<string>()
+  for (const term of terms)
+    for (const part of term.replace(filler, " ").split(/\s+/)) {
+      for (const run of part.match(/\p{Script=Han}+|[^\p{Script=Han}]+/gu) ??
+        []) {
+        if (!/\p{Script=Han}/u.test(run)) {
+          if (run.length >= 2) out.add(run)
+        } else if (run.length <= 2) out.add(run)
+        else
+          for (let i = 0; i + 2 <= run.length; i++) out.add(run.slice(i, i + 2))
+      }
+    }
+  return [...out]
 }
 
 /** Relevance of a page to the terms: title hits weigh most, then summary

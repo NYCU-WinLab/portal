@@ -7,9 +7,11 @@ import {
 import { search } from "@/lib/actions/search"
 import {
   getWikiPage,
+  importWikiPage,
   listWikiPages,
   listWikiRevisions,
   saveWikiPage,
+  uploadWikiFile,
   verifyWikiPage,
 } from "@/lib/actions/wiki"
 import {
@@ -350,7 +352,9 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       getWikiPage,
       listWikiRevisions,
       saveWikiPage,
+      importWikiPage,
       verifyWikiPage,
+      uploadWikiFile,
     ],
   },
   {

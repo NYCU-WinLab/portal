@@ -1,5 +1,5 @@
 {
-  "id": "48e7996b-4172-4623-a8d0-c8806ebd91c2",
+  "id": "0b5935f4-ed80-46cf-8689-510311391b9a",
   "prevId": "15ebde1f-6383-4ddd-8b79-7751550bea7d",
   "version": "7",
   "dialect": "postgresql",
@@ -11392,6 +11392,64 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.wiki_files": {
+      "name": "wiki_files",
+      "schema": "",
+      "columns": {
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "type": {
+          "name": "type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "data": {
+          "name": "data",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "uploaded_by": {
+          "name": "uploaded_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "wiki_files_uploaded_by_users_id_fk": {
+          "name": "wiki_files_uploaded_by_users_id_fk",
+          "tableFrom": "wiki_files",
+          "tableTo": "users",
+          "columnsFrom": [
+            "uploaded_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.wiki_pages": {
       "name": "wiki_pages",
       "schema": "",
@@ -11453,6 +11511,20 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'[]'::jsonb"
+        },
+        "order": {
+          "name": "order",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "sensitive": {
+          "name": "sensitive",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "body": {
           "name": "body",

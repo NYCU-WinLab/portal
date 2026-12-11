@@ -4844,8 +4844,14 @@
       "category": {
         "type": "string"
       },
+      "categoryLabel": {
+        "type": "string"
+      },
       "id": {
         "type": "string"
+      },
+      "order": {
+        "type": "number"
       },
       "outline": {
         "items": {
@@ -4886,6 +4892,9 @@
       "revision": {
         "type": "number"
       },
+      "sensitive": {
+        "type": "boolean"
+      },
       "sources": {
         "items": {
           "type": "string"
@@ -4917,6 +4926,7 @@
       }
     },
     "required": [
+      "categoryLabel",
       "stale",
       "outline",
       "body",
@@ -4927,6 +4937,8 @@
       "category",
       "title",
       "summary",
+      "order",
+      "sensitive",
       "verifiedAt",
       "updatedAt",
       "id"
@@ -4997,6 +5009,26 @@
     "required": [
       "added",
       "skipped"
+    ],
+    "type": "object"
+  },
+  "import_wiki_page": {
+    "additionalProperties": false,
+    "properties": {
+      "path": {
+        "type": "string"
+      },
+      "revision": {
+        "type": "number"
+      },
+      "sensitive": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "path",
+      "revision",
+      "sensitive"
     ],
     "type": "object"
   },
@@ -11455,8 +11487,14 @@
         "category": {
           "type": "string"
         },
+        "order": {
+          "type": "number"
+        },
         "path": {
           "type": "string"
+        },
+        "sensitive": {
+          "type": "boolean"
         },
         "stale": {
           "type": "boolean"
@@ -11488,6 +11526,8 @@
         "category",
         "title",
         "summary",
+        "order",
+        "sensitive",
         "verifiedAt",
         "updatedAt"
       ],
@@ -12499,11 +12539,15 @@
       },
       "revision": {
         "type": "number"
+      },
+      "sensitive": {
+        "type": "boolean"
       }
     },
     "required": [
       "path",
-      "revision"
+      "revision",
+      "sensitive"
     ],
     "type": "object"
   },
@@ -12648,6 +12692,9 @@
             "category": {
               "type": "string"
             },
+            "order": {
+              "type": "number"
+            },
             "path": {
               "type": "string"
             },
@@ -12673,6 +12720,9 @@
                   "type": "null"
                 }
               ]
+            },
+            "sensitive": {
+              "type": "boolean"
             },
             "snippet": {
               "type": "string"
@@ -12709,6 +12759,8 @@
             "category",
             "title",
             "summary",
+            "order",
+            "sensitive",
             "verifiedAt",
             "updatedAt"
           ],
@@ -13839,6 +13891,26 @@
       "id",
       "filename",
       "stamped"
+    ],
+    "type": "object"
+  },
+  "upload_wiki_file": {
+    "additionalProperties": false,
+    "properties": {
+      "bytes": {
+        "type": "number"
+      },
+      "name": {
+        "type": "string"
+      },
+      "url": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "name",
+      "url",
+      "bytes"
     ],
     "type": "object"
   },

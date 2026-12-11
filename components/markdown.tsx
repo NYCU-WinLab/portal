@@ -129,6 +129,18 @@ function Image({
   const url = typeof src === "string" ? safeUrl(src) : ""
   const label = alt || "圖片"
   if (!url) return <span>{label}</span>
+  // The wiki's own files are on this site and need the member's session,
+  // so they cannot carry anything out: they load in place.
+  if (url.startsWith("/wiki/files/"))
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={url}
+        alt={label}
+        loading="lazy"
+        className="max-w-full rounded-control border border-border"
+      />
+    )
   return (
     <a
       href={url}

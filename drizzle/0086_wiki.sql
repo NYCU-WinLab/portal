@@ -1,4 +1,11 @@
-CREATE EXTENSION IF NOT EXISTS pg_trgm;
+CREATE EXTENSION IF NOT EXISTS pg_trgm;--> statement-breakpoint
+CREATE TABLE "wiki_files" (
+	"name" text PRIMARY KEY NOT NULL,
+	"type" text NOT NULL,
+	"data" "bytea" NOT NULL,
+	"uploaded_by" uuid,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL
+);
 --> statement-breakpoint
 CREATE TABLE "wiki_pages" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
@@ -10,6 +17,8 @@ CREATE TABLE "wiki_pages" (
 	"verified_at" date,
 	"sources" jsonb DEFAULT '[]'::jsonb NOT NULL,
 	"old_paths" jsonb DEFAULT '[]'::jsonb NOT NULL,
+	"order" integer DEFAULT 0 NOT NULL,
+	"sensitive" boolean DEFAULT false NOT NULL,
 	"body" text NOT NULL,
 	"revision" integer DEFAULT 1 NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
@@ -29,6 +38,7 @@ CREATE TABLE "wiki_revisions" (
 	CONSTRAINT "wiki_revisions_page_id_revision_pk" PRIMARY KEY("page_id","revision")
 );
 --> statement-breakpoint
+ALTER TABLE "wiki_files" ADD CONSTRAINT "wiki_files_uploaded_by_users_id_fk" FOREIGN KEY ("uploaded_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "wiki_pages" ADD CONSTRAINT "wiki_pages_owner_id_users_id_fk" FOREIGN KEY ("owner_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "wiki_pages" ADD CONSTRAINT "wiki_pages_updated_by_users_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "wiki_revisions" ADD CONSTRAINT "wiki_revisions_page_id_wiki_pages_id_fk" FOREIGN KEY ("page_id") REFERENCES "public"."wiki_pages"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
