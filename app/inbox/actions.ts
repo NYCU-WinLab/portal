@@ -11,6 +11,11 @@ import {
   sendMessage,
   updateTask,
 } from "@/lib/actions/inbox"
+import {
+  pingInboxEvents,
+  removeInboxWebhook,
+  setInboxWebhook,
+} from "@/lib/actions/inbox-events"
 import { requireActor } from "@/lib/auth/session"
 
 // The page's writes: the same actions MCP runs.
@@ -44,3 +49,7 @@ export async function markRead(thread_id: string) {
   const actor = await requireActor("/inbox")
   await runAction(markInboxRead, actor, { thread_id }).catch(() => {})
 }
+export const saveWebhook = async (url: string, rotate_secret = false) =>
+  call<{ url: string; secret: string }>(setInboxWebhook, { url, rotate_secret })
+export const removeWebhook = async () => call(removeInboxWebhook, {})
+export const pingEvents = async () => call(pingInboxEvents, {})

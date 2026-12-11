@@ -13,10 +13,11 @@ export function proxy(request: NextRequest) {
       301
     )
   if (getSessionCookie(request)) return NextResponse.next()
-  // The change stream also takes an API key (the Mac app); the route
-  // checks it.
+  // The change stream (the Mac app) and the inbox stream (a member's
+  // agent) also take an API key; the route checks it.
   if (
-    request.nextUrl.pathname === "/api/events" &&
+    (request.nextUrl.pathname === "/api/events" ||
+      request.nextUrl.pathname === "/api/inbox/stream") &&
     request.headers.has("authorization")
   )
     return NextResponse.next()
