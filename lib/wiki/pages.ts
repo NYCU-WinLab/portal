@@ -146,8 +146,9 @@ const filler =
   /請問|怎麼|如何|什麼|甚麼|哪裡|哪個|哪些|為什麼|有沒有|是否|可以|需要|一下|要去|嗎|呢|吧|的|了|要|在|是|和|與|跟|我|你/g
 
 /** Looser terms for a question that matched nothing whole: each run of
- * Chinese split into overlapping pairs of characters (口試流程 → 口試,
- * 試流, 流程), filler words dropped, other words kept. */
+ * Chinese split into overlapping pairs of characters (a four-character
+ * phrase gives its three two-character pairs), filler words dropped, other
+ * words kept. */
 export function looseTerms(terms: string[]): string[] {
   const out = new Set<string>()
   for (const term of terms)

@@ -91,7 +91,7 @@ export function Editor({
         </div>
       )}
       <div className="flex flex-col gap-2">
-        <Label htmlFor="summary">一句話摘要（搜尋結果與 agent 看得到）</Label>
+        <Label htmlFor="summary">摘要</Label>
         <Input id="summary" name="summary" defaultValue={page.summary} />
       </div>
       <div className="flex flex-col gap-2">
@@ -113,7 +113,7 @@ export function Editor({
           checked={verified}
           onCheckedChange={setVerified}
         />
-        <Label htmlFor="verified">我照著做過一遍，內容是對的</Label>
+        <Label htmlFor="verified">已驗證</Label>
       </div>
       <div className="flex justify-end">
         <Button type="submit" disabled={pending}>

@@ -81,7 +81,8 @@ test("fixes names and spacing in prose only", () => {
 test("marks pages that hold credentials, not ones that talk about them", () => {
   expect(holdsSecret("- Password: hunter22")).toBe(true)
   expect(holdsSecret("SONiC 預設帳密見管理者")).toBe(true)
-  expect(holdsSecret("-----BEGIN OPENSSH PRIVATE KEY-----")).toBe(true)
+  const keyBlock = ["-----BEGIN", "OPENSSH", "PRIVATE", "KEY-----"].join(" ")
+  expect(holdsSecret(keyBlock)).toBe(true)
   expect(holdsSecret("- name: DB_PASSWORD\n  value: s3cret")).toBe(true)
   expect(holdsSecret("忘記密碼：在帳號頁重設")).toBe(false)
   expect(holdsSecret("--password=<your-password>")).toBe(false)

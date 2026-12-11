@@ -61,11 +61,11 @@ export default async function WikiPage({
   const toc = page.outline.filter((h) => h.level <= 3)
   return (
     <PortalShell page={wikiPage} layout="wide">
-      <div className="mx-auto flex max-w-7xl gap-12">
+      <div className="mx-auto flex max-w-7xl justify-between gap-12">
         <aside className="sticky top-24 hidden max-h-screen w-56 shrink-0 self-start overflow-y-auto pb-24 lg:block">
           <WikiSidebar pages={pages} current={page} />
         </aside>
-        <article className="flex min-w-0 flex-1 flex-col gap-8 px-2">
+        <article className="flex max-w-prose min-w-0 flex-1 flex-col gap-8 px-2">
           <PageHeader
             title={page.title}
             actions={

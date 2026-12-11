@@ -111,7 +111,12 @@ export function SearchPalette() {
               onValueChange={setQuery}
               placeholder="搜尋動作、Wiki、公告、論文"
               onKeyDown={(event) => {
-                if (event.key === "Enter" && event.metaKey && query.trim())
+                if (
+                  event.key === "Enter" &&
+                  event.metaKey &&
+                  !event.nativeEvent.isComposing &&
+                  query.trim()
+                )
                   go(`/search?q=${encodeURIComponent(query.trim())}`)
               }}
             />
