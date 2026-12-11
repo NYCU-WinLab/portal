@@ -49,7 +49,7 @@ export default async function InboxPage({
 }) {
   const archived = (await searchParams).archived === "1"
   const actor = await requireActor("/inbox")
-  const [{ threads }, members, settings] = await Promise.all([
+  const [{ threads, announcements }, members, settings] = await Promise.all([
     runAction(listMyInbox, actor, { archived, limit: 100 }),
     runAction(listMembers, actor, {}),
     runAction(getInboxSettings, actor, {}),
@@ -74,6 +74,36 @@ export default async function InboxPage({
           <section className="flex flex-col gap-2">
             <h2 className="font-medium">待放行</h2>
             <HeldSends sends={held} />
+          </section>
+        )}
+        {announcements.length > 0 && (
+          <section className="flex flex-col gap-2">
+            <h2 className="font-medium">公告</h2>
+            <ul className="flex flex-col">
+              {announcements.map((a) => (
+                <li key={a.id} className="border-b border-border">
+                  <Link
+                    href={`/inbox/announcements/${a.id}`}
+                    prefetch
+                    className="flex min-h-14 items-center gap-4 py-2 hover:bg-muted/50"
+                  >
+                    <span
+                      aria-label="未讀"
+                      className="size-2 shrink-0 rounded-full bg-primary"
+                    />
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="truncate font-medium">{a.title}</span>
+                      <span className="truncate text-muted-foreground">
+                        {a.author ?? "已離開的成員"}：{a.snippet}
+                      </span>
+                    </span>
+                    <span className="shrink-0 text-muted-foreground tabular-nums">
+                      {when(new Date(a.at))}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
           </section>
         )}
         {!archived && threads.length > 0 && (

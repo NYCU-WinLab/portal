@@ -25,6 +25,7 @@ import {
   archive,
   assign,
   changeTask,
+  markNoticeRead,
   markRead,
   markUnread,
   reply,
@@ -234,4 +235,22 @@ export function TaskControls({
       />
     </div>
   )
+}
+
+/** Marks an announcement read once the member has it on screen. */
+export function MarkNoticeRead({ id }: { id: string }) {
+  React.useEffect(() => {
+    const read = () => {
+      if (document.visibilityState !== "visible") return false
+      void markNoticeRead(id)
+      return true
+    }
+    if (read()) return
+    const onVisible = () => {
+      if (read()) document.removeEventListener("visibilitychange", onVisible)
+    }
+    document.addEventListener("visibilitychange", onVisible)
+    return () => document.removeEventListener("visibilitychange", onVisible)
+  }, [id])
+  return null
 }

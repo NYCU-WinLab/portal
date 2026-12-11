@@ -1408,6 +1408,45 @@
     ],
     "type": "object"
   },
+  "get_announcement": {
+    "additionalProperties": false,
+    "properties": {
+      "author": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      },
+      "content": {
+        "type": "string"
+      },
+      "created_at": {
+        "type": "string"
+      },
+      "id": {
+        "type": "string"
+      },
+      "read": {
+        "type": "boolean"
+      },
+      "title": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "id",
+      "title",
+      "content",
+      "author",
+      "created_at",
+      "read"
+    ],
+    "type": "object"
+  },
   "get_application_settings": {
     "additionalProperties": false,
     "properties": {
@@ -10788,6 +10827,44 @@
   "list_my_inbox": {
     "additionalProperties": false,
     "properties": {
+      "announcements": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "at": {
+              "type": "string"
+            },
+            "author": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "id": {
+              "type": "string"
+            },
+            "snippet": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "title",
+            "author",
+            "at",
+            "snippet"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      },
       "threads": {
         "items": {
           "additionalProperties": false,
@@ -10896,6 +10973,7 @@
       }
     },
     "required": [
+      "announcements",
       "threads"
     ],
     "type": "object"
@@ -13252,6 +13330,22 @@
     },
     "required": [
       "version"
+    ],
+    "type": "object"
+  },
+  "mark_announcement_read": {
+    "additionalProperties": false,
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "unread": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "id",
+      "unread"
     ],
     "type": "object"
   },

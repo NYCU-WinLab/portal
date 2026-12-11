@@ -22,6 +22,7 @@ import {
   setInboxSettings,
   unblockInboxSender,
 } from "@/lib/actions/inbox-safety"
+import { markAnnouncementRead } from "@/lib/actions/bulletin"
 import { requireActor } from "@/lib/auth/session"
 
 // The page's writes: the same actions MCP runs.
@@ -71,3 +72,9 @@ export const setMail = async (
   field: "mail_messages" | "mail_tasks",
   mode: string
 ) => call(setInboxSettings, { [field]: mode })
+
+// An announcement on screen is read; like markRead, no revalidation.
+export async function markNoticeRead(id: string) {
+  const actor = await requireActor("/inbox")
+  await runAction(markAnnouncementRead, actor, { id }).catch(() => {})
+}

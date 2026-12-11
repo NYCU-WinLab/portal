@@ -43,7 +43,9 @@ import {
 import {
   createAnnouncement,
   deleteAnnouncement,
+  getAnnouncement,
   listAnnouncements,
+  markAnnouncementRead,
   updateAnnouncement,
 } from "@/lib/actions/bulletin"
 import {
@@ -501,6 +503,8 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
     app: "bulletin",
     actions: [
       listAnnouncements,
+      getAnnouncement,
+      markAnnouncementRead,
       createAnnouncement,
       updateAnnouncement,
       deleteAnnouncement,
