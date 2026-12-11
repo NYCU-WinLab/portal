@@ -531,7 +531,7 @@
   {
     "name": "add_member_alias",
     "title": "新增暱稱",
-    "description": "Adds a name a member is called by (a nickname, GitHub login or English name, up to 40 characters) so resolve_member finds them. Without user_id it is the signed-in member's own; portal admins may name any member (user_id from list_members). An alias belongs to one member: one another member already has is refused. Adding one the member already has changes nothing.",
+    "description": "Adds a name a member is called by (a nickname, GitHub login or English name, up to 40 characters) so resolve_member finds them. Without user_id it is the signed-in member's own; portal admins may name any member (user_id from list_members). An alias belongs to one member: one that is already another member's name, account, email, English name, wiki page title or alias is refused. Adding one the member already has changes nothing.",
     "kind": "mutation",
     "app": "members",
     "hash": "a0136876cb4918f4",
