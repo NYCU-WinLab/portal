@@ -12,7 +12,7 @@ import {
 import { user } from "@/lib/db/auth-schema"
 
 // The names members call each other besides the ones Keycloak holds:
-// nicknames (球球, cindy), a GitHub login, an English name. resolve_member
+// nicknames (cindy, mike), a GitHub login, an English name. resolve_member
 // reads them, so an agent told "send this to mike" finds the member. An
 // alias belongs to one member: case aside, two members never share one.
 export const memberAliases = pgTable(

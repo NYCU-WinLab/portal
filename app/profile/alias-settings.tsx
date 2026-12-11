@@ -10,7 +10,7 @@ import { report } from "@/lib/report"
 import { addAlias, removeAlias } from "./actions"
 
 // The names other members call this member by. Agents look them up with
-// resolve_member, so "send this to 球球" reaches the right person.
+// resolve_member, so "send this to mike" reaches the right person.
 export function AliasSettings({ aliases }: { aliases: string[] }) {
   const [text, setText] = React.useState("")
 

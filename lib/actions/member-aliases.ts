@@ -9,7 +9,7 @@ import { account, memberAliases, user, wikiPages } from "@/lib/db/schema"
 import { realmAccounts } from "@/lib/keycloak"
 
 // Member aliases (issue 462): the names members call each other, kept on
-// the portal so an agent can turn "mike" or 球球 into a member before it
+// the portal so an agent can turn "mike" or "cindy" into a member before it
 // acts. resolve_member is the one lookup; resolveRecipients is what other
 // actions call when they take members by name.
 
