@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import Link from "next/link"
 
 import { EmptyState } from "@/components/empty-state"
 import {
@@ -31,6 +32,8 @@ type Member = {
   status: MemberStatus
   cohort: number | null
   title: string | null
+  aliases: string[]
+  wiki: string | null
 }
 
 const statusLabel: Record<MemberStatus, string> = {
@@ -52,15 +55,32 @@ const filters = [
 // The directory the lab used to keep on www.winlab.tw/directory: search
 // across every field, one section per status. Alumni stay out of the
 // default view; they are most of the list.
-export function MemberList({ members }: { members: Member[] }) {
-  const [query, setQuery] = React.useState("")
-  const [filter, setFilter] = React.useState(CURRENT)
+export function MemberList({
+  members,
+  initialQuery = "",
+}: {
+  members: Member[]
+  initialQuery?: string
+}) {
+  const [query, setQuery] = React.useState(initialQuery)
+  // A link from a wiki person page names the member: find them even when
+  // they have graduated.
+  const [filter, setFilter] = React.useState(initialQuery ? ALL : CURRENT)
   const q = query.trim().toLowerCase()
   const shown = members.filter(
     (m) =>
       (filter === ALL ||
         (filter === CURRENT ? m.status !== "alumni" : m.status === filter)) &&
-      [m.name, m.name_en, m.username, m.email, m.phone, m.student_id, m.title]
+      [
+        m.name,
+        m.name_en,
+        m.username,
+        m.email,
+        m.phone,
+        m.student_id,
+        m.title,
+        ...m.aliases,
+      ]
         .join(" ")
         .toLowerCase()
         .includes(q)
@@ -86,7 +106,7 @@ export function MemberList({ members }: { members: Member[] }) {
       <div className="flex flex-wrap gap-2">
         <Input
           className="min-w-0 flex-1"
-          placeholder="搜尋姓名、Email、電話或學號"
+          placeholder="搜尋姓名、暱稱、Email、電話或學號"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />
@@ -127,16 +147,26 @@ export function MemberList({ members }: { members: Member[] }) {
                 >
                   <span className="flex min-w-40 flex-1 flex-col">
                     <span className="truncate">
-                      {m.name}
+                      {m.wiki ? (
+                        <Link
+                          href={`/wiki/${m.wiki}`}
+                          prefetch
+                          className="hover:underline"
+                        >
+                          {m.name}
+                        </Link>
+                      ) : (
+                        m.name
+                      )}
                       {m.title && (
                         <span className="ml-2 text-muted-foreground">
                           {m.title}
                         </span>
                       )}
                     </span>
-                    {m.name_en && (
+                    {(m.name_en || m.aliases.length > 0) && (
                       <span className="truncate text-muted-foreground">
-                        {m.name_en}
+                        {[m.name_en, ...m.aliases].filter(Boolean).join("、")}
                       </span>
                     )}
                   </span>

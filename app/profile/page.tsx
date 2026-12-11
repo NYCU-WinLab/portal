@@ -15,6 +15,7 @@ import { errorMessage, runAction } from "@/lib/actions/define"
 import { getBentoStats } from "@/lib/actions/bento"
 import { getMyDoorGreeting } from "@/lib/actions/door-greetings"
 import { getProfile } from "@/lib/actions/profile"
+import { listMemberAliases } from "@/lib/actions/member-aliases"
 import { getReimburseStats } from "@/lib/actions/reimburse"
 import { getMySignature, getMySignatureImage } from "@/lib/actions/signature"
 import { getTripStats } from "@/lib/actions/trip"
@@ -23,6 +24,7 @@ import { requireActor } from "@/lib/auth/session"
 import { ntd } from "@/lib/money"
 import { accountConsoleUrl } from "@/lib/keycloak"
 
+import { AliasSettings } from "./alias-settings"
 import { AvatarSettings } from "./avatar-settings"
 import { DoorGreetingSettings } from "./door-greeting-settings"
 import { SignatureSettings } from "./signature-settings"
@@ -58,20 +60,31 @@ function groupLabel(group: string) {
 
 export default async function ProfilePage() {
   const actor = await requireActor("/profile")
-  const [profile, stats, bento, ledger, signature, image, trips, door, avatar] =
-    await Promise.all([
-      runAction(getProfile, actor, {}).catch((error: unknown) => ({
-        error: errorMessage(error),
-      })),
-      runAction(listLabMeetingStats, actor, {}),
-      runAction(getBentoStats, actor, {}),
-      runAction(getReimburseStats, actor, {}),
-      runAction(getMySignature, actor, {}),
-      runAction(getMySignatureImage, actor, {}),
-      runAction(getTripStats, actor, {}),
-      runAction(getMyDoorGreeting, actor, {}),
-      runAction(getMemberAvatar, actor, { user_id: actor.userId }),
-    ])
+  const [
+    profile,
+    stats,
+    bento,
+    ledger,
+    signature,
+    image,
+    trips,
+    door,
+    avatar,
+    aliases,
+  ] = await Promise.all([
+    runAction(getProfile, actor, {}).catch((error: unknown) => ({
+      error: errorMessage(error),
+    })),
+    runAction(listLabMeetingStats, actor, {}),
+    runAction(getBentoStats, actor, {}),
+    runAction(getReimburseStats, actor, {}),
+    runAction(getMySignature, actor, {}),
+    runAction(getMySignatureImage, actor, {}),
+    runAction(getTripStats, actor, {}),
+    runAction(getMyDoorGreeting, actor, {}),
+    runAction(getMemberAvatar, actor, { user_id: actor.userId }),
+    runAction(listMemberAliases, actor, {}),
+  ])
   const travel = trips.members.find((row) => row.userId === actor.userId)
   const paid = ledger.applicants.find((row) => row.applicantId === actor.userId)
   const lunch = bento.members.find((row) => row.userId === actor.userId)
@@ -142,6 +155,10 @@ export default async function ProfilePage() {
             </FieldRow>
           </FieldList>
         )}
+        <section className="flex flex-col gap-6">
+          <SectionHeader title="暱稱" />
+          <AliasSettings aliases={aliases.aliases} />
+        </section>
         <section className="flex flex-col gap-6">
           <SectionHeader title="頭像" />
           <AvatarSettings

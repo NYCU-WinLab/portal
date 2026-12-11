@@ -9,7 +9,12 @@ import { membersPage } from "./nav"
 
 export const dynamic = "force-dynamic"
 
-export default async function MembersPage() {
+export default async function MembersPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string | string[] }>
+}) {
+  const { q } = await searchParams
   const actor = await requireActor("/members")
   const members = await runAction(listLabMembers, actor, {})
 
@@ -17,7 +22,10 @@ export default async function MembersPage() {
     <PortalShell page={membersPage}>
       <div className="flex flex-col gap-8">
         <PageHeader title="成員" />
-        <MemberList members={members} />
+        <MemberList
+          members={members}
+          initialQuery={typeof q === "string" ? q : ""}
+        />
       </div>
     </PortalShell>
   )

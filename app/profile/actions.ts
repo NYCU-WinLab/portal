@@ -8,6 +8,7 @@ import {
   setMyAvatar,
 } from "@/lib/actions/avatars"
 import { type Action, errorMessage, runAction } from "@/lib/actions/define"
+import { addMemberAlias, removeMemberAlias } from "@/lib/actions/member-aliases"
 import { setDoorSpeakName, setDoorSuffix } from "@/lib/actions/door-greetings"
 import { setMySignature, setSignatureSettings } from "@/lib/actions/signature"
 import { requireActor } from "@/lib/auth/session"
@@ -38,3 +39,7 @@ export const saveAvatar = async (base64: string) =>
   call(setMyAvatar, { base64 })
 export const loadGravatar = async () => call(loadMyGravatar, {})
 export const removeAvatar = async () => call(removeMyAvatar, {})
+
+export const addAlias = async (alias: string) => call(addMemberAlias, { alias })
+export const removeAlias = async (alias: string) =>
+  call(removeMemberAlias, { alias })
