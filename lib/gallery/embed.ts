@@ -52,8 +52,8 @@ export async function embedPhoto(image: Uint8Array, name: string) {
   return { image: imageVector, name: nameVector }
 }
 
-export async function embedName(name: string) {
-  const [vector] = await embed("document", [{ text: name }], QUERY_TIMEOUT_MS)
+export async function embedText(text: string) {
+  const [vector] = await embed("document", [{ text }], QUERY_TIMEOUT_MS)
   return vector
 }
 
