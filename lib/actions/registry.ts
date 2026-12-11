@@ -14,6 +14,7 @@ import {
   uploadWikiFile,
   verifyWikiPage,
 } from "@/lib/actions/wiki"
+import { listWikiTimeline, setMyWikiMention } from "@/lib/actions/wiki-links"
 import {
   addBentoOrderItem,
   closeBentoOrder,
@@ -366,6 +367,8 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       importWikiPage,
       verifyWikiPage,
       uploadWikiFile,
+      listWikiTimeline,
+      setMyWikiMention,
     ],
   },
   {

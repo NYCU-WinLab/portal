@@ -516,8 +516,14 @@ export async function smallBody(request: Request) {
   }
   return Buffer.concat(chunks).toString()
 }
-export const oauthError = (error: string, status = 400) =>
-  Response.json({ error }, { status, headers: noStore })
+/** An OAuth error answer, logged by its code: a sign-in that fails leaves a
+ * line to find it by (no client id, token or member, only the code). */
+export function oauthError(error: string, status = 400) {
+  logRefusal(error, status)
+  return Response.json({ error }, { status, headers: noStore })
+}
+export const logRefusal = (error: string, status: number | string) =>
+  console.warn("mcp oauth: refused", error, status)
 
 /** RFC 8414 metadata for this issuer. */
 export const serverMetadata = () => ({

@@ -4995,8 +4995,120 @@
       "categoryLabel": {
         "type": "string"
       },
+      "happenedOn": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      },
+      "hidden": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
       "id": {
         "type": "string"
+      },
+      "linkedFrom": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "category": {
+              "type": "string"
+            },
+            "happenedOn": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "path": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "path",
+            "category",
+            "title",
+            "happenedOn"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "member": {
+        "anyOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "memberId": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      },
+      "mine": {
+        "anyOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "hidden": {
+                "type": "boolean"
+              },
+              "person": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "person",
+              "hidden"
+            ],
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "oldPaths": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
       },
       "order": {
         "type": "number"
@@ -5037,6 +5149,29 @@
       "path": {
         "type": "string"
       },
+      "photos": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "page": {
+              "type": "string"
+            },
+            "stored": {
+              "type": "boolean"
+            },
+            "url": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "page",
+            "url",
+            "stored"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      },
       "revision": {
         "type": "number"
       },
@@ -5058,6 +5193,13 @@
       "title": {
         "type": "string"
       },
+      "titles": {
+        "additionalProperties": {
+          "type": "string"
+        },
+        "properties": {},
+        "type": "object"
+      },
       "updatedAt": {
         "format": "date-time",
         "type": "string"
@@ -5074,11 +5216,19 @@
       }
     },
     "required": [
+      "titles",
+      "hidden",
+      "member",
+      "mine",
+      "linkedFrom",
+      "photos",
       "categoryLabel",
       "stale",
       "outline",
       "body",
       "sources",
+      "oldPaths",
+      "memberId",
       "revision",
       "owner",
       "path",
@@ -5088,6 +5238,7 @@
       "order",
       "sensitive",
       "verifiedAt",
+      "happenedOn",
       "updatedAt",
       "id"
     ],
@@ -11679,6 +11830,16 @@
         "category": {
           "type": "string"
         },
+        "happenedOn": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
         "order": {
           "type": "number"
         },
@@ -11721,6 +11882,7 @@
         "order",
         "sensitive",
         "verifiedAt",
+        "happenedOn",
         "updatedAt"
       ],
       "type": "object"
@@ -11765,6 +11927,40 @@
         "via",
         "reason",
         "createdAt"
+      ],
+      "type": "object"
+    },
+    "type": "array"
+  },
+  "list_wiki_timeline": {
+    "items": {
+      "additionalProperties": false,
+      "properties": {
+        "happenedOn": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "path": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "title",
+        "summary",
+        "happenedOn"
       ],
       "type": "object"
     },
@@ -13215,6 +13411,16 @@
             "category": {
               "type": "string"
             },
+            "happenedOn": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
             "order": {
               "type": "number"
             },
@@ -13285,6 +13491,7 @@
             "order",
             "sensitive",
             "verifiedAt",
+            "happenedOn",
             "updatedAt"
           ],
           "type": "object"
@@ -13772,6 +13979,22 @@
     },
     "required": [
       "version"
+    ],
+    "type": "object"
+  },
+  "set_my_wiki_mention": {
+    "additionalProperties": false,
+    "properties": {
+      "hidden": {
+        "type": "boolean"
+      },
+      "path": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "path",
+      "hidden"
     ],
     "type": "object"
   },

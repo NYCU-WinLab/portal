@@ -498,3 +498,20 @@ describe("Muse, Meta's assistant (#434)", () => {
     }
   })
 })
+
+describe("discovery for a client that cached an old issuer", () => {
+  test("every issuer path names this server, /api/auth included", async () => {
+    const asRoute =
+      await import("@/app/.well-known/oauth-authorization-server/[[...issuer]]/route")
+    const oidcRoute =
+      await import("@/app/.well-known/openid-configuration/[[...issuer]]/route")
+    for (const get of [asRoute.GET, oidcRoute.GET]) {
+      const body = await get().json()
+      expect(body.issuer).toBe("https://portal.example")
+      expect(body.authorization_endpoint).toBe(
+        "https://portal.example/oauth/authorize"
+      )
+      expect(body.token_endpoint).toBe("https://portal.example/oauth/token")
+    }
+  })
+})

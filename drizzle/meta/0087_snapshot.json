@@ -1,5 +1,5 @@
 {
-  "id": "086016b7-ca50-4e36-9280-6e60eb67c589",
+  "id": "5a63a929-8ef7-45ef-988e-884bc5aa076c",
   "prevId": "0b5935f4-ed80-46cf-8689-510311391b9a",
   "version": "7",
   "dialect": "postgresql",
@@ -8459,189 +8459,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.music_playlist_items": {
-      "name": "music_playlist_items",
-      "schema": "",
-      "columns": {
-        "playlist_id": {
-          "name": "playlist_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "video_id": {
-          "name": "video_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "sort": {
-          "name": "sort",
-          "type": "double precision",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "music_playlist_items_sort": {
-          "name": "music_playlist_items_sort",
-          "columns": [
-            {
-              "expression": "playlist_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "sort",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "music_playlist_items_playlist_id_music_playlists_id_fk": {
-          "name": "music_playlist_items_playlist_id_music_playlists_id_fk",
-          "tableFrom": "music_playlist_items",
-          "tableTo": "music_playlists",
-          "columnsFrom": [
-            "playlist_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "music_playlist_items_video_id_music_tracks_video_id_fk": {
-          "name": "music_playlist_items_video_id_music_tracks_video_id_fk",
-          "tableFrom": "music_playlist_items",
-          "tableTo": "music_tracks",
-          "columnsFrom": [
-            "video_id"
-          ],
-          "columnsTo": [
-            "video_id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "music_playlist_items_playlist_id_video_id_pk": {
-          "name": "music_playlist_items_playlist_id_video_id_pk",
-          "columns": [
-            "playlist_id",
-            "video_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.music_playlists": {
-      "name": "music_playlists",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "owner_id": {
-          "name": "owner_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "title": {
-          "name": "title",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "source": {
-          "name": "source",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "music_playlists_owner": {
-          "name": "music_playlists_owner",
-          "columns": [
-            {
-              "expression": "owner_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "updated_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "music_playlists_owner_id_users_id_fk": {
-          "name": "music_playlists_owner_id_users_id_fk",
-          "tableFrom": "music_playlists",
-          "tableTo": "users",
-          "columnsFrom": [
-            "owner_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.music_queue_items": {
       "name": "music_queue_items",
       "schema": "",
@@ -11633,6 +11450,136 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.wiki_hidden_mentions": {
+      "name": "wiki_hidden_mentions",
+      "schema": "",
+      "columns": {
+        "page_id": {
+          "name": "page_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "member_id": {
+          "name": "member_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "wiki_hidden_mentions_page_id_wiki_pages_id_fk": {
+          "name": "wiki_hidden_mentions_page_id_wiki_pages_id_fk",
+          "tableFrom": "wiki_hidden_mentions",
+          "tableTo": "wiki_pages",
+          "columnsFrom": [
+            "page_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "wiki_hidden_mentions_member_id_users_id_fk": {
+          "name": "wiki_hidden_mentions_member_id_users_id_fk",
+          "tableFrom": "wiki_hidden_mentions",
+          "tableTo": "users",
+          "columnsFrom": [
+            "member_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "wiki_hidden_mentions_page_id_member_id_pk": {
+          "name": "wiki_hidden_mentions_page_id_member_id_pk",
+          "columns": [
+            "page_id",
+            "member_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.wiki_links": {
+      "name": "wiki_links",
+      "schema": "",
+      "columns": {
+        "page_id": {
+          "name": "page_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "target": {
+          "name": "target",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "wiki_links_target_index": {
+          "name": "wiki_links_target_index",
+          "columns": [
+            {
+              "expression": "target",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "wiki_links_page_id_wiki_pages_id_fk": {
+          "name": "wiki_links_page_id_wiki_pages_id_fk",
+          "tableFrom": "wiki_links",
+          "tableTo": "wiki_pages",
+          "columnsFrom": [
+            "page_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "wiki_links_page_id_target_pk": {
+          "name": "wiki_links_page_id_target_pk",
+          "columns": [
+            "page_id",
+            "target"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.wiki_pages": {
       "name": "wiki_pages",
       "schema": "",
@@ -11715,6 +11662,18 @@
           "primaryKey": false,
           "notNull": true
         },
+        "member_id": {
+          "name": "member_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "happened_on": {
+          "name": "happened_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
         "revision": {
           "name": "revision",
           "type": "integer",
@@ -11742,6 +11701,21 @@
           "columns": [
             {
               "expression": "category",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "wiki_pages_happened_on_index": {
+          "name": "wiki_pages_happened_on_index",
+          "columns": [
+            {
+              "expression": "happened_on",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -11797,6 +11771,19 @@
           "onDelete": "set null",
           "onUpdate": "no action"
         },
+        "wiki_pages_member_id_users_id_fk": {
+          "name": "wiki_pages_member_id_users_id_fk",
+          "tableFrom": "wiki_pages",
+          "tableTo": "users",
+          "columnsFrom": [
+            "member_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
         "wiki_pages_updated_by_users_id_fk": {
           "name": "wiki_pages_updated_by_users_id_fk",
           "tableFrom": "wiki_pages",
@@ -11818,6 +11805,13 @@
           "nullsNotDistinct": false,
           "columns": [
             "path"
+          ]
+        },
+        "wiki_pages_memberId_unique": {
+          "name": "wiki_pages_memberId_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "member_id"
           ]
         }
       },

@@ -19,7 +19,14 @@ export async function POST(request: Request) {
   if (text === null) return oauthError("invalid_request")
   const form = new URLSearchParams(text)
   const client = authenticate(request, form)
-  if (!client) return oauthError("invalid_client", 401)
+  if (!client) {
+    if (form.get("grant_type") === "refresh_token")
+      return (await import("@/lib/auth/legacy-mcp")).legacyRefresh(
+        request,
+        text
+      )
+    return oauthError("invalid_client", 401)
+  }
   const resources = form.getAll("resource")
   if (
     resources.length > 1 ||
