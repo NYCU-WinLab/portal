@@ -13,12 +13,25 @@ import { listMembers } from "@/lib/actions/admins"
 import { runAction } from "@/lib/actions/define"
 import { listMyInbox } from "@/lib/actions/inbox"
 import { requireActor } from "@/lib/auth/session"
+import { Badge } from "@/components/ui/badge"
+import { type TaskStatus, taskStatusLabel } from "@/lib/inbox-labels"
 
 import { NewMessage } from "./forms"
 import { inboxPage } from "./nav"
 import { when } from "./when"
 
 export const dynamic = "force-dynamic"
+
+const statusBadge: Record<
+  TaskStatus,
+  "default" | "muted" | "warning" | "success" | "outline"
+> = {
+  open: "outline",
+  doing: "default",
+  blocked: "warning",
+  done: "success",
+  cancelled: "muted",
+}
 
 export default async function InboxPage({
   searchParams,
@@ -74,6 +87,14 @@ export default async function InboxPage({
                     >
                       {t.subject}
                     </span>
+                    {t.task && (
+                      <span className="flex items-center gap-2 text-muted-foreground">
+                        <Badge variant={statusBadge[t.task.status]}>
+                          {taskStatusLabel[t.task.status]}
+                        </Badge>
+                        {t.task.due_on && <span>期限 {t.task.due_on}</span>}
+                      </span>
+                    )}
                     <span className="truncate text-muted-foreground">
                       {t.last?.author?.name ?? "已離開的成員"}
                       {t.last?.origin === "agent" &&

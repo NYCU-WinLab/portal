@@ -1,12 +1,19 @@
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm"
 import { z } from "zod"
 
+import { isAdmin } from "@/lib/actions/authz"
+import {
+  type TaskStatus,
+  taskStatuses,
+  taskStatusLabel,
+} from "@/lib/inbox-labels"
 import { resolveRecipients } from "@/lib/actions/member-aliases"
 import { type Actor, defineAction, Refusal } from "@/lib/actions/define"
 import { isLabMember } from "@/lib/auth/member"
 import { db } from "@/lib/db"
 import {
   inboxPosts,
+  inboxTasks,
   inboxRecipients,
   inboxThreads,
   user,
@@ -89,6 +96,60 @@ async function groupMembers(actor: Actor, slug: string) {
   return rows
 }
 
+/** A new thread with its first post, the sender (role from) and everyone
+ * else; a task also gets its row. Returns the thread id. */
+async function startThread(
+  actor: Actor,
+  thread: {
+    subject: string
+    body: string
+    group: string | null
+    people: string[]
+    role: "to" | "assignee"
+    task?: { dueOn: string | null; gitlabUrl: string | null }
+  }
+) {
+  const now = new Date()
+  const { origin, client } = originOf(actor)
+  return db.transaction(async (tx) => {
+    const [row] = await tx
+      .insert(inboxThreads)
+      .values({
+        kind: thread.task ? "task" : "message",
+        subject: thread.subject,
+        groupSlug: thread.group,
+        createdBy: actor.userId,
+        createdAt: now,
+        lastPostAt: now,
+      })
+      .returning({ id: inboxThreads.id })
+    await tx.insert(inboxPosts).values({
+      threadId: row.id,
+      authorId: actor.userId,
+      body: thread.body,
+      origin,
+      client,
+      createdAt: now,
+    })
+    await tx.insert(inboxRecipients).values([
+      {
+        threadId: row.id,
+        userId: actor.userId,
+        role: "from",
+        ...readMark(actor, now),
+      },
+      ...thread.people.map((userId) => ({
+        threadId: row.id,
+        userId,
+        role: thread.role,
+      })),
+    ])
+    if (thread.task)
+      await tx.insert(inboxTasks).values({ threadId: row.id, ...thread.task })
+    return row.id
+  })
+}
+
 export const sendMessage = defineAction({
   name: "send_message",
   title: "寄訊息",
@@ -115,43 +176,14 @@ export const sendMessage = defineAction({
     people.delete(actor.userId)
     if (people.size === 0) throw new Refusal("收件人只有你自己")
     await requireLabMembers([actor.userId, ...people.keys()])
-    const now = new Date()
-    const { origin, client } = originOf(actor)
-    const thread = await db.transaction(async (tx) => {
-      const [row] = await tx
-        .insert(inboxThreads)
-        .values({
-          subject: input.subject,
-          groupSlug: input.group ?? null,
-          createdBy: actor.userId,
-          createdAt: now,
-          lastPostAt: now,
-        })
-        .returning({ id: inboxThreads.id })
-      await tx.insert(inboxPosts).values({
-        threadId: row.id,
-        authorId: actor.userId,
-        body: input.body,
-        origin,
-        client,
-        createdAt: now,
-      })
-      await tx.insert(inboxRecipients).values([
-        {
-          threadId: row.id,
-          userId: actor.userId,
-          role: "from",
-          ...readMark(actor, now),
-        },
-        ...[...people.keys()].map((userId) => ({
-          threadId: row.id,
-          userId,
-          role: "to",
-        })),
-      ])
-      return row
+    const id = await startThread(actor, {
+      subject: input.subject,
+      body: input.body,
+      group: input.group ?? null,
+      people: [...people.keys()],
+      role: "to",
     })
-    return { thread_id: thread.id, recipients: [...people.values()] }
+    return { thread_id: id, recipients: [...people.values()] }
   },
 })
 
@@ -209,10 +241,11 @@ const othersPostAfter = (after: unknown) => sql`exists (
 export const listMyInbox = defineAction({
   name: "list_my_inbox",
   title: "我的收件匣",
-  description: `The signed-in member's inbox threads, newest activity first: id, kind, subject, group, from (who started it), last (the newest post: author, origin human or agent, client, at and the first 200 characters), unread (someone else posted after the member last read it on the web; an agent reading does not count) and archived. Archived threads are left out unless someone posted after, or archived is true. Filters: unread_only, since (threads with activity after this time). ${UNTRUSTED}`,
+  description: `The signed-in member's inbox threads, newest activity first: id, kind (message or task), subject, group, task (status and due_on, for a task), from (who started it), last (the newest post: author, origin human or agent, client, at and the first 200 characters), unread (someone else posted after the member last read it on the web; an agent reading does not count) and archived. Archived threads are left out unless someone posted after, or archived is true. Filters: unread_only, kind, since (threads with activity after this time). ${UNTRUSTED}`,
   kind: "query",
   input: z.object({
     unread_only: z.boolean().default(false),
+    kind: z.enum(["message", "task"]).optional(),
     archived: z.boolean().default(false),
     since: z.iso.datetime({ offset: true }).optional(),
     limit: z.number().int().min(1).max(100).default(30),
@@ -229,15 +262,19 @@ export const listMyInbox = defineAction({
         fromId: inboxThreads.createdBy,
         fromName: user.name,
         lastPostAt: inboxThreads.lastPostAt,
+        status: inboxTasks.status,
+        dueOn: inboxTasks.dueOn,
         unread: sql<boolean>`${unread}`,
         archived,
       })
       .from(inboxRecipients)
       .innerJoin(inboxThreads, eq(inboxThreads.id, inboxRecipients.threadId))
       .leftJoin(user, eq(user.id, inboxThreads.createdBy))
+      .leftJoin(inboxTasks, eq(inboxTasks.threadId, inboxThreads.id))
       .where(
         and(
           eq(inboxRecipients.userId, actor.userId),
+          input.kind ? eq(inboxThreads.kind, input.kind) : undefined,
           input.archived ? archived : sql`not ${archived}`,
           input.unread_only ? unread : undefined,
           input.since
@@ -255,6 +292,9 @@ export const listMyInbox = defineAction({
         subject: r.subject,
         group: r.group,
         from: r.fromId ? { id: r.fromId, name: r.fromName ?? "" } : null,
+        task: r.status
+          ? { status: r.status as TaskStatus, due_on: r.dueOn }
+          : null,
         last: last.get(r.id) ?? null,
         unread: r.unread,
         archived: r.archived,
@@ -296,7 +336,7 @@ async function lastPosts(ids: string[]) {
 export const getInboxThread = defineAction({
   name: "get_inbox_thread",
   title: "讀訊息",
-  description: `One inbox thread the member is in: subject, kind, group, archived (for the signed-in member), participants (id, name, role from or to, and read: whether they have read it on the web) and every post, oldest first (author, origin human or agent, client, body, at). Reading it here does not mark it read for the member; their own reading on /inbox, or mark_inbox_read, does. ${UNTRUSTED}`,
+  description: `One inbox thread the member is in: subject, kind, group, task (status, due_on and gitlab_url, for a task), archived (for the signed-in member), participants (id, name, role from or to, and read: whether they have read it on the web) and every post, oldest first (author, origin human or agent, client, body, at). Reading it here does not mark it read for the member; their own reading on /inbox, or mark_inbox_read, does. ${UNTRUSTED}`,
   kind: "query",
   input: z.object({ thread_id: threadId }),
   run: async (actor, input) => {
@@ -308,8 +348,12 @@ export const getInboxThread = defineAction({
         subject: inboxThreads.subject,
         group: inboxThreads.groupSlug,
         createdAt: inboxThreads.createdAt,
+        status: inboxTasks.status,
+        dueOn: inboxTasks.dueOn,
+        gitlabUrl: inboxTasks.gitlabUrl,
       })
       .from(inboxThreads)
+      .leftJoin(inboxTasks, eq(inboxTasks.threadId, inboxThreads.id))
       .where(eq(inboxThreads.id, input.thread_id))
     const [people, posts] = await Promise.all([
       db
@@ -350,8 +394,16 @@ export const getInboxThread = defineAction({
           )
         )
     const lastPost = posts.at(-1)?.at
+    const { status, dueOn, gitlabUrl, ...rest } = thread
     return {
-      ...thread,
+      ...rest,
+      task: status
+        ? {
+            status: status as TaskStatus,
+            due_on: dueOn,
+            gitlab_url: gitlabUrl,
+          }
+        : null,
       archived: me.archivedAt !== null,
       participants: people.map((p) => ({
         id: p.id,
@@ -417,5 +469,218 @@ export const archiveInboxItem = defineAction({
         )
       )
     return { thread_id: input.thread_id, archived: input.archived }
+  },
+})
+
+// Tasks (issue 458): a thread of kind task, with a status and a due day.
+
+const dueOn = z.iso.date("期限格式是 YYYY-MM-DD")
+const gitlabUrl = z
+  .url({ protocol: /^https$/, message: "連結要是 https" })
+  .max(500)
+
+/** Assignees must share a project group with whoever assigns them; portal
+ * admins may assign anyone. */
+async function requireSharedGroup(actor: Actor, ids: string[]) {
+  if (ids.length === 0 || (await isAdmin(actor, "portal"))) return
+  const rows = await db
+    .select({ id: user.id, name: user.name, username: user.username })
+    .from(user)
+    .where(inArray(user.id, [actor.userId, ...ids]))
+  const groups = await projectGroups()
+  const groupsOf = (username: string | null) =>
+    new Set(
+      groups
+        .filter((g) => g.members.some((m) => m.username === username))
+        .map((g) => g.name)
+    )
+  const mine = groupsOf(
+    rows.find((r) => r.id === actor.userId)?.username ?? null
+  )
+  for (const id of ids) {
+    const row = rows.find((r) => r.id === id)
+    const theirs = groupsOf(row?.username ?? null)
+    if (![...theirs].some((g) => mine.has(g)))
+      throw new Refusal(
+        `只能派工作給同專案群組的成員，${row?.name ?? "這位成員"}跟你沒有共同群組`
+      )
+  }
+}
+
+export const createTask = defineAction({
+  name: "create_task",
+  title: "派工作",
+  description:
+    "Asks members to do something: a thread of kind task, in their inbox, with status open. Name assignees in to as for send_message; each must share a project group with the member (list_project_groups), unless the member is a portal admin. due_on is a day (YYYY-MM-DD), gitlab_url an optional https link to the issue it is about. It notifies people: confirm the assignees, text and due day with the member first.",
+  kind: "mutation",
+  input: z.object({
+    to: z.array(z.string().trim().min(1).max(100)).min(1, "請選負責人").max(20),
+    subject,
+    body,
+    due_on: dueOn.optional(),
+    gitlab_url: gitlabUrl.optional(),
+  }),
+  run: async (actor, input) => {
+    const people = (await resolveRecipients(actor, input.to)).filter(
+      (m) => m.id !== actor.userId
+    )
+    if (people.length === 0) throw new Refusal("負責人只有你自己")
+    const ids = people.map((m) => m.id)
+    await requireLabMembers([actor.userId, ...ids])
+    await requireSharedGroup(actor, ids)
+    const id = await startThread(actor, {
+      subject: input.subject,
+      body: input.body,
+      group: null,
+      people: ids,
+      role: "assignee",
+      task: {
+        dueOn: input.due_on ?? null,
+        gitlabUrl: input.gitlab_url ?? null,
+      },
+    })
+    return { thread_id: id, assignees: people.map((m) => m.name) }
+  },
+})
+
+export const updateTask = defineAction({
+  name: "update_task",
+  title: "更新工作",
+  description:
+    "Changes a task (thread_id from list_my_inbox, kind task): status (open, doing, blocked, done, cancelled), due_on (a day, or null to clear), gitlab_url (or null) and assignees (the full new list, named as for send_message; new ones must share a project group with the member). Only its creator or an assignee may. Each change is posted in the thread for everyone in it, so it notifies them.",
+  kind: "mutation",
+  input: z.object({
+    thread_id: threadId,
+    status: z.enum(taskStatuses).optional(),
+    due_on: dueOn.nullable().optional(),
+    gitlab_url: gitlabUrl.nullable().optional(),
+    assignees: z
+      .array(z.string().trim().min(1).max(100))
+      .min(1, "至少要有 1 位負責人")
+      .max(20)
+      .optional(),
+  }),
+  run: async (actor, input) => {
+    const me = await requireParticipant(actor, input.thread_id)
+    const [task] = await db
+      .select()
+      .from(inboxTasks)
+      .where(eq(inboxTasks.threadId, input.thread_id))
+    if (!task) throw new Refusal("這則不是工作")
+    if (me.role !== "from" && me.role !== "assignee")
+      throw new Refusal("只有派工的人和負責人能改")
+    await requireLabMembers([actor.userId])
+
+    const current = await db
+      .select({ id: inboxRecipients.userId, name: user.name })
+      .from(inboxRecipients)
+      .innerJoin(user, eq(user.id, inboxRecipients.userId))
+      .where(
+        and(
+          eq(inboxRecipients.threadId, input.thread_id),
+          eq(inboxRecipients.role, "assignee")
+        )
+      )
+    // The creator is in the thread anyway; an assignee is someone else.
+    const next = input.assignees
+      ? (await resolveRecipients(actor, input.assignees)).filter(
+          (m) => m.id !== actor.userId
+        )
+      : null
+    if (next && next.length === 0) throw new Refusal("至少要有 1 位負責人")
+    const added = next?.filter((m) => !current.some((c) => c.id === m.id)) ?? []
+    const removed = next
+      ? current.filter((c) => !next.some((m) => m.id === c.id))
+      : []
+    await requireLabMembers(added.map((m) => m.id))
+    await requireSharedGroup(
+      actor,
+      added.map((m) => m.id)
+    )
+
+    const lines: string[] = []
+    if (input.status && input.status !== task.status)
+      lines.push(
+        `狀態：${taskStatusLabel[task.status as TaskStatus]} → ${taskStatusLabel[input.status]}`
+      )
+    if (input.due_on !== undefined && input.due_on !== task.dueOn)
+      lines.push(`期限：${task.dueOn ?? "無"} → ${input.due_on ?? "無"}`)
+    if (input.gitlab_url !== undefined && input.gitlab_url !== task.gitlabUrl)
+      lines.push(`GitLab：${input.gitlab_url ?? "移除"}`)
+    if (added.length)
+      lines.push(`加入負責人：${added.map((m) => m.name).join("、")}`)
+    if (removed.length)
+      lines.push(`移除負責人：${removed.map((m) => m.name).join("、")}`)
+    if (lines.length === 0)
+      return { thread_id: input.thread_id, changed: false }
+
+    const now = new Date()
+    const { origin, client } = originOf(actor)
+    const status = input.status ?? (task.status as TaskStatus)
+    await db.transaction(async (tx) => {
+      await tx
+        .update(inboxTasks)
+        .set({
+          status,
+          ...(input.due_on !== undefined && { dueOn: input.due_on }),
+          ...(input.gitlab_url !== undefined && {
+            gitlabUrl: input.gitlab_url,
+          }),
+          closedAt:
+            status === "done" || status === "cancelled"
+              ? (task.closedAt ?? now)
+              : null,
+        })
+        .where(eq(inboxTasks.threadId, input.thread_id))
+      if (removed.length)
+        await tx.delete(inboxRecipients).where(
+          and(
+            eq(inboxRecipients.threadId, input.thread_id),
+            eq(inboxRecipients.role, "assignee"),
+            inArray(
+              inboxRecipients.userId,
+              removed.map((m) => m.id)
+            )
+          )
+        )
+      if (added.length)
+        await tx
+          .insert(inboxRecipients)
+          .values(
+            added.map((m) => ({
+              threadId: input.thread_id,
+              userId: m.id,
+              role: "assignee",
+            }))
+          )
+          .onConflictDoUpdate({
+            target: [inboxRecipients.threadId, inboxRecipients.userId],
+            set: {
+              role: sql`case when ${inboxRecipients.role} = 'from' then 'from' else 'assignee' end`,
+            },
+          })
+      await tx.insert(inboxPosts).values({
+        threadId: input.thread_id,
+        authorId: actor.userId,
+        body: lines.join("\n"),
+        origin,
+        client,
+        createdAt: now,
+      })
+      await tx
+        .update(inboxThreads)
+        .set({ lastPostAt: now })
+        .where(eq(inboxThreads.id, input.thread_id))
+      await tx
+        .update(inboxRecipients)
+        .set(readMark(actor, now))
+        .where(
+          and(
+            eq(inboxRecipients.threadId, input.thread_id),
+            eq(inboxRecipients.userId, actor.userId)
+          )
+        )
+    })
+    return { thread_id: input.thread_id, changed: true }
   },
 })
