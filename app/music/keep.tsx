@@ -32,7 +32,7 @@ export function useChoices() {
   return { choices, load }
 }
 
-/** Menu items: each playlist, then 新歌單. */
+/** Menu items: each playlist, then a new-playlist item. */
 export function KeepItems({
   videoId,
   choices,

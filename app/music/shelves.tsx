@@ -273,7 +273,7 @@ export function PlaylistCard({ playlist }: { playlist: Playlist }) {
           size="icon"
           aria-label={`${playlist.title} 整張加入佇列`}
           disabled={pending || !playlist.count}
-          className="absolute right-2 bottom-2 rounded-full"
+          className="absolute right-2 bottom-2 size-10 rounded-full"
           onClick={async () => {
             setPending(true)
             const result = await queueList({ playlistId: playlist.id })

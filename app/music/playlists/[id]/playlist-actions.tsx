@@ -19,7 +19,7 @@ import { Input } from "@/components/ui/input"
 import { dropPlaylist, queueList, rename, unkeep } from "../../actions"
 import { ok } from "../../ok"
 
-/** 整張加入佇列 first; 改名 and 刪除 under 更多. */
+/** Queue the whole playlist first; rename and delete sit under the more menu. */
 export function PlaylistActions({
   playlistId,
   title,
@@ -107,6 +107,7 @@ export function RemoveSong({
     <Button
       variant="ghost"
       size="icon"
+      className="size-10"
       aria-label="移出歌單"
       disabled={pending}
       onClick={async () => {
