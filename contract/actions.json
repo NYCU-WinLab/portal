@@ -3637,6 +3637,501 @@
     }
   },
   {
+    "name": "get_bento_recap",
+    "title": "便當回顧",
+    "description": "The signed-in member's lunch recap for this year, open only in December (Taipei time): orders joined, dishes, money spent, the favorite dish at one restaurant, their own best and worst rated restaurant, how often they tried a new dish, dishes only they ordered, how often they ordered first, the member whose picks match theirs most (name only), attendance with the longest run, and the whole lab's year. Rates are per order joined, compared only with members who joined 10 orders or more. seen tells whether it has played for them this year.",
+    "kind": "query",
+    "app": "bento",
+    "hash": "8174309184629905",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {},
+      "type": "object"
+    },
+    "output": {
+      "anyOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "lab": {
+              "additionalProperties": false,
+              "properties": {
+                "busiest": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "batches": {
+                      "type": "number"
+                    },
+                    "date": {
+                      "type": "string"
+                    },
+                    "dishes": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "date",
+                    "batches",
+                    "dishes"
+                  ],
+                  "type": "object"
+                },
+                "dish": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "count": {
+                      "type": "number"
+                    },
+                    "dish": {
+                      "type": "string"
+                    },
+                    "restaurant": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "dish",
+                    "count"
+                  ],
+                  "type": "object"
+                },
+                "dishes": {
+                  "type": "number"
+                },
+                "orders": {
+                  "type": "number"
+                },
+                "restaurant": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "count": {
+                      "type": "number"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "count"
+                  ],
+                  "type": "object"
+                },
+                "spent": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "orders",
+                "dishes",
+                "spent"
+              ],
+              "type": "object"
+            },
+            "me": {
+              "additionalProperties": false,
+              "properties": {
+                "adventure": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "beats": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ]
+                    },
+                    "fresh": {
+                      "type": "number"
+                    },
+                    "joined": {
+                      "type": "number"
+                    },
+                    "peers": {
+                      "type": "number"
+                    },
+                    "percent": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "fresh",
+                    "joined",
+                    "percent",
+                    "beats",
+                    "peers"
+                  ],
+                  "type": "object"
+                },
+                "attendance": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "peers": {
+                      "type": "number"
+                    },
+                    "peersPercent": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ]
+                    },
+                    "percent": {
+                      "type": "number"
+                    },
+                    "sequence": {
+                      "items": {
+                        "type": "boolean"
+                      },
+                      "type": "array"
+                    },
+                    "streak": {
+                      "type": "number"
+                    },
+                    "streakRank": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "sequence",
+                    "percent",
+                    "streak",
+                    "streakRank",
+                    "peersPercent",
+                    "peers"
+                  ],
+                  "type": "object"
+                },
+                "dishes": {
+                  "type": "number"
+                },
+                "favorite": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "count": {
+                      "type": "number"
+                    },
+                    "dish": {
+                      "type": "string"
+                    },
+                    "restaurant": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "dish",
+                    "count"
+                  ],
+                  "type": "object"
+                },
+                "first": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "count": {
+                      "type": "number"
+                    },
+                    "every": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ]
+                    },
+                    "peers": {
+                      "type": "number"
+                    },
+                    "rank": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "count",
+                    "every",
+                    "rank",
+                    "peers"
+                  ],
+                  "type": "object"
+                },
+                "joined": {
+                  "type": "number"
+                },
+                "kinds": {
+                  "type": "number"
+                },
+                "orders": {
+                  "type": "number"
+                },
+                "rating": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "bottom": {
+                      "anyOf": [
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "average": {
+                              "type": "number"
+                            },
+                            "dishes": {
+                              "type": "number"
+                            },
+                            "orders": {
+                              "type": "number"
+                            },
+                            "restaurant": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "average",
+                            "dishes",
+                            "orders"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "top": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "average": {
+                          "type": "number"
+                        },
+                        "dishes": {
+                          "type": "number"
+                        },
+                        "restaurant": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "average",
+                        "dishes"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "top",
+                    "bottom"
+                  ],
+                  "type": "object"
+                },
+                "solo": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "count": {
+                      "type": "number"
+                    },
+                    "examples": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "dish": {
+                            "type": "string"
+                          },
+                          "restaurant": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "dish"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "count",
+                    "examples"
+                  ],
+                  "type": "object"
+                },
+                "spent": {
+                  "type": "number"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "twin": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "every": {
+                          "type": "number"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "every"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "joined",
+                "orders",
+                "dishes",
+                "kinds",
+                "spent",
+                "adventure",
+                "solo",
+                "first",
+                "twin",
+                "attendance",
+                "title"
+              ],
+              "type": "object"
+            },
+            "seen": {
+              "type": "boolean"
+            },
+            "year": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "year",
+            "me",
+            "lab",
+            "seen"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "lab": {
+              "additionalProperties": false,
+              "properties": {
+                "busiest": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "batches": {
+                      "type": "number"
+                    },
+                    "date": {
+                      "type": "string"
+                    },
+                    "dishes": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "date",
+                    "batches",
+                    "dishes"
+                  ],
+                  "type": "object"
+                },
+                "dish": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "count": {
+                      "type": "number"
+                    },
+                    "dish": {
+                      "type": "string"
+                    },
+                    "restaurant": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "dish",
+                    "count"
+                  ],
+                  "type": "object"
+                },
+                "dishes": {
+                  "type": "number"
+                },
+                "orders": {
+                  "type": "number"
+                },
+                "restaurant": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "count": {
+                      "type": "number"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "count"
+                  ],
+                  "type": "object"
+                },
+                "spent": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "orders",
+                "dishes",
+                "spent"
+              ],
+              "type": "object"
+            },
+            "me": {
+              "type": "null"
+            },
+            "seen": {
+              "type": "boolean"
+            },
+            "year": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "year",
+            "me",
+            "lab",
+            "seen"
+          ],
+          "type": "object"
+        }
+      ]
+    }
+  },
+  {
     "name": "get_bento_restaurant",
     "title": "菜單",
     "description": "One restaurant with its menu: dishes (id, category heading, name, price in NT$, rating as the members' average stars 1 to 5 or null when nobody rated it, ratings as how many rated) and option groups (甜度, 冰量, 加料, 不醬...; required means every dish needs one pick, multiple means several may be picked; priceDelta is added to the dish).",
@@ -12155,6 +12650,31 @@
       },
       "required": [
         "version"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "mark_bento_recap_seen",
+    "title": "看過便當回顧",
+    "description": "Records that this year's lunch recap has played for the signed-in member, so the bento page stops opening it by itself on every device. Open only in December.",
+    "kind": "mutation",
+    "app": "bento",
+    "hash": "48a74e45f588f65e",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {},
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "year": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "year"
       ],
       "type": "object"
     }

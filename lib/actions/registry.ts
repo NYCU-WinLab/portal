@@ -17,6 +17,7 @@ import {
   removeBentoOrderItem,
   reopenBentoOrder,
 } from "@/lib/actions/bento"
+import { getBentoRecap, markBentoRecapSeen } from "@/lib/actions/bento-recap"
 import {
   createBentoRestaurant,
   deleteBentoRestaurant,
@@ -503,6 +504,8 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       getBentoRestaurant,
       getBentoMenuImage,
       getBentoStats,
+      getBentoRecap,
+      markBentoRecapSeen,
       addBentoOrderItem,
       removeBentoOrderItem,
       rateBentoDish,

@@ -17,8 +17,15 @@ import {
 // it is); it never repeats the label.
 type Crumb = { label: string; href: string; tip: string }
 // A nav link that stands for a group of pages names the others in also, so
-// it stays current on each of them.
-type NavItem = { label: string; href: string; tip: string; also?: string[] }
+// it stays current on each of them. A link that is news for a while (the
+// December bento recap) sets tone primary: bold, in the primary color.
+type NavItem = {
+  label: string
+  href: string
+  tip: string
+  also?: string[]
+  tone?: "primary"
+}
 
 // The chrome of every WinLab app is its four corners. By default each corner
 // has one job, filled from the props below; an app that needs something else
@@ -142,11 +149,13 @@ function AppShell({
                     // them when asked; then switching between them needs no
                     // round trip. The account link can be /sign-in, a route
                     // that starts a sign-in, so it is never prefetched.
-                    prefetch={item !== account}
+                    prefetch={item !== account && !item.tone}
                     aria-current={isCurrent(item.href) ? "page" : undefined}
                     className={cn(
                       cornerLink,
-                      isCurrent(item.href) && "text-foreground"
+                      isCurrent(item.href) && "text-foreground",
+                      item.tone === "primary" &&
+                        "font-semibold text-primary hover:text-primary"
                     )}
                   >
                     {item.label}
