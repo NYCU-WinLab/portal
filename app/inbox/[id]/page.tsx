@@ -8,7 +8,7 @@ import { Refusal, runAction } from "@/lib/actions/define"
 import { getInboxThread } from "@/lib/actions/inbox"
 import { requireActor } from "@/lib/auth/session"
 
-import { MarkRead, ReplyForm, ThreadActions } from "../forms"
+import { MarkRead, ReplyForm, TaskControls, ThreadActions } from "../forms"
 import { inboxPage } from "../nav"
 import { when } from "../when"
 
@@ -40,6 +40,13 @@ export default async function ThreadPage({
         <p className="text-muted-foreground">
           {others.map((p) => p.name).join("、")}
         </p>
+        {thread.task && (
+          <TaskControls
+            threadId={id}
+            status={thread.task.status}
+            dueOn={thread.task.due_on}
+          />
+        )}
         <ol className="flex flex-col">
           {thread.posts.map((post) => (
             <li

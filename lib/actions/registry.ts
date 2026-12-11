@@ -374,11 +374,13 @@ import {
 } from "@/lib/actions/gallery-labels"
 import {
   archiveInboxItem,
+  createTask,
   getInboxThread,
   listMyInbox,
   markInboxRead,
   replyInbox,
   sendMessage,
+  updateTask,
 } from "@/lib/actions/inbox"
 import {
   addMemberAlias,
@@ -446,6 +448,8 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       replyInbox,
       markInboxRead,
       archiveInboxItem,
+      createTask,
+      updateTask,
     ],
   },
   {

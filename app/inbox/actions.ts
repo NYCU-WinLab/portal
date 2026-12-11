@@ -5,9 +5,11 @@ import { revalidatePath } from "next/cache"
 import { type Action, errorMessage, runAction } from "@/lib/actions/define"
 import {
   archiveInboxItem,
+  createTask,
   markInboxRead,
   replyInbox,
   sendMessage,
+  updateTask,
 } from "@/lib/actions/inbox"
 import { requireActor } from "@/lib/auth/session"
 
@@ -32,6 +34,9 @@ export const archive = async (thread_id: string, archived: boolean) =>
   call(archiveInboxItem, { thread_id, archived })
 export const markUnread = async (thread_id: string) =>
   call(markInboxRead, { thread_id, unread: true })
+export const assign = async (input: unknown) =>
+  call<{ thread_id: string }>(createTask, input)
+export const changeTask = async (input: unknown) => call(updateTask, input)
 
 // Read as the member sees the thread: no revalidation, the page is already
 // showing it, and a refresh here would only render it again.

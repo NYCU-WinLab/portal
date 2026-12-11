@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm"
 import {
   check,
+  date,
   index,
   pgTable,
   primaryKey,
@@ -86,6 +87,32 @@ export const inboxRecipients = pgTable(
     check(
       "inbox_recipients_role",
       sql`${table.role} in ('from', 'to', 'assignee')`
+    ),
+  ]
+)
+
+/** A thread of kind task: what someone asked others to do, by when, and
+ * where it stands. Any participant sees it; the creator and the assignees
+ * change it. */
+export const inboxTasks = pgTable(
+  "inbox_tasks",
+  {
+    threadId: uuid()
+      .primaryKey()
+      .references(() => inboxThreads.id, { onDelete: "cascade" }),
+    status: text().notNull().default("open"),
+    dueOn: date({ mode: "string" }),
+    gitlabUrl: text(),
+    closedAt: timestamp({ withTimezone: true }),
+  },
+  (table) => [
+    check(
+      "inbox_tasks_status",
+      sql`${table.status} in ('open', 'doing', 'blocked', 'done', 'cancelled')`
+    ),
+    check(
+      "inbox_tasks_gitlab_url",
+      sql`${table.gitlabUrl} is null or ${table.gitlabUrl} like 'https://%'`
     ),
   ]
 )

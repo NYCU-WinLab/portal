@@ -933,6 +933,25 @@
     ],
     "type": "object"
   },
+  "create_task": {
+    "additionalProperties": false,
+    "properties": {
+      "assignees": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "thread_id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "thread_id",
+      "assignees"
+    ],
+    "type": "object"
+  },
   "create_trip": {
     "additionalProperties": false,
     "properties": {
@@ -3234,12 +3253,48 @@
       },
       "subject": {
         "type": "string"
+      },
+      "task": {
+        "anyOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "due_on": {},
+              "gitlab_url": {},
+              "status": {
+                "enum": [
+                  "blocked",
+                  "cancelled",
+                  "doing",
+                  "done",
+                  "open"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "status",
+              "due_on",
+              "gitlab_url"
+            ],
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ]
       }
     },
     "required": [
+      "task",
       "archived",
       "participants",
-      "posts"
+      "posts",
+      "id",
+      "kind",
+      "subject",
+      "group",
+      "createdAt"
     ],
     "type": "object"
   },
@@ -10534,6 +10589,43 @@
             "subject": {
               "type": "string"
             },
+            "task": {
+              "anyOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "due_on": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "status": {
+                      "enum": [
+                        "blocked",
+                        "cancelled",
+                        "doing",
+                        "done",
+                        "open"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "due_on"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "unread": {
               "type": "boolean"
             }
@@ -10544,6 +10636,7 @@
             "subject",
             "group",
             "from",
+            "task",
             "last",
             "unread",
             "archived"
@@ -15750,6 +15843,22 @@
     },
     "required": [
       "updated"
+    ],
+    "type": "object"
+  },
+  "update_task": {
+    "additionalProperties": false,
+    "properties": {
+      "changed": {
+        "type": "boolean"
+      },
+      "thread_id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "thread_id",
+      "changed"
     ],
     "type": "object"
   },

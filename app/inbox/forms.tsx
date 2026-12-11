@@ -10,23 +10,48 @@ import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { report } from "@/lib/report"
 
-import { archive, markRead, markUnread, reply, send } from "./actions"
+import { Label } from "@/components/ui/label"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import { Switch } from "@/components/ui/switch"
+import { type TaskStatus, taskStatusLabel } from "@/lib/inbox-labels"
+
+import {
+  archive,
+  assign,
+  changeTask,
+  markRead,
+  markUnread,
+  reply,
+  send,
+} from "./actions"
 
 const text = (data: FormData, key: string) => String(data.get(key) ?? "")
 
 export function NewMessage({ members }: { members: Member[] }) {
   const router = useRouter()
   const [to, setTo] = React.useState<string[]>([])
+  const [task, setTask] = React.useState(false)
 
   async function submit(data: FormData) {
-    const pending = send({
+    const fields = {
       to,
       subject: text(data, "subject"),
       body: text(data, "body"),
-    })
-    await report(pending, "已寄出")
+    }
+    const due = text(data, "due_on")
+    const pending = task
+      ? assign({ ...fields, ...(due && { due_on: due }) })
+      : send(fields)
+    await report(pending, task ? "已派工作" : "已寄出")
     const { result } = await pending
     setTo([])
+    setTask(false)
     if (result) router.push(`/inbox/${result.thread_id}`)
   }
 
@@ -35,10 +60,14 @@ export function NewMessage({ members }: { members: Member[] }) {
       trigger={<Button>寫訊息</Button>}
       size="wide"
       title="寫訊息"
-      submitLabel="寄出"
+      submitLabel={task ? "派出" : "寄出"}
       onSubmit={submit}
     >
-      <FormField label="收件人" required>
+      <div className="flex items-center justify-between gap-4">
+        <Label htmlFor="inbox-task">派成工作</Label>
+        <Switch id="inbox-task" checked={task} onCheckedChange={setTask} />
+      </div>
+      <FormField label={task ? "負責人" : "收件人"} required>
         <MemberCombobox
           multiple
           className="w-full"
@@ -53,6 +82,11 @@ export function NewMessage({ members }: { members: Member[] }) {
       <FormField label="內容" required>
         <Textarea name="body" rows={8} maxLength={5000} />
       </FormField>
+      {task && (
+        <FormField label="期限">
+          <Input name="due_on" type="date" className="w-48" />
+        </FormField>
+      )}
     </FormDialog>
   )
 }
@@ -146,4 +180,57 @@ export function MarkRead({
     return () => document.removeEventListener("visibilitychange", onVisible)
   }, [threadId, lastPost])
   return null
+
+export function TaskControls({
+  threadId,
+  status,
+  dueOn,
+}: {
+  threadId: string
+  status: TaskStatus
+  dueOn: string | null
+}) {
+  const statuses = Object.entries(taskStatusLabel).map(([value, label]) => ({
+    value,
+    label,
+  }))
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <Select
+        value={status}
+        items={statuses}
+        onValueChange={(value) =>
+          report(
+            changeTask({ thread_id: threadId, status: value }),
+            "已更新"
+          ).catch(() => {})
+        }
+      >
+        <SelectTrigger className="w-32" aria-label="狀態">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {statuses.map((s) => (
+            <SelectItem key={s.value} value={s.value}>
+              {s.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <Input
+        type="date"
+        aria-label="期限"
+        className="w-48"
+        defaultValue={dueOn ?? ""}
+        onBlur={(event) => {
+          const value = event.target.value || null
+          if (value === dueOn) return
+          report(
+            changeTask({ thread_id: threadId, due_on: value }),
+            "已更新"
+          ).catch(() => {})
+        }}
+      />
+    </div>
+  )
 }
