@@ -6,6 +6,7 @@ import { mcpResource } from "@/lib/auth"
 import { TokenRefused, verifyKeycloakToken } from "@/lib/auth/keycloak-token"
 import { legacyMcp } from "@/lib/auth/legacy-mcp"
 import { isLabMember } from "@/lib/auth/member"
+import { clientName } from "@/lib/client-name"
 import { mcpHandler } from "@/lib/mcp/server"
 import { parseToolsets } from "@/lib/mcp/toolsets"
 
@@ -86,6 +87,7 @@ export async function POST(request: Request) {
       extra: {
         userId: caller.userId,
         adminApps,
+        client: clientName(request),
         // The wiki's topics for the instructions; a broken read leaves
         // them out rather than refusing the call.
         wikiDirectory: await wikiDirectory().catch(() => ""),

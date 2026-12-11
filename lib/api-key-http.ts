@@ -6,6 +6,7 @@ import { stannySessionUsable } from "@/lib/actions/stanny"
 import { type Action, errorMessage, runAction } from "@/lib/actions/define"
 import { actions, appOfAction } from "@/lib/actions/registry"
 import { apiApps } from "@/lib/api-apps"
+import { clientName } from "@/lib/client-name"
 import contract from "@/contract/actions.json"
 import { recordRefusal } from "@/lib/otel"
 
@@ -138,6 +139,7 @@ export async function runWithKey(
         tokenId: holder.keyId,
         ip,
         service: holder.service,
+        client: clientName(request),
         agent: holder.agent,
       },
       input

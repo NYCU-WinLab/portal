@@ -1,0 +1,70 @@
+import { notFound } from "next/navigation"
+import { ZodError } from "zod"
+
+import { Badge } from "@/components/ui/badge"
+import { PageHeader } from "@/components/page-header"
+import { PortalShell } from "@/components/portal-shell"
+import { Refusal, runAction } from "@/lib/actions/define"
+import { getInboxThread, markInboxRead } from "@/lib/actions/inbox"
+import { requireActor } from "@/lib/auth/session"
+
+import { ReplyForm, ThreadActions } from "../forms"
+import { inboxPage } from "../nav"
+import { when } from "../when"
+
+export const dynamic = "force-dynamic"
+
+export default async function ThreadPage({
+  params,
+}: {
+  params: Promise<{ id: string }>
+}) {
+  const { id } = await params
+  const actor = await requireActor(`/inbox/${id}`)
+  const thread = await runAction(getInboxThread, actor, {
+    thread_id: id,
+  }).catch((error: unknown) => {
+    // Not in the thread, or no such id: the same answer either way.
+    if (error instanceof Refusal || error instanceof ZodError) notFound()
+    throw error
+  })
+  // The member opened it: read up to now.
+  await runAction(markInboxRead, actor, { thread_id: id })
+  const others = thread.participants.filter((p) => p.id !== actor.userId)
+
+  return (
+    <PortalShell page={inboxPage}>
+      <div className="flex flex-col gap-8">
+        <PageHeader
+          title={thread.subject}
+          actions={<ThreadActions threadId={id} archived={thread.archived} />}
+        />
+        <p className="text-muted-foreground">
+          {others.map((p) => p.name).join("、")}
+        </p>
+        <ol className="flex flex-col">
+          {thread.posts.map((post) => (
+            <li
+              key={post.id}
+              className="flex flex-col gap-2 border-b border-border py-4"
+            >
+              <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span className="font-medium">
+                  {post.author?.name ?? "已離開的成員"}
+                </span>
+                {post.origin === "agent" && (
+                  <Badge variant="outline">{post.client ?? "agent"}</Badge>
+                )}
+                <span className="ml-auto text-muted-foreground tabular-nums">
+                  {when(post.at)}
+                </span>
+              </span>
+              <p className="whitespace-pre-wrap">{post.body}</p>
+            </li>
+          ))}
+        </ol>
+        <ReplyForm threadId={id} />
+      </div>
+    </PortalShell>
+  )
+}

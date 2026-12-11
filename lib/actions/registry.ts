@@ -373,6 +373,14 @@ import {
   updatePhotoLabels,
 } from "@/lib/actions/gallery-labels"
 import {
+  archiveInboxItem,
+  getInboxThread,
+  listMyInbox,
+  markInboxRead,
+  replyInbox,
+  sendMessage,
+} from "@/lib/actions/inbox"
+import {
   addMemberAlias,
   listMemberAliases,
   removeMemberAlias,
@@ -427,6 +435,17 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       listMemberAliases,
       addMemberAlias,
       removeMemberAlias,
+    ],
+  },
+  {
+    app: "inbox",
+    actions: [
+      listMyInbox,
+      getInboxThread,
+      sendMessage,
+      replyInbox,
+      markInboxRead,
+      archiveInboxItem,
     ],
   },
   {
