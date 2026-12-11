@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { report } from "@/lib/report"
 
-import { archive, markUnread, reply, send } from "./actions"
+import { archive, markRead, markUnread, reply, send } from "./actions"
 
 const text = (data: FormData, key: string) => String(data.get(key) ?? "")
 
@@ -120,4 +120,30 @@ export function ThreadActions({
       </Button>
     </span>
   )
+}
+
+/** Marks the thread read once the member actually has it on screen, and
+ * again when a new post arrives while they look. Rendering the page is not
+ * reading it: a prefetch from the list renders it too. */
+export function MarkRead({
+  threadId,
+  lastPost,
+}: {
+  threadId: string
+  lastPost: string
+}) {
+  React.useEffect(() => {
+    const read = () => {
+      if (document.visibilityState !== "visible") return false
+      void markRead(threadId)
+      return true
+    }
+    if (read()) return
+    const onVisible = () => {
+      if (read()) document.removeEventListener("visibilitychange", onVisible)
+    }
+    document.addEventListener("visibilitychange", onVisible)
+    return () => document.removeEventListener("visibilitychange", onVisible)
+  }, [threadId, lastPost])
+  return null
 }
