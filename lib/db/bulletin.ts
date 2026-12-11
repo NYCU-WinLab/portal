@@ -1,4 +1,11 @@
-import { index, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core"
+import {
+  index,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  uuid,
+} from "drizzle-orm/pg-core"
 
 import { user } from "@/lib/db/auth-schema"
 import { mailOutbox } from "@/lib/db/mail"
@@ -42,3 +49,19 @@ export const releaseReads = pgTable("release_reads", {
     .references(() => user.id, { onDelete: "cascade" }),
   seenAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
 })
+
+/** Which announcements a member has read on the web; one that is missing
+ * here and newer than 30 days shows as unread in their inbox. */
+export const announcementReads = pgTable(
+  "announcement_reads",
+  {
+    userId: uuid()
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    announcementId: uuid()
+      .notNull()
+      .references(() => announcements.id, { onDelete: "cascade" }),
+    readAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.announcementId] })]
+)

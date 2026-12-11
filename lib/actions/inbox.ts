@@ -7,6 +7,7 @@ import {
   taskStatuses,
   taskStatusLabel,
 } from "@/lib/inbox-labels"
+import { unreadAnnouncements } from "@/lib/actions/bulletin"
 import { resolveRecipients } from "@/lib/actions/member-aliases"
 import { type Actor, defineAction, Refusal } from "@/lib/actions/define"
 import { isLabMember } from "@/lib/auth/member"
@@ -324,7 +325,7 @@ const othersPostAfter = (after: unknown) => sql`exists (
 export const listMyInbox = defineAction({
   name: "list_my_inbox",
   title: "我的收件匣",
-  description: `The signed-in member's inbox threads, newest activity first: id, kind (message or task), subject, group, task (status and due_on, for a task), from (who started it), last (the newest post: author, origin human or agent, client, at and the first 200 characters), unread (someone else posted after the member last read it on the web; an agent reading does not count) and archived. Archived threads are left out unless someone posted after, or archived is true. Filters: unread_only, kind, since (threads with activity after this time). ${UNTRUSTED}`,
+  description: `The signed-in member's inbox threads, newest activity first: id, kind (message or task), subject, group, task (status and due_on, for a task), from (who started it), last (the newest post: author, origin human or agent, client, at and the first 200 characters), unread (someone else posted after the member last read it on the web; an agent reading does not count) and archived. Archived threads are left out unless someone posted after, or archived is true. Filters: unread_only, kind, since (threads with activity after this time). announcements lists the lab announcements of the last 30 days the member has not read on the web (id, title, author, at, first 200 characters; get_announcement for the whole text); left out when kind or archived is set. ${UNTRUSTED}`,
   kind: "query",
   input: z.object({
     unread_only: z.boolean().default(false),
@@ -368,7 +369,15 @@ export const listMyInbox = defineAction({
       .orderBy(desc(inboxThreads.lastPostAt))
       .limit(input.limit)
     const last = await lastPosts(rows.map((r) => r.id))
+    const notices =
+      input.kind || input.archived
+        ? []
+        : await unreadAnnouncements(
+            actor.userId,
+            input.since ? new Date(input.since) : undefined
+          )
     return {
+      announcements: notices,
       threads: rows.map((r) => ({
         id: r.id,
         kind: r.kind,
