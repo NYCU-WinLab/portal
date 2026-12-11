@@ -160,7 +160,6 @@ function cardsOf(year: number, me: Me, lab: Lab): Card[] {
           <Line>
             點了 <Em>{me.favorite.count}</Em> 次，比其他菜都多。
           </Line>
-          <Note>同名的菜在不同店算不同的菜。</Note>
         </>
       ),
     })
@@ -200,12 +199,9 @@ function cardsOf(year: number, me: Me, lab: Lab): Card[] {
         </Line>
         {me.adventure.beats !== null && (
           <Line>
-            比 <Em>{me.adventure.beats}%</Em> 的人更敢點。
+            比參加 10 團以上的人裡 <Em>{me.adventure.beats}%</Em> 更敢點。
           </Line>
         )}
-        <Note>
-          一團算一次，只跟參加 10 團以上的 {me.adventure.peers} 人比。
-        </Note>
       </>
     ),
   })
@@ -240,7 +236,7 @@ function cardsOf(year: number, me: Me, lab: Lab): Card[] {
           <Note>
             每 {me.first.every} 團有 1 團
             {me.first.rank !== null &&
-              `，全實驗室第 ${me.first.rank} 高。只跟參加 10 團以上的 ${me.first.peers} 人比`}
+              `，在參加 10 團以上的 ${me.first.peers} 人裡排第 ${me.first.rank}`}
             。
           </Note>
         </>
@@ -256,7 +252,6 @@ function cardsOf(year: number, me: Me, lab: Lab): Card[] {
           <Line>
             你們同一團時，每 <Em>{me.twin.every}</Em> 團就有 1 團點到同一道菜。
           </Line>
-          <Note>只跟同團 15 次以上的人比，撞菜比例最高。</Note>
         </>
       ),
     })
@@ -288,8 +283,8 @@ function cardsOf(year: number, me: Me, lab: Lab): Card[] {
         {me.attendance.streakRank !== null &&
           me.attendance.peersPercent !== null && (
             <Note>
-              連續紀錄全實驗室第 {me.attendance.streakRank}。參加 10 團以上的{" "}
-              {me.attendance.peers} 人，平均出席 {me.attendance.peersPercent}%。
+              連續紀錄排第 {me.attendance.streakRank}。參加 10 團以上的{" "}
+              {me.attendance.peers} 人平均出席 {me.attendance.peersPercent}%。
             </Note>
           )}
       </>
@@ -347,7 +342,7 @@ const LAST_CARD_MS = 8000
 
 // The recap over the whole screen. It stays mounted on /bento in December;
 // it opens by itself the first time this year (seen false), and again from
-// the corner's 回顧 (?recap=1). Opening it the first time records that it was
+// the corner's recap link (?recap=1). Opening it the first time records that it was
 // seen, which refreshes the page; the open state lives here, so the refresh
 // never closes it.
 export function RecapPlayer({
@@ -369,7 +364,7 @@ export function RecapPlayer({
   )
   const marked = React.useRef(recap.seen)
 
-  // 回顧 in the corner adds ?recap=1: open from the first card.
+  // The corner's recap link adds ?recap=1: open from the first card.
   const [lastReplay, setLastReplay] = React.useState(replay)
   if (replay !== lastReplay) {
     setLastReplay(replay)

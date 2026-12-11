@@ -97,7 +97,7 @@ describe("buildRecap", () => {
   })
 
   test("a dish is a dish at one restaurant", () => {
-    // 排骨飯 at 甲店 twice and at 乙店 twice: two dishes, 2 times each.
+    // The same dish at restaurant a twice and at b twice: two dishes, 2 times each.
     expect(me.favorite?.count).toBe(2)
     expect(me.kinds).toBe(17)
   })

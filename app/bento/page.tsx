@@ -59,7 +59,7 @@ function OrderRow({ order }: { order: Listed }) {
 export default async function BentoPage() {
   const actor = await requireActor("/bento")
   // December only: the player plays the recap by itself the first time this
-  // year, and again from the corner's 回顧 (?recap=1).
+  // year, and again from the corner's recap link (?recap=1).
   const [{ orders }, admin, recap] = await Promise.all([
     runAction(listBentoOrders, actor, { limit: 60 }),
     isAdmin(actor, "bento"),
@@ -86,9 +86,7 @@ export default async function BentoPage() {
 
   return (
     <PortalShell page={bentoPage} nav={[...bentoNav, ...recapNav]}>
-      {recap?.me && (
-        <RecapPlayer recap={recap} me={recap.me} lab={recap.lab} />
-      )}
+      {recap?.me && <RecapPlayer recap={recap} me={recap.me} lab={recap.lab} />}
       <div className="flex flex-col gap-12">
         <PageHeader
           title="便當"

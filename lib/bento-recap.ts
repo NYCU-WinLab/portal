@@ -1,7 +1,7 @@
 // The year's lunch in review, one member at a time. Every number a card
 // shows is about the member and is made fair first: a rate per order the
 // member joined, not a count that grows with how often the lab ordered, and
-// a dish is a dish at one restaurant (排骨飯 at two places is two dishes).
+// a dish is a dish at one restaurant (pork chop rice at two places is two dishes).
 // Pure: the action loads the rows, this turns them into cards.
 
 /** The recap is open every December, Taipei time; null the rest of the year. */
@@ -39,7 +39,7 @@ export const PEERS_MIN_ORDERS = 10
 /** A doppelganger must have shared this many orders with the member. */
 export const TWIN_MIN_SHARED = 15
 
-/** "一私麵宅新竹店（球球強力推薦湯）" → "一私麵宅新竹店", "奉餡汁心餃子：新竹清大店" → "奉餡汁心餃子". */
+/** Drops the branch name and the notes after the restaurant's own name. */
 export function shortRestaurant(name: string) {
   const cut = name
     .replace(/[（(][^）)]*[）)]/g, "")
@@ -49,7 +49,7 @@ export function shortRestaurant(name: string) {
   return rest.length > 0 && /[一-鿿]/.test(first) ? first : cut
 }
 
-/** "排骨飯（補120）" → "排骨飯": the subsidy note is not part of the dish. */
+/** Drops the bracketed subsidy note: it is not part of the dish. */
 export function shortDish(name: string) {
   return name.replace(/[（(]補\d+[）)]/g, "").trim()
 }
