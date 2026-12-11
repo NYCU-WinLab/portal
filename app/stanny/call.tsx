@@ -402,9 +402,7 @@ function BondView({
           aria-label="離下一級"
         />
         <p className="text-muted-foreground">
-          {bond.next === null
-            ? "已經滿級"
-            : `${bond.points} / ${bond.next} 分，一天最多 2 分`}
+          {bond.next === null ? "已經滿級" : `${bond.points} / ${bond.next} 分`}
         </p>
       </section>
       <section className="flex flex-col gap-2">
@@ -432,11 +430,9 @@ function BondView({
             aria-label="加入本週陪聊榜"
           />
         </div>
-        <p className="text-muted-foreground">
-          {bond.board.joined
-            ? `你這週聊了 ${bond.board.days} 天。榜上只有名字與天數。`
-            : "打開才會上榜，榜上只有名字與這週聊了幾天。"}
-        </p>
+        {bond.board.joined && (
+          <p className="text-muted-foreground">這週 {bond.board.days} 天</p>
+        )}
         {bond.board.rows.length > 0 && (
           <ol className="flex flex-col gap-1">
             {bond.board.rows.map((r, i) => (
