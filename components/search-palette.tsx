@@ -170,6 +170,7 @@ export function SearchPalette() {
                       key={p.href}
                       value={`photo ${p.href}`}
                       onSelect={() => go(p.href)}
+                      className="h-auto gap-3 py-2"
                     >
                       <PhotoThumb hit={p} />
                       <span className="flex min-w-0 flex-col">
