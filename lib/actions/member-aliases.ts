@@ -13,6 +13,11 @@ import { realmAccounts } from "@/lib/keycloak"
 // acts. resolve_member is the one lookup; resolveRecipients is what other
 // actions call when they take members by name.
 
+// A portal user id. Recipients may be named by id, so an id always means
+// that member and is never accepted as an alias.
+const idShape =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
 const alias = z
   .string()
   .trim()
@@ -155,9 +160,15 @@ export async function findMembers(actor: Actor, query: string) {
 export async function resolveRecipients(actor: Actor, names: string[]) {
   const out = new Map<string, { id: string; name: string }>()
   for (const name of names) {
+    // An id names exactly that member, before any name or alias.
+    if (idShape.test(name.trim())) {
+      const byId = await memberById(actor, name.trim())
+      if (!byId) throw new Refusal(`找不到成員「${name}」`)
+      out.set(byId.id, { id: byId.id, name: byId.name })
+      continue
+    }
     const { exact, members } = await findMembers(actor, name)
-    const byId = members.length === 0 ? await memberById(actor, name) : null
-    const found = byId ? [byId] : exact ? members : []
+    const found = exact ? members : []
     if (found.length === 0) throw new Refusal(`找不到成員「${name}」`)
     if (found.length > 1)
       throw new Refusal(
@@ -169,9 +180,8 @@ export async function resolveRecipients(actor: Actor, names: string[]) {
 }
 
 async function memberById(actor: Actor, id: string) {
-  if (!z.uuid().safeParse(id).success) return null
   const members = await listMembers.run(actor, {})
-  return members.find((m) => m.id === id) ?? null
+  return members.find((m) => m.id === id.toLowerCase()) ?? null
 }
 
 export const resolveMember = defineAction({
@@ -206,6 +216,7 @@ export const addMemberAlias = defineAction({
   idempotent: true,
   input: z.object({ alias, user_id: z.uuid().optional() }),
   run: async (actor, input) => {
+    if (idShape.test(input.alias)) throw new Refusal("暱稱不能是成員 id")
     const userId = await target(actor, input.user_id)
     const [taken] = await db
       .select({ userId: memberAliases.userId, name: user.name })

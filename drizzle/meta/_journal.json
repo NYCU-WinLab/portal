@@ -694,6 +694,13 @@
       "when": 1797000612978,
       "tag": "0098_announcement_reads",
       "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "7",
+      "when": 1797026270511,
+      "tag": "0099_alias_not_member_id",
+      "breakpoints": true
     }
   ]
 }
