@@ -37,6 +37,8 @@ export const OUTBOX_MAIL_KINDS = [
   "lab_meeting_title_reminder",
   "lab_meeting_announcement",
   "invitation",
+  "inbox_item",
+  "inbox_digest",
 ] as const
 
 export type OutboxMailKind =

@@ -26,6 +26,10 @@ export default async function InboxSettingsPage() {
         <PageHeader title="設定" />
         <SafetyForm
           hold={settings.hold_agent_sends}
+          mail={{
+            messages: settings.mail_messages,
+            tasks: settings.mail_tasks,
+          }}
           blocked={settings.blocked}
           members={members.filter((m) => m.id !== actor.userId)}
         />

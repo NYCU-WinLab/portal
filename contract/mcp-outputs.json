@@ -3275,10 +3275,28 @@
       },
       "hold_agent_sends": {
         "type": "boolean"
+      },
+      "mail_messages": {
+        "enum": [
+          "daily",
+          "immediate",
+          "off"
+        ],
+        "type": "string"
+      },
+      "mail_tasks": {
+        "enum": [
+          "daily",
+          "immediate",
+          "off"
+        ],
+        "type": "string"
       }
     },
     "required": [
       "hold_agent_sends",
+      "mail_messages",
+      "mail_tasks",
       "blocked",
       "held"
     ],
@@ -15543,10 +15561,28 @@
     "properties": {
       "hold_agent_sends": {
         "type": "boolean"
+      },
+      "mail_messages": {
+        "enum": [
+          "daily",
+          "immediate",
+          "off"
+        ],
+        "type": "string"
+      },
+      "mail_tasks": {
+        "enum": [
+          "daily",
+          "immediate",
+          "off"
+        ],
+        "type": "string"
       }
     },
     "required": [
-      "hold_agent_sends"
+      "hold_agent_sends",
+      "mail_messages",
+      "mail_tasks"
     ],
     "type": "object"
   },

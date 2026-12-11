@@ -25,6 +25,7 @@ import {
   Refusal,
   runAction,
 } from "@/lib/actions/define"
+import { type MailMode, mailModes } from "@/lib/actions/inbox-mail"
 import { resolveRecipients } from "@/lib/actions/member-aliases"
 import { db, type Db } from "@/lib/db"
 import { user } from "@/lib/db/auth-schema"
@@ -202,7 +203,11 @@ export const getInboxSettings = defineAction({
   run: async (actor) => {
     const [settings, blocked, held] = await Promise.all([
       db
-        .select({ hold: inboxSettings.holdAgentSends })
+        .select({
+          hold: inboxSettings.holdAgentSends,
+          messages: inboxSettings.mailMessages,
+          tasks: inboxSettings.mailTasks,
+        })
         .from(inboxSettings)
         .where(eq(inboxSettings.userId, actor.userId)),
       db
@@ -218,6 +223,8 @@ export const getInboxSettings = defineAction({
     ])
     return {
       hold_agent_sends: settings[0]?.hold ?? false,
+      mail_messages: (settings[0]?.messages ?? "daily") as MailMode,
+      mail_tasks: (settings[0]?.tasks ?? "immediate") as MailMode,
       blocked,
       held: held.map((h) => ({
         id: h.id,
@@ -234,21 +241,35 @@ export const setInboxSettings = defineAction({
   name: "set_inbox_settings",
   title: "改收件匣設定",
   description:
-    "Turns hold_agent_sends on or off. An agent may turn it on; only the member on the web may turn it off.",
+    "Changes the member's inbox settings; each field is optional. hold_agent_sends: an agent may turn it on, only the member on the web may turn it off. mail_messages and mail_tasks: how the member hears of new messages and tasks by mail (immediate, daily for one digest after 08:00 Taipei time, off; defaults daily and immediate).",
   kind: "mutation",
   idempotent: true,
-  input: z.object({ hold_agent_sends: z.boolean() }),
+  input: z.object({
+    hold_agent_sends: z.boolean().optional(),
+    mail_messages: z.enum(mailModes).optional(),
+    mail_tasks: z.enum(mailModes).optional(),
+  }),
   run: async (actor, input) => {
-    if (!input.hold_agent_sends && isAgent(actor))
+    if (input.hold_agent_sends === false && isAgent(actor))
       throw new Refusal("只有成員本人在網頁上能關掉這個設定")
-    await db
+    const set = {
+      ...(input.hold_agent_sends !== undefined && {
+        holdAgentSends: input.hold_agent_sends,
+      }),
+      ...(input.mail_messages && { mailMessages: input.mail_messages }),
+      ...(input.mail_tasks && { mailTasks: input.mail_tasks }),
+    }
+    if (!Object.keys(set).length) throw new Refusal("沒有要改的設定")
+    const [row] = await db
       .insert(inboxSettings)
-      .values({ userId: actor.userId, holdAgentSends: input.hold_agent_sends })
-      .onConflictDoUpdate({
-        target: inboxSettings.userId,
-        set: { holdAgentSends: input.hold_agent_sends },
-      })
-    return { hold_agent_sends: input.hold_agent_sends }
+      .values({ userId: actor.userId, ...set })
+      .onConflictDoUpdate({ target: inboxSettings.userId, set })
+      .returning()
+    return {
+      hold_agent_sends: row.holdAgentSends,
+      mail_messages: row.mailMessages as MailMode,
+      mail_tasks: row.mailTasks as MailMode,
+    }
   },
 })
 

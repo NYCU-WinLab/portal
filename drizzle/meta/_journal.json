@@ -680,6 +680,13 @@
       "when": 1796999164578,
       "tag": "0096_inbox_safety",
       "breakpoints": true
+    },
+    {
+      "idx": 97,
+      "version": "7",
+      "when": 1796999774844,
+      "tag": "0097_inbox_mail",
+      "breakpoints": true
     }
   ]
 }

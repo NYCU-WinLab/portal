@@ -181,12 +181,26 @@ export const inboxWebhooks = pgTable(
 
 /** A member's inbox settings. hold_agent_sends: what their agents send
  * waits in inbox_held_sends until the member lets it go on /inbox. */
-export const inboxSettings = pgTable("inbox_settings", {
-  userId: uuid()
-    .primaryKey()
-    .references(() => user.id, { onDelete: "cascade" }),
-  holdAgentSends: boolean().default(false).notNull(),
-})
+export const inboxSettings = pgTable(
+  "inbox_settings",
+  {
+    userId: uuid()
+      .primaryKey()
+      .references(() => user.id, { onDelete: "cascade" }),
+    holdAgentSends: boolean().default(false).notNull(),
+    // How the member hears of new items by mail: immediate, daily or off.
+    mailMessages: text().default("daily").notNull(),
+    mailTasks: text().default("immediate").notNull(),
+    // When the last daily digest was taken: one a day, whichever process.
+    lastDigestAt: timestamp({ withTimezone: true }),
+  },
+  (table) => [
+    check(
+      "inbox_settings_mail",
+      sql`${table.mailMessages} in ('immediate', 'daily', 'off') and ${table.mailTasks} in ('immediate', 'daily', 'off')`
+    ),
+  ]
+)
 
 /** A member who will not hear from another: new threads and tasks from
  * them are refused, and their replies in shared threads stay quiet. */
