@@ -37,7 +37,9 @@ import {
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
@@ -46,6 +48,10 @@ import {
   type ExpenseStatus,
   expenseStatuses,
   type ReceiptKind,
+  type Service,
+  type ServiceGroup,
+  serviceGroups,
+  services,
 } from "@/lib/receipts"
 
 /** A select over a fixed set of labelled options. */
@@ -175,14 +181,43 @@ const statusFilters = [
   ...Object.entries(expenseStatuses).map(([key, label]) => ({ key, label })),
 ]
 
-// Status and project filters, kept in the URL (?status=draft&project=<name>)
-// so a refresh keeps them. Full width on a narrow screen.
+/** A service filter: a group (ai, cloud) or one service. */
+export type ServiceFilter = ServiceGroup | Service
+
+const serviceKeys = Object.keys(services) as Service[]
+const serviceFilterLabels: Record<string, string> = {
+  [ALL]: "所有服務",
+  ai: "全部 AI",
+  cloud: "全部雲端",
+  ...Object.fromEntries(serviceKeys.map((key) => [key, services[key].label])),
+}
+
+/** Whether an expense's service passes a service filter. */
+export function matchesService(
+  service: Service | null,
+  filter: ServiceFilter | null
+) {
+  if (!filter) return true
+  if (!service) return false
+  return filter in serviceGroups
+    ? services[service].group === filter
+    : service === filter
+}
+
+// Status, project and service filters, kept in the URL
+// (?status=draft&project=<name>&service=ai) so a refresh keeps them. Full
+// width on a narrow screen.
 export function useFilters(projects: string[]) {
   const router = useRouter()
   const pathname = usePathname()
   const params = useSearchParams()
   const status = (params.get("status") ?? "all") as "all" | ExpenseStatus
   const project = params.get("project")
+  const rawService = params.get("service")
+  const service =
+    rawService && rawService in serviceFilterLabels && rawService !== ALL
+      ? (rawService as ServiceFilter)
+      : null
   const set = (key: string, value: string | null) => {
     const next = new URLSearchParams(params)
     if (value) next.set(key, value)
@@ -234,9 +269,38 @@ export function useFilters(projects: string[]) {
           </SelectContent>
         </Select>
       )}
+      <Select
+        value={service ?? ALL}
+        onValueChange={(value) =>
+          set("service", value === ALL ? null : String(value))
+        }
+        items={serviceFilterLabels}
+      >
+        <SelectTrigger aria-label="服務" className="w-full sm:w-48">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={ALL}>所有服務</SelectItem>
+          {(Object.keys(serviceGroups) as ServiceGroup[]).map((group) => (
+            <SelectGroup key={group}>
+              <SelectLabel>{serviceGroups[group]}</SelectLabel>
+              <SelectItem value={group}>
+                {serviceFilterLabels[group]}
+              </SelectItem>
+              {serviceKeys
+                .filter((key) => services[key].group === group)
+                .map((key) => (
+                  <SelectItem key={key} value={key}>
+                    {services[key].label}
+                  </SelectItem>
+                ))}
+            </SelectGroup>
+          ))}
+        </SelectContent>
+      </Select>
     </div>
   )
-  return { status, project, bar }
+  return { status, project, service, bar }
 }
 
 const MAX_SIDE = 2000

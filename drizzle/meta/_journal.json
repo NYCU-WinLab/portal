@@ -589,6 +589,13 @@
       "when": 1796804147819,
       "tag": "0083_slim_rocket_raccoon",
       "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1796950800614,
+      "tag": "0084_worried_vanisher",
+      "breakpoints": true
     }
   ]
 }

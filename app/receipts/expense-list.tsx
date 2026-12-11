@@ -14,15 +14,49 @@ import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import type { Expense } from "@/lib/actions/receipts"
-import { type ExpenseStatus, expenseStatuses } from "@/lib/receipts"
+import {
+  type ExpenseStatus,
+  expenseStatuses,
+  type Service,
+  services,
+} from "@/lib/receipts"
 import { report } from "@/lib/report"
 
 import { editExpense, remind, removeExpense, upload } from "./actions"
-import { amount, date, number, text, twd, usd } from "./format"
+import { amount, date, ntd, number, text, twd, twdSum, usd } from "./format"
 import { ProjectCombobox } from "./project-combobox"
-import { ACCEPT, Choice, encode, FileItem, RowMenu, useFilters } from "./shared"
+import {
+  ACCEPT,
+  Choice,
+  encode,
+  FileItem,
+  matchesService,
+  RowMenu,
+  useFilters,
+} from "./shared"
 
-// Every expense, newest first, filtered by status and project.
+// The value the service choice uses for "no service".
+const NONE = "none"
+const serviceChoices: Record<string, string> = {
+  [NONE]: "無",
+  ...Object.fromEntries(
+    Object.entries(services).map(([key, { label }]) => [key, label])
+  ),
+}
+
+/** What the expenses shown add up to in NT$, and how many have no NT$ yet. */
+function serviceTotal(shown: Expense[]) {
+  const missing = shown.filter((expense) => expense.amountTwd === null).length
+  return [
+    `${shown.length} 筆，合計 ${ntd(twdSum(shown))}`,
+    missing > 0 && `${missing} 筆還沒有台幣金額`,
+  ]
+    .filter(Boolean)
+    .join("，")
+}
+
+// Every expense, newest first, filtered by status, project and service. With
+// a service picked, the NT$ total of what is shown comes first.
 export function ExpenseList({
   expenses,
   projects,
@@ -33,20 +67,24 @@ export function ExpenseList({
   /** Who uploaded each file and when, by file id. */
   fileDetails: Record<string, string>
 }) {
-  const { status, project, bar } = useFilters(projects)
+  const { status, project, service, bar } = useFilters(projects)
   const shown = expenses.filter(
     (expense) =>
       (status === "all" || expense.status === status) &&
-      (!project || expense.project === project)
+      (!project || expense.project === project) &&
+      matchesService(expense.service, service)
   )
   return (
     <div className="flex flex-col gap-6">
       {bar}
+      {service && shown.length > 0 && (
+        <p className="tabular-nums">{serviceTotal(shown)}</p>
+      )}
       {shown.length === 0 ? (
         <EmptyState noun="支出" />
       ) : (
         <ul
-          key={`${status}-${project}`}
+          key={`${status}-${project}-${service}`}
           className="flex stagger-rise flex-col border-t"
         >
           {shown.map((expense) => (
@@ -225,6 +263,20 @@ function ExpenseItem({
               }
               placeholder="未填"
               aria-label={`${expense.item} 的計畫`}
+              className="w-full sm:w-64"
+            />
+          </FieldRow>
+          <FieldRow label="服務">
+            <Choice
+              label="服務"
+              value={expense.service ?? NONE}
+              options={serviceChoices}
+              onChange={(next) =>
+                save(
+                  { service: next === NONE ? null : (next as Service) },
+                  "已儲存"
+                ).catch(() => {})
+              }
               className="w-full sm:w-64"
             />
           </FieldRow>
