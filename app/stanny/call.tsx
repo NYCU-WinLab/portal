@@ -12,7 +12,10 @@ import {
 import * as React from "react"
 
 import { Markdown } from "@/components/markdown"
+import { Button } from "@/components/ui/button"
 import { Orb, type OrbState } from "@/components/ui/orb"
+import { Progress } from "@/components/ui/progress"
+import { Switch } from "@/components/ui/switch"
 import { cn } from "@/lib/utils"
 
 import { startStannyAction } from "./actions"
@@ -32,6 +35,24 @@ export type Panel = {
   title: string
   format: "markdown" | "mermaid" | "svg"
   content: string
+}
+
+// What the agent sends when a call starts and after each change: the
+// member's own level, the styles it unlocks and the weekly board, which
+// lists only members who joined it, by days talked this week.
+export type Bond = {
+  level: number
+  name: string
+  points: number
+  floor: number
+  next: number | null
+  style: string
+  styles: { id: string; name: string; level: number; unlocked: boolean }[]
+  board: {
+    joined: boolean
+    days: number
+    rows: { name: string; days: number }[]
+  }
 }
 
 const STATES: Record<string, [OrbState, string]> = {
@@ -58,7 +79,11 @@ export function StannyCall() {
   // What the member just said, as Stanny heard it: a wrong word shows at once.
   const [heard, setHeard] = React.useState("")
   const [panel, setPanel] = React.useState<Panel | null>(null)
+  const [bond, setBond] = React.useState<Bond | null>(null)
+  // The side panel shows either what Stanny wrote or the member's level.
+  const [view, setView] = React.useState<"panel" | "bond">("panel")
   const [open, setOpen] = React.useState(false)
+  const roomRef = React.useRef<Room | null>(null)
   const [needTap, setNeedTap] = React.useState(false)
   const audio = React.useRef<HTMLDivElement>(null)
   const levels = React.useRef<{
@@ -85,6 +110,7 @@ export function StannyCall() {
         autoGainControl: true,
       },
     })
+    roomRef.current = room
     const ctx = new AudioContext()
     let gone = false
     const analyse = (track: MediaStreamTrack) => {
@@ -131,7 +157,10 @@ export function StannyCall() {
               format: d.format ?? "markdown",
               content: d.content ?? "",
             })
+            setView("panel")
             setOpen(true)
+          } else if (d.kind === "bond") {
+            setBond(d as Bond)
           }
         } catch {}
       }
@@ -221,20 +250,49 @@ export function StannyCall() {
     }
   }, [])
 
+  // Tells the agent what the member picked; the agent answers with a new bond message.
+  const send = (d: object) =>
+    roomRef.current?.localParticipant
+      .publishData(new TextEncoder().encode(JSON.stringify(d)), {
+        reliable: true,
+        topic: "stanny",
+      })
+      .catch(() => {})
+  const toggle = (v: "panel" | "bond") => {
+    if (open && view === v) setOpen(false)
+    else {
+      setView(v)
+      setOpen(true)
+    }
+  }
+
   return (
     <div className="relative w-full">
       <div ref={audio} hidden />
+      {bond && (
+        <button
+          type="button"
+          aria-pressed={open && view === "bond"}
+          onClick={() => toggle("bond")}
+          className={cn(
+            "absolute -top-10 left-0 text-muted-foreground transition-colors duration-state hover:text-foreground",
+            open && view === "bond" && "text-foreground"
+          )}
+        >
+          Lv {bond.level} {bond.name}
+        </button>
+      )}
       {panel && (
         <button
           type="button"
-          aria-pressed={open}
-          onClick={() => setOpen((o) => !o)}
+          aria-pressed={open && view === "panel"}
+          onClick={() => toggle("panel")}
           className={cn(
             "absolute -top-10 right-0 text-muted-foreground transition-colors duration-state hover:text-foreground",
-            open && "text-foreground"
+            open && view === "panel" && "text-foreground"
           )}
         >
-          {open ? "收起畫面" : "畫面"}
+          {open && view === "panel" ? "收起畫面" : "畫面"}
         </button>
       )}
       <div className="flex h-160 max-h-svh min-h-0 w-full">
@@ -259,7 +317,19 @@ export function StannyCall() {
             {caption}
           </p>
         </section>
-        <SidePanel open={open} panel={panel} />
+        <SidePanel
+          open={open}
+          panel={view === "panel" ? panel : null}
+          bond={
+            view === "bond" && bond ? (
+              <BondView
+                bond={bond}
+                onStyle={(style) => send({ kind: "style", style })}
+                onBoard={(join) => send({ kind: "board", join })}
+              />
+            ) : null
+          }
+        />
       </div>
     </div>
   )
@@ -270,9 +340,11 @@ export function StannyCall() {
 export function SidePanel({
   open,
   panel,
+  bond = null,
 }: {
   open: boolean
   panel: Panel | null
+  bond?: React.ReactNode
 }) {
   return (
     <div
@@ -291,6 +363,7 @@ export function SidePanel({
             : "translate-x-8 opacity-0 motion-reduce:translate-x-0"
         )}
       >
+        {bond}
         {panel && (
           <div
             key={panel.id}
@@ -301,6 +374,82 @@ export function SidePanel({
           </div>
         )}
       </aside>
+    </div>
+  )
+}
+
+// The member's own level, the styles it unlocks and the weekly board. Only
+// members who switched the board on are listed, with their days this week.
+function BondView({
+  bond,
+  onStyle,
+  onBoard,
+}: {
+  bond: Bond
+  onStyle: (style: string) => void
+  onBoard: (join: boolean) => void
+}) {
+  const span = bond.next === null ? 1 : bond.next - bond.floor
+  const into = bond.next === null ? 1 : bond.points - bond.floor
+  return (
+    <div className="flex animate-rise flex-col gap-6">
+      <section className="flex flex-col gap-2">
+        <h2 className="font-semibold">
+          Lv {bond.level} {bond.name}
+        </h2>
+        <Progress
+          value={Math.round((into / span) * 100)}
+          aria-label="離下一級"
+        />
+        <p className="text-muted-foreground">
+          {bond.next === null
+            ? "已經滿級"
+            : `${bond.points} / ${bond.next} 分，一天最多 2 分`}
+        </p>
+      </section>
+      <section className="flex flex-col gap-2">
+        <h3 className="font-semibold">講話風格</h3>
+        <div className="flex flex-wrap gap-2">
+          {bond.styles.map((s) => (
+            <Button
+              key={s.id}
+              variant={s.id === bond.style ? "default" : "outline"}
+              aria-pressed={s.id === bond.style}
+              disabled={!s.unlocked}
+              onClick={() => onStyle(s.id)}
+            >
+              {s.unlocked ? s.name : `${s.name}：Lv ${s.level} 解鎖`}
+            </Button>
+          ))}
+        </div>
+      </section>
+      <section className="flex flex-col gap-2">
+        <div className="flex items-center justify-between gap-4">
+          <h3 className="font-semibold">本週陪聊榜</h3>
+          <Switch
+            checked={bond.board.joined}
+            onCheckedChange={(on) => onBoard(on)}
+            aria-label="加入本週陪聊榜"
+          />
+        </div>
+        <p className="text-muted-foreground">
+          {bond.board.joined
+            ? `你這週聊了 ${bond.board.days} 天。榜上只有名字與天數。`
+            : "打開才會上榜，榜上只有名字與這週聊了幾天。"}
+        </p>
+        {bond.board.rows.length > 0 && (
+          <ol className="flex flex-col gap-1">
+            {bond.board.rows.map((r, i) => (
+              <li key={r.name} className="flex justify-between gap-4">
+                <span>
+                  {i + 1}. {r.name}
+                </span>
+                <span className="text-muted-foreground">{r.days} 天</span>
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
     </div>
   )
 }
