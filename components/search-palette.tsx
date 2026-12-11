@@ -111,13 +111,11 @@ export function SearchPalette() {
               onValueChange={setQuery}
               placeholder="搜尋動作、Wiki、公告、論文"
               onKeyDown={(event) => {
-                if (
-                  event.key === "Enter" &&
-                  event.metaKey &&
-                  !event.nativeEvent.isComposing &&
-                  query.trim()
-                )
-                  go(`/search?q=${encodeURIComponent(query.trim())}`)
+                const composing =
+                  event.nativeEvent.isComposing || event.keyCode === 229
+                const q = query.trim()
+                if (event.key === "Enter" && !composing && event.metaKey && q)
+                  go(`/search?q=${encodeURIComponent(q)}`)
               }}
             />
             <CommandList className="max-h-96">
