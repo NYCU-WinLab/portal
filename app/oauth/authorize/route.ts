@@ -4,6 +4,7 @@ import {
   newCookie,
   noStore,
   oauthError,
+  logRefusal,
   readAuthorize,
   seal,
   setCookie,
@@ -18,6 +19,7 @@ export function GET(request: Request) {
   const read = readAuthorize(new URL(request.url).searchParams)
   if ("error" in read) {
     if (!read.redirect) return oauthError(read.error)
+    logRefusal(read.error, 302)
     return Response.redirect(
       toClient(read.redirect, read.state ?? "", { error: read.error }),
       302

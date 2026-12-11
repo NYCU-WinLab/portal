@@ -1,0 +1,2 @@
+- 修正用 Claude Code 連接 Portal 時停在首頁、登入沒有完成的問題：在 /mcp 選 Portal，再按一次 Authenticate 即可。
+- 連接 Portal 的登入出錯時，改顯示說明頁，不再跳回首頁。

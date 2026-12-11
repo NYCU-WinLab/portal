@@ -68,3 +68,23 @@ export const legacyMcp = requireMcpAuth(
   },
   { resource: mcpResource, jwksUrl }
 )
+
+// A refresh token Better Auth issued, from a client that signed in before
+// the move to Keycloak: its client id is Better Auth's, so /oauth/token
+// hands it back to Better Auth, which checks the client and the token
+// itself. The client now finds /oauth/token in the metadata
+// (app/.well-known), not Better Auth's own endpoint.
+export function legacyRefresh(request: Request, body: string) {
+  const headers = new Headers({
+    "content-type": "application/x-www-form-urlencoded",
+  })
+  const basic = request.headers.get("authorization")
+  if (basic) headers.set("authorization", basic)
+  return auth.handler(
+    new Request(new URL("/api/auth/oauth2/token", request.url), {
+      method: "POST",
+      headers,
+      body,
+    })
+  )
+}
