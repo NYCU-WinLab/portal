@@ -15,6 +15,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Switch } from "@/components/ui/switch"
 import type { listPlaylists } from "@/lib/actions/music-playlists"
 
 import { keep, newPlaylist, playlists } from "./actions"
@@ -85,17 +87,22 @@ export function NewPlaylistDialog({
   trigger?: React.ReactElement
 }) {
   const router = useRouter()
+  const [shared, setShared] = React.useState(false)
   return (
     <FormDialog
       trigger={trigger}
       open={open}
-      onOpenChange={onOpenChange}
+      onOpenChange={(next) => {
+        if (!next) setShared(false)
+        onOpenChange?.(next)
+      }}
       title="新歌單"
       submitLabel="建立"
       onSubmit={async (data) => {
         const result = await newPlaylist({
           title: String(data.get("title") ?? ""),
           videoIds: videoId ? [videoId] : [],
+          visibility: shared ? "public" : "private",
         })
         if (!ok(result)) throw new Error(result.error)
         toast.success(`建立 ${result.data!.title}`)
@@ -105,6 +112,14 @@ export function NewPlaylistDialog({
       <FormField label="名稱" required>
         <Input name="title" maxLength={100} autoFocus />
       </FormField>
+      <div className="flex items-center justify-between gap-4">
+        <Label htmlFor="new-playlist-public">公開給大家</Label>
+        <Switch
+          id="new-playlist-public"
+          checked={shared}
+          onCheckedChange={setShared}
+        />
+      </div>
     </FormDialog>
   )
 }
