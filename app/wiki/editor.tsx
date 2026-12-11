@@ -86,7 +86,7 @@ export function Editor({
       </div>
       {isNew && (
         <div className="flex flex-col gap-2">
-          <Label htmlFor="path">網址（/wiki/ 之後）</Label>
+          <Label htmlFor="path">網址</Label>
           <Input id="path" name="path" defaultValue={page.path} required />
         </div>
       )}
@@ -95,7 +95,7 @@ export function Editor({
         <Input id="summary" name="summary" defaultValue={page.summary} />
       </div>
       <div className="flex flex-col gap-2">
-        <Label htmlFor="body">內容（Markdown）</Label>
+        <Label htmlFor="body">內容</Label>
         <Textarea
           id="body"
           name="body"

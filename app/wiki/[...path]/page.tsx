@@ -81,11 +81,7 @@ export default async function WikiPage({
           <div className="flex flex-col gap-3">
             {page.stale && (
               <div className="flex flex-wrap items-center gap-3">
-                <Badge variant="warning">
-                  {page.verifiedAt
-                    ? `${day(page.verifiedAt)} 後沒人驗證過`
-                    : "還沒有人驗證過"}
-                </Badge>
+                <Badge variant="warning">待驗證</Badge>
                 <VerifyButton path={page.path} />
               </div>
             )}
