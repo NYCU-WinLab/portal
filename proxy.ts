@@ -37,8 +37,8 @@ export const config = {
   // keys read (a bearer key), calendar subscription links (a key in
   // the path), the about and privacy pages Google links to, discovery documents and static files,
   // including the door's home-screen manifest and icons, and the lab SSH
-  // certificate setup script (public/ssh-ca/setup.sh).
+  // certificate setup script (public/ssh-ca/setup.sh) and the S/MIME script (public/ca/smime.sh).
   matcher: [
-    "/((?!(?:sign-in|consent|privacy|about|api/auth|api/gallery/upload|api/keycloak/backchannel-logout|api/door/(?:events|greetings|meeting|sounds|voice|open)|api/rooms|api/actions|api/ssh-keys|api/ssh-ca|api/calendar/feed|api/music/player|api/developers|rooms/join|mcp|oauth|\\.well-known|_next/static|_next/image)(?:/|$)|icon\\.png$|apple-icon\\.png$|ssh-ca/setup\\.sh$|door/(?:manifest\\.webmanifest|[\\w-]+\\.png)$).*)",
+    "/((?!(?:sign-in|consent|privacy|about|api/auth|api/gallery/upload|api/keycloak/backchannel-logout|api/door/(?:events|greetings|meeting|sounds|voice|open)|api/rooms|api/actions|api/ssh-keys|api/ssh-ca|api/calendar/feed|api/music/player|api/developers|rooms/join|mcp|oauth|\\.well-known|_next/static|_next/image)(?:/|$)|icon\\.png$|apple-icon\\.png$|ssh-ca/setup\\.sh$|ca/smime\\.sh$|door/(?:manifest\\.webmanifest|[\\w-]+\\.png)$).*)",
   ],
 }
