@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto"
 
 // Runs the task actions against a real, migrated Postgres named by
 // INBOX_TEST_DATABASE_URL and is skipped without one. Keycloak is stubbed:
-// alice and bob share the project group "p1", carol is in "p2" only.
+// alice, bob and dave share the project group "p1", carol is in "p2" only.
 //   INBOX_TEST_DATABASE_URL=… bun test lib/actions/inbox-tasks.db.test.ts
 const url = process.env.INBOX_TEST_DATABASE_URL
 if (url) process.env.DATABASE_URL = url
@@ -20,7 +20,10 @@ if (url) {
     realmAccounts: async () => [],
     systemAccountIds: async () => new Set<string>(),
     projectGroups: async () => [
-      { name: "p1", members: [member("alice"), member("bob")] },
+      {
+        name: "p1",
+        members: [member("alice"), member("bob"), member("dave")],
+      },
       { name: "p2", members: [member("carol")] },
     ],
   }))
@@ -59,7 +62,7 @@ type Thread = {
 
 beforeAll(async () => {
   if (!url) return
-  for (const key of ["alice", "bob", "carol"]) {
+  for (const key of ["alice", "bob", "carol", "dave"]) {
     const [row] = await db
       .insert(schema.user)
       .values({
@@ -156,11 +159,21 @@ test.skipIf(!url)("a removed assignee loses the thread", async () => {
     subject: "two",
     body: "b",
   })
-  await run(ib.updateTask, alice, { thread_id, assignees: [u("alice")] })
+  // Leaving no one else is refused.
+  await refused(
+    run(ib.updateTask, alice, { thread_id, assignees: [u("alice")] })
+  )
+  await run(ib.updateTask, alice, { thread_id, assignees: [u("bob")] })
+  // Same list: nothing changes.
+  const same = await run<{ changed: boolean }>(ib.updateTask, alice, {
+    thread_id,
+    assignees: [u("bob")],
+  })
+  expect(same.changed).toBe(false)
+  await run(ib.updateTask, alice, { thread_id, assignees: [u("dave")] })
   await refused(run(ib.getInboxThread, bob, { thread_id }))
-  const thread = await run<Thread>(ib.getInboxThread, alice, { thread_id })
-  // The creator stays the sender while also an assignee.
-  expect(thread.participants).toEqual([
-    expect.objectContaining({ id: alice.userId, role: "from" }),
-  ])
+  const thread = await run<Thread>(ib.getInboxThread, people.dave, {
+    thread_id,
+  })
+  expect(thread.posts.at(-1)?.body).toContain("移除負責人")
 })

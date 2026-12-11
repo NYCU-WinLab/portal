@@ -581,9 +581,13 @@ export const updateTask = defineAction({
           eq(inboxRecipients.role, "assignee")
         )
       )
+    // The creator is in the thread anyway; an assignee is someone else.
     const next = input.assignees
-      ? await resolveRecipients(actor, input.assignees)
+      ? (await resolveRecipients(actor, input.assignees)).filter(
+          (m) => m.id !== actor.userId
+        )
       : null
+    if (next && next.length === 0) throw new Refusal("至少要有 1 位負責人")
     const added = next?.filter((m) => !current.some((c) => c.id === m.id)) ?? []
     const removed = next
       ? current.filter((c) => !next.some((m) => m.id === c.id))
