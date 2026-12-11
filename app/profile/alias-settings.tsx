@@ -16,7 +16,7 @@ export function AliasSettings({ aliases }: { aliases: string[] }) {
 
   return (
     <FieldList>
-      <FieldRow label="暱稱">
+      <FieldRow label="大家叫我">
         <div className="flex flex-col gap-2">
           {aliases.length > 0 && (
             <ul className="flex flex-col">
@@ -55,11 +55,9 @@ export function AliasSettings({ aliases }: { aliases: string[] }) {
               onChange={(event) => setText(event.target.value)}
               onKeyDown={(event) => {
                 // Enter that picks an IME candidate must not add the alias.
-                if (
-                  event.key === "Enter" &&
-                  (event.nativeEvent.isComposing || event.keyCode === 229)
-                )
-                  event.preventDefault()
+                const composing =
+                  event.nativeEvent.isComposing || event.keyCode === 229
+                if (event.key === "Enter" && composing) event.preventDefault()
               }}
             />
             <Button type="submit" variant="outline">

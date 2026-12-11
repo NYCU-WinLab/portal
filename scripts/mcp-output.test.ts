@@ -42,6 +42,9 @@ describe("mcp output schemas", () => {
       status: "master",
       cohort: 1,
       title: null,
+      user_id: null,
+      aliases: ["nick"],
+      wiki: null,
     }
     expect(await std.validate(asJson([row]))).toHaveProperty("value")
     expect(await std.validate([{ ...row, status: "x" }])).toHaveProperty(
