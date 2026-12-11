@@ -308,6 +308,22 @@
     ],
     "type": "object"
   },
+  "add_photo_tag": {
+    "additionalProperties": false,
+    "properties": {
+      "changed": {
+        "type": "number"
+      },
+      "tag": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "tag",
+      "changed"
+    ],
+    "type": "object"
+  },
   "add_playlist": {
     "additionalProperties": false,
     "properties": {
@@ -4354,6 +4370,22 @@
   "get_photo": {
     "additionalProperties": false,
     "properties": {
+      "autoDescription": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      },
+      "autoTags": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
       "bytes": {
         "type": "number"
       },
@@ -4366,6 +4398,16 @@
       "createdAt": {
         "format": "date-time",
         "type": "string"
+      },
+      "description": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "string"
+          }
+        ]
       },
       "durationSeconds": {
         "anyOf": [
@@ -4491,6 +4533,12 @@
           }
         ]
       },
+      "tags": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
       "takenAt": {
         "format": "date-time",
         "type": "string"
@@ -4530,6 +4578,10 @@
       "contentType",
       "bytes",
       "createdAt",
+      "description",
+      "tags",
+      "autoDescription",
+      "autoTags",
       "id",
       "name",
       "mediaType",
@@ -10553,6 +10605,77 @@
     ],
     "type": "object"
   },
+  "list_photo_label_revisions": {
+    "additionalProperties": false,
+    "properties": {
+      "revisions": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "description": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "editedAt": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "editedBy": {
+              "anyOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "id": {
+              "type": "string"
+            },
+            "tags": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "editedBy",
+            "id",
+            "description",
+            "tags",
+            "editedAt"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "revisions"
+    ],
+    "type": "object"
+  },
   "list_photo_people": {
     "items": {
       "additionalProperties": false,
@@ -13623,6 +13746,18 @@
     ],
     "type": "object"
   },
+  "restore_photo_labels": {
+    "additionalProperties": false,
+    "properties": {
+      "id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "id"
+    ],
+    "type": "object"
+  },
   "resubmit_lab_application": {
     "additionalProperties": false,
     "properties": {
@@ -15116,6 +15251,22 @@
     },
     "required": [
       "id"
+    ],
+    "type": "object"
+  },
+  "update_photo_labels": {
+    "additionalProperties": false,
+    "properties": {
+      "changed": {
+        "type": "boolean"
+      },
+      "id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "id",
+      "changed"
     ],
     "type": "object"
   },

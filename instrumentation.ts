@@ -34,6 +34,8 @@ export async function register() {
     startEmbedder()
     const { startFaceFinder } = await import("@/lib/actions/gallery-faces")
     startFaceFinder()
+    const { startLabeler } = await import("@/lib/actions/gallery-labels")
+    startLabeler()
     const { startMemberSweep } = await import("@/lib/auth/member")
     startMemberSweep()
   }

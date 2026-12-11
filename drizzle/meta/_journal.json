@@ -638,6 +638,13 @@
       "when": 1796981511192,
       "tag": "0090_gallery",
       "breakpoints": true
+    },
+    {
+      "idx": 91,
+      "version": "7",
+      "when": 1796987703080,
+      "tag": "0091_gallery_labels",
+      "breakpoints": true
     }
   ]
 }

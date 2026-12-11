@@ -1,11 +1,15 @@
 "use client"
 
+import { CheckIcon } from "lucide-react"
 import * as React from "react"
 import { toast } from "sonner"
 
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { cn } from "@/lib/utils"
 import { PhotoCard, type GridPhoto } from "@/app/gallery/photo-grid"
 
-import { loadPhotos } from "./actions"
+import { loadPhotos, tagPhotos } from "./actions"
 
 // Column count by width, as Tailwind's sm and lg breakpoints would.
 function columnsFor(width: number) {
@@ -31,6 +35,26 @@ export function PhotoWall({
   offset: number | null
 }) {
   const [more, setMore] = React.useState<GridPhoto[]>([])
+  // Picking cards to tag together, e.g. every photo of one event.
+  const [picked, setPicked] = React.useState<Set<string> | null>(null)
+  const [tag, setTag] = React.useState("")
+  const toggle = (id: string) =>
+    setPicked((set) => {
+      const next = new Set(set)
+      if (!next.delete(id)) next.add(id)
+      return next
+    })
+  const addTag = async () => {
+    if (!picked?.size || !tag.trim()) return
+    const result = await tagPhotos({ ids: [...picked], tag: tag.trim() })
+    if (result.error !== undefined) {
+      toast.error(result.error)
+      return
+    }
+    toast.success(`${picked.size} 張加上「${result.data.tag}」`)
+    setPicked(null)
+    setTag("")
+  }
   const [offset, setOffset] = React.useState(firstOffset)
   const loading = React.useRef(false)
   const sentinel = React.useRef<HTMLDivElement>(null)
@@ -81,19 +105,71 @@ export function PhotoWall({
   }, [first, more, columns])
 
   return (
-    <>
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        {picked ? (
+          <>
+            <span className="mr-auto text-muted-foreground tabular-nums">
+              已選 {picked.size} 張
+            </span>
+            <Input
+              aria-label="標籤"
+              placeholder="標籤"
+              value={tag}
+              maxLength={20}
+              onChange={(e) => setTag(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.nativeEvent.isComposing) addTag()
+              }}
+              className="w-40"
+            />
+            <Button disabled={!picked.size || !tag.trim()} onClick={addTag}>
+              加標籤
+            </Button>
+            <Button variant="ghost" onClick={() => setPicked(null)}>
+              取消
+            </Button>
+          </>
+        ) : (
+          <Button variant="ghost" onClick={() => setPicked(new Set())}>
+            選取
+          </Button>
+        )}
+      </div>
       <div className="flex items-start gap-4">
         {stacks.map((stack, i) => (
           <ul key={i} className="flex min-w-0 flex-1 flex-col gap-4">
             {stack.photos.map((photo) => (
-              <li key={photo.id}>
+              <li key={photo.id} className="relative">
                 <PhotoCard photo={photo} />
+                {picked && (
+                  <button
+                    type="button"
+                    aria-label={photo.name}
+                    aria-pressed={picked.has(photo.id)}
+                    onClick={() => toggle(photo.id)}
+                    className={cn(
+                      "absolute inset-0 rounded-control outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+                      picked.has(photo.id) && "ring-3 ring-primary"
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        "absolute top-1 left-1 flex size-8 items-center justify-center rounded-full border-2 border-background bg-background/80 backdrop-blur-md",
+                        picked.has(photo.id) &&
+                          "bg-primary text-primary-foreground"
+                      )}
+                    >
+                      {picked.has(photo.id) && <CheckIcon className="size-4" />}
+                    </span>
+                  </button>
+                )}
               </li>
             ))}
           </ul>
         ))}
       </div>
       {offset !== null && <div ref={sentinel} aria-hidden className="h-px" />}
-    </>
+    </div>
   )
 }

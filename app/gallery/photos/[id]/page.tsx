@@ -7,6 +7,7 @@ import { requireActor } from "@/lib/auth/session"
 
 import { galleryNav, galleryPage } from "@/app/gallery/nav"
 
+import { Labels } from "./labels"
 import { People } from "./people"
 import { PhotoActions } from "./photo-actions"
 import { Reactions } from "./reactions"
@@ -50,6 +51,7 @@ export default async function PhotoPage({
             </div>
             <PhotoActions photo={photo} />
           </div>
+          <Labels photo={photo} />
           {photo.people.length > 0 && (
             <People people={photo.people} isAdmin={photo.isAdmin} />
           )}

@@ -97,6 +97,55 @@ export const galleryPhotoVectors = pgTable("gallery_photo_vectors", {
   updatedAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
 })
 
+// What a photo is about, in words: a description and tags written by a
+// vision model (auto*), and ones a member wrote (description, tags), which
+// search ranks above the model's. Every member edit keeps the previous
+// version in gallery_photo_label_revisions. textVector embeds the words
+// search uses (textVectorOf), so an edit or a new caption gets a new one.
+export const galleryPhotoLabels = pgTable("gallery_photo_labels", {
+  photoId: uuid()
+    .primaryKey()
+    .references(() => galleryPhotos.id, { onDelete: "cascade" }),
+  autoDescription: text(),
+  autoTags: text()
+    .array()
+    .notNull()
+    .default(sql`'{}'::text[]`),
+  autoModel: text(),
+  autoAt: timestamp({ withTimezone: true }),
+  description: text(),
+  tags: text()
+    .array()
+    .notNull()
+    .default(sql`'{}'::text[]`),
+  editedBy: uuid().references(() => user.id, { onDelete: "set null" }),
+  editedAt: timestamp({ withTimezone: true }),
+  textVector: real().array(),
+  textVectorOf: text(),
+})
+
+// A member's description and tags as they were before an edit, newest last;
+// restoring one writes it back as a new edit.
+export const galleryPhotoLabelRevisions = pgTable(
+  "gallery_photo_label_revisions",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    photoId: uuid()
+      .notNull()
+      .references(() => galleryPhotos.id, { onDelete: "cascade" }),
+    description: text(),
+    tags: text().array().notNull(),
+    editedBy: uuid().references(() => user.id, { onDelete: "set null" }),
+    editedAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (table) => [
+    index("gallery_photo_label_revisions_photo").on(
+      table.photoId,
+      table.editedAt
+    ),
+  ]
+)
+
 export const galleryFaceLabelers = ["admin", "auto"] as const
 
 // A face found in a photo (the embed service's /galleryFaces), with its ArcFace vector. An

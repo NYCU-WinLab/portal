@@ -646,6 +646,55 @@
     }
   },
   {
+    "name": "add_photo_tag",
+    "title": "幫多張照片加標籤",
+    "description": "Adds one tag to several photos at once, e.g. every photo of one event. Photos that already have it are left as they are. Any member; each changed photo keeps its previous version.",
+    "kind": "mutation",
+    "app": "gallery",
+    "hash": "648f7eff4d156501",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "ids": {
+          "items": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "maxItems": 200,
+          "minItems": 1,
+          "type": "array"
+        },
+        "tag": {
+          "maxLength": 20,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "ids",
+        "tag"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "changed": {
+          "type": "number"
+        },
+        "tag": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "tag",
+        "changed"
+      ],
+      "type": "object"
+    }
+  },
+  {
     "name": "add_playlist",
     "title": "加入歌單",
     "description": "Queue every song of a YouTube or YouTube Music playlist (link or id) at the end, at most 200. Songs already in the queue are skipped.",
@@ -6427,10 +6476,10 @@
   {
     "name": "get_photo",
     "title": "照片",
-    "description": "One photo with everything around it: uploader, the other photos of its sequence, the members it shows (people, with their faces in it), reaction counts and the caller's own reaction, and whether the caller may edit it.",
+    "description": "One photo with everything around it: uploader, the other photos of its sequence, the members it shows (people, with their faces in it), reaction counts and the caller's own reaction, whether the caller may edit it, and its words: description and tags members wrote, and autoDescription and autoTags a vision model wrote (null until it has).",
     "kind": "query",
     "app": "gallery",
-    "hash": "be75c17755f30ddd",
+    "hash": "443191f7f53a8d85",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -6448,6 +6497,22 @@
     "output": {
       "additionalProperties": false,
       "properties": {
+        "autoDescription": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "autoTags": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
         "bytes": {
           "type": "number"
         },
@@ -6460,6 +6525,16 @@
         "createdAt": {
           "format": "date-time",
           "type": "string"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
         },
         "durationSeconds": {
           "anyOf": [
@@ -6585,6 +6660,12 @@
             }
           ]
         },
+        "tags": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
         "takenAt": {
           "format": "date-time",
           "type": "string"
@@ -6624,6 +6705,10 @@
         "contentType",
         "bytes",
         "createdAt",
+        "description",
+        "tags",
+        "autoDescription",
+        "autoTags",
         "id",
         "name",
         "mediaType",
@@ -12200,6 +12285,99 @@
     }
   },
   {
+    "name": "list_photo_label_revisions",
+    "title": "照片描述的修改紀錄",
+    "description": "Earlier versions of the description and tags members wrote for a photo, newest first, with who wrote each and when. Pass a revision id to restore_photo_labels to bring one back.",
+    "kind": "query",
+    "app": "gallery",
+    "hash": "31f014d11ce4f24b",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "revisions": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "description": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "editedAt": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "editedBy": {
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "tags": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "editedBy",
+              "id",
+              "description",
+              "tags",
+              "editedAt"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "revisions"
+      ],
+      "type": "object"
+    }
+  },
+  {
     "name": "list_photo_people",
     "title": "人物",
     "description": "Members who appear in photos (their faces named by an admin, or matched to ones an admin named), with how many photos show them, most first. coverFaceId is a face to show for them; filter list_photos by memberId for their photos.",
@@ -12278,7 +12456,7 @@
   {
     "name": "list_photos",
     "title": "照片牆",
-    "description": "The wall, newest taken first, 48 cards per page (pass offset for the next page; nextOffset is null at the end). A card is a photo, or the first photo of a sequence uploaded together (sequenceSize > 1; get_photo lists the rest). Filters: query (photo name or uploader name as text, and what photos show by meaning, e.g. \"birthday cake\"; best matches first), uploaderId, memberId (photos that show this member, from list_photo_people).",
+    "description": "The wall, newest taken first, 48 cards per page (pass offset for the next page; nextOffset is null at the end). A card is a photo, or the first photo of a sequence uploaded together (sequenceSize > 1; get_photo lists the rest). Filters: query (each word is looked for in the photo name, the people in it, the uploader and the photo's tags and description, and the whole query is matched by meaning, e.g. \"birthday cake\" or \"Alice drinking\"; best matches first), uploaderId, memberId (photos that show this member, from list_photo_people).",
     "kind": "query",
     "app": "gallery",
     "hash": "38a54f7be5747986",
@@ -16035,6 +16213,40 @@
     }
   },
   {
+    "name": "restore_photo_labels",
+    "title": "還原照片描述",
+    "description": "Brings back an earlier description and tags of a photo (a revision id from list_photo_label_revisions), as a new edit by the caller; the version it replaces is kept too.",
+    "kind": "mutation",
+    "app": "gallery",
+    "hash": "13456d42a37a8edd",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "revisionId": {
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "revisionId"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    }
+  },
+  {
     "name": "resubmit_lab_application",
     "title": "重新送出申請",
     "description": "Apply site only: sends back an application whose changes were requested, with the corrected profile. The email cannot change. The profile takes exactly one of lineUrl (default; a personal LINE friend-invite link https://line.me/ti/p/…) or lineId.",
@@ -19401,6 +19613,57 @@
       },
       "required": [
         "id"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "update_photo_labels",
+    "title": "編輯照片描述與標籤",
+    "description": "Sets the description and tags members wrote for a photo (pass either or both; an empty description clears it, tags replace the list). Any member may edit; the previous version is kept (list_photo_label_revisions) and can be restored. Search ranks these words above the ones a vision model wrote.",
+    "kind": "mutation",
+    "app": "gallery",
+    "hash": "18395041bb678251",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "description": {
+          "maxLength": 500,
+          "type": "string"
+        },
+        "id": {
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "type": "string"
+        },
+        "tags": {
+          "items": {
+            "maxLength": 20,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 20,
+          "type": "array"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "changed": {
+          "type": "boolean"
+        },
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "changed"
       ],
       "type": "object"
     }

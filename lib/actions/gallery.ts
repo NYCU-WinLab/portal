@@ -2,17 +2,7 @@ import { randomUUID } from "node:crypto"
 import { readFile, rm, stat } from "node:fs/promises"
 import { resolve } from "node:path"
 
-import {
-  and,
-  asc,
-  desc,
-  eq,
-  ilike,
-  isNull,
-  or,
-  sql,
-  type SQL,
-} from "drizzle-orm"
+import { and, asc, desc, eq, isNull, or, sql, type SQL } from "drizzle-orm"
 import { z } from "zod"
 
 import { isAdmin } from "@/lib/actions/authz"
@@ -21,6 +11,7 @@ import { db } from "@/lib/db"
 import {
   galleryFaces as faces,
   galleryPhotoReactions as photoReactions,
+  galleryPhotoLabels as labels,
   galleryPhotos as photos,
   user,
 } from "@/lib/db/schema"
@@ -33,7 +24,7 @@ import {
   uploadDir,
 } from "@/lib/gallery/media"
 import { deletePhotoFiles, putPhotoFiles } from "@/lib/gallery/nextcloud"
-import { searchByMeaning } from "@/lib/actions/gallery-vectors"
+import { searchCards } from "@/lib/actions/gallery-vectors"
 
 const PAGE = 48
 
@@ -73,27 +64,19 @@ const wallInput = z.object({
 export const listPhotos = defineAction({
   name: "list_photos",
   title: "照片牆",
-  description: `The wall, newest taken first, ${PAGE} cards per page (pass offset for the next page; nextOffset is null at the end). A card is a photo, or the first photo of a sequence uploaded together (sequenceSize > 1; get_photo lists the rest). Filters: query (photo name or uploader name as text, and what photos show by meaning, e.g. \"birthday cake\"; best matches first), uploaderId, memberId (photos that show this member, from list_photo_people).`,
+  description: `The wall, newest taken first, ${PAGE} cards per page (pass offset for the next page; nextOffset is null at the end). A card is a photo, or the first photo of a sequence uploaded together (sequenceSize > 1; get_photo lists the rest). Filters: query (each word is looked for in the photo name, the people in it, the uploader and the photo's tags and description, and the whole query is matched by meaning, e.g. \"birthday cake\" or \"Alice drinking\"; best matches first), uploaderId, memberId (photos that show this member, from list_photo_people).`,
   kind: "query",
   input: wallInput,
   run: async (actor, input) => {
     const filters: SQL[] = [isCover]
-    // A search matches names and uploaders as text, and photos by
-    // meaning; text matches come first, then the closest in meaning.
+    // A search ranks cards by its words and by meaning (searchCards).
     let ranking: SQL[] = []
     if (input.query) {
-      const like = `%${input.query.replace(/[%_\\]/g, "\\$&")}%`
-      const text = or(ilike(photos.name, like), ilike(user.name, like))!
-      const meaning = await searchByMeaning(input.query)
-      if (meaning?.length) {
-        const cards = sql`${`{${meaning.join(",")}}`}::uuid[]`
-        const cardId = sql`coalesce(${photos.sequenceId}, ${photos.id})`
-        filters.push(or(text, sql`${cardId} = any(${cards})`)!)
-        ranking = [
-          sql`(${text}) desc`,
-          sql`array_position(${cards}, ${cardId}) nulls last`,
-        ]
-      } else filters.push(text)
+      const found = await searchCards(input.query)
+      const cards = sql`${`{${found.join(",")}}`}::uuid[]`
+      const cardId = sql`coalesce(${photos.sequenceId}, ${photos.id})`
+      filters.push(sql`${cardId} = any(${cards})`)
+      ranking = [sql`array_position(${cards}, ${cardId})`]
     }
     if (input.uploaderId) filters.push(eq(photos.uploaderId, input.uploaderId))
     if (input.memberId)
@@ -123,7 +106,7 @@ export const getPhoto = defineAction({
   name: "get_photo",
   title: "照片",
   description:
-    "One photo with everything around it: uploader, the other photos of its sequence, the members it shows (people, with their faces in it), reaction counts and the caller's own reaction, and whether the caller may edit it.",
+    "One photo with everything around it: uploader, the other photos of its sequence, the members it shows (people, with their faces in it), reaction counts and the caller's own reaction, whether the caller may edit it, and its words: description and tags members wrote, and autoDescription and autoTags a vision model wrote (null until it has).",
   kind: "query",
   input: z.object({ id: z.uuid() }),
   run: async (actor, { id }) => {
@@ -134,9 +117,14 @@ export const getPhoto = defineAction({
         contentType: photos.contentType,
         bytes: photos.bytes,
         createdAt: photos.createdAt,
+        description: labels.description,
+        tags: sql<string[]>`coalesce(${labels.tags}, '{}')`,
+        autoDescription: labels.autoDescription,
+        autoTags: sql<string[]>`coalesce(${labels.autoTags}, '{}')`,
       })
       .from(photos)
       .leftJoin(user, eq(user.id, photos.uploaderId))
+      .leftJoin(labels, eq(labels.photoId, photos.id))
       .where(eq(photos.id, id))
     if (!photo) throw new Refusal("找不到這張照片")
     const [sequence, people, reactionRows, admin] = await Promise.all([
