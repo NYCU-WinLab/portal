@@ -23,6 +23,9 @@ export type Actor = {
   // Set when Stanny runs the action for the member (lib/actions/stanny.ts):
   // the member's own rights, never their admin rights.
   agent?: "stanny"
+  // The name the calling client gives itself (User-Agent), for the inbox
+  // to show beside an agent's post. Self-reported.
+  client?: string
 }
 
 /**

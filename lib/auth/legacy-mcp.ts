@@ -3,6 +3,7 @@ import { requireMcpAuth } from "@better-auth/mcp"
 import { adminAppsOf } from "@/lib/actions/authz"
 import { auth, mcpResource } from "@/lib/auth"
 import { isLabMember } from "@/lib/auth/member"
+import { clientName } from "@/lib/client-name"
 import { mcpHandler } from "@/lib/mcp/server"
 import { parseToolsets } from "@/lib/mcp/toolsets"
 
@@ -56,6 +57,7 @@ export const legacyMcp = requireMcpAuth(
         extra: {
           userId: claims.sub,
           adminApps,
+          client: clientName(request),
           toolsets: [
             ...parseToolsets(
               new URL(request.url).searchParams.get("toolsets") ??

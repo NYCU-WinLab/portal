@@ -63,6 +63,13 @@ export const serviceGroups: { title: string; apps: Service[] }[] = [
         href: "/games",
       },
       {
+        key: "inbox",
+        label: "Inbox",
+        name: "收件匣",
+        emoji: "📥",
+        href: "/inbox",
+      },
+      {
         key: "leave",
         label: "Leave",
         name: "請假",

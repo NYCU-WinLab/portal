@@ -1,0 +1,34 @@
+"use server"
+
+import { revalidatePath } from "next/cache"
+
+import { type Action, errorMessage, runAction } from "@/lib/actions/define"
+import {
+  archiveInboxItem,
+  markInboxRead,
+  replyInbox,
+  sendMessage,
+} from "@/lib/actions/inbox"
+import { requireActor } from "@/lib/auth/session"
+
+// The page's writes: the same actions MCP runs.
+
+async function call<T>(action: Action, input: unknown) {
+  const actor = await requireActor("/inbox")
+  try {
+    const result = (await runAction(action, actor, input)) as T
+    revalidatePath("/inbox", "layout")
+    return { result }
+  } catch (error) {
+    return { error: errorMessage(error) }
+  }
+}
+
+export const send = async (input: unknown) =>
+  call<{ thread_id: string }>(sendMessage, input)
+export const reply = async (thread_id: string, body: string) =>
+  call(replyInbox, { thread_id, body })
+export const archive = async (thread_id: string, archived: boolean) =>
+  call(archiveInboxItem, { thread_id, archived })
+export const markUnread = async (thread_id: string) =>
+  call(markInboxRead, { thread_id, unread: true })

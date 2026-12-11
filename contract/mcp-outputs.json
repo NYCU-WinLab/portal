@@ -444,6 +444,22 @@
     ],
     "type": "object"
   },
+  "archive_inbox_item": {
+    "additionalProperties": false,
+    "properties": {
+      "archived": {
+        "type": "boolean"
+      },
+      "thread_id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "thread_id",
+      "archived"
+    ],
+    "type": "object"
+  },
   "book_appointment": {
     "additionalProperties": false,
     "properties": {
@@ -3088,6 +3104,142 @@
       "kind",
       "deliverables",
       "issues"
+    ],
+    "type": "object"
+  },
+  "get_inbox_thread": {
+    "additionalProperties": false,
+    "properties": {
+      "archived": {
+        "type": "boolean"
+      },
+      "createdAt": {
+        "format": "date-time",
+        "type": "string"
+      },
+      "group": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      },
+      "id": {
+        "type": "string"
+      },
+      "kind": {
+        "type": "string"
+      },
+      "participants": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "read": {
+              "type": "boolean"
+            },
+            "role": {
+              "enum": [
+                "assignee",
+                "from",
+                "to"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "role",
+            "read"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "posts": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "author": {
+              "anyOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "body": {
+              "type": "string"
+            },
+            "client": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "id": {
+              "type": "string"
+            },
+            "origin": {
+              "enum": [
+                "agent",
+                "human"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "author",
+            "origin",
+            "client",
+            "body",
+            "at"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "subject": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "archived",
+      "participants",
+      "posts"
     ],
     "type": "object"
   },
@@ -10329,6 +10481,83 @@
     ],
     "type": "object"
   },
+  "list_my_inbox": {
+    "additionalProperties": false,
+    "properties": {
+      "threads": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "archived": {
+              "type": "boolean"
+            },
+            "from": {
+              "anyOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "group": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string"
+            },
+            "last": {},
+            "subject": {
+              "type": "string"
+            },
+            "unread": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "id",
+            "kind",
+            "subject",
+            "group",
+            "from",
+            "last",
+            "unread",
+            "archived"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "threads"
+    ],
+    "type": "object"
+  },
   "list_my_mail_groups": {
     "anyOf": [
       {
@@ -12696,6 +12925,22 @@
     ],
     "type": "object"
   },
+  "mark_inbox_read": {
+    "additionalProperties": false,
+    "properties": {
+      "thread_id": {
+        "type": "string"
+      },
+      "unread": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "thread_id",
+      "unread"
+    ],
+    "type": "object"
+  },
   "mark_release_notes_seen": {
     "additionalProperties": false,
     "properties": {
@@ -13793,6 +14038,18 @@
     ],
     "type": "object"
   },
+  "reply_inbox": {
+    "additionalProperties": false,
+    "properties": {
+      "post_id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "post_id"
+    ],
+    "type": "object"
+  },
   "request_developer_scopes": {
     "additionalProperties": false,
     "properties": {
@@ -14534,6 +14791,25 @@
     },
     "required": [
       "ok"
+    ],
+    "type": "object"
+  },
+  "send_message": {
+    "additionalProperties": false,
+    "properties": {
+      "recipients": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "thread_id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "thread_id",
+      "recipients"
     ],
     "type": "object"
   },
