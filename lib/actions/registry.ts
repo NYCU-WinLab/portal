@@ -350,6 +350,22 @@ import {
   listMyAppointments,
   setAppointmentSchedule,
 } from "@/lib/actions/appointments"
+import {
+  deletePhoto,
+  getPhoto,
+  getPhotoFile,
+  listPhotos,
+  listPhotoUploaders,
+  setPhotoReaction,
+  updatePhoto,
+  uploadPhoto,
+} from "@/lib/actions/gallery"
+import {
+  getFace,
+  labelFaces,
+  listFaceGroups,
+  listPhotoPeople,
+} from "@/lib/actions/gallery-faces"
 import { listLabMembers } from "@/lib/actions/members"
 import { listLabMeetingStats } from "@/lib/actions/stats"
 import { whoami } from "@/lib/actions/users"
@@ -760,6 +776,23 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       removeFromPlaylist,
       movePlaylistSong,
       queuePlaylist,
+    ],
+  },
+  {
+    app: "gallery",
+    actions: [
+      listPhotos,
+      getPhoto,
+      getPhotoFile,
+      listPhotoUploaders,
+      uploadPhoto,
+      updatePhoto,
+      deletePhoto,
+      setPhotoReaction,
+      listPhotoPeople,
+      listFaceGroups,
+      labelFaces,
+      getFace,
     ],
   },
 ]

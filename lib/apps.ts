@@ -12,6 +12,7 @@ export const adminApps = {
   door: "Door",
   assets: "Assets",
   accounts: "Accounts",
+  gallery: "Gallery",
 } as const
 
 export type AdminApp = keyof typeof adminApps

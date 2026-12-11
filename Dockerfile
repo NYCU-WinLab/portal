@@ -11,6 +11,10 @@ RUN bun run build \
  && bun build scripts/pdf-worker.ts --target node --outfile pdf-worker.mjs
 
 FROM node:24-slim
+# ffmpeg re-encodes album videos and takes their poster frame.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ffmpeg \
+ && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
 # The build corner tips the time and links the run. Last, so a new run

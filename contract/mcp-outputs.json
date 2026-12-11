@@ -1094,6 +1094,18 @@
     ],
     "type": "object"
   },
+  "delete_photo": {
+    "additionalProperties": false,
+    "properties": {
+      "id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "id"
+    ],
+    "type": "object"
+  },
   "delete_playlist": {
     "additionalProperties": false,
     "properties": {
@@ -4339,6 +4351,198 @@
     ],
     "type": "object"
   },
+  "get_photo": {
+    "additionalProperties": false,
+    "properties": {
+      "bytes": {
+        "type": "number"
+      },
+      "canEdit": {
+        "type": "boolean"
+      },
+      "contentType": {
+        "type": "string"
+      },
+      "createdAt": {
+        "format": "date-time",
+        "type": "string"
+      },
+      "durationSeconds": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "number"
+          }
+        ]
+      },
+      "height": {
+        "type": "number"
+      },
+      "id": {
+        "type": "string"
+      },
+      "isAdmin": {
+        "type": "boolean"
+      },
+      "mediaType": {
+        "type": "string"
+      },
+      "myReaction": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      },
+      "name": {
+        "type": "string"
+      },
+      "original": {
+        "type": "string"
+      },
+      "people": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "faceIds": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "memberId": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "memberId",
+            "name",
+            "faceIds"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "reactions": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "reaction": {
+              "type": "string"
+            },
+            "userId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "reaction",
+            "userId",
+            "name"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "sequence": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "height": {
+              "type": "number"
+            },
+            "id": {
+              "type": "string"
+            },
+            "mediaType": {
+              "type": "string"
+            },
+            "width": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "id",
+            "mediaType",
+            "width",
+            "height"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "sequenceId": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      },
+      "takenAt": {
+        "format": "date-time",
+        "type": "string"
+      },
+      "uploaderId": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      },
+      "uploaderName": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      },
+      "width": {
+        "type": "number"
+      }
+    },
+    "required": [
+      "sequence",
+      "people",
+      "reactions",
+      "myReaction",
+      "canEdit",
+      "isAdmin",
+      "original",
+      "contentType",
+      "bytes",
+      "createdAt",
+      "id",
+      "name",
+      "mediaType",
+      "width",
+      "height",
+      "durationSeconds",
+      "sequenceId",
+      "takenAt",
+      "uploaderId",
+      "uploaderName"
+    ],
+    "type": "object"
+  },
   "get_playlist": {
     "additionalProperties": false,
     "properties": {
@@ -5276,6 +5480,7 @@
           "assets",
           "bento",
           "door",
+          "gallery",
           "meetings",
           "portal",
           "receipts",
@@ -5351,6 +5556,22 @@
       "path",
       "revision",
       "sensitive"
+    ],
+    "type": "object"
+  },
+  "label_faces": {
+    "additionalProperties": false,
+    "properties": {
+      "matched": {
+        "type": "number"
+      },
+      "named": {
+        "type": "number"
+      }
+    },
+    "required": [
+      "named",
+      "matched"
     ],
     "type": "object"
   },
@@ -5498,6 +5719,7 @@
                 "assets",
                 "bento",
                 "door",
+                "gallery",
                 "meetings",
                 "portal",
                 "receipts",
@@ -5512,6 +5734,7 @@
                 "Assets",
                 "Bento",
                 "Door",
+                "Gallery",
                 "Meetings",
                 "Portal",
                 "Receipts",
@@ -7565,6 +7788,41 @@
       "projects",
       "totalTwd",
       "withoutTwd"
+    ],
+    "type": "object"
+  },
+  "list_face_groups": {
+    "additionalProperties": false,
+    "properties": {
+      "groups": {
+        "items": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "photoId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "photoId"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "type": "array"
+      },
+      "unnamed": {
+        "type": "number"
+      }
+    },
+    "required": [
+      "unnamed",
+      "groups"
     ],
     "type": "object"
   },
@@ -10292,6 +10550,168 @@
     "required": [
       "showPresented",
       "papers"
+    ],
+    "type": "object"
+  },
+  "list_photo_people": {
+    "items": {
+      "additionalProperties": false,
+      "properties": {
+        "coverFaceId": {
+          "type": "string"
+        },
+        "memberId": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "photoCount": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "memberId",
+        "name",
+        "photoCount",
+        "coverFaceId"
+      ],
+      "type": "object"
+    },
+    "type": "array"
+  },
+  "list_photo_uploaders": {
+    "items": {
+      "additionalProperties": false,
+      "properties": {
+        "count": {
+          "type": "number"
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "count"
+      ],
+      "type": "object"
+    },
+    "type": "array"
+  },
+  "list_photos": {
+    "additionalProperties": false,
+    "properties": {
+      "nextOffset": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "number"
+          }
+        ]
+      },
+      "photos": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "durationSeconds": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "height": {
+              "type": "number"
+            },
+            "id": {
+              "type": "string"
+            },
+            "mediaType": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "reactionCounts": {
+              "additionalProperties": {
+                "type": "number"
+              },
+              "properties": {},
+              "type": "object"
+            },
+            "sequenceId": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "sequenceSize": {
+              "type": "number"
+            },
+            "takenAt": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "uploaderId": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "uploaderName": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "width": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "sequenceSize",
+            "reactionCounts",
+            "id",
+            "name",
+            "mediaType",
+            "width",
+            "height",
+            "durationSeconds",
+            "sequenceId",
+            "takenAt",
+            "uploaderId",
+            "uploaderName"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "photos",
+      "nextOffset"
     ],
     "type": "object"
   },
@@ -13242,6 +13662,7 @@
           "assets",
           "bento",
           "door",
+          "gallery",
           "meetings",
           "portal",
           "receipts",
@@ -14117,6 +14538,39 @@
     ],
     "type": "object"
   },
+  "set_photo_reaction": {
+    "additionalProperties": false,
+    "properties": {
+      "photoId": {
+        "type": "string"
+      },
+      "reaction": {
+        "anyOf": [
+          {
+            "enum": [
+              "angry",
+              "cheers",
+              "haha",
+              "like",
+              "love",
+              "point",
+              "sad",
+              "wow"
+            ],
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "required": [
+      "photoId",
+      "reaction"
+    ],
+    "type": "object"
+  },
   "set_playlist_visibility": {
     "additionalProperties": false,
     "properties": {
@@ -14600,6 +15054,18 @@
     "type": "object"
   },
   "update_paper": {
+    "additionalProperties": false,
+    "properties": {
+      "id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "id"
+    ],
+    "type": "object"
+  },
+  "update_photo": {
     "additionalProperties": false,
     "properties": {
       "id": {
