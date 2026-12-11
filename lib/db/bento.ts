@@ -162,3 +162,17 @@ export const bentoRatings = pgTable(
     check("bento_ratings_score", sql`${table.score} between 1 and 5`),
   ]
 )
+
+// Which year's lunch recap a member has seen, so it plays by itself only
+// once a year on any device. Replaying from the corner changes nothing here.
+export const bentoRecapViews = pgTable(
+  "bento_recap_views",
+  {
+    userId: uuid()
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    year: integer().notNull(),
+    seenAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.year] })]
+)

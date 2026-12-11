@@ -32,6 +32,7 @@ export async function PortalShell({
     href: string
     tip: string
     also?: string[]
+    tone?: "primary"
   } & Gated)[]
   layout?: "column" | "spotlight" | "wide"
   children: React.ReactNode
@@ -63,11 +64,12 @@ export async function PortalShell({
         { label: "WinLab", href: "/", tip: "所有服務" },
         ...(page ? [page] : []),
       ]}
-      nav={shown?.map(({ label, href, tip, also }) => ({
+      nav={shown?.map(({ label, href, tip, also, tone }) => ({
         label,
         href,
         tip,
         also,
+        tone,
       }))}
       account={
         page
