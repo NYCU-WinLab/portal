@@ -36,6 +36,10 @@ export async function register() {
     startFaceFinder()
     const { startLabeler } = await import("@/lib/actions/gallery-labels")
     startLabeler()
+    // Inbox events go out to members' webhooks from here too.
+    const { startInboxWebhookSender } =
+      await import("@/lib/actions/inbox-events")
+    await startInboxWebhookSender()
     const { startMemberSweep } = await import("@/lib/auth/member")
     startMemberSweep()
   }

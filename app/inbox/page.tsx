@@ -110,13 +110,22 @@ export default async function InboxPage({
             ))}
           </ul>
         )}
-        <Link
-          href={archived ? "/inbox" : "/inbox?archived=1"}
-          prefetch
-          className="-my-2 self-start py-2 text-muted-foreground hover:text-foreground"
-        >
-          {archived ? "收件匣" : "封存"}
-        </Link>
+        <div className="flex gap-6">
+          <Link
+            href={archived ? "/inbox" : "/inbox?archived=1"}
+            prefetch
+            className="-my-2 py-2 text-muted-foreground hover:text-foreground"
+          >
+            {archived ? "收件匣" : "封存"}
+          </Link>
+          <Link
+            href="/inbox/settings"
+            prefetch
+            className="-my-2 py-2 text-muted-foreground hover:text-foreground"
+          >
+            通知
+          </Link>
+        </div>
       </div>
     </PortalShell>
   )

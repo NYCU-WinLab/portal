@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm"
+import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm"
 import { z } from "zod"
 
 import { isAdmin } from "@/lib/actions/authz"
@@ -10,7 +10,8 @@ import {
 import { resolveRecipients } from "@/lib/actions/member-aliases"
 import { type Actor, defineAction, Refusal } from "@/lib/actions/define"
 import { isLabMember } from "@/lib/auth/member"
-import { db } from "@/lib/db"
+import { db, type Db } from "@/lib/db"
+import { queueInboxEvents } from "@/lib/actions/inbox-events"
 import {
   inboxPosts,
   inboxTasks,
@@ -98,6 +99,22 @@ async function groupMembers(actor: Actor, slug: string) {
 
 /** A new thread with its first post, the sender (role from) and everyone
  * else; a task also gets its row. Returns the thread id. */
+/** Everyone in a thread but one member, read inside the transaction. */
+type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0]
+
+async function othersIn(tx: Db | Tx, threadId: string, but: string) {
+  const rows = await tx
+    .select({ id: inboxRecipients.userId })
+    .from(inboxRecipients)
+    .where(
+      and(
+        eq(inboxRecipients.threadId, threadId),
+        ne(inboxRecipients.userId, but)
+      )
+    )
+  return rows.map((r) => r.id)
+}
+
 async function startThread(
   actor: Actor,
   thread: {
@@ -123,14 +140,23 @@ async function startThread(
         lastPostAt: now,
       })
       .returning({ id: inboxThreads.id })
-    await tx.insert(inboxPosts).values({
-      threadId: row.id,
-      authorId: actor.userId,
-      body: thread.body,
-      origin,
-      client,
-      createdAt: now,
-    })
+    const [post] = await tx
+      .insert(inboxPosts)
+      .values({
+        threadId: row.id,
+        authorId: actor.userId,
+        body: thread.body,
+        origin,
+        client,
+        createdAt: now,
+      })
+      .returning({ id: inboxPosts.id })
+    await queueInboxEvents(
+      tx,
+      thread.task ? "inbox.task.assigned" : "inbox.post.created",
+      { threadId: row.id, postId: post.id },
+      thread.people
+    )
     await tx.insert(inboxRecipients).values([
       {
         threadId: row.id,
@@ -224,6 +250,12 @@ export const replyInbox = defineAction({
             eq(inboxRecipients.userId, actor.userId)
           )
         )
+      await queueInboxEvents(
+        tx,
+        "inbox.post.created",
+        { threadId: input.thread_id, postId: row.id },
+        await othersIn(tx, input.thread_id, actor.userId)
+      )
       return row
     })
     return { post_id: post.id }
@@ -659,14 +691,29 @@ export const updateTask = defineAction({
               role: sql`case when ${inboxRecipients.role} = 'from' then 'from' else 'assignee' end`,
             },
           })
-      await tx.insert(inboxPosts).values({
-        threadId: input.thread_id,
-        authorId: actor.userId,
-        body: lines.join("\n"),
-        origin,
-        client,
-        createdAt: now,
-      })
+      const [post] = await tx
+        .insert(inboxPosts)
+        .values({
+          threadId: input.thread_id,
+          authorId: actor.userId,
+          body: lines.join("\n"),
+          origin,
+          client,
+          createdAt: now,
+        })
+        .returning({ id: inboxPosts.id })
+      // A new assignee hears of the task as assigned, everyone else as
+      // updated; a removed one is no longer in the thread.
+      const at = { threadId: input.thread_id, postId: post.id }
+      const fresh = new Set(added.map((m) => m.id))
+      const others = await othersIn(tx, input.thread_id, actor.userId)
+      await queueInboxEvents(tx, "inbox.task.assigned", at, [...fresh])
+      await queueInboxEvents(
+        tx,
+        "inbox.task.updated",
+        at,
+        others.filter((id) => !fresh.has(id))
+      )
       await tx
         .update(inboxThreads)
         .set({ lastPostAt: now })

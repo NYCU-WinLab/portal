@@ -5258,6 +5258,92 @@
     }
   },
   {
+    "name": "get_inbox_webhook",
+    "title": "看收件匣 webhook",
+    "description": "The member's inbox webhook, or null: its url, whether it is enabled (it disables itself after repeated failures; disabled_at and last_error say when and why), and the last event id delivered. The signing secret is shown only by set_inbox_webhook. Members whose agent runs all the time can instead read GET /api/inbox/stream (server-sent events, API key with the inbox app, Last-Event-ID to resume).",
+    "kind": "query",
+    "app": "inbox",
+    "hash": "176f3cf1f04370af",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {},
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "webhook": {
+          "anyOf": [
+            {
+              "additionalProperties": false,
+              "properties": {
+                "delivered_through": {
+                  "type": "number"
+                },
+                "disabled_at": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "enabled": {
+                  "type": "boolean"
+                },
+                "failures": {
+                  "type": "number"
+                },
+                "last_error": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "last_success_at": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "url": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "url",
+                "enabled",
+                "disabled_at",
+                "last_error",
+                "failures",
+                "last_success_at",
+                "delivered_through"
+              ],
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "webhook"
+      ],
+      "type": "object"
+    }
+  },
+  {
     "name": "get_lab_application_for_confirm",
     "title": "查看待確認的申請",
     "description": "Apply site only: the summary an applicant checks before confirming the email, found by the verify token from the mail.",
@@ -15875,6 +15961,31 @@
     }
   },
   {
+    "name": "ping_inbox_events",
+    "title": "送測試事件",
+    "description": "Adds an inbox.test event for the member only, sent like any other through the event stream and the webhook: checks the whole path without writing to anyone.",
+    "kind": "mutation",
+    "app": "inbox",
+    "hash": "3d4abe9355d2a346",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {},
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "ok": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "ok"
+      ],
+      "type": "object"
+    }
+  },
+  {
     "name": "play_next",
     "title": "下一首播",
     "description": "Move a waiting song (by queue item id) to the front, so it plays right after the current one.",
@@ -16219,6 +16330,31 @@
         "playlistId",
         "videoId"
       ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "removed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "removed"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "remove_inbox_webhook",
+    "title": "移除收件匣 webhook",
+    "description": "Removes the member's inbox webhook; nothing more is sent.",
+    "kind": "mutation",
+    "app": "inbox",
+    "hash": "37ee976f20f12be4",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {},
       "type": "object"
     },
     "output": {
@@ -18670,6 +18806,47 @@
       "required": [
         "service",
         "pinned"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "set_inbox_webhook",
+    "title": "設定收件匣 webhook",
+    "description": "Sets the member's inbox webhook: from now on each new inbox event (inbox.post.created, inbox.task.assigned, inbox.task.updated) is posted to url as JSON, signed in X-Portal-Signature as v1=<hex HMAC-SHA256 of '<X-Portal-Timestamp>.<body>'> with the returned secret; reject a timestamp older than 5 minutes and an X-Portal-Event-Id already seen. Only public https urls. Saving again re-enables a disabled webhook; rotate_secret makes a new secret. Confirm the url with the member first: the portal will send their inbox there.",
+    "kind": "mutation",
+    "app": "inbox",
+    "hash": "fed87c5f64181014",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "rotate_secret": {
+          "default": false,
+          "type": "boolean"
+        },
+        "url": {
+          "maxLength": 500,
+          "type": "string"
+        }
+      },
+      "required": [
+        "url"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "secret": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "url",
+        "secret"
       ],
       "type": "object"
     }

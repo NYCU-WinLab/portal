@@ -3298,6 +3298,79 @@
     ],
     "type": "object"
   },
+  "get_inbox_webhook": {
+    "additionalProperties": false,
+    "properties": {
+      "webhook": {
+        "anyOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "delivered_through": {
+                "type": "number"
+              },
+              "disabled_at": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "enabled": {
+                "type": "boolean"
+              },
+              "failures": {
+                "type": "number"
+              },
+              "last_error": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "last_success_at": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "url": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "url",
+              "enabled",
+              "disabled_at",
+              "last_error",
+              "failures",
+              "last_success_at",
+              "delivered_through"
+            ],
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "required": [
+      "webhook"
+    ],
+    "type": "object"
+  },
   "get_lab_application_for_confirm": {
     "additionalProperties": false,
     "properties": {
@@ -13631,6 +13704,18 @@
     ],
     "type": "object"
   },
+  "ping_inbox_events": {
+    "additionalProperties": false,
+    "properties": {
+      "ok": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "ok"
+    ],
+    "type": "object"
+  },
   "play_next": {
     "additionalProperties": false,
     "properties": {
@@ -13792,6 +13877,18 @@
     "type": "object"
   },
   "remove_from_playlist": {
+    "additionalProperties": false,
+    "properties": {
+      "removed": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "removed"
+    ],
+    "type": "object"
+  },
+  "remove_inbox_webhook": {
     "additionalProperties": false,
     "properties": {
       "removed": {
@@ -15180,6 +15277,22 @@
     "required": [
       "service",
       "pinned"
+    ],
+    "type": "object"
+  },
+  "set_inbox_webhook": {
+    "additionalProperties": false,
+    "properties": {
+      "secret": {
+        "type": "string"
+      },
+      "url": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "url",
+      "secret"
     ],
     "type": "object"
   },

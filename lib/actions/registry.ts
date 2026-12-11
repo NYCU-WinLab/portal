@@ -383,6 +383,12 @@ import {
   updateTask,
 } from "@/lib/actions/inbox"
 import {
+  getInboxWebhook,
+  pingInboxEvents,
+  removeInboxWebhook,
+  setInboxWebhook,
+} from "@/lib/actions/inbox-events"
+import {
   addMemberAlias,
   listMemberAliases,
   removeMemberAlias,
@@ -450,6 +456,10 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       archiveInboxItem,
       createTask,
       updateTask,
+      getInboxWebhook,
+      setInboxWebhook,
+      removeInboxWebhook,
+      pingInboxEvents,
     ],
   },
   {
