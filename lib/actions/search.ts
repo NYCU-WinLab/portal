@@ -1,6 +1,8 @@
 import { z } from "zod"
 
 import { listAnnouncements } from "@/lib/actions/bulletin"
+import { listPhotos } from "@/lib/actions/gallery"
+import { listPhotoPeople } from "@/lib/actions/gallery-faces"
 import { type Actor, defineAction, runAction } from "@/lib/actions/define"
 import { listLabMeetings } from "@/lib/actions/meetings"
 import { listPapers } from "@/lib/actions/papers"
@@ -78,11 +80,41 @@ async function pageHits(actor: Actor, terms: string[]) {
   ].slice(0, 8)
 }
 
+/** Photos and the people in them: members whose name matches, then photos
+ * by name, uploader and what they show. */
+async function photoHits(actor: Actor, query: string, terms: string[]) {
+  const [people, { photos }] = await Promise.all([
+    quietly(runAction(listPhotoPeople, actor, {}), []),
+    quietly(runAction(listPhotos, actor, { query: query.slice(0, 100) }), {
+      photos: [],
+      nextOffset: null,
+    }),
+  ])
+  return [
+    ...people
+      .filter((p) => hasAll(p.name, terms))
+      .map((p) => ({
+        kind: "人物" as const,
+        title: p.name,
+        detail: `${p.photoCount} 張`,
+        href: `/gallery?person=${p.memberId}`,
+        thumb: `/gallery/media/${p.coverFaceId}/face`,
+      })),
+    ...photos.map((p) => ({
+      kind: "照片" as const,
+      title: p.name,
+      detail: p.uploaderName ?? "",
+      href: `/gallery/photos/${p.id}`,
+      thumb: `/gallery/media/${p.id}/thumb`,
+    })),
+  ]
+}
+
 export const search = defineAction({
   name: "search",
   title: "搜尋",
   description:
-    "Search the whole portal at once, as the signed-in member: actions (things to do, with the page that does them; run names the tool that does it in place), wiki (lab wiki pages with the section of the first hit and a short snippet; open one with get_wiki_page and section), pages (announcements, lab-meeting papers and weeks) and photos (empty until the album moves into the portal). Every term must appear; quote a phrase to keep it whole. Search the wiki here first for anything about the lab's own systems, processes and words (B09, Carrel, prplOS, 口試, 便當, 報帳).",
+    "Search the whole portal at once, as the signed-in member: actions (things to do, with the page that does them; run names the tool that does it in place), wiki (lab wiki pages with the section of the first hit and a short snippet; open one with get_wiki_page and section), pages (announcements, lab-meeting papers and weeks) and photos (members in the album whose name matches, with a face as thumb, then photos by name, uploader or what they show; thumb is a /gallery/media path). Every term must appear; quote a phrase to keep it whole. Search the wiki here first for anything about the lab's own systems, processes and words (B09, Carrel, prplOS, 口試, 便當, 報帳).",
   kind: "query",
   input: z.object({
     query: z.string().trim().min(1).max(200),
@@ -91,9 +123,10 @@ export const search = defineAction({
   run: async (actor, { query, limit }) => {
     const terms = searchTerms(query)
     const adminOf = await adminAppsOf(actor)
-    const [wiki, pages] = await Promise.all([
+    const [wiki, pages, photos] = await Promise.all([
       searchWiki(query, limit),
       pageHits(actor, terms),
+      photoHits(actor, query, terms),
     ])
     const actions = [
       ...doables
@@ -117,7 +150,7 @@ export const search = defineAction({
       actions,
       wiki,
       pages: pages.slice(0, limit),
-      photos: [] as { title: string; href: string; thumb: string }[],
+      photos: photos.slice(0, limit),
     }
   },
 })

@@ -13911,24 +13911,66 @@
       },
       "photos": {
         "items": {
-          "additionalProperties": false,
-          "properties": {
-            "href": {
-              "type": "string"
+          "anyOf": [
+            {
+              "additionalProperties": false,
+              "properties": {
+                "detail": {
+                  "type": "string"
+                },
+                "href": {
+                  "type": "string"
+                },
+                "kind": {
+                  "const": "人物",
+                  "type": "string"
+                },
+                "thumb": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind",
+                "title",
+                "detail",
+                "href",
+                "thumb"
+              ],
+              "type": "object"
             },
-            "thumb": {
-              "type": "string"
-            },
-            "title": {
-              "type": "string"
+            {
+              "additionalProperties": false,
+              "properties": {
+                "detail": {
+                  "type": "string"
+                },
+                "href": {
+                  "type": "string"
+                },
+                "kind": {
+                  "const": "照片",
+                  "type": "string"
+                },
+                "thumb": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind",
+                "title",
+                "detail",
+                "href",
+                "thumb"
+              ],
+              "type": "object"
             }
-          },
-          "required": [
-            "title",
-            "href",
-            "thumb"
-          ],
-          "type": "object"
+          ]
         },
         "type": "array"
       },
