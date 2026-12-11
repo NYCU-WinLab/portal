@@ -89,11 +89,7 @@ export function PlaylistActions({
                 const next = visibility === "public" ? "private" : "public"
                 const result = await share({ playlistId, visibility: next })
                 if (ok(result))
-                  toast.success(
-                    next === "public"
-                      ? "已公開：大家都看得到，也能加入佇列"
-                      : "已設為私人：只有你看得到"
-                  )
+                  toast.success(next === "public" ? "已公開" : "已設為私人")
               }}
             >
               {visibility === "public" ? "設為私人" : "設為公開"}
