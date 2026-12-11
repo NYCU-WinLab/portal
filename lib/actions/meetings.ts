@@ -95,7 +95,7 @@ export const updateMyLabMeeting = defineAction({
     notes: optionalText(1000),
   }),
   run: async (actor, { date, paperId, title, ...links }) =>
-    changeSchedule(async (tx) => {
+    changeSchedule(actor, "update_my_lab_meeting", async (tx) => {
       const meeting = await meetingOn(tx, date)
       if (
         meeting.presenterId !== actor.userId &&

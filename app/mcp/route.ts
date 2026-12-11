@@ -1,6 +1,7 @@
 import { decodeJwt } from "jose"
 
 import { adminAppsOf } from "@/lib/actions/authz"
+import { wikiDirectory } from "@/lib/actions/wiki"
 import { mcpResource } from "@/lib/auth"
 import { TokenRefused, verifyKeycloakToken } from "@/lib/auth/keycloak-token"
 import { legacyMcp } from "@/lib/auth/legacy-mcp"
@@ -8,7 +9,8 @@ import { isLabMember } from "@/lib/auth/member"
 import { mcpHandler } from "@/lib/mcp/server"
 import { parseToolsets } from "@/lib/mcp/toolsets"
 
-// RFC 9728: a 401 points the client at the metadata, which names Keycloak.
+// RFC 9728: a 401 points the client at the metadata, which names this
+// site as the authorization server (lib/auth/mcp-oauth.ts).
 const metadata = new URL(
   "/.well-known/oauth-protected-resource/mcp",
   mcpResource
@@ -84,6 +86,9 @@ export async function POST(request: Request) {
       extra: {
         userId: caller.userId,
         adminApps,
+        // The wiki's topics for the instructions; a broken read leaves
+        // them out rather than refusing the call.
+        wikiDirectory: await wikiDirectory().catch(() => ""),
         toolsets: [
           ...parseToolsets(
             new URL(request.url).searchParams.get("toolsets") ??

@@ -6,6 +6,7 @@ import { type Action, errorMessage, runAction } from "@/lib/actions/define"
 import {
   deleteExpense,
   deleteReceipt,
+  remindUploader,
   updateClaim,
   updateExpense,
   uploadReceipt,
@@ -29,5 +30,6 @@ async function call(action: Action, input: unknown) {
 export const upload = async (input: unknown) => call(uploadReceipt, input)
 export const editExpense = async (input: unknown) => call(updateExpense, input)
 export const removeExpense = async (id: string) => call(deleteExpense, { id })
+export const remind = async (input: unknown) => call(remindUploader, input)
 export const editClaim = async (input: unknown) => call(updateClaim, input)
 export const removeFile = async (id: string) => call(deleteReceipt, { id })

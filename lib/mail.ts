@@ -9,6 +9,8 @@ export type Mail = {
   to: string[]
   /** Recipients who must not see each other, such as the whole lab. */
   bcc?: string[]
+  /** Copies every recipient sees. */
+  cc?: string[]
   subject: string
   text: string
   html?: string
@@ -25,6 +27,8 @@ export const OUTBOX_MAIL_KINDS = [
   "approve_requested",
   "approve_completed",
   "receipt_uploaded",
+  "receipt_reminder",
+  "trip_reminder",
   "booking_invite",
   "booking_cancel",
   "meeting_teams_failed",
@@ -80,7 +84,8 @@ export async function sendMail(mail: Mail) {
       : undefined,
   }
   if (redirect) {
-    const meant = mail.to.length + (mail.bcc?.length ?? 0)
+    const meant =
+      mail.to.length + (mail.cc?.length ?? 0) + (mail.bcc?.length ?? 0)
     await transport.sendMail({
       from,
       to: redirect,
@@ -88,6 +93,8 @@ export async function sendMail(mail: Mail) {
       text: mail.text,
       html: mail.html,
       ...extras,
+      // A reply to a redirected test mail must not reach the real sender.
+      replyTo: redirect,
     })
     return
   }
@@ -95,6 +102,7 @@ export async function sendMail(mail: Mail) {
   await transport.sendMail({
     from,
     to: mail.to.length ? mail.to : from,
+    cc: mail.cc,
     bcc: mail.bcc,
     subject: mail.subject,
     text: mail.text,

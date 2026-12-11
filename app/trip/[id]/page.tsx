@@ -17,6 +17,7 @@ import { getTrip } from "@/lib/actions/trip"
 import { requireActor } from "@/lib/auth/session"
 
 import { FileRow } from "../file-row"
+import { RemindButton } from "../remind-button"
 import { tripNav, tripPage } from "../nav"
 import { TripAdmin } from "../trip-forms"
 import { UploadDialog } from "../upload-dialog"
@@ -93,12 +94,20 @@ export default async function TripDetailPage({
                   title={`${person.name}，${person.files.length} 份`}
                   actions={
                     person.userId && (
-                      <a
-                        href={`/trip/${trip.id}/download?member=${person.userId}`}
-                        className={buttonVariants({ variant: "outline" })}
-                      >
-                        下載
-                      </a>
+                      <>
+                        {person.remindable && (
+                          <RemindButton
+                            tripId={trip.id}
+                            userId={person.userId}
+                          />
+                        )}
+                        <a
+                          href={`/trip/${trip.id}/download?member=${person.userId}`}
+                          className={buttonVariants({ variant: "outline" })}
+                        >
+                          下載
+                        </a>
+                      </>
                     )
                   }
                 />

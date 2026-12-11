@@ -14,16 +14,19 @@ import { PortalShell } from "@/components/portal-shell"
 import { listMembers } from "@/lib/actions/admins"
 import { isAdmin } from "@/lib/actions/authz"
 import { getBentoOrder, listBentoOrders } from "@/lib/actions/bento"
+import { getBentoRecap } from "@/lib/actions/bento-recap"
 import { listBentoRestaurants } from "@/lib/actions/bento-restaurants"
 import { runAction } from "@/lib/actions/define"
 import { requireActor } from "@/lib/auth/session"
 import { dishLabel } from "@/lib/bento"
+import { recapYear } from "@/lib/bento-recap"
 import { ntd } from "@/lib/money"
 import { dateLabel, taipeiToday } from "@/lib/leave-dates"
 
 import { CreateOrder } from "./create-order"
 import { bentoNav, bentoPage } from "./nav"
 import { OrderDialog } from "./order-dialog"
+import { RecapPlayer } from "./recap-player"
 import { RestaurantLinks } from "./restaurant-links"
 
 export const dynamic = "force-dynamic"
@@ -55,10 +58,23 @@ function OrderRow({ order }: { order: Listed }) {
 
 export default async function BentoPage() {
   const actor = await requireActor("/bento")
-  const [{ orders }, admin] = await Promise.all([
+  // December only: the player plays the recap by itself the first time this
+  // year, and again from the corner's recap link (?recap=1).
+  const [{ orders }, admin, recap] = await Promise.all([
     runAction(listBentoOrders, actor, { limit: 60 }),
     isAdmin(actor, "bento"),
+    recapYear() ? runAction(getBentoRecap, actor, {}) : null,
   ])
+  const recapNav = recap?.me
+    ? [
+        {
+          label: "回顧",
+          href: "/bento?recap=1",
+          tip: `${recap.year} 年`,
+          tone: "primary" as const,
+        },
+      ]
+    : []
   const open = orders.filter((order) => order.status === "open")
   const past = orders.filter((order) => order.status === "closed")
   const [focus, members, restaurants] = await Promise.all([
@@ -69,7 +85,8 @@ export default async function BentoPage() {
   const mine = focus?.people.find((person) => person.userId === actor.userId)
 
   return (
-    <PortalShell page={bentoPage} nav={bentoNav}>
+    <PortalShell page={bentoPage} nav={[...bentoNav, ...recapNav]}>
+      {recap?.me && <RecapPlayer recap={recap} me={recap.me} lab={recap.lab} />}
       <div className="flex flex-col gap-12">
         <PageHeader
           title="便當"

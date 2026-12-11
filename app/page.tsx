@@ -2,6 +2,7 @@ import Link from "next/link"
 
 import { PageHeader, SectionHeader } from "@/components/page-header"
 import { PortalShell } from "@/components/portal-shell"
+import { SearchBox } from "@/components/search-palette"
 import { adminAppsOf, visibleTo } from "@/lib/actions/authz"
 import { listAnnouncements } from "@/lib/actions/bulletin"
 import { runAction } from "@/lib/actions/define"
@@ -48,11 +49,10 @@ export default async function Home() {
   const fresh = announcements.find((post) => isFresh(post.createdAt))
 
   return (
-    <PortalShell layout="wide">
-      {/* The home page fills a wide screen: each group lays its services in
-          as many columns as fit, and a phone gets one. */}
-      <div className="mx-auto flex w-full max-w-screen-2xl flex-col gap-12 px-2">
+    <PortalShell>
+      <div className="flex flex-col gap-12">
         <PageHeader title={`Hi, ${givenName(member.name)}`} />
+        <SearchBox />
         <NextMeeting meeting={meeting} />
         {fresh && (
           <section className="flex flex-col gap-2">
@@ -69,7 +69,7 @@ export default async function Home() {
         {groups.map((group) => (
           <section key={group.title} className="flex flex-col gap-2">
             <SectionHeader title={group.title} />
-            <ul className="grid stagger-rise grid-cols-1 gap-x-8 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
+            <ul className="grid stagger-rise grid-cols-1 gap-x-8 sm:grid-cols-2 lg:grid-cols-3">
               {group.apps.map((app) => (
                 <li
                   key={app.key}

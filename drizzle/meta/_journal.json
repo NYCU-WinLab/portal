@@ -575,6 +575,55 @@
       "when": 1796463589652,
       "tag": "0081_past_leo",
       "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1796728429820,
+      "tag": "0082_meeting_changes",
+      "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1796804147819,
+      "tag": "0083_slim_rocket_raccoon",
+      "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1796950800614,
+      "tag": "0084_worried_vanisher",
+      "breakpoints": true
+    },
+    {
+      "idx": 85,
+      "version": "7",
+      "when": 1796952393693,
+      "tag": "0085_slippery_triathlon",
+      "breakpoints": true
+    },
+    {
+      "idx": 86,
+      "version": "7",
+      "when": 1796956682835,
+      "tag": "0086_wiki",
+      "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1796969384765,
+      "tag": "0087_wiki_links",
+      "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "7",
+      "when": 1796974638341,
+      "tag": "0088_music_playlists",
+      "breakpoints": true
     }
   ]
 }

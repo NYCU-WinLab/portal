@@ -293,8 +293,9 @@ export function accountWide(error: unknown) {
 /** A mail's recipients, to and bcc, for masking its own errors. */
 export const recipientsOf = (mail: {
   to?: readonly string[]
+  cc?: readonly string[] | null
   bcc?: readonly string[] | null
-}) => [...(mail.to ?? []), ...(mail.bcc ?? [])]
+}) => [...(mail.to ?? []), ...(mail.cc ?? []), ...(mail.bcc ?? [])]
 
 /** A failure's message for last_error and the logs, addresses masked,
  * the failed mail's own recipients among them when given. */
@@ -317,6 +318,7 @@ export function afterAttempt(
     redactAfterSend: boolean
     /** The mail's recipients, masked in last_error by exact match. */
     to?: readonly string[]
+    cc?: readonly string[]
     bcc?: readonly string[]
   },
   error: unknown,

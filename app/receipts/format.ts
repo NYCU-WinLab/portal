@@ -10,7 +10,7 @@ export const usd = (cents: number | null) =>
     ? ""
     : `$${(cents / 100).toLocaleString("en-US", { minimumFractionDigits: 2 })}`
 
-const ntd = (amount: number) => `NT$${amount.toLocaleString("en-US")}`
+export const ntd = (amount: number) => `NT$${amount.toLocaleString("en-US")}`
 
 // A USD charge waits for the card statement for its NT$ amount; a TWD
 // expense without one was never filled in.

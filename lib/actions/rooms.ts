@@ -61,6 +61,7 @@ import {
 import {
   daySlots,
   mergeRuns,
+  openRooms,
   pickRoom,
   type Busy,
   type Slot,
@@ -695,6 +696,24 @@ export async function organizerOf(userId: string) {
   return me
 }
 
+/** The room the member chose, when it is open for the whole span. */
+export function chosenRoom(
+  slots: Slot[],
+  start: string,
+  end: string,
+  room: string,
+  allowPaid: boolean
+) {
+  const picked = openRooms(slots, start, end).find(
+    (open) => open.room.toUpperCase() === room.toUpperCase()
+  )
+  if (!picked)
+    throw new Refusal(`${room} 這段時間沒有從頭到尾都空著，換間教室或換個時段`)
+  if (picked.paid && !allowPaid)
+    throw new Refusal(`${picked.room} 是付費教室，同意付費才能借`)
+  return picked
+}
+
 /** The room the page would pick for a span, or why there is none. */
 export function roomFor(
   slots: Slot[],
@@ -759,7 +778,7 @@ export const bookMeeting = defineAction({
   name: "book_meeting",
   title: "新增會議",
   description:
-    "Books a meeting as the member, 新增會議 on /meetings: a CS department room through the lab's shared account (the room /meetings would pick: open for the whole span, free before paid; a paid room only with allow_paid true, since the department charges for it), or no room with online_only. Every booking also gets a meet.winlab.tw room, recorded automatically with a transcript and meeting notes filed in GitLab, and every attendee and the member get a calendar invite by mail. Times are Asia/Taipei HH:MM on the 30-minute grid. A room booking runs between 08:00 and 22:00 (check list_room_availability first). An online_only meeting may be at any time from today to 90 days ahead, 30 to 300 minutes, ending by 24:00, and is refused when it overlaps another meeting the member booked or an appointment a labmate booked with them. attendees are portal user ids, emails or usernames; group is a project group's slug from list_project_groups, whose members are invited too unless invite_group_members is false, and which names the project the recording files under. epic (an iid from list_group_epics) needs a group linked to GitLab. include_advisor has no default because it mails the advisor. repeat weekly or biweekly makes it a standing meeting from date on instead (list_standing_meetings): each occurrence is booked 7 days ahead, with a room (free first, else paid) or, with online_only, only its meet.winlab.tw meeting; epic may then only be a sync epic, and the answer is the standing meeting's id, how many occurrences were booked at once and why others were not. Never book the Monday lab meeting here; the portal books it itself. Read back the date, time, room or online, title, attendees, advisor and the recording, and get the member's yes first.",
+    "Books a meeting as the member, 新增會議 on /meetings: a CS department room through the lab's shared account (the room the member names in room, or else the one /meetings would pick: open for the whole span, free before paid; a paid room only with allow_paid true, since the department charges for it), or no room with online_only. Every booking also gets a meet.winlab.tw room, recorded automatically with a transcript and meeting notes filed in GitLab, and every attendee and the member get a calendar invite by mail. Times are Asia/Taipei HH:MM on the 30-minute grid. A room booking runs between 08:00 and 22:00 (check list_room_availability first). An online_only meeting may be at any time from today to 90 days ahead, 30 to 300 minutes, ending by 24:00, and is refused when it overlaps another meeting the member booked or an appointment a labmate booked with them. attendees are portal user ids, emails or usernames; group is a project group's slug from list_project_groups, whose members are invited too unless invite_group_members is false, and which names the project the recording files under. epic (an iid from list_group_epics) needs a group linked to GitLab. include_advisor has no default because it mails the advisor. repeat weekly or biweekly makes it a standing meeting from date on instead (list_standing_meetings): each occurrence is booked 7 days ahead, with a room (free first, else paid) or, with online_only, only its meet.winlab.tw meeting; epic may then only be a sync epic, and the answer is the standing meeting's id, how many occurrences were booked at once and why others were not. Never book the Monday lab meeting here; the portal books it itself. Read back the date, time, room or online, title, attendees, advisor and the recording, and get the member's yes first.",
   kind: "mutation",
   input: z.object({
     date: day,
@@ -783,8 +802,22 @@ export const bookMeeting = defineAction({
       ),
     epic: z.string().trim().min(1).nullish(),
     repeat: z.enum(["none", "weekly", "biweekly"]).default("none"),
+    room: z
+      .string()
+      .trim()
+      .min(1)
+      .nullish()
+      .describe(
+        "the department room to book, such as 600A, when the member names one; it must be open for the whole span (list_room_availability). Leave it out to let the portal pick. Not for online_only or repeat"
+      ),
   }),
   run: async (actor, input) => {
+    if (input.room && (input.online_only || input.repeat !== "none"))
+      throw new Refusal(
+        input.online_only
+          ? "線上會議不借教室，不能指定教室"
+          : "固定會議每次自動挑教室，不能指定教室"
+      )
     // Money and a link mailed to everyone are not for a voice command (Stanny).
     if (actor.agent && (input.allow_paid || input.external_url))
       throw new Refusal(
@@ -864,14 +897,20 @@ export const bookMeeting = defineAction({
           )
         // Picked from a fresh read, not the grid the member clicked
         // minutes ago, and inside the lock.
-        const room = input.online_only
+        const slots = input.online_only
           ? null
-          : roomFor(
-              (await availability([input.date], true))[0].slots,
-              input.start_time,
-              input.end_time,
-              input.allow_paid
-            )
+          : (await availability([input.date], true))[0].slots
+        const room = !slots
+          ? null
+          : input.room
+            ? chosenRoom(
+                slots,
+                input.start_time,
+                input.end_time,
+                input.room,
+                input.allow_paid
+              )
+            : roomFor(slots, input.start_time, input.end_time, input.allow_paid)
         const booking = await placeBooking({
           date: input.date,
           startTime: input.start_time,

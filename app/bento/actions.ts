@@ -20,6 +20,7 @@ import {
   setBentoOptionGroups,
   updateBentoRestaurant,
 } from "@/lib/actions/bento-restaurants"
+import { markBentoRecapSeen } from "@/lib/actions/bento-recap"
 import { type Action, errorMessage, runAction } from "@/lib/actions/define"
 import { requireActor } from "@/lib/auth/session"
 
@@ -66,3 +67,14 @@ export const saveOptions = async (input: unknown) =>
   call(setBentoOptionGroups, input)
 export const saveMenuImage = async (input: unknown) =>
   call(setBentoMenuImage, input)
+
+// Seeing the recap changes no bento page, so this one skips the refresh.
+export const markRecapSeen = async () => {
+  const actor = await requireActor("/bento")
+  try {
+    await runAction(markBentoRecapSeen, actor, {})
+  } catch (error) {
+    return { error: errorMessage(error) }
+  }
+  return {}
+}

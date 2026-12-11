@@ -154,11 +154,11 @@
   {
     "name": "add_expense",
     "title": "新增支出",
-    "description": "Records one expense without a file, for receipts admins only, as draft (未請款): item, day spent (spentOn), currency (TWD or USD) and amount in it, amountTwd (whole NT$, for a USD charge from the card statement), project, payer and the vendor's invoiceNo (unique; the same number again is refused). Use upload_receipt instead when there is a file.",
+    "description": "Records one expense without a file, for receipts admins only, as draft (未請款): item, day spent (spentOn), currency (TWD or USD) and amount in it, amountTwd (whole NT$, for a USD charge from the card statement), project, payer, the vendor's invoiceNo (unique; the same number again is refused) and service (the AI or cloud service; left out, it is guessed from how item starts, e.g. Claude ... is claude_teams). Use upload_receipt instead when there is a file.",
     "kind": "mutation",
     "app": "receipts",
     "admin": "receipts",
-    "hash": "e339c1cd8afb68d7",
+    "hash": "b1da2d164d479c6d",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -211,6 +211,19 @@
               "type": "null"
             }
           ]
+        },
+        "service": {
+          "enum": [
+            "claude_teams",
+            "claude_max",
+            "openai",
+            "chatgpt",
+            "openrouter",
+            "cursor",
+            "google_cloud",
+            "google_workspace"
+          ],
+          "type": "string"
         },
         "spentOn": {
           "format": "date",
@@ -889,6 +902,61 @@
     }
   },
   {
+    "name": "add_to_playlist",
+    "title": "加進歌單",
+    "description": "Add a song (video id, as add_song takes it) to the end of one of the caller's playlists. A song already in it stays where it is. At most 500 songs per playlist.",
+    "kind": "mutation",
+    "app": "music",
+    "hash": "5ad42f6ef9bf1f00",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "playlistId": {
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "type": "string"
+        },
+        "videoId": {
+          "anyOf": [
+            {
+              "pattern": "^[\\w-]{11}$",
+              "type": "string"
+            },
+            {
+              "pattern": "^bilibili:(BV[0-9A-Za-z]{10})(?:_p(\\d{1,3}))?$",
+              "type": "string"
+            },
+            {
+              "pattern": "^twitch:([a-z0-9_]{1,25})$",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "required": [
+        "playlistId",
+        "videoId"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "added": {
+          "type": "boolean"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "added",
+        "title"
+      ],
+      "type": "object"
+    }
+  },
+  {
     "name": "book_appointment",
     "title": "預約會議",
     "description": "Books a meeting with a member in one of their free appointment slots (list_appointment_slots): date, start_time and title; it lasts their slot length. It is an ordinary portal meeting organized by the signed-in member with the member booked as the attendee: a meet.winlab.tw room, recorded with a transcript, and calendar invites mailed to both. online_only (default true) books no room; false also books a CS department room (free first, a paid one only with allow_paid). Either side can cancel it with cancel_meeting. Read back the member, date, time, title and room or online, and get a yes first: it mails them.",
@@ -985,10 +1053,10 @@
   {
     "name": "book_meeting",
     "title": "新增會議",
-    "description": "Books a meeting as the member, 新增會議 on /meetings: a CS department room through the lab's shared account (the room /meetings would pick: open for the whole span, free before paid; a paid room only with allow_paid true, since the department charges for it), or no room with online_only. Every booking also gets a meet.winlab.tw room, recorded automatically with a transcript and meeting notes filed in GitLab, and every attendee and the member get a calendar invite by mail. Times are Asia/Taipei HH:MM on the 30-minute grid. A room booking runs between 08:00 and 22:00 (check list_room_availability first). An online_only meeting may be at any time from today to 90 days ahead, 30 to 300 minutes, ending by 24:00, and is refused when it overlaps another meeting the member booked or an appointment a labmate booked with them. attendees are portal user ids, emails or usernames; group is a project group's slug from list_project_groups, whose members are invited too unless invite_group_members is false, and which names the project the recording files under. epic (an iid from list_group_epics) needs a group linked to GitLab. include_advisor has no default because it mails the advisor. repeat weekly or biweekly makes it a standing meeting from date on instead (list_standing_meetings): each occurrence is booked 7 days ahead, with a room (free first, else paid) or, with online_only, only its meet.winlab.tw meeting; epic may then only be a sync epic, and the answer is the standing meeting's id, how many occurrences were booked at once and why others were not. Never book the Monday lab meeting here; the portal books it itself. Read back the date, time, room or online, title, attendees, advisor and the recording, and get the member's yes first.",
+    "description": "Books a meeting as the member, 新增會議 on /meetings: a CS department room through the lab's shared account (the room the member names in room, or else the one /meetings would pick: open for the whole span, free before paid; a paid room only with allow_paid true, since the department charges for it), or no room with online_only. Every booking also gets a meet.winlab.tw room, recorded automatically with a transcript and meeting notes filed in GitLab, and every attendee and the member get a calendar invite by mail. Times are Asia/Taipei HH:MM on the 30-minute grid. A room booking runs between 08:00 and 22:00 (check list_room_availability first). An online_only meeting may be at any time from today to 90 days ahead, 30 to 300 minutes, ending by 24:00, and is refused when it overlaps another meeting the member booked or an appointment a labmate booked with them. attendees are portal user ids, emails or usernames; group is a project group's slug from list_project_groups, whose members are invited too unless invite_group_members is false, and which names the project the recording files under. epic (an iid from list_group_epics) needs a group linked to GitLab. include_advisor has no default because it mails the advisor. repeat weekly or biweekly makes it a standing meeting from date on instead (list_standing_meetings): each occurrence is booked 7 days ahead, with a room (free first, else paid) or, with online_only, only its meet.winlab.tw meeting; epic may then only be a sync epic, and the answer is the standing meeting's id, how many occurrences were booked at once and why others were not. Never book the Monday lab meeting here; the portal books it itself. Read back the date, time, room or online, title, attendees, advisor and the recording, and get the member's yes first.",
     "kind": "mutation",
     "app": "meetings",
-    "hash": "dd28ff7ec62ff92b",
+    "hash": "19412e1fa4f7ee1f",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -1076,6 +1144,18 @@
             "biweekly"
           ],
           "type": "string"
+        },
+        "room": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "the department room to book, such as 600A, when the member names one; it must be open for the whole span (list_room_availability). Leave it out to let the portal pick. Not for online_only or repeat"
         },
         "start_time": {
           "pattern": "^\\d{2}:\\d{2}$",
@@ -1927,6 +2007,71 @@
     }
   },
   {
+    "name": "create_playlist",
+    "title": "建立歌單",
+    "description": "Make a playlist of the caller's own. Give a title, and optionally the songs to start with (video ids, as add_song takes them) or a YouTube / YouTube Music playlist link or id to copy; a copy takes YouTube's title when none is given. At most 100 playlists per member and 500 songs each.",
+    "kind": "mutation",
+    "app": "music",
+    "hash": "5e8fd0beef83ccc0",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "title": {
+          "maxLength": 100,
+          "minLength": 1,
+          "type": "string"
+        },
+        "videoIds": {
+          "default": [],
+          "items": {
+            "anyOf": [
+              {
+                "pattern": "^[\\w-]{11}$",
+                "type": "string"
+              },
+              {
+                "pattern": "^bilibili:(BV[0-9A-Za-z]{10})(?:_p(\\d{1,3}))?$",
+                "type": "string"
+              },
+              {
+                "pattern": "^twitch:([a-z0-9_]{1,25})$",
+                "type": "string"
+              }
+            ]
+          },
+          "maxItems": 500,
+          "type": "array"
+        },
+        "youtube": {
+          "maxLength": 300,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "playlistId": {
+          "type": "string"
+        },
+        "songs": {
+          "type": "number"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "playlistId",
+        "title",
+        "songs"
+      ],
+      "type": "object"
+    }
+  },
+  {
     "name": "create_trip",
     "title": "新增出差",
     "description": "Opens a trip for uploads (trip admins only): a name such as 2026 ICRA 橫濱 and an optional description (dates, subsidy cap, notes).",
@@ -2434,6 +2579,40 @@
       },
       "required": [
         "id"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "delete_playlist",
+    "title": "刪除歌單",
+    "description": "Delete one of the caller's playlists. Its songs stay in the queue and in likes; only the list goes.",
+    "kind": "mutation",
+    "app": "music",
+    "hash": "dabaef5a91b3ee97",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "playlistId": {
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "playlistId"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "deleted": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "deleted"
       ],
       "type": "object"
     }
@@ -3609,6 +3788,501 @@
         "totals"
       ],
       "type": "object"
+    }
+  },
+  {
+    "name": "get_bento_recap",
+    "title": "便當回顧",
+    "description": "The signed-in member's lunch recap for this year, open only in December (Taipei time): orders joined, dishes, money spent, the favorite dish at one restaurant, their own best and worst rated restaurant, how often they tried a new dish, dishes only they ordered, how often they ordered first, the member whose picks match theirs most (name only), attendance with the longest run, and the whole lab's year. Rates are per order joined, compared only with members who joined 10 orders or more. seen tells whether it has played for them this year.",
+    "kind": "query",
+    "app": "bento",
+    "hash": "8174309184629905",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {},
+      "type": "object"
+    },
+    "output": {
+      "anyOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "lab": {
+              "additionalProperties": false,
+              "properties": {
+                "busiest": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "batches": {
+                      "type": "number"
+                    },
+                    "date": {
+                      "type": "string"
+                    },
+                    "dishes": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "date",
+                    "batches",
+                    "dishes"
+                  ],
+                  "type": "object"
+                },
+                "dish": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "count": {
+                      "type": "number"
+                    },
+                    "dish": {
+                      "type": "string"
+                    },
+                    "restaurant": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "dish",
+                    "count"
+                  ],
+                  "type": "object"
+                },
+                "dishes": {
+                  "type": "number"
+                },
+                "orders": {
+                  "type": "number"
+                },
+                "restaurant": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "count": {
+                      "type": "number"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "count"
+                  ],
+                  "type": "object"
+                },
+                "spent": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "orders",
+                "dishes",
+                "spent"
+              ],
+              "type": "object"
+            },
+            "me": {
+              "additionalProperties": false,
+              "properties": {
+                "adventure": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "beats": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ]
+                    },
+                    "fresh": {
+                      "type": "number"
+                    },
+                    "joined": {
+                      "type": "number"
+                    },
+                    "peers": {
+                      "type": "number"
+                    },
+                    "percent": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "fresh",
+                    "joined",
+                    "percent",
+                    "beats",
+                    "peers"
+                  ],
+                  "type": "object"
+                },
+                "attendance": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "peers": {
+                      "type": "number"
+                    },
+                    "peersPercent": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ]
+                    },
+                    "percent": {
+                      "type": "number"
+                    },
+                    "sequence": {
+                      "items": {
+                        "type": "boolean"
+                      },
+                      "type": "array"
+                    },
+                    "streak": {
+                      "type": "number"
+                    },
+                    "streakRank": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "sequence",
+                    "percent",
+                    "streak",
+                    "streakRank",
+                    "peersPercent",
+                    "peers"
+                  ],
+                  "type": "object"
+                },
+                "dishes": {
+                  "type": "number"
+                },
+                "favorite": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "count": {
+                      "type": "number"
+                    },
+                    "dish": {
+                      "type": "string"
+                    },
+                    "restaurant": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "dish",
+                    "count"
+                  ],
+                  "type": "object"
+                },
+                "first": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "count": {
+                      "type": "number"
+                    },
+                    "every": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ]
+                    },
+                    "peers": {
+                      "type": "number"
+                    },
+                    "rank": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "count",
+                    "every",
+                    "rank",
+                    "peers"
+                  ],
+                  "type": "object"
+                },
+                "joined": {
+                  "type": "number"
+                },
+                "kinds": {
+                  "type": "number"
+                },
+                "orders": {
+                  "type": "number"
+                },
+                "rating": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "bottom": {
+                      "anyOf": [
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "average": {
+                              "type": "number"
+                            },
+                            "dishes": {
+                              "type": "number"
+                            },
+                            "orders": {
+                              "type": "number"
+                            },
+                            "restaurant": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "average",
+                            "dishes",
+                            "orders"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "top": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "average": {
+                          "type": "number"
+                        },
+                        "dishes": {
+                          "type": "number"
+                        },
+                        "restaurant": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "average",
+                        "dishes"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "top",
+                    "bottom"
+                  ],
+                  "type": "object"
+                },
+                "solo": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "count": {
+                      "type": "number"
+                    },
+                    "examples": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "dish": {
+                            "type": "string"
+                          },
+                          "restaurant": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "dish"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "count",
+                    "examples"
+                  ],
+                  "type": "object"
+                },
+                "spent": {
+                  "type": "number"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "twin": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "every": {
+                          "type": "number"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "every"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "joined",
+                "orders",
+                "dishes",
+                "kinds",
+                "spent",
+                "adventure",
+                "solo",
+                "first",
+                "twin",
+                "attendance",
+                "title"
+              ],
+              "type": "object"
+            },
+            "seen": {
+              "type": "boolean"
+            },
+            "year": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "year",
+            "me",
+            "lab",
+            "seen"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "lab": {
+              "additionalProperties": false,
+              "properties": {
+                "busiest": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "batches": {
+                      "type": "number"
+                    },
+                    "date": {
+                      "type": "string"
+                    },
+                    "dishes": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "date",
+                    "batches",
+                    "dishes"
+                  ],
+                  "type": "object"
+                },
+                "dish": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "count": {
+                      "type": "number"
+                    },
+                    "dish": {
+                      "type": "string"
+                    },
+                    "restaurant": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "dish",
+                    "count"
+                  ],
+                  "type": "object"
+                },
+                "dishes": {
+                  "type": "number"
+                },
+                "orders": {
+                  "type": "number"
+                },
+                "restaurant": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "count": {
+                      "type": "number"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "count"
+                  ],
+                  "type": "object"
+                },
+                "spent": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "orders",
+                "dishes",
+                "spent"
+              ],
+              "type": "object"
+            },
+            "me": {
+              "type": "null"
+            },
+            "seen": {
+              "type": "boolean"
+            },
+            "year": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "year",
+            "me",
+            "lab",
+            "seen"
+          ],
+          "type": "object"
+        }
+      ]
     }
   },
   {
@@ -5717,6 +6391,128 @@
     }
   },
   {
+    "name": "get_playlist",
+    "title": "歌單內容",
+    "description": "One of the caller's playlists with its songs in order, each with title, artist, duration and whether the caller liked it. Queue it whole with queue_playlist.",
+    "kind": "query",
+    "app": "music",
+    "hash": "48ef41173cec2597",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "playlistId": {
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "playlistId"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "playlist": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "source": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "title": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "title",
+            "source"
+          ],
+          "type": "object"
+        },
+        "songs": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "liked": {
+                "type": "boolean"
+              },
+              "track": {
+                "additionalProperties": false,
+                "properties": {
+                  "artist": {
+                    "type": "string"
+                  },
+                  "createdAt": {
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  "durationS": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
+                  },
+                  "thumbnail": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "videoId": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "videoId",
+                  "title",
+                  "artist",
+                  "durationS",
+                  "thumbnail",
+                  "createdAt"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "track",
+              "liked"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "playlist",
+        "songs"
+      ],
+      "type": "object"
+    }
+  },
+  {
     "name": "get_profile",
     "title": "我的資料",
     "description": "The signed-in member's lab account from Keycloak: Chinese name, English family and given names, account name, email, student id, and the Keycloak groups they are in (paths without the leading slash, e.g. lab-member/114). Read only; members change these in Keycloak's account console.",
@@ -5987,10 +6783,10 @@
   {
     "name": "get_trip",
     "title": "出差內容",
-    "description": "One trip with its files (id, filename, description, size in bytes, stamped when their handwritten signature was drawn on page 1, uploaded at): the signed-in member's own, or for a trip admin everyone's grouped by member. Use get_trip_file for a file's contents.",
+    "description": "One trip with its files (id, filename, description, size in bytes, stamped when their handwritten signature was drawn on page 1, uploaded at): the signed-in member's own, or for a trip admin everyone's grouped by member, each with remindable (whether remind_trip_member may mail them: still in the lab with an enabled account). Use get_trip_file for a file's contents.",
     "kind": "query",
     "app": "trip",
-    "hash": "fd11f168706ebe3a",
+    "hash": "048b926e3594a364",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -6148,6 +6944,9 @@
               "name": {
                 "type": "string"
               },
+              "remindable": {
+                "type": "boolean"
+              },
               "userId": {
                 "anyOf": [
                   {
@@ -6162,6 +6961,7 @@
             "required": [
               "userId",
               "name",
+              "remindable",
               "files"
             ],
             "type": "object"
@@ -6385,6 +7185,446 @@
       },
       "required": [
         "notes"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "get_wiki_page",
+    "title": "讀 Wiki 頁",
+    "description": "One page of the lab wiki, which holds how the lab's own systems and processes work (B09, Carrel, prplOS, 口試, 便當) and the lab's own story (people, events, places, running jokes): read it before answering from general knowledge. path is the page or any of its old paths. Without section it returns the fields, the outline (heading level, text and slug) and the whole Markdown body; with section (a slug from the outline or from search, or the heading text) only that section, which saves tokens on a long page. Also owner, verifiedAt, stale, sensitive, sources, revision (pass it back as baseRevision when saving), memberId and member (a person page's member), happenedOn (an event's day), linkedFrom (pages linking here, newest story first; a member who took themselves off a page is not listed on their person page), photos (pictures and album pages on those pages), titles (the title of each page the text links to) and hidden (person pages whose member took themselves off this page: name them without a link).",
+    "kind": "query",
+    "app": "wiki",
+    "hash": "849a0eaa47409cd2",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "path": {
+          "maxLength": 300,
+          "minLength": 1,
+          "type": "string"
+        },
+        "section": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "body": {
+          "type": "string"
+        },
+        "category": {
+          "type": "string"
+        },
+        "categoryLabel": {
+          "type": "string"
+        },
+        "happenedOn": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "hidden": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "id": {
+          "type": "string"
+        },
+        "linkedFrom": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "category": {
+                "type": "string"
+              },
+              "happenedOn": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "path": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "category",
+              "title",
+              "happenedOn"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "member": {
+          "anyOf": [
+            {
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ],
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "memberId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "mine": {
+          "anyOf": [
+            {
+              "additionalProperties": false,
+              "properties": {
+                "hidden": {
+                  "type": "boolean"
+                },
+                "person": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "person",
+                "hidden"
+              ],
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "oldPaths": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "order": {
+          "type": "number"
+        },
+        "outline": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "level": {
+                "type": "number"
+              },
+              "slug": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "level",
+              "text",
+              "slug"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "owner": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "path": {
+          "type": "string"
+        },
+        "photos": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "page": {
+                "type": "string"
+              },
+              "stored": {
+                "type": "boolean"
+              },
+              "url": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "page",
+              "url",
+              "stored"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "revision": {
+          "type": "number"
+        },
+        "sensitive": {
+          "type": "boolean"
+        },
+        "sources": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "stale": {
+          "type": "boolean"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "titles": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "properties": {},
+          "type": "object"
+        },
+        "updatedAt": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "verifiedAt": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "required": [
+        "titles",
+        "hidden",
+        "member",
+        "mine",
+        "linkedFrom",
+        "photos",
+        "categoryLabel",
+        "stale",
+        "outline",
+        "body",
+        "sources",
+        "oldPaths",
+        "memberId",
+        "revision",
+        "owner",
+        "path",
+        "category",
+        "title",
+        "summary",
+        "order",
+        "sensitive",
+        "verifiedAt",
+        "happenedOn",
+        "updatedAt",
+        "id"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "import_wiki_page",
+    "title": "匯入 Wiki 頁",
+    "description": "Portal admins only: write a page moved from the old wiki with the fields save_wiki_page leaves alone: order within its category, sources, oldPaths (the old addresses that open it), verifiedAt and updatedAt from the old site. Overwrites any page at that path, keeping the old text as a revision. The writing rules apply as for save_wiki_page.",
+    "kind": "mutation",
+    "app": "wiki",
+    "admin": "portal",
+    "hash": "1243320d148540b0",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "body": {
+          "maxLength": 200000,
+          "type": "string"
+        },
+        "category": {
+          "enum": [
+            "start",
+            "life",
+            "writing",
+            "research",
+            "projects",
+            "infra",
+            "graduation",
+            "tools",
+            "people",
+            "events",
+            "places",
+            "lore"
+          ],
+          "type": "string"
+        },
+        "happenedOn": {
+          "anyOf": [
+            {
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "memberId": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "oldPaths": {
+          "items": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 20,
+          "type": "array"
+        },
+        "order": {
+          "maximum": 10000,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "path": {
+          "maxLength": 300,
+          "minLength": 1,
+          "pattern": "^[\\p{L}\\p{N}][\\p{L}\\p{N}._-]*(\\/[\\p{L}\\p{N}][\\p{L}\\p{N}._-]*)*$",
+          "type": "string"
+        },
+        "reason": {
+          "default": "",
+          "maxLength": 300,
+          "type": "string"
+        },
+        "sources": {
+          "items": {
+            "maxLength": 2048,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 50,
+          "type": "array"
+        },
+        "summary": {
+          "default": "",
+          "maxLength": 300,
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "updatedAt": {
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+          "type": "string"
+        },
+        "verifiedAt": {
+          "anyOf": [
+            {
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "path",
+        "category",
+        "title",
+        "body",
+        "order",
+        "sources",
+        "oldPaths",
+        "verifiedAt",
+        "updatedAt"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "number"
+        },
+        "sensitive": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "path",
+        "revision",
+        "sensitive"
       ],
       "type": "object"
     }
@@ -7199,7 +8439,7 @@
     "kind": "query",
     "app": "receipts",
     "admin": "receipts",
-    "hash": "bf969e6b49cfe067",
+    "hash": "155fda0f20d3b985",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {},
@@ -7321,12 +8561,33 @@
                         }
                       ]
                     },
+                    "service": {
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "chatgpt",
+                            "claude_max",
+                            "claude_teams",
+                            "cursor",
+                            "google_cloud",
+                            "google_workspace",
+                            "openai",
+                            "openrouter"
+                          ],
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "spentOn": {
                       "type": "string"
                     }
                   },
                   "required": [
                     "id",
+                    "service",
                     "item",
                     "payer",
                     "spentOn",
@@ -8136,16 +9397,36 @@
   {
     "name": "list_expenses",
     "title": "支出",
-    "description": "Reimbursable expenses, for receipts admins only, newest first: what was bought (item), the day, the amount in its own currency (amountCents, TWD or USD) and amountTwd (the NT$ paid back; for a USD card charge it comes from the card statement and is null until then), funding project, payer and status: draft (未請款, in no claim), in_review (審核中) or approved (完成), taken from its claim. Also returns every project used so far. status and project filter the list.",
+    "description": "Reimbursable expenses, for receipts admins only, newest first: what was bought (item), the day, the amount in its own currency (amountCents, TWD or USD) and amountTwd (the NT$ paid back; for a USD card charge it comes from the card statement and is null until then), funding project, payer, service (the AI or cloud service it pays for, or null) and status: draft (未請款, in no claim), in_review (審核中) or approved (完成), taken from its claim. Also returns every project used so far and the NT$ total of the expenses listed (totalTwd, with how many have no NT$ amount yet). status, project, service and group (ai = AI, cloud = 雲端: every service in it) filter the list.",
     "kind": "query",
     "app": "receipts",
     "admin": "receipts",
-    "hash": "c35fd8b04b345604",
+    "hash": "d74eea96fc1ed6ab",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
+        "group": {
+          "enum": [
+            "ai",
+            "cloud"
+          ],
+          "type": "string"
+        },
         "project": {
           "minLength": 1,
+          "type": "string"
+        },
+        "service": {
+          "enum": [
+            "claude_teams",
+            "claude_max",
+            "openai",
+            "chatgpt",
+            "openrouter",
+            "cursor",
+            "google_cloud",
+            "google_workspace"
+          ],
           "type": "string"
         },
         "status": {
@@ -8258,6 +9539,26 @@
                 },
                 "type": "array"
               },
+              "service": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "chatgpt",
+                      "claude_max",
+                      "claude_teams",
+                      "cursor",
+                      "google_cloud",
+                      "google_workspace",
+                      "openai",
+                      "openrouter"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "spentOn": {
                 "type": "string"
               },
@@ -8280,6 +9581,7 @@
               "project",
               "payer",
               "invoiceNo",
+              "service",
               "claimId",
               "status",
               "receipts"
@@ -8293,11 +9595,19 @@
             "type": "string"
           },
           "type": "array"
+        },
+        "totalTwd": {
+          "type": "number"
+        },
+        "withoutTwd": {
+          "type": "number"
         }
       },
       "required": [
         "expenses",
-        "projects"
+        "projects",
+        "totalTwd",
+        "withoutTwd"
       ],
       "type": "object"
     }
@@ -9306,6 +10616,180 @@
           "type": "object"
         }
       ]
+    }
+  },
+  {
+    "name": "list_meeting_changes",
+    "title": "會議異動紀錄",
+    "description": "Admins only. Who changed the lab meeting schedule or the presenter list, newest first: when, the member who acted (by; null for a service key, named in service), via (web, mcp or api), agent (stanny when Stanny acted for them), the action, and what changed. target week: date is the week (its new date when moved), member its presenter after the change (before it, when deleted), before and after hold only the fields that changed (presenterId, paperId, kind, date, manual questioners and so on; null when the week was added or deleted). target presenter: member is who was added, removed or moved in the presenter list, before and after hold their position. Narrow with date (one week, also under the date it had before a move) or memberId (their place in the list, and weeks they present or were taken off). Automatic questioner seats are not recorded; manual picks are, including ones dropped when their pick became the presenter.",
+    "kind": "query",
+    "app": "meetings",
+    "admin": "meetings",
+    "hash": "670d783ea000d9d7",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "date": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "type": "string"
+        },
+        "limit": {
+          "default": 50,
+          "maximum": 200,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "memberId": {
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "changes": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "after": {
+                "anyOf": [
+                  {
+                    "additionalProperties": {},
+                    "properties": {},
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "agent": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "at": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "before": {
+                "anyOf": [
+                  {
+                    "additionalProperties": {},
+                    "properties": {},
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "by": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "byId": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "date": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "member": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "memberId": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "service": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "target": {
+                "type": "string"
+              },
+              "via": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "at",
+              "by",
+              "byId",
+              "via",
+              "service",
+              "agent",
+              "action",
+              "target",
+              "date",
+              "memberId",
+              "member",
+              "before",
+              "after"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "changes"
+      ],
+      "type": "object"
     }
   },
   {
@@ -10501,6 +11985,63 @@
       },
       "required": [
         "items"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "list_playlists",
+    "title": "我的歌單",
+    "description": "The caller's own playlists, most recently changed first: id, title, how many songs and up to four cover images. Playlists are private to the member who made them.",
+    "kind": "query",
+    "app": "music",
+    "hash": "234b63aad667b054",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {},
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "playlists": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "count": {
+                "type": "number"
+              },
+              "covers": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "updatedAt": {
+                "format": "date-time",
+                "type": "string"
+              }
+            },
+            "required": [
+              "covers",
+              "id",
+              "title",
+              "updatedAt",
+              "count"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "playlists"
       ],
       "type": "object"
     }
@@ -11832,6 +13373,205 @@
     }
   },
   {
+    "name": "list_wiki_pages",
+    "title": "Wiki 目錄",
+    "description": "Every page of the lab wiki, by category in reading order: path, category, title, summary, sensitive (holds credentials), verifiedAt (the day someone last checked it against reality, or null), stale (true when a document was not verified in the last 180 days; story pages never are), happenedOn (an event's day) and updatedAt. Use it to see what the wiki covers; use search to find a fact.",
+    "kind": "query",
+    "app": "wiki",
+    "hash": "dd6590ca83db998e",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {},
+      "type": "object"
+    },
+    "output": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "happenedOn": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "order": {
+            "type": "number"
+          },
+          "path": {
+            "type": "string"
+          },
+          "sensitive": {
+            "type": "boolean"
+          },
+          "stale": {
+            "type": "boolean"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "verifiedAt": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "required": [
+          "stale",
+          "path",
+          "category",
+          "title",
+          "summary",
+          "order",
+          "sensitive",
+          "verifiedAt",
+          "happenedOn",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    }
+  },
+  {
+    "name": "list_wiki_revisions",
+    "title": "Wiki 版本",
+    "description": "The saved versions of one wiki page, newest first: revision, title, author name, via (web, mcp or api), reason and createdAt.",
+    "kind": "query",
+    "app": "wiki",
+    "hash": "b2071ccadf794bb3",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "path": {
+          "maxLength": 300,
+          "minLength": 1,
+          "pattern": "^[\\p{L}\\p{N}][\\p{L}\\p{N}._-]*(\\/[\\p{L}\\p{N}][\\p{L}\\p{N}._-]*)*$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "author": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "number"
+          },
+          "title": {
+            "type": "string"
+          },
+          "via": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision",
+          "title",
+          "author",
+          "via",
+          "reason",
+          "createdAt"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    }
+  },
+  {
+    "name": "list_wiki_timeline",
+    "title": "編年史",
+    "description": "The lab's chronicle: wiki event pages (category events) by the day they happened, newest first, with path, title, summary and happenedOn. Read one with get_wiki_page; its linkedFrom and the links in its text lead to the people, places and running jokes involved.",
+    "kind": "query",
+    "app": "wiki",
+    "hash": "281876ecdccadf4b",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "limit": {
+          "default": 100,
+          "maximum": 500,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "output": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "happenedOn": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "path": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "title",
+          "summary",
+          "happenedOn"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    }
+  },
+  {
     "name": "load_gravatars",
     "title": "載入成員的 Gravatar",
     "description": "Portal admins only: gives every member without an avatar their Gravatar, when their portal email has one. Members who uploaded a picture keep it. Returns how many were checked and loaded.",
@@ -11882,6 +13622,31 @@
       },
       "required": [
         "version"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "mark_bento_recap_seen",
+    "title": "看過便當回顧",
+    "description": "Records that this year's lunch recap has played for the signed-in member, so the bento page stops opening it by itself on every device. Open only in December.",
+    "kind": "mutation",
+    "app": "bento",
+    "hash": "48a74e45f588f65e",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {},
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "year": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "year"
       ],
       "type": "object"
     }
@@ -12051,6 +13816,302 @@
       },
       "required": [
         "userId"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "music_home",
+    "title": "點歌首頁",
+    "description": "The rows of the music home page for the caller: favorites (liked songs first, then the songs they picked most), their own playlists, recommended (what members who picked the same songs also picked), recent (what members picked in the last 7 days, by how many), and lab: who is in the lab now (a card swipe in the last 4 hours, no times) with a mix of their favorites. Queue a song with add_song, a playlist with queue_playlist.",
+    "kind": "query",
+    "app": "music",
+    "hash": "e397fc53153684fe",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {},
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "favorites": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "artist": {
+                "type": "string"
+              },
+              "durationS": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
+              },
+              "thumbnail": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "title": {
+                "type": "string"
+              },
+              "videoId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "videoId",
+              "title",
+              "artist",
+              "durationS",
+              "thumbnail"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "lab": {
+          "additionalProperties": false,
+          "properties": {
+            "people": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "songs": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "by": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name"
+                    ],
+                    "type": "object"
+                  },
+                  "track": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "artist": {
+                        "type": "string"
+                      },
+                      "durationS": {
+                        "anyOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "type": "number"
+                          }
+                        ]
+                      },
+                      "thumbnail": {
+                        "anyOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "type": "string"
+                          }
+                        ]
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "videoId": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "videoId",
+                      "title",
+                      "artist",
+                      "durationS",
+                      "thumbnail"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "track",
+                  "by"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "people",
+            "songs"
+          ],
+          "type": "object"
+        },
+        "playlists": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "count": {
+                "type": "number"
+              },
+              "covers": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "updatedAt": {
+                "format": "date-time",
+                "type": "string"
+              }
+            },
+            "required": [
+              "covers",
+              "id",
+              "title",
+              "updatedAt",
+              "count"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "recent": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "artist": {
+                "type": "string"
+              },
+              "durationS": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
+              },
+              "thumbnail": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "title": {
+                "type": "string"
+              },
+              "videoId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "videoId",
+              "title",
+              "artist",
+              "durationS",
+              "thumbnail"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "recommended": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "artist": {
+                "type": "string"
+              },
+              "durationS": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
+              },
+              "thumbnail": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "title": {
+                "type": "string"
+              },
+              "videoId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "videoId",
+              "title",
+              "artist",
+              "durationS",
+              "thumbnail"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "favorites",
+        "playlists",
+        "recommended",
+        "recent",
+        "lab"
       ],
       "type": "object"
     }
@@ -12346,6 +14407,48 @@
     }
   },
   {
+    "name": "queue_playlist",
+    "title": "整張加入佇列",
+    "description": "Queue every song of one of the caller's playlists at the end, in the playlist's order. Songs already in the queue are skipped. Waiting recommendations (added_as auto) give way and are taken out.",
+    "kind": "mutation",
+    "app": "music",
+    "hash": "f878940c63c4497a",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "playlistId": {
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "playlistId"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "added": {
+          "type": "number"
+        },
+        "title": {
+          "type": "string"
+        },
+        "total": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "added",
+        "total",
+        "title"
+      ],
+      "type": "object"
+    }
+  },
+  {
     "name": "rate_bento_dish",
     "title": "評分",
     "description": "Gives a dish 1 to 5 stars as the signed-in member, replacing their earlier stars for it. Only a dish the member has ordered before can be rated; menuItemId comes from a line in get_bento_order. Ask the member for the stars; never rate for them.",
@@ -12385,6 +14488,98 @@
       "required": [
         "menuItemId",
         "score"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "remind_expense_uploader",
+    "title": "提醒上傳人",
+    "description": "Emails whoever added one expense (the member who created it, else the one who uploaded its first receipt), for receipts admins only: message is written by the caller, say what may be missing. The mail copies accounting@winlab.tw and replies go to the caller. Refused when the expense has no member behind it, such as an imported one. Sends every time it runs; it keeps no reminder history.",
+    "kind": "mutation",
+    "app": "receipts",
+    "admin": "receipts",
+    "hash": "53301e6ca243eb25",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "expenseId": {
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "type": "string"
+        },
+        "message": {
+          "maxLength": 1000,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "expenseId",
+        "message"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "remind_trip_member",
+    "title": "提醒成員",
+    "description": "Emails one member who has uploaded files to a trip, for trip admins only: message is written by the caller, say what may be missing. The mail copies accounting@winlab.tw and replies go to the caller. Refused when the member has no file in that trip, or has left the lab or had their account disabled (people[].remindable in get_trip says which members may be reminded). Sends every time it runs; it keeps no reminder history.",
+    "kind": "mutation",
+    "app": "trip",
+    "admin": "trip",
+    "hash": "860d8151c91104e0",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "message": {
+          "maxLength": 1000,
+          "minLength": 1,
+          "type": "string"
+        },
+        "tripId": {
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "type": "string"
+        },
+        "userId": {
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "tripId",
+        "userId",
+        "message"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "tripId": {
+          "type": "string"
+        },
+        "userId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "tripId",
+        "userId"
       ],
       "type": "object"
     }
@@ -12441,6 +14636,57 @@
       },
       "required": [
         "source_id"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "removed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "removed"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "remove_from_playlist",
+    "title": "移出歌單",
+    "description": "Take a song (video id) out of one of the caller's playlists. Taking out a song that is not in it changes nothing.",
+    "kind": "mutation",
+    "app": "music",
+    "hash": "b60ef006f92c626e",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "playlistId": {
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "type": "string"
+        },
+        "videoId": {
+          "anyOf": [
+            {
+              "pattern": "^[\\w-]{11}$",
+              "type": "string"
+            },
+            {
+              "pattern": "^bilibili:(BV[0-9A-Za-z]{10})(?:_p(\\d{1,3}))?$",
+              "type": "string"
+            },
+            {
+              "pattern": "^twitch:([a-z0-9_]{1,25})$",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "required": [
+        "playlistId",
+        "videoId"
       ],
       "type": "object"
     },
@@ -12918,6 +15164,50 @@
     }
   },
   {
+    "name": "rename_playlist",
+    "title": "歌單改名",
+    "description": "Rename one of the caller's playlists (id from list_playlists). Its songs and their order stay as they are.",
+    "kind": "mutation",
+    "app": "music",
+    "hash": "edde841e452349ea",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "playlistId": {
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 100,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "playlistId",
+        "title"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "playlistId": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "playlistId",
+        "title"
+      ],
+      "type": "object"
+    }
+  },
+  {
     "name": "reopen_bento_order",
     "title": "重開訂單",
     "description": "Opens a closed order again so members can change their lines (bento admins only).",
@@ -13076,6 +15366,386 @@
       },
       "required": [
         "version"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "save_wiki_page",
+    "title": "存 Wiki 頁",
+    "description": "Create or change a wiki page; it is live at once and the old text stays as a revision. Read the page with get_wiki_page first and pass its revision as baseRevision, so a change made meanwhile is not overwritten (leave it out only for a new page). reason is one sentence saying why. verified true also records that you checked the page against reality today. A page whose text holds a password or key is marked sensitive by itself. It is refused, with what to change, when it breaks the writing rules a program can check (read writing/wiki-style first): a lowercase kebab path under a category, a Chinese noun-phrase title of at most 20 units with no numbering or brackets, names cased as listed (WinLab, prplOS, BlueField, Kubernetes), a space between Chinese and Latin text, a one-line summary, no # heading, and closing ## 相關頁面 and ## 來源 sections. Story pages (category people, events, places or lore) skip the summary, length and closing sections and may title a person in any script; their path sits under the category (people/cindy). Link to another page with [[path]] or [[path|label]]; pasted GitHub, GitLab and album URLs and /wiki/files pictures are recorded too, so each page lists what links to it. memberId ties a person page to a member (list_members gives ids; leave it out for someone outside the lab): only that member, binding or unbinding themselves, or a portal admin may change it, and moving a bound page out of people counts as unbinding. happenedOn is an event's day. Leave either out to keep it, or pass null to clear it.",
+    "kind": "mutation",
+    "app": "wiki",
+    "hash": "5a785d9cb697850f",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "baseRevision": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "body": {
+          "maxLength": 200000,
+          "type": "string"
+        },
+        "category": {
+          "enum": [
+            "start",
+            "life",
+            "writing",
+            "research",
+            "projects",
+            "infra",
+            "graduation",
+            "tools",
+            "people",
+            "events",
+            "places",
+            "lore"
+          ],
+          "type": "string"
+        },
+        "happenedOn": {
+          "anyOf": [
+            {
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "memberId": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "path": {
+          "maxLength": 300,
+          "minLength": 1,
+          "pattern": "^[\\p{L}\\p{N}][\\p{L}\\p{N}._-]*(\\/[\\p{L}\\p{N}][\\p{L}\\p{N}._-]*)*$",
+          "type": "string"
+        },
+        "reason": {
+          "default": "",
+          "maxLength": 300,
+          "type": "string"
+        },
+        "summary": {
+          "default": "",
+          "maxLength": 300,
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "verified": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "path",
+        "category",
+        "title",
+        "body"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "number"
+        },
+        "sensitive": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "path",
+        "revision",
+        "sensitive"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "search",
+    "title": "搜尋",
+    "description": "Search the whole portal at once, as the signed-in member: actions (things to do, with the page that does them; run names the tool that does it in place), wiki (lab wiki pages with the section of the first hit and a short snippet; open one with get_wiki_page and section), pages (announcements, lab-meeting papers and weeks) and photos (empty until the album moves into the portal). Every term must appear; quote a phrase to keep it whole. Search the wiki here first for anything about the lab's own systems, processes and words (B09, Carrel, prplOS, 口試, 便當, 報帳).",
+    "kind": "query",
+    "app": "wiki",
+    "hash": "af6da3f5819879d3",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "limit": {
+          "default": 8,
+          "maximum": 20,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "query": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "actions": {
+          "items": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "danger": {
+                    "type": "boolean"
+                  },
+                  "href": {
+                    "enum": [
+                      "/approve",
+                      "/bento",
+                      "/door",
+                      "/leave",
+                      "/meetings",
+                      "/music",
+                      "/receipts",
+                      "/wiki?new=1"
+                    ],
+                    "type": "string"
+                  },
+                  "run": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "open_door"
+                        ],
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "title": {
+                    "enum": [
+                      "上傳收據",
+                      "寫 Wiki 頁",
+                      "訂便當",
+                      "請假",
+                      "送簽文件",
+                      "開門",
+                      "預約會議室",
+                      "點歌"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "title",
+                  "href",
+                  "run",
+                  "danger"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "danger": {
+                    "type": "boolean"
+                  },
+                  "href": {
+                    "type": "string"
+                  },
+                  "run": {
+                    "type": "null"
+                  },
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "title",
+                  "href",
+                  "run",
+                  "danger"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "type": "array"
+        },
+        "pages": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "href": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "title",
+              "href"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "photos": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "href": {
+                "type": "string"
+              },
+              "thumb": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "title",
+              "href",
+              "thumb"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "wiki": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "category": {
+                "type": "string"
+              },
+              "happenedOn": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "order": {
+                "type": "number"
+              },
+              "path": {
+                "type": "string"
+              },
+              "section": {
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "slug": {
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "slug",
+                      "title"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "sensitive": {
+                "type": "boolean"
+              },
+              "snippet": {
+                "type": "string"
+              },
+              "stale": {
+                "type": "boolean"
+              },
+              "summary": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "updatedAt": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "verifiedAt": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "stale",
+              "section",
+              "snippet",
+              "path",
+              "category",
+              "title",
+              "summary",
+              "order",
+              "sensitive",
+              "verifiedAt",
+              "happenedOn",
+              "updatedAt"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "actions",
+        "wiki",
+        "pages",
+        "photos"
       ],
       "type": "object"
     }
@@ -14188,6 +16858,49 @@
     }
   },
   {
+    "name": "set_my_wiki_mention",
+    "title": "把我從這頁拿掉",
+    "description": "Take the signed-in member off a wiki page that links to their own person page (hidden true), or put them back (hidden false). A hidden page no longer lists on their person page, and on it their name shows without a link; the text itself is unchanged. Only works for the member whose person page it is.",
+    "kind": "mutation",
+    "app": "wiki",
+    "hash": "79cfdd2bc1f1dd28",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "hidden": {
+          "type": "boolean"
+        },
+        "path": {
+          "maxLength": 300,
+          "minLength": 1,
+          "pattern": "^[\\p{L}\\p{N}][\\p{L}\\p{N}._-]*(\\/[\\p{L}\\p{N}][\\p{L}\\p{N}._-]*)*$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "hidden"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "hidden": {
+          "type": "boolean"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "hidden"
+      ],
+      "type": "object"
+    }
+  },
+  {
     "name": "set_paused",
     "title": "暫停或繼續",
     "description": "Pause (paused=true) or resume (paused=false) the music on the lab HomePod. Resuming continues the song where it stopped.",
@@ -15161,11 +17874,11 @@
   {
     "name": "update_expense",
     "title": "修改支出",
-    "description": "Changes one expense, for receipts admins only; fields left out stay as they are. amount is in the expense's currency; amountTwd is whole NT$ (null clears it). status moves only this expense: draft (未請款) takes it out of its claim; in_review (審核中) or approved (完成) puts it into an open claim with that status, the same project and payer, or a new one. To change a whole claim use update_claim.",
+    "description": "Changes one expense, for receipts admins only; fields left out stay as they are. amount is in the expense's currency; amountTwd is whole NT$ (null clears it). status moves only this expense: draft (未請款) takes it out of its claim; in_review (審核中) or approved (完成) puts it into an open claim with that status, the same project and payer, or a new one. service sets the AI or cloud service it pays for (null: none). To change a whole claim use update_claim.",
     "kind": "mutation",
     "app": "receipts",
     "admin": "receipts",
-    "hash": "236c6763ff3b0a7e",
+    "hash": "e3e30e3773d5695b",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -15218,6 +17931,26 @@
           "anyOf": [
             {
               "maxLength": 50,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "service": {
+          "anyOf": [
+            {
+              "enum": [
+                "claude_teams",
+                "claude_max",
+                "openai",
+                "chatgpt",
+                "openrouter",
+                "cursor",
+                "google_cloud",
+                "google_workspace"
+              ],
               "type": "string"
             },
             {
@@ -16247,6 +18980,94 @@
         "id",
         "filename",
         "stamped"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "upload_wiki_file",
+    "title": "上傳 Wiki 圖片",
+    "description": "Store a picture or PDF for wiki pages, up to 5 MB, as base64. A page shows it with ![alt](/wiki/files/<name>). name is lowercase kebab with its extension, for example b09-topology.png; an existing name is refused so a page never changes under someone else.",
+    "kind": "mutation",
+    "app": "wiki",
+    "hash": "deceb8903bb73faf",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "base64": {
+          "maxLength": 7000000,
+          "type": "string"
+        },
+        "name": {
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*\\.(png|jpe?g|gif|webp|svg|pdf)$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "base64"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "bytes": {
+          "type": "number"
+        },
+        "name": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "url",
+        "bytes"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "verify_wiki_page",
+    "title": "標記已驗證",
+    "description": "Record that the page still matches reality today: run it after checking a page's facts (commands, hosts, steps) and finding them right. It changes no text.",
+    "kind": "mutation",
+    "app": "wiki",
+    "hash": "b8f2b4fd9eebe9e9",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "path": {
+          "maxLength": 300,
+          "minLength": 1,
+          "pattern": "^[\\p{L}\\p{N}][\\p{L}\\p{N}._-]*(\\/[\\p{L}\\p{N}][\\p{L}\\p{N}._-]*)*$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "verifiedAt": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "required": [
+        "verifiedAt"
       ],
       "type": "object"
     }

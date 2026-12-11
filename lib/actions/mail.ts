@@ -247,6 +247,7 @@ function sendOne(tx: Tx, mail: OutboxRow, now: Date) {
       try {
         await sendMail({
           to: mail.to,
+          cc: mail.cc,
           bcc: mail.bcc,
           subject: mail.subject,
           text: mail.text,

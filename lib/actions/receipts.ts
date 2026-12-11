@@ -29,8 +29,13 @@ import {
   depositAccounts,
   type ExpenseStatus,
   expenseStatuses,
+  guessService,
   receiptKinds,
   type ReceiptKind,
+  type Service,
+  type ServiceGroup,
+  serviceGroups,
+  services,
 } from "@/lib/receipts"
 import { todayInTaipei } from "@/lib/rooms/time"
 
@@ -41,12 +46,22 @@ const id = z.uuid("id 格式不對")
 /** Largest file accepted, in bytes. */
 export const RECEIPT_FILE_LIMIT = 10 * 1024 * 1024
 /** Who hears about every new receipt. */
-const ACCOUNTING = "accounting@winlab.tw"
+export const ACCOUNTING = "accounting@winlab.tw"
+
+/** What an admin writes in a reminder mail. */
+export const reminderMessage = z
+  .string()
+  .trim()
+  .min(1, "請寫訊息")
+  .max(1000, "訊息最多 1000 字")
+  .refine((text) => !text.includes("\0"), "訊息含有不能寄的字元")
 
 const status = z.enum(Object.keys(expenseStatuses) as [ExpenseStatus])
 const depositAccount = z.enum(Object.keys(depositAccounts) as ["post", "esun"])
 const kind = z.enum(Object.keys(receiptKinds) as [ReceiptKind])
 const currency = z.enum(Object.keys(currencies) as [Currency])
+const service = z.enum(Object.keys(services) as [Service])
+const serviceGroup = z.enum(Object.keys(serviceGroups) as [ServiceGroup])
 const name = z.string().trim().min(1, "請填名稱").max(200, "名稱最多 200 字")
 const day = z.iso.date("日期格式是 YYYY-MM-DD")
 // Free text: the projects come and go with the grants, and the list to pick
@@ -79,6 +94,7 @@ export type Expense = {
   project: string | null
   payer: string | null
   invoiceNo: string | null
+  service: Service | null
   claimId: string | null
   status: ExpenseStatus
   receipts: { id: string; name: string }[]
@@ -115,6 +131,7 @@ const expenseFields = {
   project: expenses.project,
   payer: expenses.payer,
   invoiceNo: expenses.invoiceNo,
+  service: expenses.service,
 }
 
 // ------------------------------------------------------------------ claims
@@ -244,13 +261,20 @@ export const listExpenses = defineAction({
   admin: "receipts",
   title: "支出",
   description:
-    "Reimbursable expenses, for receipts admins only, newest first: what was bought (item), the day, the amount in its own currency (amountCents, TWD or USD) and amountTwd (the NT$ paid back; for a USD card charge it comes from the card statement and is null until then), funding project, payer and status: draft (未請款, in no claim), in_review (審核中) or approved (完成), taken from its claim. Also returns every project used so far. status and project filter the list.",
+    "Reimbursable expenses, for receipts admins only, newest first: what was bought (item), the day, the amount in its own currency (amountCents, TWD or USD) and amountTwd (the NT$ paid back; for a USD card charge it comes from the card statement and is null until then), funding project, payer, service (the AI or cloud service it pays for, or null) and status: draft (未請款, in no claim), in_review (審核中) or approved (完成), taken from its claim. Also returns every project used so far and the NT$ total of the expenses listed (totalTwd, with how many have no NT$ amount yet). status, project, service and group (ai = AI, cloud = 雲端: every service in it) filter the list.",
   kind: "query",
   input: z.object({
     status: status.optional(),
     project: z.string().trim().min(1).optional(),
+    service: service.optional(),
+    group: serviceGroup.optional(),
   }),
   run: async (actor, filter) => {
+    const inGroup = filter.group
+      ? (Object.keys(services) as Service[]).filter(
+          (key) => services[key].group === filter.group
+        )
+      : null
     const statusOf = sql<ExpenseStatus>`coalesce(${claims.status}, 'draft')`
     const [rows, projects] = await Promise.all([
       db
@@ -264,7 +288,9 @@ export const listExpenses = defineAction({
         .where(
           and(
             filter.status ? sql`${statusOf} = ${filter.status}` : undefined,
-            filter.project ? eq(expenses.project, filter.project) : undefined
+            filter.project ? eq(expenses.project, filter.project) : undefined,
+            filter.service ? eq(expenses.service, filter.service) : undefined,
+            inGroup ? inArray(expenses.service, inGroup) : undefined
           )
         )
         .orderBy(desc(expenses.spentOn), desc(expenses.createdAt)),
@@ -298,6 +324,8 @@ export const listExpenses = defineAction({
           .map(({ id, name }) => ({ id, name })),
       })) as Expense[],
       projects: projects.map((row) => row.project as string),
+      totalTwd: rows.reduce((sum, row) => sum + (row.amountTwd ?? 0), 0),
+      withoutTwd: rows.filter((row) => row.amountTwd === null).length,
     }
   },
 })
@@ -518,6 +546,7 @@ export const uploadReceipt = defineAction({
               : null,
           project: input.project,
           payer: uploader?.name ?? null,
+          service: guessService(input.name),
           createdBy: actor.userId,
         })
         .returning({ id: expenses.id })
@@ -541,7 +570,7 @@ export const addExpense = defineAction({
   admin: "receipts",
   title: "新增支出",
   description:
-    "Records one expense without a file, for receipts admins only, as draft (未請款): item, day spent (spentOn), currency (TWD or USD) and amount in it, amountTwd (whole NT$, for a USD charge from the card statement), project, payer and the vendor's invoiceNo (unique; the same number again is refused). Use upload_receipt instead when there is a file.",
+    "Records one expense without a file, for receipts admins only, as draft (未請款): item, day spent (spentOn), currency (TWD or USD) and amount in it, amountTwd (whole NT$, for a USD charge from the card statement), project, payer, the vendor's invoiceNo (unique; the same number again is refused) and service (the AI or cloud service; left out, it is guessed from how item starts, e.g. Claude ... is claude_teams). Use upload_receipt instead when there is a file.",
   kind: "mutation",
   additive: true,
   input: z.object({
@@ -553,6 +582,7 @@ export const addExpense = defineAction({
     project,
     payer: person,
     invoiceNo: z.string().trim().min(1).max(50).optional(),
+    service: service.optional(),
   }),
   run: async (actor, input) => {
     if (input.invoiceNo) {
@@ -577,6 +607,7 @@ export const addExpense = defineAction({
         project: input.project,
         payer: input.payer,
         invoiceNo: input.invoiceNo ?? null,
+        service: input.service ?? guessService(input.item),
         createdBy: actor.userId,
       })
       .returning({ id: expenses.id })
@@ -589,7 +620,7 @@ export const updateExpense = defineAction({
   admin: "receipts",
   title: "修改支出",
   description:
-    "Changes one expense, for receipts admins only; fields left out stay as they are. amount is in the expense's currency; amountTwd is whole NT$ (null clears it). status moves only this expense: draft (未請款) takes it out of its claim; in_review (審核中) or approved (完成) puts it into an open claim with that status, the same project and payer, or a new one. To change a whole claim use update_claim.",
+    "Changes one expense, for receipts admins only; fields left out stay as they are. amount is in the expense's currency; amountTwd is whole NT$ (null clears it). status moves only this expense: draft (未請款) takes it out of its claim; in_review (審核中) or approved (完成) puts it into an open claim with that status, the same project and payer, or a new one. service sets the AI or cloud service it pays for (null: none). To change a whole claim use update_claim.",
   kind: "mutation",
   idempotent: true,
   input: z.object({
@@ -600,6 +631,7 @@ export const updateExpense = defineAction({
     amountTwd: amountTwd.nullish(),
     project: project.optional(),
     payer: person.optional(),
+    service: service.nullish(),
     status: status.optional(),
   }),
   run: async (actor, { id, status: to, amount, amountTwd, ...changes }) =>
@@ -623,6 +655,63 @@ export const updateExpense = defineAction({
         .where(eq(expenses.id, id))
       if (to) await setExpenseStatus(tx, id, to)
       return { id }
+    }),
+})
+
+export const remindUploader = defineAction({
+  name: "remind_expense_uploader",
+  admin: "receipts",
+  title: "提醒上傳人",
+  description:
+    "Emails whoever added one expense (the member who created it, else the one who uploaded its first receipt), for receipts admins only: message is written by the caller, say what may be missing. The mail copies accounting@winlab.tw and replies go to the caller. Refused when the expense has no member behind it, such as an imported one. Sends every time it runs; it keeps no reminder history.",
+  kind: "mutation",
+  input: z.object({
+    expenseId: id,
+    message: reminderMessage,
+  }),
+  run: async (actor, input) =>
+    db.transaction(async (tx) => {
+      const [expense] = await tx
+        .select({ item: expenses.item, createdBy: expenses.createdBy })
+        .from(expenses)
+        .where(eq(expenses.id, input.expenseId))
+      if (!expense) throw new Refusal("找不到這筆支出")
+      const [firstFile] = await tx
+        .select({ uploaderId: receipts.uploaderId })
+        .from(receiptExpenses)
+        .innerJoin(receipts, eq(receipts.id, receiptExpenses.receiptId))
+        .where(eq(receiptExpenses.expenseId, input.expenseId))
+        .orderBy(asc(receipts.createdAt))
+        .limit(1)
+      const memberId = expense.createdBy ?? firstFile?.uploaderId
+      if (!memberId) throw new Refusal("這筆支出沒有對應的成員，無法寄信")
+      const [[to], [sender]] = await Promise.all([
+        tx
+          .select({ email: user.email })
+          .from(user)
+          .where(eq(user.id, memberId)),
+        tx
+          .select({ name: user.name, email: user.email })
+          .from(user)
+          .where(eq(user.id, actor.userId)),
+      ])
+      if (!to) throw new Refusal("找不到這位成員")
+      await queueMail(tx, {
+        to: [to.email],
+        cc: [ACCOUNTING],
+        kind: "receipt_reminder",
+        replyTo: sender?.email,
+        subject: `[WinLab 收據] ${expense.item}`,
+        ...mailBody({
+          title: expense.item,
+          paragraphs: [`${sender?.name ?? "管理員"}留言：`, input.message],
+          action: {
+            label: "查看收據",
+            url: `${process.env.BETTER_AUTH_URL ?? "https://portal.winlab.tw"}/receipts`,
+          },
+        }),
+      })
+      return { id: input.expenseId }
     }),
 })
 

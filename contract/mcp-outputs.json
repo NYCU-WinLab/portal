@@ -396,6 +396,22 @@
     ],
     "type": "object"
   },
+  "add_to_playlist": {
+    "additionalProperties": false,
+    "properties": {
+      "added": {
+        "type": "boolean"
+      },
+      "title": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "added",
+      "title"
+    ],
+    "type": "object"
+  },
   "book_appointment": {
     "additionalProperties": false,
     "properties": {
@@ -849,6 +865,26 @@
     ],
     "type": "object"
   },
+  "create_playlist": {
+    "additionalProperties": false,
+    "properties": {
+      "playlistId": {
+        "type": "string"
+      },
+      "songs": {
+        "type": "number"
+      },
+      "title": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "playlistId",
+      "title",
+      "songs"
+    ],
+    "type": "object"
+  },
   "create_trip": {
     "additionalProperties": false,
     "properties": {
@@ -1055,6 +1091,18 @@
     },
     "required": [
       "id"
+    ],
+    "type": "object"
+  },
+  "delete_playlist": {
+    "additionalProperties": false,
+    "properties": {
+      "deleted": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "deleted"
     ],
     "type": "object"
   },
@@ -1925,6 +1973,488 @@
       "totals"
     ],
     "type": "object"
+  },
+  "get_bento_recap": {
+    "anyOf": [
+      {
+        "additionalProperties": false,
+        "properties": {
+          "lab": {
+            "additionalProperties": false,
+            "properties": {
+              "busiest": {
+                "additionalProperties": false,
+                "properties": {
+                  "batches": {
+                    "type": "number"
+                  },
+                  "date": {
+                    "type": "string"
+                  },
+                  "dishes": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "date",
+                  "batches",
+                  "dishes"
+                ],
+                "type": "object"
+              },
+              "dish": {
+                "additionalProperties": false,
+                "properties": {
+                  "count": {
+                    "type": "number"
+                  },
+                  "dish": {
+                    "type": "string"
+                  },
+                  "restaurant": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "dish",
+                  "count"
+                ],
+                "type": "object"
+              },
+              "dishes": {
+                "type": "number"
+              },
+              "orders": {
+                "type": "number"
+              },
+              "restaurant": {
+                "additionalProperties": false,
+                "properties": {
+                  "count": {
+                    "type": "number"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "count"
+                ],
+                "type": "object"
+              },
+              "spent": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "orders",
+              "dishes",
+              "spent"
+            ],
+            "type": "object"
+          },
+          "me": {
+            "additionalProperties": false,
+            "properties": {
+              "adventure": {
+                "additionalProperties": false,
+                "properties": {
+                  "beats": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
+                  },
+                  "fresh": {
+                    "type": "number"
+                  },
+                  "joined": {
+                    "type": "number"
+                  },
+                  "peers": {
+                    "type": "number"
+                  },
+                  "percent": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "fresh",
+                  "joined",
+                  "percent",
+                  "beats",
+                  "peers"
+                ],
+                "type": "object"
+              },
+              "attendance": {
+                "additionalProperties": false,
+                "properties": {
+                  "peers": {
+                    "type": "number"
+                  },
+                  "peersPercent": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
+                  },
+                  "percent": {
+                    "type": "number"
+                  },
+                  "sequence": {
+                    "items": {
+                      "type": "boolean"
+                    },
+                    "type": "array"
+                  },
+                  "streak": {
+                    "type": "number"
+                  },
+                  "streakRank": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "sequence",
+                  "percent",
+                  "streak",
+                  "streakRank",
+                  "peersPercent",
+                  "peers"
+                ],
+                "type": "object"
+              },
+              "dishes": {
+                "type": "number"
+              },
+              "favorite": {
+                "additionalProperties": false,
+                "properties": {
+                  "count": {
+                    "type": "number"
+                  },
+                  "dish": {
+                    "type": "string"
+                  },
+                  "restaurant": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "dish",
+                  "count"
+                ],
+                "type": "object"
+              },
+              "first": {
+                "additionalProperties": false,
+                "properties": {
+                  "count": {
+                    "type": "number"
+                  },
+                  "every": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
+                  },
+                  "peers": {
+                    "type": "number"
+                  },
+                  "rank": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "count",
+                  "every",
+                  "rank",
+                  "peers"
+                ],
+                "type": "object"
+              },
+              "joined": {
+                "type": "number"
+              },
+              "kinds": {
+                "type": "number"
+              },
+              "orders": {
+                "type": "number"
+              },
+              "rating": {
+                "additionalProperties": false,
+                "properties": {
+                  "bottom": {
+                    "anyOf": [
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "average": {
+                            "type": "number"
+                          },
+                          "dishes": {
+                            "type": "number"
+                          },
+                          "orders": {
+                            "type": "number"
+                          },
+                          "restaurant": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "average",
+                          "dishes",
+                          "orders"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "top": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "average": {
+                        "type": "number"
+                      },
+                      "dishes": {
+                        "type": "number"
+                      },
+                      "restaurant": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "average",
+                      "dishes"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "top",
+                  "bottom"
+                ],
+                "type": "object"
+              },
+              "solo": {
+                "additionalProperties": false,
+                "properties": {
+                  "count": {
+                    "type": "number"
+                  },
+                  "examples": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "dish": {
+                          "type": "string"
+                        },
+                        "restaurant": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "dish"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "count",
+                  "examples"
+                ],
+                "type": "object"
+              },
+              "spent": {
+                "type": "number"
+              },
+              "title": {
+                "type": "string"
+              },
+              "twin": {
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "every": {
+                        "type": "number"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "every"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "joined",
+              "orders",
+              "dishes",
+              "kinds",
+              "spent",
+              "adventure",
+              "solo",
+              "first",
+              "twin",
+              "attendance",
+              "title"
+            ],
+            "type": "object"
+          },
+          "seen": {
+            "type": "boolean"
+          },
+          "year": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "year",
+          "me",
+          "lab",
+          "seen"
+        ],
+        "type": "object"
+      },
+      {
+        "additionalProperties": false,
+        "properties": {
+          "lab": {
+            "additionalProperties": false,
+            "properties": {
+              "busiest": {
+                "additionalProperties": false,
+                "properties": {
+                  "batches": {
+                    "type": "number"
+                  },
+                  "date": {
+                    "type": "string"
+                  },
+                  "dishes": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "date",
+                  "batches",
+                  "dishes"
+                ],
+                "type": "object"
+              },
+              "dish": {
+                "additionalProperties": false,
+                "properties": {
+                  "count": {
+                    "type": "number"
+                  },
+                  "dish": {
+                    "type": "string"
+                  },
+                  "restaurant": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "dish",
+                  "count"
+                ],
+                "type": "object"
+              },
+              "dishes": {
+                "type": "number"
+              },
+              "orders": {
+                "type": "number"
+              },
+              "restaurant": {
+                "additionalProperties": false,
+                "properties": {
+                  "count": {
+                    "type": "number"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "count"
+                ],
+                "type": "object"
+              },
+              "spent": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "orders",
+              "dishes",
+              "spent"
+            ],
+            "type": "object"
+          },
+          "me": {
+            "type": "null"
+          },
+          "seen": {
+            "type": "boolean"
+          },
+          "year": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "year",
+          "me",
+          "lab",
+          "seen"
+        ],
+        "type": "object"
+      }
+    ]
   },
   "get_bento_restaurant": {
     "additionalProperties": false,
@@ -3809,6 +4339,106 @@
     ],
     "type": "object"
   },
+  "get_playlist": {
+    "additionalProperties": false,
+    "properties": {
+      "playlist": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "source"
+        ],
+        "type": "object"
+      },
+      "songs": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "liked": {
+              "type": "boolean"
+            },
+            "track": {
+              "additionalProperties": false,
+              "properties": {
+                "artist": {
+                  "type": "string"
+                },
+                "createdAt": {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "durationS": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "thumbnail": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "title": {
+                  "type": "string"
+                },
+                "videoId": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "videoId",
+                "title",
+                "artist",
+                "durationS",
+                "thumbnail",
+                "createdAt"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "track",
+            "liked"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "playlist",
+      "songs"
+    ],
+    "type": "object"
+  },
   "get_profile": {
     "additionalProperties": false,
     "properties": {
@@ -4157,6 +4787,9 @@
             "name": {
               "type": "string"
             },
+            "remindable": {
+              "type": "boolean"
+            },
             "userId": {
               "anyOf": [
                 {
@@ -4171,6 +4804,7 @@
           "required": [
             "userId",
             "name",
+            "remindable",
             "files"
           ],
           "type": "object"
@@ -4349,6 +4983,267 @@
     ],
     "type": "object"
   },
+  "get_wiki_page": {
+    "additionalProperties": false,
+    "properties": {
+      "body": {
+        "type": "string"
+      },
+      "category": {
+        "type": "string"
+      },
+      "categoryLabel": {
+        "type": "string"
+      },
+      "happenedOn": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      },
+      "hidden": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "id": {
+        "type": "string"
+      },
+      "linkedFrom": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "category": {
+              "type": "string"
+            },
+            "happenedOn": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "path": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "path",
+            "category",
+            "title",
+            "happenedOn"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "member": {
+        "anyOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "memberId": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      },
+      "mine": {
+        "anyOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "hidden": {
+                "type": "boolean"
+              },
+              "person": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "person",
+              "hidden"
+            ],
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "oldPaths": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "order": {
+        "type": "number"
+      },
+      "outline": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "level": {
+              "type": "number"
+            },
+            "slug": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "level",
+            "text",
+            "slug"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "owner": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      },
+      "path": {
+        "type": "string"
+      },
+      "photos": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "page": {
+              "type": "string"
+            },
+            "stored": {
+              "type": "boolean"
+            },
+            "url": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "page",
+            "url",
+            "stored"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "revision": {
+        "type": "number"
+      },
+      "sensitive": {
+        "type": "boolean"
+      },
+      "sources": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "stale": {
+        "type": "boolean"
+      },
+      "summary": {
+        "type": "string"
+      },
+      "title": {
+        "type": "string"
+      },
+      "titles": {
+        "additionalProperties": {
+          "type": "string"
+        },
+        "properties": {},
+        "type": "object"
+      },
+      "updatedAt": {
+        "format": "date-time",
+        "type": "string"
+      },
+      "verifiedAt": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "required": [
+      "titles",
+      "hidden",
+      "member",
+      "mine",
+      "linkedFrom",
+      "photos",
+      "categoryLabel",
+      "stale",
+      "outline",
+      "body",
+      "sources",
+      "oldPaths",
+      "memberId",
+      "revision",
+      "owner",
+      "path",
+      "category",
+      "title",
+      "summary",
+      "order",
+      "sensitive",
+      "verifiedAt",
+      "happenedOn",
+      "updatedAt",
+      "id"
+    ],
+    "type": "object"
+  },
   "grant_admin": {
     "additionalProperties": false,
     "properties": {
@@ -4413,6 +5308,26 @@
     "required": [
       "added",
       "skipped"
+    ],
+    "type": "object"
+  },
+  "import_wiki_page": {
+    "additionalProperties": false,
+    "properties": {
+      "path": {
+        "type": "string"
+      },
+      "revision": {
+        "type": "number"
+      },
+      "sensitive": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "path",
+      "revision",
+      "sensitive"
     ],
     "type": "object"
   },
@@ -5384,12 +6299,33 @@
                       }
                     ]
                   },
+                  "service": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "chatgpt",
+                          "claude_max",
+                          "claude_teams",
+                          "cursor",
+                          "google_cloud",
+                          "google_workspace",
+                          "openai",
+                          "openrouter"
+                        ],
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "spentOn": {
                     "type": "string"
                   }
                 },
                 "required": [
                   "id",
+                  "service",
                   "item",
                   "payer",
                   "spentOn",
@@ -6537,6 +7473,26 @@
               },
               "type": "array"
             },
+            "service": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "chatgpt",
+                    "claude_max",
+                    "claude_teams",
+                    "cursor",
+                    "google_cloud",
+                    "google_workspace",
+                    "openai",
+                    "openrouter"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "spentOn": {
               "type": "string"
             },
@@ -6559,6 +7515,7 @@
             "project",
             "payer",
             "invoiceNo",
+            "service",
             "claimId",
             "status",
             "receipts"
@@ -6572,11 +7529,19 @@
           "type": "string"
         },
         "type": "array"
+      },
+      "totalTwd": {
+        "type": "number"
+      },
+      "withoutTwd": {
+        "type": "number"
       }
     },
     "required": [
       "expenses",
-      "projects"
+      "projects",
+      "totalTwd",
+      "withoutTwd"
     ],
     "type": "object"
   },
@@ -8211,6 +9176,150 @@
     ],
     "type": "object"
   },
+  "list_meeting_changes": {
+    "additionalProperties": false,
+    "properties": {
+      "changes": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "action": {
+              "type": "string"
+            },
+            "after": {
+              "anyOf": [
+                {
+                  "additionalProperties": {},
+                  "properties": {},
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "agent": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "before": {
+              "anyOf": [
+                {
+                  "additionalProperties": {},
+                  "properties": {},
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "by": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "byId": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "date": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "id": {
+              "type": "string"
+            },
+            "member": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "memberId": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "service": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "target": {
+              "type": "string"
+            },
+            "via": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "at",
+            "by",
+            "byId",
+            "via",
+            "service",
+            "agent",
+            "action",
+            "target",
+            "date",
+            "memberId",
+            "member",
+            "before",
+            "after"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "changes"
+    ],
+    "type": "object"
+  },
   "list_meetings": {
     "additionalProperties": false,
     "properties": {
@@ -9307,6 +10416,50 @@
     },
     "required": [
       "items"
+    ],
+    "type": "object"
+  },
+  "list_playlists": {
+    "additionalProperties": false,
+    "properties": {
+      "playlists": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "count": {
+              "type": "number"
+            },
+            "covers": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "id": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "updatedAt": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          "required": [
+            "covers",
+            "id",
+            "title",
+            "updatedAt",
+            "count"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "playlists"
     ],
     "type": "object"
   },
@@ -10670,6 +11823,149 @@
     ],
     "type": "object"
   },
+  "list_wiki_pages": {
+    "items": {
+      "additionalProperties": false,
+      "properties": {
+        "category": {
+          "type": "string"
+        },
+        "happenedOn": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "order": {
+          "type": "number"
+        },
+        "path": {
+          "type": "string"
+        },
+        "sensitive": {
+          "type": "boolean"
+        },
+        "stale": {
+          "type": "boolean"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "verifiedAt": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "required": [
+        "stale",
+        "path",
+        "category",
+        "title",
+        "summary",
+        "order",
+        "sensitive",
+        "verifiedAt",
+        "happenedOn",
+        "updatedAt"
+      ],
+      "type": "object"
+    },
+    "type": "array"
+  },
+  "list_wiki_revisions": {
+    "items": {
+      "additionalProperties": false,
+      "properties": {
+        "author": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "createdAt": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "number"
+        },
+        "title": {
+          "type": "string"
+        },
+        "via": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "revision",
+        "title",
+        "author",
+        "via",
+        "reason",
+        "createdAt"
+      ],
+      "type": "object"
+    },
+    "type": "array"
+  },
+  "list_wiki_timeline": {
+    "items": {
+      "additionalProperties": false,
+      "properties": {
+        "happenedOn": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "path": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "title",
+        "summary",
+        "happenedOn"
+      ],
+      "type": "object"
+    },
+    "type": "array"
+  },
   "load_gravatars": {
     "additionalProperties": false,
     "properties": {
@@ -10695,6 +11991,18 @@
     },
     "required": [
       "version"
+    ],
+    "type": "object"
+  },
+  "mark_bento_recap_seen": {
+    "additionalProperties": false,
+    "properties": {
+      "year": {
+        "type": "number"
+      }
+    },
+    "required": [
+      "year"
     ],
     "type": "object"
   },
@@ -10780,6 +12088,289 @@
     },
     "required": [
       "userId"
+    ],
+    "type": "object"
+  },
+  "music_home": {
+    "additionalProperties": false,
+    "properties": {
+      "favorites": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "artist": {
+              "type": "string"
+            },
+            "durationS": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "thumbnail": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "title": {
+              "type": "string"
+            },
+            "videoId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "videoId",
+            "title",
+            "artist",
+            "durationS",
+            "thumbnail"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "lab": {
+        "additionalProperties": false,
+        "properties": {
+          "people": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "songs": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "by": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "type": "object"
+                },
+                "track": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "artist": {
+                      "type": "string"
+                    },
+                    "durationS": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ]
+                    },
+                    "thumbnail": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "videoId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "videoId",
+                    "title",
+                    "artist",
+                    "durationS",
+                    "thumbnail"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "track",
+                "by"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "people",
+          "songs"
+        ],
+        "type": "object"
+      },
+      "playlists": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "count": {
+              "type": "number"
+            },
+            "covers": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "id": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "updatedAt": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          "required": [
+            "covers",
+            "id",
+            "title",
+            "updatedAt",
+            "count"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "recent": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "artist": {
+              "type": "string"
+            },
+            "durationS": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "thumbnail": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "title": {
+              "type": "string"
+            },
+            "videoId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "videoId",
+            "title",
+            "artist",
+            "durationS",
+            "thumbnail"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "recommended": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "artist": {
+              "type": "string"
+            },
+            "durationS": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "thumbnail": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "title": {
+              "type": "string"
+            },
+            "videoId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "videoId",
+            "title",
+            "artist",
+            "durationS",
+            "thumbnail"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "favorites",
+      "playlists",
+      "recommended",
+      "recent",
+      "lab"
     ],
     "type": "object"
   },
@@ -11012,6 +12603,26 @@
     ],
     "type": "object"
   },
+  "queue_playlist": {
+    "additionalProperties": false,
+    "properties": {
+      "added": {
+        "type": "number"
+      },
+      "title": {
+        "type": "string"
+      },
+      "total": {
+        "type": "number"
+      }
+    },
+    "required": [
+      "added",
+      "total",
+      "title"
+    ],
+    "type": "object"
+  },
   "rate_bento_dish": {
     "additionalProperties": false,
     "properties": {
@@ -11076,6 +12687,34 @@
     ],
     "type": "object"
   },
+  "remind_expense_uploader": {
+    "additionalProperties": false,
+    "properties": {
+      "id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "id"
+    ],
+    "type": "object"
+  },
+  "remind_trip_member": {
+    "additionalProperties": false,
+    "properties": {
+      "tripId": {
+        "type": "string"
+      },
+      "userId": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "tripId",
+      "userId"
+    ],
+    "type": "object"
+  },
   "remove_bento_order_item": {
     "additionalProperties": false,
     "properties": {
@@ -11089,6 +12728,18 @@
     "type": "object"
   },
   "remove_calendar_source": {
+    "additionalProperties": false,
+    "properties": {
+      "removed": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "removed"
+    ],
+    "type": "object"
+  },
+  "remove_from_playlist": {
     "additionalProperties": false,
     "properties": {
       "removed": {
@@ -11368,6 +13019,22 @@
     ],
     "type": "object"
   },
+  "rename_playlist": {
+    "additionalProperties": false,
+    "properties": {
+      "playlistId": {
+        "type": "string"
+      },
+      "title": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "playlistId",
+      "title"
+    ],
+    "type": "object"
+  },
   "reopen_bento_order": {
     "additionalProperties": false,
     "properties": {
@@ -11580,6 +13247,263 @@
     "required": [
       "id",
       "revision"
+    ],
+    "type": "object"
+  },
+  "save_wiki_page": {
+    "additionalProperties": false,
+    "properties": {
+      "path": {
+        "type": "string"
+      },
+      "revision": {
+        "type": "number"
+      },
+      "sensitive": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "path",
+      "revision",
+      "sensitive"
+    ],
+    "type": "object"
+  },
+  "search": {
+    "additionalProperties": false,
+    "properties": {
+      "actions": {
+        "items": {
+          "anyOf": [
+            {
+              "additionalProperties": false,
+              "properties": {
+                "danger": {
+                  "type": "boolean"
+                },
+                "href": {
+                  "enum": [
+                    "/approve",
+                    "/bento",
+                    "/door",
+                    "/leave",
+                    "/meetings",
+                    "/music",
+                    "/receipts",
+                    "/wiki?new=1"
+                  ],
+                  "type": "string"
+                },
+                "run": {
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "open_door"
+                      ],
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "title": {
+                  "enum": [
+                    "上傳收據",
+                    "寫 Wiki 頁",
+                    "訂便當",
+                    "請假",
+                    "送簽文件",
+                    "開門",
+                    "預約會議室",
+                    "點歌"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "title",
+                "href",
+                "run",
+                "danger"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "danger": {
+                  "type": "boolean"
+                },
+                "href": {
+                  "type": "string"
+                },
+                "run": {
+                  "type": "null"
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "title",
+                "href",
+                "run",
+                "danger"
+              ],
+              "type": "object"
+            }
+          ]
+        },
+        "type": "array"
+      },
+      "pages": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "href": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "title",
+            "href"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "photos": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "href": {
+              "type": "string"
+            },
+            "thumb": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "title",
+            "href",
+            "thumb"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "wiki": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "category": {
+              "type": "string"
+            },
+            "happenedOn": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "order": {
+              "type": "number"
+            },
+            "path": {
+              "type": "string"
+            },
+            "section": {
+              "anyOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "slug": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "slug",
+                    "title"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "sensitive": {
+              "type": "boolean"
+            },
+            "snippet": {
+              "type": "string"
+            },
+            "stale": {
+              "type": "boolean"
+            },
+            "summary": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "updatedAt": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "verifiedAt": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "required": [
+            "stale",
+            "section",
+            "snippet",
+            "path",
+            "category",
+            "title",
+            "summary",
+            "order",
+            "sensitive",
+            "verifiedAt",
+            "happenedOn",
+            "updatedAt"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "actions",
+      "wiki",
+      "pages",
+      "photos"
     ],
     "type": "object"
   },
@@ -12055,6 +13979,22 @@
     },
     "required": [
       "version"
+    ],
+    "type": "object"
+  },
+  "set_my_wiki_mention": {
+    "additionalProperties": false,
+    "properties": {
+      "hidden": {
+        "type": "boolean"
+      },
+      "path": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "path",
+      "hidden"
     ],
     "type": "object"
   },
@@ -12697,6 +14637,45 @@
       "id",
       "filename",
       "stamped"
+    ],
+    "type": "object"
+  },
+  "upload_wiki_file": {
+    "additionalProperties": false,
+    "properties": {
+      "bytes": {
+        "type": "number"
+      },
+      "name": {
+        "type": "string"
+      },
+      "url": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "name",
+      "url",
+      "bytes"
+    ],
+    "type": "object"
+  },
+  "verify_wiki_page": {
+    "additionalProperties": false,
+    "properties": {
+      "verifiedAt": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "required": [
+      "verifiedAt"
     ],
     "type": "object"
   },

@@ -103,7 +103,7 @@ export const listMailOutbox = defineAction({
         and(
           input.status ? statusCondition(input.status) : undefined,
           input.recipient
-            ? sql`exists (select 1 from unnest(${mailOutbox.to} || ${mailOutbox.bcc}) a where lower(a) = lower(${input.recipient}))`
+            ? sql`exists (select 1 from unnest(${mailOutbox.to} || ${mailOutbox.cc} || ${mailOutbox.bcc}) a where lower(a) = lower(${input.recipient}))`
             : undefined
         )
       )

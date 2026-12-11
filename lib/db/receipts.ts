@@ -64,6 +64,8 @@ export const expenses = pgTable(
     payer: text(),
     /** The vendor's invoice number, when it has one. */
     invoiceNo: text(),
+    /** The AI or cloud service it pays for (lib/receipts.ts), or none. */
+    service: text(),
     claimId: uuid().references(() => claims.id, { onDelete: "set null" }),
     createdBy: uuid().references(() => user.id, { onDelete: "set null" }),
     createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
@@ -72,8 +74,13 @@ export const expenses = pgTable(
   (table) => [
     index().on(table.spentOn),
     index().on(table.claimId),
+    index().on(table.service),
     uniqueIndex("expenses_invoice_no").on(table.invoiceNo),
     check("expenses_currency", sql`${table.currency} in ('TWD', 'USD')`),
+    check(
+      "expenses_service",
+      sql`${table.service} in ('claude_teams', 'claude_max', 'openai', 'chatgpt', 'openrouter', 'cursor', 'google_cloud', 'google_workspace')`
+    ),
     check("expenses_amount", sql`${table.amountCents} >= 0`),
     check("expenses_amount_twd", sql`${table.amountTwd} >= 0`),
   ]

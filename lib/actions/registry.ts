@@ -4,6 +4,17 @@ import {
   listMembers,
   revokeAdmin,
 } from "@/lib/actions/admins"
+import { search } from "@/lib/actions/search"
+import {
+  getWikiPage,
+  importWikiPage,
+  listWikiPages,
+  listWikiRevisions,
+  saveWikiPage,
+  uploadWikiFile,
+  verifyWikiPage,
+} from "@/lib/actions/wiki"
+import { listWikiTimeline, setMyWikiMention } from "@/lib/actions/wiki-links"
 import {
   addBentoOrderItem,
   closeBentoOrder,
@@ -17,6 +28,7 @@ import {
   removeBentoOrderItem,
   reopenBentoOrder,
 } from "@/lib/actions/bento"
+import { getBentoRecap, markBentoRecapSeen } from "@/lib/actions/bento-recap"
 import {
   createBentoRestaurant,
   deleteBentoRestaurant,
@@ -190,6 +202,7 @@ import {
   deleteLabMeeting,
   fillPresenters,
   generateSemester,
+  listMeetingChanges,
   setQuestioners,
   swapLabMeetings,
   updateLabMeeting,
@@ -221,6 +234,7 @@ import {
   listClaims,
   listExpenses,
   listReceipts,
+  remindUploader,
   updateClaim,
   updateExpense,
   updateReceipt,
@@ -244,6 +258,7 @@ import {
   createTrip,
   deleteTrip,
   deleteTripFile,
+  remindTripMember,
   exportTripFiles,
   getTrip,
   getTripFile,
@@ -303,6 +318,17 @@ import {
   skipSong,
   unlikeSong,
 } from "@/lib/actions/music"
+import { musicHome } from "@/lib/actions/music-home"
+import {
+  addToPlaylist,
+  createPlaylist,
+  deletePlaylist,
+  getPlaylistSongs,
+  listPlaylists,
+  queuePlaylist,
+  removeFromPlaylist,
+  renamePlaylist,
+} from "@/lib/actions/music-playlists"
 import { listAssets } from "@/lib/actions/assets"
 import {
   getMemberCalendar,
@@ -330,6 +356,21 @@ import { whoami } from "@/lib/actions/users"
  * (lib/api-apps.ts). app null: never through an API key, for actions
  * that manage access. MCP lists them in this order. */
 export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
+  {
+    app: "wiki",
+    actions: [
+      search,
+      listWikiPages,
+      getWikiPage,
+      listWikiRevisions,
+      saveWikiPage,
+      importWikiPage,
+      verifyWikiPage,
+      uploadWikiFile,
+      listWikiTimeline,
+      setMyWikiMention,
+    ],
+  },
   {
     app: "profile",
     actions: [
@@ -402,6 +443,7 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       addExpense,
       updateExpense,
       deleteExpense,
+      remindUploader,
       createClaim,
       updateClaim,
       updateReceipt,
@@ -464,6 +506,7 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       swapLabMeetings,
       fillPresenters,
       setQuestioners,
+      listMeetingChanges,
       addPaper,
       updatePaper,
       deletePaper,
@@ -498,6 +541,8 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       getBentoRestaurant,
       getBentoMenuImage,
       getBentoStats,
+      getBentoRecap,
+      markBentoRecapSeen,
       addBentoOrderItem,
       removeBentoOrderItem,
       rateBentoDish,
@@ -539,6 +584,7 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       uploadTripFile,
       updateTripFile,
       deleteTripFile,
+      remindTripMember,
       createTrip,
       updateTrip,
       deleteTrip,
@@ -701,6 +747,15 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       setAutoplay,
       likeSong,
       unlikeSong,
+      musicHome,
+      listPlaylists,
+      getPlaylistSongs,
+      createPlaylist,
+      renamePlaylist,
+      deletePlaylist,
+      addToPlaylist,
+      removeFromPlaylist,
+      queuePlaylist,
     ],
   },
 ]

@@ -25,6 +25,7 @@ export const apiApps = {
   avatars: "頭像",
   keys: "SSH 金鑰",
   applications: "帳號申請",
+  wiki: "Wiki 與搜尋",
 } as const
 
 export type ApiApp = keyof typeof apiApps
