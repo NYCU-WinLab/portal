@@ -24,14 +24,14 @@ export function Toc({ outline }: { outline: Heading[] }) {
     return () => window.removeEventListener("scroll", update)
   }, [outline])
   return (
-    <ul className="flex flex-col gap-2">
+    <ul className="flex flex-col">
       {outline.map((h) => (
         <li key={h.slug} className={h.level === 3 ? "pl-4" : undefined}>
           <a
             href={`#${h.slug}`}
             aria-current={h.slug === current ? "location" : undefined}
             className={cn(
-              "transition-colors duration-state hover:text-foreground",
+              "flex min-h-10 items-center py-1 transition-colors duration-state hover:text-foreground",
               h.slug === current
                 ? "font-medium text-foreground"
                 : "text-muted-foreground"
