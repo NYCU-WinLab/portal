@@ -70,7 +70,7 @@ export default async function BentoPage() {
         {
           label: "回顧",
           href: "/bento?recap=1",
-          tip: `${recap.year} 年你吃了什麼`,
+          tip: `${recap.year} 年`,
           tone: "primary" as const,
         },
       ]

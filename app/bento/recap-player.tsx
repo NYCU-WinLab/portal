@@ -282,10 +282,10 @@ function cardsOf(year: number, me: Me, lab: Lab): Card[] {
         </Line>
         {me.attendance.streakRank !== null &&
           me.attendance.peersPercent !== null && (
-            <Note>
-              連續紀錄排第 {me.attendance.streakRank}。參加 10 團以上的{" "}
-              {me.attendance.peers} 人平均出席 {me.attendance.peersPercent}%。
-            </Note>
+            <Line>
+              大家平均出席 <Em>{me.attendance.peersPercent}%</Em>
+              ，連續紀錄你排第 <Em>{me.attendance.streakRank}</Em>。
+            </Line>
           )}
       </>
     ),
