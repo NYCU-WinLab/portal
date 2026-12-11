@@ -200,7 +200,7 @@ export const addMemberAlias = defineAction({
   name: "add_member_alias",
   title: "新增暱稱",
   description:
-    "Adds a name a member is called by (a nickname, GitHub login or English name, up to 40 characters) so resolve_member finds them. Without user_id it is the signed-in member's own; portal admins may name any member (user_id from list_members). An alias belongs to one member: one another member already has is refused. Adding one the member already has changes nothing.",
+    "Adds a name a member is called by (a nickname, GitHub login or English name, up to 40 characters) so resolve_member finds them. Without user_id it is the signed-in member's own; portal admins may name any member (user_id from list_members). An alias belongs to one member: one that is already another member's name, account, email, English name, wiki page title or alias is refused. Adding one the member already has changes nothing.",
   kind: "mutation",
   additive: true,
   idempotent: true,
@@ -214,6 +214,11 @@ export const addMemberAlias = defineAction({
       .where(sql`lower(${memberAliases.alias}) = ${fold(input.alias)}`)
     if (taken && taken.userId !== userId)
       throw new Refusal(`「${input.alias}」已經是${taken.name}的暱稱`)
+    // Someone else answering to it already would make the name ambiguous.
+    const { members } = await findMembers(actor, input.alias)
+    const other = members.find((m) => m.id !== userId)
+    if (!taken && other)
+      throw new Refusal(`「${input.alias}」已經是${other.name}的名字或帳號`)
     if (!taken)
       await db
         .insert(memberAliases)

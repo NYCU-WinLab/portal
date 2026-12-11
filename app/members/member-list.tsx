@@ -151,7 +151,7 @@ export function MemberList({
                         <Link
                           href={`/wiki/${m.wiki}`}
                           prefetch
-                          className="hover:underline"
+                          className="-my-2 inline-block py-2 hover:underline"
                         >
                           {m.name}
                         </Link>

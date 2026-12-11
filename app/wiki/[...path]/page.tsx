@@ -104,7 +104,7 @@ export default async function WikiPage({
                 <Link
                   prefetch
                   href={`/members?q=${encodeURIComponent(page.member.name)}`}
-                  className="hover:underline"
+                  className="-my-2 py-2 hover:underline"
                 >
                   {page.member.name}
                 </Link>

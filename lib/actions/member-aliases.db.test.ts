@@ -100,6 +100,14 @@ test.skipIf(!url)("an alias belongs to one member", async () => {
   expect(message).toContain(`${TAG}甲`)
 })
 
+test.skipIf(!url)("an alias cannot be another member's name", async () => {
+  await refused(run(al.addMemberAlias, bob, { alias: `${TAG}-alice` }))
+  await refused(run(al.addMemberAlias, bob, { alias: `${TAG}甲` }))
+  // A member may add their own account as an alias; it changes nothing.
+  await run(al.addMemberAlias, bob, { alias: `${TAG}-bob` })
+  await run(al.removeMemberAlias, bob, { alias: `${TAG}-bob` })
+})
+
 test.skipIf(!url)("only the member changes their own aliases", async () => {
   await refused(
     run(al.addMemberAlias, bob, { alias: `${TAG}x`, user_id: alice.userId })
