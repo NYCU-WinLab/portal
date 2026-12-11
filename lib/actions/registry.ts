@@ -325,9 +325,11 @@ import {
   deletePlaylist,
   getPlaylistSongs,
   listPlaylists,
+  movePlaylistSong,
   queuePlaylist,
   removeFromPlaylist,
   renamePlaylist,
+  setPlaylistVisibility,
 } from "@/lib/actions/music-playlists"
 import { listAssets } from "@/lib/actions/assets"
 import {
@@ -752,9 +754,11 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       getPlaylistSongs,
       createPlaylist,
       renamePlaylist,
+      setPlaylistVisibility,
       deletePlaylist,
       addToPlaylist,
       removeFromPlaylist,
+      movePlaylistSong,
       queuePlaylist,
     ],
   },

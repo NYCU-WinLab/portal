@@ -6393,10 +6393,10 @@
   {
     "name": "get_playlist",
     "title": "歌單內容",
-    "description": "One of the caller's playlists with its songs in order, each with title, artist, duration and whether the caller liked it. Queue it whole with queue_playlist.",
+    "description": "A playlist the caller may see (their own or a public one) with its songs in order, each with title, artist, duration and whether the caller liked it; mine says whether the caller owns it. Queue it whole with queue_playlist.",
     "kind": "query",
     "app": "music",
-    "hash": "48ef41173cec2597",
+    "hash": "bb1c14819e2d9d79",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -6420,6 +6420,19 @@
             "id": {
               "type": "string"
             },
+            "mine": {
+              "type": "boolean"
+            },
+            "owner": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
             "source": {
               "anyOf": [
                 {
@@ -6432,12 +6445,22 @@
             },
             "title": {
               "type": "string"
+            },
+            "visibility": {
+              "enum": [
+                "private",
+                "public"
+              ],
+              "type": "string"
             }
           },
           "required": [
             "id",
             "title",
-            "source"
+            "source",
+            "visibility",
+            "owner",
+            "mine"
           ],
           "type": "object"
         },
@@ -11992,10 +12015,10 @@
   {
     "name": "list_playlists",
     "title": "我的歌單",
-    "description": "The caller's own playlists, most recently changed first: id, title, how many songs and up to four cover images. Playlists are private to the member who made them.",
+    "description": "The caller's own playlists (playlists) and other members' public ones (shared), most recently changed first: id, title, visibility (private or public), owner's name, how many songs and up to four cover images. Anyone may queue a public playlist; only its owner changes it.",
     "kind": "query",
     "app": "music",
-    "hash": "234b63aad667b054",
+    "hash": "05399ea9450d32a9",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {},
@@ -12020,11 +12043,21 @@
               "id": {
                 "type": "string"
               },
+              "owner": {
+                "type": "string"
+              },
               "title": {
                 "type": "string"
               },
               "updatedAt": {
                 "format": "date-time",
+                "type": "string"
+              },
+              "visibility": {
+                "enum": [
+                  "private",
+                  "public"
+                ],
                 "type": "string"
               }
             },
@@ -12032,6 +12065,55 @@
               "covers",
               "id",
               "title",
+              "visibility",
+              "owner",
+              "updatedAt",
+              "count"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "shared": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "count": {
+                "type": "number"
+              },
+              "covers": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "id": {
+                "type": "string"
+              },
+              "owner": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "updatedAt": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "visibility": {
+                "enum": [
+                  "private",
+                  "public"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "covers",
+              "id",
+              "title",
+              "visibility",
+              "owner",
               "updatedAt",
               "count"
             ],
@@ -12041,7 +12123,8 @@
         }
       },
       "required": [
-        "playlists"
+        "playlists",
+        "shared"
       ],
       "type": "object"
     }
@@ -13677,6 +13760,73 @@
     }
   },
   {
+    "name": "move_in_playlist",
+    "title": "調整歌單順序",
+    "description": "Move a song (video id) in one of the caller's playlists so it comes right before the song `before` (a video id in the same playlist), or to the end when `before` is left out.",
+    "kind": "mutation",
+    "app": "music",
+    "hash": "b806595765a6b406",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "before": {
+          "anyOf": [
+            {
+              "pattern": "^[\\w-]{11}$",
+              "type": "string"
+            },
+            {
+              "pattern": "^bilibili:(BV[0-9A-Za-z]{10})(?:_p(\\d{1,3}))?$",
+              "type": "string"
+            },
+            {
+              "pattern": "^twitch:([a-z0-9_]{1,25})$",
+              "type": "string"
+            }
+          ]
+        },
+        "playlistId": {
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "type": "string"
+        },
+        "videoId": {
+          "anyOf": [
+            {
+              "pattern": "^[\\w-]{11}$",
+              "type": "string"
+            },
+            {
+              "pattern": "^bilibili:(BV[0-9A-Za-z]{10})(?:_p(\\d{1,3}))?$",
+              "type": "string"
+            },
+            {
+              "pattern": "^twitch:([a-z0-9_]{1,25})$",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "required": [
+        "playlistId",
+        "videoId"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "moved": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "moved"
+      ],
+      "type": "object"
+    }
+  },
+  {
     "name": "move_meeting",
     "title": "改會議時間",
     "description": "Moves one of the member's own one-off bookings (by id from list_meetings) to another date or time, keeping its title, attendees, agenda, links and meet.winlab.tw room. A room booking stays in its room when that room is open for the new span (a paid room only when no free room is), its own reservation counted as open (on the same day the old span is released first and taken back if the new one is refused); otherwise it gets the room /meetings would pick (free before paid) and keeps 08:00 to 22:00. A paid room needs allow_paid true, also to keep a paid room for longer or at another time, but not for less of the same span; an online-only one keeps its own limits (today to 90 days ahead, 30 to 300 minutes, no overlap with the member's other meetings). A refused move changes nothing; if the old span cannot be taken back either, the move fails saying so, and the booking keeps its time without a room (everyone gets that invite). Everyone gets the updated calendar invite by mail. One week of a standing meeting moves the same way, that week only, but not onto a day the series meets on: the series keeps its day and time, and the daily run never books the old day again. Only the member who booked it; not for the Monday lab meeting or an appointment booked through book_appointment (cancel and book again). room_error is set when the old department room could not be released: release it by hand in the department system. meet_error is set when meet kept the old time. Read back the new date, time and room, and get the member's yes first.",
@@ -13826,7 +13976,7 @@
     "description": "The rows of the music home page for the caller: favorites (liked songs first, then the songs they picked most), their own playlists, recommended (what members who picked the same songs also picked), recent (what members picked in the last 7 days, by how many), and lab: who is in the lab now (a card swipe in the last 4 hours, no times) with a mix of their favorites. Queue a song with add_song, a playlist with queue_playlist.",
     "kind": "query",
     "app": "music",
-    "hash": "e397fc53153684fe",
+    "hash": "1b5fe18670fe1fcc",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {},
@@ -13996,11 +14146,21 @@
               "id": {
                 "type": "string"
               },
+              "owner": {
+                "type": "string"
+              },
               "title": {
                 "type": "string"
               },
               "updatedAt": {
                 "format": "date-time",
+                "type": "string"
+              },
+              "visibility": {
+                "enum": [
+                  "private",
+                  "public"
+                ],
                 "type": "string"
               }
             },
@@ -14008,6 +14168,8 @@
               "covers",
               "id",
               "title",
+              "visibility",
+              "owner",
               "updatedAt",
               "count"
             ],
@@ -14409,10 +14571,10 @@
   {
     "name": "queue_playlist",
     "title": "整張加入佇列",
-    "description": "Queue every song of one of the caller's playlists at the end, in the playlist's order. Songs already in the queue are skipped. Waiting recommendations (added_as auto) give way and are taken out.",
+    "description": "Queue every song of a playlist the caller may see (their own or a public one) at the end, in the playlist's order, or in random order with shuffle. Songs already in the queue are skipped. Waiting recommendations (added_as auto) give way and are taken out.",
     "kind": "mutation",
     "app": "music",
-    "hash": "f878940c63c4497a",
+    "hash": "36f765f3822d7560",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -14420,6 +14582,10 @@
           "format": "uuid",
           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
           "type": "string"
+        },
+        "shuffle": {
+          "default": false,
+          "type": "boolean"
         }
       },
       "required": [
@@ -16928,6 +17094,56 @@
       },
       "required": [
         "paused"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "set_playlist_visibility",
+    "title": "公開或隱藏歌單",
+    "description": "Make one of the caller's playlists public (every member sees it and may queue it, only the caller changes it) or private (only the caller sees it).",
+    "kind": "mutation",
+    "app": "music",
+    "hash": "ea9da962e01896b1",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "playlistId": {
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "type": "string"
+        },
+        "visibility": {
+          "enum": [
+            "private",
+            "public"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "playlistId",
+        "visibility"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "playlistId": {
+          "type": "string"
+        },
+        "visibility": {
+          "enum": [
+            "private",
+            "public"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "playlistId",
+        "visibility"
       ],
       "type": "object"
     }

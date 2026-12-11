@@ -82,9 +82,10 @@ export const musicLikes = pgTable(
   ]
 )
 
-// A member's own playlist: private like likes, queued whole with
-// queue_playlist. source is the YouTube playlist id it was copied from, when
-// it was.
+// A member's own playlist, queued whole with queue_playlist. private: only
+// its owner sees it; public: every member sees and may queue it, and only its
+// owner changes it. source is the YouTube playlist id it was copied from,
+// when it was.
 export const musicPlaylists = pgTable(
   "music_playlists",
   {
@@ -94,10 +95,16 @@ export const musicPlaylists = pgTable(
       .references(() => user.id, { onDelete: "cascade" }),
     title: text().notNull(),
     source: text(),
+    visibility: text({ enum: ["private", "public"] })
+      .notNull()
+      .default("private"),
     createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
   },
-  (table) => [index("music_playlists_owner").on(table.ownerId, table.updatedAt)]
+  (table) => [
+    index("music_playlists_owner").on(table.ownerId, table.updatedAt),
+    index("music_playlists_public").on(table.visibility, table.updatedAt),
+  ]
 )
 
 // A song in a playlist, once each, in sort order.

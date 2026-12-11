@@ -243,7 +243,14 @@ function SongCard({
 }
 
 /** Four covers of a playlist; the card opens it, the button queues it. */
-export function PlaylistCard({ playlist }: { playlist: Playlist }) {
+export function PlaylistCard({
+  playlist,
+  byOwner = false,
+}: {
+  playlist: Playlist
+  /** Someone else's: say whose it is, not whether it is public. */
+  byOwner?: boolean
+}) {
   const [pending, setPending] = React.useState(false)
   const covers = playlist.covers.slice(0, 4)
   const href = `/music/playlists/${playlist.id}`
@@ -286,7 +293,16 @@ export function PlaylistCard({ playlist }: { playlist: Playlist }) {
       </div>
       <Link href={href} prefetch className="flex min-w-0 flex-col">
         <span className="truncate font-medium">{playlist.title}</span>
-        <span className="text-muted-foreground">{playlist.count} 首</span>
+        <span className="truncate text-muted-foreground">
+          {[
+            byOwner
+              ? playlist.owner
+              : playlist.visibility === "public" && "公開",
+            `${playlist.count} 首`,
+          ]
+            .filter(Boolean)
+            .join("，")}
+        </span>
       </Link>
     </div>
   )
