@@ -154,11 +154,11 @@
   {
     "name": "add_expense",
     "title": "新增支出",
-    "description": "Records one expense without a file, for receipts admins only, as draft (未請款): item, day spent (spentOn), currency (TWD or USD) and amount in it, amountTwd (whole NT$, for a USD charge from the card statement), project, payer and the vendor's invoiceNo (unique; the same number again is refused). Use upload_receipt instead when there is a file.",
+    "description": "Records one expense without a file, for receipts admins only, as draft (未請款): item, day spent (spentOn), currency (TWD or USD) and amount in it, amountTwd (whole NT$, for a USD charge from the card statement), project, payer, the vendor's invoiceNo (unique; the same number again is refused) and service (the AI or cloud service; left out, it is guessed from how item starts, e.g. Claude ... is claude_teams). Use upload_receipt instead when there is a file.",
     "kind": "mutation",
     "app": "receipts",
     "admin": "receipts",
-    "hash": "e339c1cd8afb68d7",
+    "hash": "b1da2d164d479c6d",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -211,6 +211,19 @@
               "type": "null"
             }
           ]
+        },
+        "service": {
+          "enum": [
+            "claude_teams",
+            "claude_max",
+            "openai",
+            "chatgpt",
+            "openrouter",
+            "cursor",
+            "google_cloud",
+            "google_workspace"
+          ],
+          "type": "string"
         },
         "spentOn": {
           "format": "date",
@@ -7215,7 +7228,7 @@
     "kind": "query",
     "app": "receipts",
     "admin": "receipts",
-    "hash": "bf969e6b49cfe067",
+    "hash": "155fda0f20d3b985",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {},
@@ -7337,12 +7350,33 @@
                         }
                       ]
                     },
+                    "service": {
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "chatgpt",
+                            "claude_max",
+                            "claude_teams",
+                            "cursor",
+                            "google_cloud",
+                            "google_workspace",
+                            "openai",
+                            "openrouter"
+                          ],
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "spentOn": {
                       "type": "string"
                     }
                   },
                   "required": [
                     "id",
+                    "service",
                     "item",
                     "payer",
                     "spentOn",
@@ -8152,16 +8186,36 @@
   {
     "name": "list_expenses",
     "title": "支出",
-    "description": "Reimbursable expenses, for receipts admins only, newest first: what was bought (item), the day, the amount in its own currency (amountCents, TWD or USD) and amountTwd (the NT$ paid back; for a USD card charge it comes from the card statement and is null until then), funding project, payer and status: draft (未請款, in no claim), in_review (審核中) or approved (完成), taken from its claim. Also returns every project used so far. status and project filter the list.",
+    "description": "Reimbursable expenses, for receipts admins only, newest first: what was bought (item), the day, the amount in its own currency (amountCents, TWD or USD) and amountTwd (the NT$ paid back; for a USD card charge it comes from the card statement and is null until then), funding project, payer, service (the AI or cloud service it pays for, or null) and status: draft (未請款, in no claim), in_review (審核中) or approved (完成), taken from its claim. Also returns every project used so far and the NT$ total of the expenses listed (totalTwd, with how many have no NT$ amount yet). status, project, service and group (ai = AI, cloud = 雲端: every service in it) filter the list.",
     "kind": "query",
     "app": "receipts",
     "admin": "receipts",
-    "hash": "c35fd8b04b345604",
+    "hash": "d74eea96fc1ed6ab",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
+        "group": {
+          "enum": [
+            "ai",
+            "cloud"
+          ],
+          "type": "string"
+        },
         "project": {
           "minLength": 1,
+          "type": "string"
+        },
+        "service": {
+          "enum": [
+            "claude_teams",
+            "claude_max",
+            "openai",
+            "chatgpt",
+            "openrouter",
+            "cursor",
+            "google_cloud",
+            "google_workspace"
+          ],
           "type": "string"
         },
         "status": {
@@ -8274,6 +8328,26 @@
                 },
                 "type": "array"
               },
+              "service": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "chatgpt",
+                      "claude_max",
+                      "claude_teams",
+                      "cursor",
+                      "google_cloud",
+                      "google_workspace",
+                      "openai",
+                      "openrouter"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "spentOn": {
                 "type": "string"
               },
@@ -8296,6 +8370,7 @@
               "project",
               "payer",
               "invoiceNo",
+              "service",
               "claimId",
               "status",
               "receipts"
@@ -8309,11 +8384,19 @@
             "type": "string"
           },
           "type": "array"
+        },
+        "totalTwd": {
+          "type": "number"
+        },
+        "withoutTwd": {
+          "type": "number"
         }
       },
       "required": [
         "expenses",
-        "projects"
+        "projects",
+        "totalTwd",
+        "withoutTwd"
       ],
       "type": "object"
     }
@@ -15443,11 +15526,11 @@
   {
     "name": "update_expense",
     "title": "修改支出",
-    "description": "Changes one expense, for receipts admins only; fields left out stay as they are. amount is in the expense's currency; amountTwd is whole NT$ (null clears it). status moves only this expense: draft (未請款) takes it out of its claim; in_review (審核中) or approved (完成) puts it into an open claim with that status, the same project and payer, or a new one. To change a whole claim use update_claim.",
+    "description": "Changes one expense, for receipts admins only; fields left out stay as they are. amount is in the expense's currency; amountTwd is whole NT$ (null clears it). status moves only this expense: draft (未請款) takes it out of its claim; in_review (審核中) or approved (完成) puts it into an open claim with that status, the same project and payer, or a new one. service sets the AI or cloud service it pays for (null: none). To change a whole claim use update_claim.",
     "kind": "mutation",
     "app": "receipts",
     "admin": "receipts",
-    "hash": "236c6763ff3b0a7e",
+    "hash": "e3e30e3773d5695b",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -15500,6 +15583,26 @@
           "anyOf": [
             {
               "maxLength": 50,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "service": {
+          "anyOf": [
+            {
+              "enum": [
+                "claude_teams",
+                "claude_max",
+                "openai",
+                "chatgpt",
+                "openrouter",
+                "cursor",
+                "google_cloud",
+                "google_workspace"
+              ],
               "type": "string"
             },
             {

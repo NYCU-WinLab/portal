@@ -5388,12 +5388,33 @@
                       }
                     ]
                   },
+                  "service": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "chatgpt",
+                          "claude_max",
+                          "claude_teams",
+                          "cursor",
+                          "google_cloud",
+                          "google_workspace",
+                          "openai",
+                          "openrouter"
+                        ],
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "spentOn": {
                     "type": "string"
                   }
                 },
                 "required": [
                   "id",
+                  "service",
                   "item",
                   "payer",
                   "spentOn",
@@ -6541,6 +6562,26 @@
               },
               "type": "array"
             },
+            "service": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "chatgpt",
+                    "claude_max",
+                    "claude_teams",
+                    "cursor",
+                    "google_cloud",
+                    "google_workspace",
+                    "openai",
+                    "openrouter"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "spentOn": {
               "type": "string"
             },
@@ -6563,6 +6604,7 @@
             "project",
             "payer",
             "invoiceNo",
+            "service",
             "claimId",
             "status",
             "receipts"
@@ -6576,11 +6618,19 @@
           "type": "string"
         },
         "type": "array"
+      },
+      "totalTwd": {
+        "type": "number"
+      },
+      "withoutTwd": {
+        "type": "number"
       }
     },
     "required": [
       "expenses",
-      "projects"
+      "projects",
+      "totalTwd",
+      "withoutTwd"
     ],
     "type": "object"
   },
