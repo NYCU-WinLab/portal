@@ -66,6 +66,7 @@ export function PlaylistActions({
       <Button
         variant="outline"
         size="icon"
+        className="size-10"
         aria-label="隨機加入佇列"
         title="隨機加入佇列"
         disabled={!!pending || !count}
