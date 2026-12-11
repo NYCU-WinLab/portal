@@ -120,9 +120,10 @@ export function Labels({
             defaultValue={photo.description ?? photo.autoDescription ?? ""}
           />
         </FormField>
-        <FormField label="標籤，用逗號分開">
+        <FormField label="標籤">
           <Input
             name="tags"
+            placeholder="烤肉，海邊"
             defaultValue={(photo.tags.length
               ? photo.tags
               : photo.autoTags
