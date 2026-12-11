@@ -18,6 +18,9 @@ export { mcpResource }
 // MCP clients, so a lab-wide Keycloak never has to open client registration.
 export const auth = betterAuth({
   baseURL,
+  // An error from Better Auth's endpoints gets a page that says what to do,
+  // not the home page with the error in its query.
+  onAPIError: { errorURL: new URL("/oauth/error", baseURL).toString() },
   secret: process.env.BETTER_AUTH_SECRET,
   database: drizzleAdapter(db, { provider: "pg", schema }),
   // A function, not "uuid": with "uuid" the adapter swaps out ids Better
