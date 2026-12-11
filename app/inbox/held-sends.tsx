@@ -29,6 +29,7 @@ export function HeldSends({ sends }: { sends: HeldSend[] }) {
           </span>
           <span className="flex shrink-0 gap-2">
             <Button
+              variant="outline"
               onClick={() =>
                 report(release(s.id, true), "已送出").catch(() => {})
               }
