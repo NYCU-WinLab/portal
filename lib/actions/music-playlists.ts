@@ -205,7 +205,7 @@ export const getPlaylistSongs = defineAction({
 export const createPlaylist = defineAction({
   name: "create_playlist",
   title: "建立歌單",
-  description: `Make a playlist of the caller's own. Give a title, and optionally the songs to start with (video ids, as add_song takes them) or a YouTube / YouTube Music playlist link or id to copy; a copy takes YouTube's title when none is given. At most ${PLAYLIST_MAX} playlists per member and ${SONG_MAX} songs each.`,
+  description: `Make a playlist of the caller's own. Give a title, and optionally the songs to start with (video ids, as add_song takes them) or a YouTube / YouTube Music playlist link or id to copy; a copy takes YouTube's title when none is given. visibility is private (default, only the caller sees it) or public (every member sees and may queue it). At most ${PLAYLIST_MAX} playlists per member and ${SONG_MAX} songs each.`,
   kind: "mutation",
   additive: true,
   input: z
@@ -213,6 +213,7 @@ export const createPlaylist = defineAction({
       title: title.optional(),
       videoIds: z.array(videoId).max(SONG_MAX).default([]),
       youtube: z.string().trim().min(1).max(300).optional(),
+      visibility: visibility.default("private"),
     })
     .refine((input) => input.title || input.youtube, "歌單要有名稱"),
   run: async (actor, input) => {
@@ -246,6 +247,7 @@ export const createPlaylist = defineAction({
           ownerId: actor.userId,
           title: input.title ?? copied!.title,
           source: copied?.id ?? null,
+          visibility: input.visibility,
         })
         .returning({ id: musicPlaylists.id, title: musicPlaylists.title })
       if (copied) await saveTracks(tx, copied.tracks)
