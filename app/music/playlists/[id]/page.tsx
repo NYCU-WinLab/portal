@@ -14,6 +14,7 @@ import { LikeButton } from "../../like-button"
 import { musicNav, musicPage } from "../../nav"
 import { Cover, length } from "../../song"
 import { MoveSong, PlaylistActions, RemoveSong } from "./playlist-actions"
+import { SearchIntoPlaylist } from "./search-into-playlist"
 
 export const dynamic = "force-dynamic"
 
@@ -51,6 +52,12 @@ export default async function PlaylistPage({
           <p className="-mt-6 text-muted-foreground">
             {playlist.mine ? "公開" : `${playlist.owner} 建立`}
           </p>
+        )}
+        {playlist.mine && (
+          <SearchIntoPlaylist
+            playlistId={playlist.id}
+            has={songs.map(({ track }) => track.videoId)}
+          />
         )}
         {songs.length ? (
           <ol className="flex flex-col">
