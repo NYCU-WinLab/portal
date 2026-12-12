@@ -56,8 +56,13 @@ export function PickSongs({
         type="search"
         value={query}
         onChange={(event) => setQuery(event.target.value)}
-        // Enter searches; it must not submit the dialog.
-        onKeyDown={(event) => event.key === "Enter" && event.preventDefault()}
+        // Enter must not submit the dialog; an Enter that picks a word in
+        // an input method (注音) is left alone.
+        onKeyDown={(event) => {
+          const composing =
+            event.nativeEvent.isComposing || event.keyCode === 229
+          if (event.key === "Enter" && !composing) event.preventDefault()
+        }}
         placeholder="搜尋歌名，或貼上 YouTube 連結"
         aria-label="搜尋要加進歌單的歌"
       />
