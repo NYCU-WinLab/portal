@@ -57,7 +57,7 @@ export function PickSongs({
         value={query}
         onChange={(event) => setQuery(event.target.value)}
         // Enter must not submit the dialog; an Enter that picks a word in
-        // an input method (注音) is left alone.
+        // an input method (Zhuyin) is left alone.
         onKeyDown={(event) => {
           const composing =
             event.nativeEvent.isComposing || event.keyCode === 229
