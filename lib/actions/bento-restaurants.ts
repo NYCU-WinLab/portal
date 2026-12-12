@@ -91,8 +91,10 @@ export async function loadMenu(restaurantId: string) {
   const ratings = db
     .select({
       menuItemId: bentoRatings.menuItemId,
-      rating: sql<number>`round(avg(${bentoRatings.score}), 1)`
-        .mapWith(Number)
+      rating: sql<number | null>`round(avg(${bentoRatings.score}), 1)`
+        .mapWith((value: string | null) =>
+          value === null ? null : Number(value)
+        )
         .as("rating"),
       ratings: sql<number>`count(*)`.mapWith(Number).as("ratings"),
     })
