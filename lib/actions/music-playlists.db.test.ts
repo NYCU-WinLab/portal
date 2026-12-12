@@ -292,3 +292,15 @@ test.skipIf(!url)("shuffle queues every song once, in some order", async () => {
   expect(await queued(playlistId)).toEqual(ids)
   await unqueue()
 })
+
+test.skipIf(!url)("a playlist can be made public from the start", async () => {
+  const { playlistId } = await run(pl.createPlaylist, alice, {
+    title: "一開始就公開",
+    visibility: "public",
+  })
+  const { shared } = await run(pl.listPlaylists, bob, {})
+  expect(shared.find((p) => p.id === playlistId)).toMatchObject({
+    visibility: "public",
+    owner: `${TAG}-alice`,
+  })
+})

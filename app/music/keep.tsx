@@ -15,10 +15,13 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Switch } from "@/components/ui/switch"
 import type { listPlaylists } from "@/lib/actions/music-playlists"
 
 import { keep, newPlaylist, playlists } from "./actions"
 import { ok } from "./ok"
+import { PickSongs } from "./pick-songs"
 
 type Choice = Awaited<ReturnType<typeof listPlaylists.run>>["playlists"][number]
 
@@ -72,7 +75,8 @@ export function KeepItems({
   )
 }
 
-/** Names a new playlist; with videoId it starts with that song. */
+/** Names a new playlist, public or private; with videoId it starts with
+ * that song, without it the member searches for the songs to start with. */
 export function NewPlaylistDialog({
   open,
   onOpenChange,
@@ -85,17 +89,29 @@ export function NewPlaylistDialog({
   trigger?: React.ReactElement
 }) {
   const router = useRouter()
+  const [shared, setShared] = React.useState(false)
+  const [picked, setPicked] = React.useState<
+    React.ComponentProps<typeof PickSongs>["picked"]
+  >([])
   return (
     <FormDialog
       trigger={trigger}
       open={open}
-      onOpenChange={onOpenChange}
+      onOpenChange={(next) => {
+        if (!next) {
+          setShared(false)
+          setPicked([])
+        }
+        onOpenChange?.(next)
+      }}
       title="新歌單"
+      size={videoId ? "default" : "wide"}
       submitLabel="建立"
       onSubmit={async (data) => {
         const result = await newPlaylist({
           title: String(data.get("title") ?? ""),
-          videoIds: videoId ? [videoId] : [],
+          videoIds: videoId ? [videoId] : picked.map((t) => t.videoId),
+          visibility: shared ? "public" : "private",
         })
         if (!ok(result)) throw new Error(result.error)
         toast.success(`建立 ${result.data!.title}`)
@@ -105,6 +121,15 @@ export function NewPlaylistDialog({
       <FormField label="名稱" required>
         <Input name="title" maxLength={100} autoFocus />
       </FormField>
+      <div className="flex items-center justify-between gap-4">
+        <Label htmlFor="new-playlist-public">公開給大家</Label>
+        <Switch
+          id="new-playlist-public"
+          checked={shared}
+          onCheckedChange={setShared}
+        />
+      </div>
+      {!videoId && <PickSongs picked={picked} onChange={setPicked} />}
     </FormDialog>
   )
 }
