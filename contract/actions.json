@@ -3755,7 +3755,7 @@
     "description": "One lunch order in full: the order (date, batch, status), its restaurant with the menu (with each dish's average stars) and option groups to order from, every line (id, member, menuItemId, dish, picked options, price), the signed-in member's own stars per menuItemId, totals per member, and a tally per dish and option combination as the restaurant would take it.",
     "kind": "query",
     "app": "bento",
-    "hash": "21e53d718f5eaf66",
+    "hash": "c18b57a09adac31d",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -3903,7 +3903,14 @@
                 "type": "number"
               },
               "rating": {
-                "type": "number"
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
               },
               "ratings": {
                 "type": "number"
@@ -4696,7 +4703,7 @@
     "description": "One restaurant with its menu: dishes (id, category heading, name, price in NT$, rating as the members' average stars 1 to 5 or null when nobody rated it, ratings as how many rated) and option groups (甜度, 冰量, 加料, 不醬...; required means every dish needs one pick, multiple means several may be picked; priceDelta is added to the dish).",
     "kind": "query",
     "app": "bento",
-    "hash": "fc01ba490d8d0ef4",
+    "hash": "70d3e9ffb61da61f",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -4731,7 +4738,14 @@
                 "type": "number"
               },
               "rating": {
-                "type": "number"
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
               },
               "ratings": {
                 "type": "number"

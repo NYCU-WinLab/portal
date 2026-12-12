@@ -1880,7 +1880,14 @@
               "type": "number"
             },
             "rating": {
-              "type": "number"
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "number"
+                }
+              ]
             },
             "ratings": {
               "type": "number"
@@ -2673,7 +2680,14 @@
               "type": "number"
             },
             "rating": {
-              "type": "number"
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "number"
+                }
+              ]
             },
             "ratings": {
               "type": "number"

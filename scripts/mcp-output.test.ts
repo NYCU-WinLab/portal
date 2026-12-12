@@ -52,3 +52,14 @@ describe("mcp output schemas", () => {
     )
   })
 })
+
+describe("get_bento_order output", () => {
+  test("a dish nobody rated has a null rating", () => {
+    const std = servedOutput("get_bento_order")!["~standard"]
+    const json = std.jsonSchema.output({ target: "draft-2020-12" }) as {
+      properties: { menu: { items: { properties: { rating: unknown } } } }
+    }
+    const rating = JSON.stringify(json.properties.menu.items.properties.rating)
+    expect(rating).toContain("null")
+  })
+})
