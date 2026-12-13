@@ -7,6 +7,7 @@ import { toast } from "sonner"
 import { FormDialog, FormField } from "@/components/form-dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import {
   Select,
   SelectContent,
@@ -14,6 +15,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import {
   DAY_END_HOUR,
@@ -45,13 +47,15 @@ const gridOf = (room: boolean) => {
 const minutesOf = (time: string) =>
   Number(time.slice(0, 2)) * 60 + Number(time.slice(3))
 
-// Edits a meeting's external link and agenda; for a one-off booking of the
-// member's own, also its date and time (everyone gets the new invite).
+// Edits a meeting's external link, agenda and meet room (when it has a
+// department room); for a one-off booking of the member's own, also its
+// date and time (everyone gets the new invite).
 export function EditMeeting({
   target,
   title,
   externalUrl,
   agenda,
+  meetRoom,
   when,
   today,
 }: {
@@ -59,12 +63,15 @@ export function EditMeeting({
   title: string
   externalUrl: string | null
   agenda: string | null
+  /** Whether it has the meet room; left out for an online-only one. */
+  meetRoom?: boolean
   when?: When
   today?: string
 }) {
   // What the form showed when it opened: a live refresh may change the
   // props while it is open, and only the member's own edits are sent.
-  const opened = React.useRef({ externalUrl, agenda, when })
+  const opened = React.useRef({ externalUrl, agenda, meetRoom, when })
+  const [meet, setMeet] = React.useState(meetRoom ?? true)
   const [start, setStart] = React.useState(when?.start ?? "")
   const [end, setEnd] = React.useState(when?.end ?? "")
   const grid = when ? gridOf(when.room) : null
@@ -103,14 +110,23 @@ export function EditMeeting({
       ...(text !== (opened.current.agenda?.trim() || null)
         ? { agenda: text }
         : {}),
+      ...(opened.current.meetRoom !== undefined &&
+      meet !== opened.current.meetRoom
+        ? { meet_room: meet }
+        : {}),
     }
     if (!Object.keys(changes).length) return
-    const { error } = await updateMeetingAction({ ...target, ...changes })
+    const { result, error } = await updateMeetingAction({
+      ...target,
+      ...changes,
+    })
     if (error) {
       toast.error(error)
       throw new Error(error)
     }
-    toast.success("已儲存")
+    if (result!.meet_errors.length)
+      toast.warning(`線上會議室沒跟著改：${result!.meet_errors.join("；")}`)
+    toast.success("meet_room" in changes ? "已儲存，新邀請寄出中" : "已儲存")
   }
 
   return (
@@ -121,7 +137,8 @@ export function EditMeeting({
           size="icon"
           aria-label="編輯"
           onClick={() => {
-            opened.current = { externalUrl, agenda, when }
+            opened.current = { externalUrl, agenda, meetRoom, when }
+            setMeet(meetRoom ?? true)
             setStart(when?.start ?? "")
             setEnd(when?.end ?? "")
           }}
@@ -166,6 +183,12 @@ export function EditMeeting({
             />
           </div>
         </>
+      )}
+      {meetRoom !== undefined && (
+        <div className="flex items-center justify-between gap-4">
+          <Label htmlFor="edit-meet">開線上會議室</Label>
+          <Switch id="edit-meet" checked={meet} onCheckedChange={setMeet} />
+        </div>
       )}
       <FormField label="外部會議連結">
         <Input

@@ -385,7 +385,8 @@ async function teamsTopicState(tx: Tx, booking: Booking) {
     .where(
       and(
         eq(roomMeetingRequests.bookingId, booking.id),
-        inArray(roomMeetingRequests.kind, ["create", "update"])
+        inArray(roomMeetingRequests.kind, ["create", "update"]),
+        sql`${roomMeetingRequests.createdAt} > ${takenDownAt(booking.id)}`
       )
     )
     .orderBy(desc(roomMeetingRequests.createdAt))
@@ -448,6 +449,28 @@ const updateVariables = (
   }
 }
 
+/** Whether any ask for the booking's meeting is still out: turning its
+ * meet room on or off then waits. */
+export async function meetRoomBusy(bookingId: string) {
+  const [row] = await db
+    .select({ id: roomMeetingRequests.id })
+    .from(roomMeetingRequests)
+    .where(
+      and(
+        eq(roomMeetingRequests.bookingId, bookingId),
+        eq(roomMeetingRequests.status, "pending")
+      )
+    )
+    .limit(1)
+  return Boolean(row)
+}
+
+/** Whether the booking's current meet room exists: made, and not taken
+ * down since (a take-down that failed leaves it up). */
+export async function meetRoomUp(bookingId: string) {
+  return Boolean((await madeMeeting(db, bookingId)).meeting)
+}
+
 /** Whether a create or update for the booking's meeting is still out: a
  * move then waits, or the meeting would keep the old time. */
 export async function meetingPending(bookingId: string) {
@@ -499,16 +522,7 @@ const HELPER_GRACE_MINUTES = 2
  * a success, or a failure that still made one (a link that is not a
  * Teams link). */
 async function madeMeeting(tx: Tx | typeof db, bookingId: string) {
-  const created = await tx
-    .select()
-    .from(roomMeetingRequests)
-    .where(
-      and(
-        eq(roomMeetingRequests.bookingId, bookingId),
-        eq(roomMeetingRequests.kind, "create")
-      )
-    )
-    .orderBy(desc(roomMeetingRequests.createdAt))
+  const created = await currentCreates(tx, bookingId)
   const meeting = created.find((row) => row.cancelId && row.messageId)
   return {
     meeting: meeting
@@ -522,17 +536,60 @@ async function madeMeeting(tx: Tx | typeof db, bookingId: string) {
   }
 }
 
-/** A booking's cancel requests: one still out or done, and how many failed. */
-async function cancelsOf(tx: Tx | typeof db, bookingId: string) {
+/**
+ * The create requests of a booking's current meet room, newest first: those
+ * after its last room was taken down. An edit can turn the room off and on
+ * again, and the old room's requests then say nothing about the new one.
+ */
+async function currentCreates(tx: Tx | typeof db, bookingId: string) {
   const rows = await tx
-    .select({ status: roomMeetingRequests.status })
+    .select()
     .from(roomMeetingRequests)
     .where(
       and(
         eq(roomMeetingRequests.bookingId, bookingId),
-        eq(roomMeetingRequests.kind, "cancel")
+        inArray(roomMeetingRequests.kind, ["create", "cancel"])
       )
     )
+    .orderBy(desc(roomMeetingRequests.createdAt))
+  const downAt = rows.find(
+    (row) => row.kind === "cancel" && row.status === "success"
+  )?.createdAt
+  return rows.filter(
+    (row) => row.kind === "create" && (!downAt || row.createdAt > downAt)
+  )
+}
+
+/** When a booking's last meet room was taken down, for scoping SQL to the
+ * current room's requests (see currentCreates). */
+const takenDownAt = (bookingId: unknown) =>
+  sql`coalesce((select max(t.created_at) from ${roomMeetingRequests} t where t.booking_id = ${bookingId} and t.kind = 'cancel' and t.status = 'success'), '-infinity'::timestamptz)`
+
+/** The cancel requests for a booking's latest made room: one still out or
+ * done, and how many failed. */
+async function cancelsOf(tx: Tx | typeof db, bookingId: string) {
+  const all = await tx
+    .select({
+      kind: roomMeetingRequests.kind,
+      status: roomMeetingRequests.status,
+      createdAt: roomMeetingRequests.createdAt,
+      cancelId: roomMeetingRequests.cancelId,
+      messageId: roomMeetingRequests.messageId,
+    })
+    .from(roomMeetingRequests)
+    .where(
+      and(
+        eq(roomMeetingRequests.bookingId, bookingId),
+        inArray(roomMeetingRequests.kind, ["create", "cancel"])
+      )
+    )
+    .orderBy(desc(roomMeetingRequests.createdAt))
+  const made = all.find(
+    (row) => row.kind === "create" && row.cancelId && row.messageId
+  )
+  const rows = all.filter(
+    (row) => row.kind === "cancel" && (!made || row.createdAt > made.createdAt)
+  )
   return {
     settled: rows.some((row) => row.status !== "failed"),
     failed: rows.filter((row) => row.status === "failed").length,
@@ -540,7 +597,8 @@ async function cancelsOf(tx: Tx | typeof db, bookingId: string) {
 }
 
 /**
- * Takes down a cancelled booking's Teams meeting. Returns why it could not,
+ * Takes down the Teams meeting of a cancelled booking, or of a booked one
+ * whose meet room an edit turned off. Returns why it could not,
  * since a meeting left behind still starts and records; null when it was
  * handed over, never existed, is already being taken down, or is still
  * being made (its callback then sees the booking cancelled and takes it
@@ -548,7 +606,7 @@ async function cancelsOf(tx: Tx | typeof db, bookingId: string) {
  * and a cancel arriving together ask once.
  */
 export async function cancelTeamsMeeting(booking: Booking) {
-  if (!booking.online || !meetingsConfigured()) return null
+  if (!meetingsConfigured()) return null
   let missing = false
   const error = await askIf("cancel", async (tx) => {
     const [row] = await tx
@@ -556,7 +614,7 @@ export async function cancelTeamsMeeting(booking: Booking) {
       .from(roomBookings)
       .where(eq(roomBookings.id, booking.id))
       .for("update")
-    if (!row || row.status === "booked") return null
+    if (!row || (row.status === "booked" && row.online)) return null
     const made = await madeMeeting(tx, row.id)
     if (!made.meeting) {
       missing = made.succeeded
@@ -840,7 +898,8 @@ export async function reconcileTeams() {
   }).format(new Date())
   // Not over yet: a later day, or today before its end.
   const ahead = sql`(${roomBookings.date} > ${today} or (${roomBookings.date} = ${today} and ${roomBookings.endTime} > ${now}))`
-  const asked = sql`exists (select 1 from ${roomMeetingRequests} where ${roomMeetingRequests.bookingId} = ${roomBookings.id} and ${roomMeetingRequests.kind} = 'create')`
+  // A create for the current room: one turned on again by an edit asks anew.
+  const asked = sql`exists (select 1 from ${roomMeetingRequests} where ${roomMeetingRequests.bookingId} = ${roomBookings.id} and ${roomMeetingRequests.kind} = 'create' and ${roomMeetingRequests.createdAt} > ${takenDownAt(roomBookings.id)})`
   const orphans = await db
     .select()
     .from(roomBookings)
@@ -864,16 +923,8 @@ export async function reconcileTeams() {
         .from(roomBookings)
         .where(eq(roomBookings.id, booking.id))
         .for("update")
-      if (!row || row.status !== "booked") return null
-      const [existing] = await tx
-        .select({ id: roomMeetingRequests.id })
-        .from(roomMeetingRequests)
-        .where(
-          and(
-            eq(roomMeetingRequests.bookingId, row.id),
-            eq(roomMeetingRequests.kind, "create")
-          )
-        )
+      if (!row || row.status !== "booked" || !row.online) return null
+      const [existing] = await currentCreates(tx, row.id)
       return existing ? null : { booking: row, variables: createVariables(row) }
     })
   if (meetConfigured()) await retryMeetCreates(ahead)
@@ -882,11 +933,14 @@ export async function reconcileTeams() {
     .from(roomBookings)
     .where(
       and(
-        eq(roomBookings.status, "cancelled"),
-        eq(roomBookings.online, true),
+        // Cancelled, or booked with its meet room turned off by an edit.
+        or(
+          eq(roomBookings.status, "cancelled"),
+          eq(roomBookings.online, false)
+        ),
         ahead,
-        sql`exists (select 1 from ${roomMeetingRequests} where ${roomMeetingRequests.bookingId} = ${roomBookings.id} and ${roomMeetingRequests.kind} = 'create' and ${roomMeetingRequests.cancelId} is not null and ${roomMeetingRequests.messageId} is not null)`,
-        sql`not exists (select 1 from ${roomMeetingRequests} where ${roomMeetingRequests.bookingId} = ${roomBookings.id} and ${roomMeetingRequests.kind} = 'cancel' and ${roomMeetingRequests.status} <> 'failed')`
+        // A made room with no take-down since that is out or done.
+        sql`exists (select 1 from ${roomMeetingRequests} c where c.booking_id = ${roomBookings.id} and c.kind = 'create' and c.cancel_id is not null and c.message_id is not null and not exists (select 1 from ${roomMeetingRequests} x where x.booking_id = c.booking_id and x.kind = 'cancel' and x.status <> 'failed' and x.created_at > c.created_at))`
       )
     )
   // A helper pipeline that was accepted but not yet seen to finish: a
@@ -980,8 +1034,9 @@ export async function reconcileTeams() {
  * ones mailed before this ran are marked so they are not mailed again.
  */
 async function retryMeetCreates(ahead: ReturnType<typeof sql>) {
-  const creates = sql`(select count(*) from ${roomMeetingRequests} where ${roomMeetingRequests.bookingId} = ${roomBookings.id} and ${roomMeetingRequests.kind} = 'create')`
-  const retryable = sql`(select count(*) from ${roomMeetingRequests} where ${roomMeetingRequests.bookingId} = ${roomBookings.id} and ${roomMeetingRequests.kind} = 'create' and ${roomMeetingRequests.status} = 'failed' and ${roomMeetingRequests.messageId} is null and ${roomMeetingRequests.errorCode} in ${RETRYABLE_CREATE} and ${roomMeetingRequests.completedAt} < now() - make_interval(mins => ${ORPHAN_MINUTES}))`
+  const current = sql`${roomMeetingRequests.createdAt} > ${takenDownAt(roomBookings.id)}`
+  const creates = sql`(select count(*) from ${roomMeetingRequests} where ${roomMeetingRequests.bookingId} = ${roomBookings.id} and ${roomMeetingRequests.kind} = 'create' and ${current})`
+  const retryable = sql`(select count(*) from ${roomMeetingRequests} where ${roomMeetingRequests.bookingId} = ${roomBookings.id} and ${roomMeetingRequests.kind} = 'create' and ${current} and ${roomMeetingRequests.status} = 'failed' and ${roomMeetingRequests.messageId} is null and ${roomMeetingRequests.errorCode} in ${RETRYABLE_CREATE} and ${roomMeetingRequests.completedAt} < now() - make_interval(mins => ${ORPHAN_MINUTES}))`
   const failed = await db
     .select({ id: roomBookings.id })
     .from(roomBookings)
@@ -1003,20 +1058,8 @@ async function retryMeetCreates(ahead: ReturnType<typeof sql>) {
         .from(roomBookings)
         .where(eq(roomBookings.id, id))
         .for("update")
-      if (!row || row.status !== "booked") return null
-      const asked = await tx
-        .select({
-          status: roomMeetingRequests.status,
-          errorCode: roomMeetingRequests.errorCode,
-          messageId: roomMeetingRequests.messageId,
-        })
-        .from(roomMeetingRequests)
-        .where(
-          and(
-            eq(roomMeetingRequests.bookingId, row.id),
-            eq(roomMeetingRequests.kind, "create")
-          )
-        )
+      if (!row || row.status !== "booked" || !row.online) return null
+      const asked = await currentCreates(tx, row.id)
       const allFailed = asked.every(
         (r) =>
           r.status === "failed" &&
@@ -1041,16 +1084,7 @@ async function retryMeetCreates(ahead: ReturnType<typeof sql>) {
 
 /** How many creates a booking has asked for. */
 async function createsOf(bookingId: string) {
-  const [row] = await db
-    .select({ n: sql<number>`count(*)::int` })
-    .from(roomMeetingRequests)
-    .where(
-      and(
-        eq(roomMeetingRequests.bookingId, bookingId),
-        eq(roomMeetingRequests.kind, "create")
-      )
-    )
-  return row?.n ?? 0
+  return (await currentCreates(db, bookingId)).length
 }
 
 /**
