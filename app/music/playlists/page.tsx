@@ -54,7 +54,7 @@ export default async function Playlists() {
         )}
         {shared.length > 0 && (
           <section className="flex flex-col gap-4">
-            <SectionHeader title="大家公開的歌單" />
+            <SectionHeader title="大家的歌單" />
             <div className="flex flex-wrap gap-4">
               {shared.map((playlist) => (
                 <PlaylistCard key={playlist.id} playlist={playlist} byOwner />
