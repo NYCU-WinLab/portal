@@ -72,6 +72,7 @@ export function MeetingFields({
   groups,
   members,
   syncOnly,
+  noEpic,
 }: {
   value: MeetingValue
   onChange: (value: MeetingValue) => void
@@ -79,6 +80,8 @@ export function MeetingFields({
   members: (Member & { username: string | null })[]
   /** A standing meeting may only belong to a sync epic. */
   syncOnly?: boolean
+  /** No meet room, so no record for an epic. */
+  noEpic?: boolean
 }) {
   const set = (patch: Partial<MeetingValue>) => onChange({ ...value, ...patch })
   const group = groups.find((g) => g.name === value.group) ?? null
@@ -132,7 +135,8 @@ export function MeetingFields({
     Array.isArray(epics) &&
     epics.filter((epic) => !syncOnly || epic.kind === "sync")
   // A group with nothing to pick gets no Epic field, not a lone "none".
-  const showEpic = group?.gitlabLinked && !(epicItems && !epicItems.length)
+  const showEpic =
+    !noEpic && group?.gitlabLinked && !(epicItems && !epicItems.length)
 
   return (
     <>

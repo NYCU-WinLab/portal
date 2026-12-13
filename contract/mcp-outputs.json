@@ -12941,6 +12941,9 @@
                 }
               ]
             },
+            "meetRoom": {
+              "type": "boolean"
+            },
             "nextBooked": {
               "type": "boolean"
             },
@@ -13022,6 +13025,7 @@
             "attendees",
             "includeAdvisor",
             "onlineOnly",
+            "meetRoom",
             "groupName",
             "agenda",
             "externalUrl",
@@ -16253,10 +16257,20 @@
                 "type": "string"
               }
             ]
+          },
+          "meet_errors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "meet_room": {
+            "type": "boolean"
           }
         },
         "required": [
-          "bookings"
+          "bookings",
+          "meet_errors"
         ],
         "type": "object"
       },
@@ -16286,12 +16300,22 @@
               }
             ]
           },
+          "meet_errors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "meet_room": {
+            "type": "boolean"
+          },
           "series": {
             "type": "string"
           }
         },
         "required": [
           "bookings",
+          "meet_errors",
           "series"
         ],
         "type": "object"

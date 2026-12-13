@@ -490,6 +490,7 @@ export default async function MeetingsPage() {
                 title={topicText(entry.booking, owners)}
                 externalUrl={entry.booking.externalUrl}
                 agenda={entry.booking.agenda}
+                meetRoom={entry.booking.room ? entry.booking.online : undefined}
                 today={today}
                 when={
                   entry.booking.requestedBy === actor.userId &&
@@ -587,6 +588,7 @@ export default async function MeetingsPage() {
                           title={topicText(s, owners)}
                           externalUrl={s.externalUrl}
                           agenda={s.agenda}
+                          meetRoom={s.onlineOnly ? undefined : s.meetRoom}
                         />
                       )}
                       {s.createdBy === actor.userId && (

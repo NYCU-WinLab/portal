@@ -18,6 +18,7 @@ import {
   resolveAttendees,
   roomFor,
   seriesBookings,
+  setMeetRoom,
   withBookingLock,
 } from "@/lib/actions/rooms"
 import {
@@ -125,6 +126,7 @@ export const listStandingMeetings = defineAction({
           attendees: series.attendees,
           includeAdvisor: series.includeAdvisor,
           onlineOnly: series.onlineOnly,
+          meetRoom: series.online,
           groupName: series.groupName,
           agenda: series.agenda,
           externalUrl: series.externalUrl,
@@ -384,6 +386,10 @@ export const standingMeetingInput = z.object({
     .boolean()
     .default(false)
     .describe("no room, only the meet.winlab.tw meeting"),
+  meet_room: z
+    .boolean()
+    .default(true)
+    .describe("false books each room without a meet.winlab.tw room"),
   agenda: z.string().trim().max(2000).nullish(),
   external_url: z.string().trim().max(2000).nullish(),
   epic: z.string().trim().min(1).nullish(),
@@ -409,6 +415,10 @@ export async function createStandingMeeting(
       ? onlineSpanProblem(input.start_time, endTime)
       : spanProblem(input.start_time, endTime)
   if (problem) throw new Refusal(problem)
+  if (!input.meet_room && input.online_only)
+    throw new Refusal("只開線上的會議要有線上會議室")
+  if (!input.meet_room && input.epic)
+    throw new Refusal("不開線上會議室就沒有會議紀錄，不能選 Epic")
   const group = input.group ?? null
   // The advisor joins each occurrence, read fresh, not frozen here.
   const attendees = await resolveAttendees({
@@ -455,6 +465,7 @@ export async function createStandingMeeting(
       attendees,
       includeAdvisor: input.include_advisor,
       onlineOnly: input.online_only,
+      online: input.meet_room,
       meetingPrefix: prefix,
       groupName: group,
       agenda: input.agenda || null,
@@ -530,7 +541,7 @@ export const updateMeeting = defineAction({
   name: "update_meeting",
   title: "編輯會議",
   description:
-    "Edits a booking (booking, an id from list_meetings) or a standing meeting (series, an id from list_standing_meetings; its booked occurrences from today on change too): external_url, the meeting people really join when it is someone else's, such as another company's Teams (https, null clears it), and agenda (null clears it). A key left out stays as it is. Its creator or any member of its project group may edit it. Mails nothing: invites already sent keep their old links; meet reads the agenda when the room opens. Not for the Monday lab meeting.",
+    "Edits a booking (booking, an id from list_meetings) or a standing meeting (series, an id from list_standing_meetings; its booked occurrences from today on change too): external_url, the meeting people really join when it is someone else's, such as another company's Teams (https, null clears it), agenda (null clears it), and meet_room, whether it has the meet.winlab.tw room (not for an online-only one). A key left out stays as it is. Its creator or any member of its project group may edit it. external_url and agenda mail nothing: invites already sent keep their old links; meet reads the agenda when the room opens. meet_room mails everyone the updated invite: false takes the meet room down (it no longer opens or records, and the join link says there is no online meeting); true asks meet for a new room with a new link. For a series it sets every week to come and its booked weeks from today on. meet_errors lists the weeks whose meet room did not follow. Not for the Monday lab meeting.",
   kind: "mutation",
   input: z
     .object({
@@ -538,6 +549,7 @@ export const updateMeeting = defineAction({
       series: z.uuid().optional(),
       external_url: z.string().trim().max(2000).nullish(),
       agenda: z.string().trim().max(2000).nullish(),
+      meet_room: z.boolean().optional(),
     })
     .refine((v) => Boolean(v.booking) !== Boolean(v.series), {
       message: "booking 和 series 要剛好給一個",
@@ -551,7 +563,9 @@ export const updateMeeting = defineAction({
     if (input.external_url !== undefined)
       patch.externalUrl = externalMeetingUrl(input.external_url)
     if (input.agenda !== undefined) patch.agenda = input.agenda || null
-    if (!Object.keys(patch).length) throw new Refusal("沒有要改的欄位")
+    const switching = input.meet_room !== undefined
+    if (!Object.keys(patch).length && !switching)
+      throw new Refusal("沒有要改的欄位")
     if (input.series) {
       const [series] = await db
         .select()
@@ -560,14 +574,19 @@ export const updateMeeting = defineAction({
       if (!series) throw new Refusal("找不到這個固定會議")
       if (!(await mayEdit(actor.userId, series)))
         throw new Refusal("只有建立者和專案群組的成員能編輯")
+      if (input.meet_room === false && series.onlineOnly)
+        throw new Refusal("只開線上的會議不能關掉線上會議室")
       const bookings = await db.transaction(async (tx) => {
         await tx
           .update(roomSeries)
-          .set(patch)
+          .set({
+            ...patch,
+            ...(switching ? { online: input.meet_room } : {}),
+          })
           .where(eq(roomSeries.id, series.id))
         return tx
-          .update(roomBookings)
-          .set(patch)
+          .select({ id: roomBookings.id })
+          .from(roomBookings)
           .where(
             and(
               eq(roomBookings.seriesId, series.id),
@@ -575,9 +594,35 @@ export const updateMeeting = defineAction({
               gte(roomBookings.date, todayInTaipei())
             )
           )
-          .returning({ id: roomBookings.id })
       })
-      return { series: series.id, ...patch, bookings: bookings.length }
+      if (Object.keys(patch).length && bookings.length)
+        await db
+          .update(roomBookings)
+          .set(patch)
+          .where(
+            and(
+              inArray(
+                roomBookings.id,
+                bookings.map((b) => b.id)
+              ),
+              eq(roomBookings.status, "booked")
+            )
+          )
+      const meetErrors: string[] = []
+      if (switching)
+        for (const { id } of bookings) {
+          const outcome = await setMeetRoom(id, input.meet_room!).catch(
+            (error: Error) => ({ changed: false, meetError: error.message })
+          )
+          if (outcome.meetError) meetErrors.push(outcome.meetError)
+        }
+      return {
+        series: series.id,
+        ...patch,
+        ...(switching ? { meet_room: input.meet_room } : {}),
+        bookings: bookings.length,
+        meet_errors: meetErrors,
+      }
     }
     const [booking] = await db
       .select({
@@ -599,19 +644,30 @@ export const updateMeeting = defineAction({
       }))
     )
       throw new Refusal("只有發起人和專案群組的成員能編輯")
-    const [updated] = await db
-      .update(roomBookings)
-      .set(patch)
-      // A cancel since the read above leaves the row alone.
-      .where(
-        and(
-          eq(roomBookings.id, input.booking!),
-          eq(roomBookings.status, "booked")
+    if (Object.keys(patch).length) {
+      const [updated] = await db
+        .update(roomBookings)
+        .set(patch)
+        // A cancel since the read above leaves the row alone.
+        .where(
+          and(
+            eq(roomBookings.id, input.booking!),
+            eq(roomBookings.status, "booked")
+          )
         )
-      )
-      .returning({ id: roomBookings.id })
-    if (!updated) throw new Refusal("這筆預約剛被取消")
-    return { booking: input.booking, ...patch, bookings: 1 }
+        .returning({ id: roomBookings.id })
+      if (!updated) throw new Refusal("這筆預約剛被取消")
+    }
+    const outcome = switching
+      ? await setMeetRoom(input.booking!, input.meet_room!)
+      : null
+    return {
+      booking: input.booking,
+      ...patch,
+      ...(switching ? { meet_room: input.meet_room } : {}),
+      bookings: 1,
+      meet_errors: outcome?.meetError ? [outcome.meetError] : [],
+    }
   },
 })
 

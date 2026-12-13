@@ -25,8 +25,10 @@ import {
   bookingAgenda,
   cancelTeamsMeeting,
   joinUrl,
+  meetRoomBusy,
   meetingPending,
   meetingsOf,
+  requestMeetRoom,
   requestTeamsMeeting,
   rescheduleMeeting,
 } from "@/lib/actions/rooms-meetings"
@@ -213,7 +215,7 @@ export const listMeetings = defineAction({
   name: "list_meetings",
   title: "會議",
   description:
-    "Every meeting booked through the portal from date (default today, Asia/Taipei) for days days, the lab meeting's weekly Teams meeting included (lab_meeting_id set; its program is in list_lab_meetings): room (null for an online-only meeting), date, start and end, status booked or cancelled (cancelled rows stay), title, agenda, project group, attendees, who booked it, and the Teams meeting's state (pending, success with join_url, or failed with the reason). Every member sees every booking; only the member who booked one (or the member it was booked with through book_appointment) can cancel it with cancel_meeting.",
+    "Every meeting booked through the portal from date (default today, Asia/Taipei) for days days, the lab meeting's weekly Teams meeting included (lab_meeting_id set; its program is in list_lab_meetings): room (null for an online-only meeting), date, start and end, status booked or cancelled (cancelled rows stay), title, agenda, project group, attendees, who booked it, and the Teams meeting's state (pending, success with join_url, or failed with the reason; null with online false when the booking has no meet room). Every member sees every booking; only the member who booked one (or the member it was booked with through book_appointment) can cancel it with cancel_meeting.",
   kind: "query",
   input: z.object({
     date: day.optional(),
@@ -429,12 +431,14 @@ const whenOf = (booking: Pick<Booking, "date" | "startTime" | "endTime">) =>
 
 /** The invite (or cancellation) for a booking, to the organizer and every
  * attendee, with the calendar event attached. movedFrom, the booking
- * before a move, makes it the notice of the new time. */
+ * before a move, makes it the notice of the new time; updated, the notice
+ * of a change in how people join. */
 function inviteMail(
   booking: Booking,
   organizer: { name: string; email: string },
   method: "REQUEST" | "CANCEL",
-  movedFrom?: Booking
+  movedFrom?: Booking,
+  updated = false
 ) {
   const when = whenOf(booking)
   const link =
@@ -452,7 +456,7 @@ function inviteMail(
         : ("booking_invite" as const),
     to,
     replyTo: organizer.email,
-    subject: `[WinLab 會議] ${method === "CANCEL" ? "已取消" : movedFrom ? "改時間" : "邀請"}：${plainTitle(booking)}（${when}）`,
+    subject: `[WinLab 會議] ${method === "CANCEL" ? "已取消" : movedFrom ? "改時間" : updated ? "更新" : "邀請"}：${plainTitle(booking)}（${when}）`,
     ...mailBody({
       title:
         method === "CANCEL"
@@ -491,6 +495,58 @@ function inviteMail(
     }),
     ...bookingCalendar(booking, organizer, method),
   }
+}
+
+/**
+ * Turns a one-off booking's meet room on or off (update_meeting). Everyone
+ * gets the updated invite, with the join link or without it. Off takes the
+ * room down on meet, so it no longer opens or records; on asks meet for a
+ * new room, or keeps the old one when its take-down never went through.
+ * Returns whether anything changed, and why meet did not follow.
+ */
+export async function setMeetRoom(bookingId: string, on: boolean) {
+  if (await meetRoomBusy(bookingId))
+    throw new Refusal("線上會議室還在處理，稍等一下再改")
+  const [current] = await db
+    .select()
+    .from(roomBookings)
+    .where(eq(roomBookings.id, bookingId))
+  if (!current || current.status !== "booked")
+    throw new Refusal("找不到這筆預約，或已經取消")
+  if (current.date < todayInTaipei())
+    throw new Refusal("已經過去的會議不能改線上會議室")
+  if (!on && !current.room && !current.place)
+    throw new Refusal("只開線上的會議不能關掉線上會議室，要取消請用取消會議")
+  if (current.online === on) return { changed: false, meetError: null }
+  const organizer = await organizerOf(current.requestedBy)
+  const updated = await db.transaction(async (tx) => {
+    const [row] = await tx
+      .update(roomBookings)
+      .set({
+        online: on,
+        inviteSequence: sql`${roomBookings.inviteSequence} + 1`,
+      })
+      // A cancel or another switch since the read above leaves it alone.
+      .where(
+        and(
+          eq(roomBookings.id, bookingId),
+          eq(roomBookings.status, "booked"),
+          eq(roomBookings.online, !on)
+        )
+      )
+      .returning()
+    if (row)
+      await queueMail(
+        tx,
+        inviteMail(row, organizer, "REQUEST", undefined, true)
+      )
+    return row
+  })
+  if (!updated) return { changed: false, meetError: null }
+  if (!on)
+    return { changed: true, meetError: await cancelTeamsMeeting(updated) }
+  await requestMeetRoom(bookingId)
+  return { changed: true, meetError: null }
 }
 
 export type NewBooking = {
@@ -778,13 +834,19 @@ export const bookMeeting = defineAction({
   name: "book_meeting",
   title: "新增會議",
   description:
-    "Books a meeting as the member, 新增會議 on /meetings: a CS department room through the lab's shared account (the room the member names in room, or else the one /meetings would pick: open for the whole span, free before paid; a paid room only with allow_paid true, since the department charges for it), or no room with online_only. Every booking also gets a meet.winlab.tw room, recorded automatically with a transcript and meeting notes filed in GitLab, and every attendee and the member get a calendar invite by mail. Times are Asia/Taipei HH:MM on the 30-minute grid. A room booking runs between 08:00 and 22:00 (check list_room_availability first). An online_only meeting may be at any time from today to 90 days ahead, 30 to 300 minutes, ending by 24:00, and is refused when it overlaps another meeting the member booked or an appointment a labmate booked with them. attendees are portal user ids, emails or usernames; group is a project group's slug from list_project_groups, whose members are invited too unless invite_group_members is false, and which names the project the recording files under. epic (an iid from list_group_epics) needs a group linked to GitLab. include_advisor has no default because it mails the advisor. repeat weekly or biweekly makes it a standing meeting from date on instead (list_standing_meetings): each occurrence is booked 7 days ahead, with a room (free first, else paid) or, with online_only, only its meet.winlab.tw meeting; epic may then only be a sync epic, and the answer is the standing meeting's id, how many occurrences were booked at once and why others were not. Never book the Monday lab meeting here; the portal books it itself. Read back the date, time, room or online, title, attendees, advisor and the recording, and get the member's yes first.",
+    "Books a meeting as the member, 新增會議 on /meetings: a CS department room through the lab's shared account (the room the member names in room, or else the one /meetings would pick: open for the whole span, free before paid; a paid room only with allow_paid true, since the department charges for it), or no room with online_only. A booking gets a meet.winlab.tw room, recorded automatically with a transcript and meeting notes filed in GitLab, unless meet_room is false (a room booking only: the room alone, no join link anywhere and no recording; update_meeting can turn it on later), and every attendee and the member get a calendar invite by mail. Times are Asia/Taipei HH:MM on the 30-minute grid. A room booking runs between 08:00 and 22:00 (check list_room_availability first). An online_only meeting may be at any time from today to 90 days ahead, 30 to 300 minutes, ending by 24:00, and is refused when it overlaps another meeting the member booked or an appointment a labmate booked with them. attendees are portal user ids, emails or usernames; group is a project group's slug from list_project_groups, whose members are invited too unless invite_group_members is false, and which names the project the recording files under. epic (an iid from list_group_epics) needs a group linked to GitLab and the meet room. include_advisor has no default because it mails the advisor. repeat weekly or biweekly makes it a standing meeting from date on instead (list_standing_meetings): each occurrence is booked 7 days ahead, with a room (free first, else paid) or, with online_only, only its meet.winlab.tw meeting; epic may then only be a sync epic, and the answer is the standing meeting's id, how many occurrences were booked at once and why others were not. Never book the Monday lab meeting here; the portal books it itself. Read back the date, time, room or online, whether it has the meet room, title, attendees, advisor and the recording, and get the member's yes first.",
   kind: "mutation",
   input: z.object({
     date: day,
     start_time: time,
     end_time: time,
     online_only: z.boolean().default(false),
+    meet_room: z
+      .boolean()
+      .default(true)
+      .describe(
+        "false books the department room only, without the meet.winlab.tw room; not with online_only"
+      ),
     allow_paid: z.boolean().default(false),
     title: z.string().trim().max(80).default(DEFAULT_TOPIC),
     attendees: z.array(z.string().trim().min(1)).max(100).default([]),
@@ -818,6 +880,10 @@ export const bookMeeting = defineAction({
           ? "線上會議不借教室，不能指定教室"
           : "固定會議每次自動挑教室，不能指定教室"
       )
+    if (!input.meet_room && input.online_only)
+      throw new Refusal("只開線上的會議要有線上會議室")
+    if (!input.meet_room && input.epic)
+      throw new Refusal("不開線上會議室就沒有會議紀錄，不能選 Epic")
     // Money and a link mailed to everyone are not for a voice command (Stanny).
     if (actor.agent && (input.allow_paid || input.external_url))
       throw new Refusal(
@@ -850,6 +916,7 @@ export const bookMeeting = defineAction({
           invite_group_members: input.invite_group_members,
           include_advisor: input.include_advisor,
           online_only: input.online_only,
+          meet_room: input.meet_room,
           agenda: input.agenda,
           external_url: externalUrl,
           epic: input.epic,
@@ -919,8 +986,7 @@ export const bookMeeting = defineAction({
           title: cleanTopic(input.title),
           attendees,
           organizer,
-          // Every portal meeting gets a recording to look back at.
-          online: true,
+          online: input.meet_room,
           externalUrl,
           meetingPrefix: prefix,
           groupName: group,

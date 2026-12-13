@@ -242,6 +242,24 @@ function OnlinePicker({
   )
 }
 
+const MEET_ROOM_KEY = "meetings.meet-room"
+
+// The member's last choice of a meet room for a room booking, kept on this
+// device; on until they turn it off once. The dialog opens only on a
+// click, never in the server render, so it can read storage at once.
+function useMeetRoomChoice() {
+  const [on, setOn] = React.useState(
+    () =>
+      typeof localStorage === "undefined" ||
+      localStorage.getItem(MEET_ROOM_KEY) !== "off"
+  )
+  const set = (next: boolean) => {
+    setOn(next)
+    localStorage.setItem(MEET_ROOM_KEY, next ? "on" : "off")
+  }
+  return [on, set] as const
+}
+
 function MeetingDialog({
   picked,
   groups,
@@ -257,6 +275,7 @@ function MeetingDialog({
   const onlineOnly = slots === null
   const [minutes, setMinutes] = React.useState(Math.min(60, left))
   const [online, setOnline] = React.useState(onlineOnly)
+  const [meetRoom, setMeetRoom] = useMeetRoomChoice()
   const [allowPaid, setAllowPaid] = React.useState(false)
   // 0 once; 1 every week; 2 every other week.
   const [repeat, setRepeat] = React.useState(0)
@@ -290,10 +309,12 @@ function MeetingDialog({
       start_time: start,
       end_time: end,
       online_only: online,
+      meet_room: online || meetRoom,
       allow_paid: allowPaid,
       room: !repeat && !online ? room?.room : undefined,
       repeat: ["none", "weekly", "biweekly"][repeat],
       ...meetingInput(meeting),
+      ...(online || meetRoom ? {} : { epic: null }),
     })
     if (error) {
       toast.error(error)
@@ -408,6 +429,16 @@ function MeetingDialog({
             ) : (
               <p className="text-destructive">這段時間沒有教室從頭到尾都空著</p>
             ))}
+          {!online && (
+            <div className="flex items-center justify-between gap-4">
+              <Label htmlFor="book-meet">開線上會議室</Label>
+              <Switch
+                id="book-meet"
+                checked={meetRoom}
+                onCheckedChange={setMeetRoom}
+              />
+            </div>
+          )}
           {!repeat && !online && room?.paid && (
             <div className="flex items-center justify-between gap-4">
               <Label htmlFor="book-paid">同意付費</Label>
@@ -426,6 +457,7 @@ function MeetingDialog({
         groups={groups}
         members={members}
         syncOnly={repeat > 0}
+        noEpic={!online && !meetRoom}
       />
     </FormDialog>
   )
