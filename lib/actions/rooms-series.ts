@@ -18,6 +18,7 @@ import {
   resolveAttendees,
   roomFor,
   seriesBookings,
+  checkMeetRoomSwitch,
   setMeetRoom,
   withBookingLock,
 } from "@/lib/actions/rooms"
@@ -644,6 +645,8 @@ export const updateMeeting = defineAction({
       }))
     )
       throw new Refusal("只有發起人和專案群組的成員能編輯")
+    // Refuse before saving anything, so a refused switch leaves no partial edit.
+    if (switching) await checkMeetRoomSwitch(input.booking!, input.meet_room!)
     if (Object.keys(patch).length) {
       const [updated] = await db
         .update(roomBookings)

@@ -497,14 +497,8 @@ function inviteMail(
   }
 }
 
-/**
- * Turns a one-off booking's meet room on or off (update_meeting). Everyone
- * gets the updated invite, with the join link or without it. Off takes the
- * room down on meet, so it no longer opens or records; on asks meet for a
- * new room, or keeps the old one when its take-down never went through.
- * Returns whether anything changed, and why meet did not follow.
- */
-export async function setMeetRoom(bookingId: string, on: boolean) {
+/** Refuses a meet-room switch that cannot go ahead, before anything is saved. */
+export async function checkMeetRoomSwitch(bookingId: string, on: boolean) {
   if (await meetRoomBusy(bookingId))
     throw new Refusal("線上會議室還在處理，稍等一下再改")
   const [current] = await db
@@ -517,6 +511,18 @@ export async function setMeetRoom(bookingId: string, on: boolean) {
     throw new Refusal("已經過去的會議不能改線上會議室")
   if (!on && !current.room && !current.place)
     throw new Refusal("只開線上的會議不能關掉線上會議室，要取消請用取消會議")
+  return current
+}
+
+/**
+ * Turns a one-off booking's meet room on or off (update_meeting). Everyone
+ * gets the updated invite, with the join link or without it. Off takes the
+ * room down on meet, so it no longer opens or records; on asks meet for a
+ * new room, or keeps the old one when its take-down never went through.
+ * Returns whether anything changed, and why meet did not follow.
+ */
+export async function setMeetRoom(bookingId: string, on: boolean) {
+  const current = await checkMeetRoomSwitch(bookingId, on)
   if (current.online === on) return { changed: false, meetError: null }
   const organizer = await organizerOf(current.requestedBy)
   const updated = await db.transaction(async (tx) => {
