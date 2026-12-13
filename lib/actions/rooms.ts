@@ -26,9 +26,9 @@ import {
   cancelTeamsMeeting,
   joinUrl,
   meetRoomBusy,
-  meetRoomUp,
   meetingPending,
   meetingsOf,
+  requestMeetRoom,
   requestTeamsMeeting,
   rescheduleMeeting,
 } from "@/lib/actions/rooms-meetings"
@@ -215,7 +215,7 @@ export const listMeetings = defineAction({
   name: "list_meetings",
   title: "會議",
   description:
-    "Every meeting booked through the portal from date (default today, Asia/Taipei) for days days, the lab meeting's weekly Teams meeting included (lab_meeting_id set; its program is in list_lab_meetings): room (null for an online-only meeting), date, start and end, status booked or cancelled (cancelled rows stay), title, agenda, project group, attendees, who booked it, and the Teams meeting's state (pending, success with join_url, or failed with the reason). Every member sees every booking; only the member who booked one (or the member it was booked with through book_appointment) can cancel it with cancel_meeting.",
+    "Every meeting booked through the portal from date (default today, Asia/Taipei) for days days, the lab meeting's weekly Teams meeting included (lab_meeting_id set; its program is in list_lab_meetings): room (null for an online-only meeting), date, start and end, status booked or cancelled (cancelled rows stay), title, agenda, project group, attendees, who booked it, and the Teams meeting's state (pending, success with join_url, or failed with the reason; null with online false when the booking has no meet room). Every member sees every booking; only the member who booked one (or the member it was booked with through book_appointment) can cancel it with cancel_meeting.",
   kind: "query",
   input: z.object({
     date: day.optional(),
@@ -513,6 +513,8 @@ export async function setMeetRoom(bookingId: string, on: boolean) {
     .where(eq(roomBookings.id, bookingId))
   if (!current || current.status !== "booked")
     throw new Refusal("找不到這筆預約，或已經取消")
+  if (current.date < todayInTaipei())
+    throw new Refusal("已經過去的會議不能改線上會議室")
   if (!on && !current.room && !current.place)
     throw new Refusal("只開線上的會議不能關掉線上會議室，要取消請用取消會議")
   if (current.online === on) return { changed: false, meetError: null }
@@ -543,7 +545,7 @@ export async function setMeetRoom(bookingId: string, on: boolean) {
   if (!updated) return { changed: false, meetError: null }
   if (!on)
     return { changed: true, meetError: await cancelTeamsMeeting(updated) }
-  if (!(await meetRoomUp(bookingId))) await requestTeamsMeeting(updated)
+  await requestMeetRoom(bookingId)
   return { changed: true, meetError: null }
 }
 

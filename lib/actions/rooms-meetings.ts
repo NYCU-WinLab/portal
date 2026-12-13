@@ -465,10 +465,24 @@ export async function meetRoomBusy(bookingId: string) {
   return Boolean(row)
 }
 
-/** Whether the booking's current meet room exists: made, and not taken
- * down since (a take-down that failed leaves it up). */
-export async function meetRoomUp(bookingId: string) {
-  return Boolean((await madeMeeting(db, bookingId)).meeting)
+/**
+ * Asks for the meet room of a booking an edit turned on, unless its room
+ * is still up (a take-down that failed) or already asked for. Decided
+ * under the booking's row lock, so the scheduler's orphan check and this
+ * ask once between them.
+ */
+export async function requestMeetRoom(bookingId: string) {
+  if (!meetingsConfigured()) return
+  await askIf("create", async (tx) => {
+    const [row] = await tx
+      .select()
+      .from(roomBookings)
+      .where(eq(roomBookings.id, bookingId))
+      .for("update")
+    if (!row || row.status !== "booked" || !row.online) return null
+    const [current] = await currentCreates(tx, row.id)
+    return current ? null : { booking: row, variables: createVariables(row) }
+  })
 }
 
 /** Whether a create or update for the booking's meeting is still out: a
