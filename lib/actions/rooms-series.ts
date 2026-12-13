@@ -542,7 +542,7 @@ export const updateMeeting = defineAction({
   name: "update_meeting",
   title: "編輯會議",
   description:
-    "Edits a booking (booking, an id from list_meetings) or a standing meeting (series, an id from list_standing_meetings; its booked occurrences from today on change too): external_url, the meeting people really join when it is someone else's, such as another company's Teams (https, null clears it), agenda (null clears it), and meet_room, whether it has the meet.winlab.tw room (not for an online-only one). A key left out stays as it is. Its creator or any member of its project group may edit it. external_url and agenda mail nothing: invites already sent keep their old links; meet reads the agenda when the room opens. meet_room mails everyone the updated invite: false takes the meet room down (it no longer opens or records, and the join link says there is no online meeting); true asks meet for a new room with a new link. For a series it sets every week to come and its booked weeks from today on. meet_errors lists the weeks whose meet room did not follow. Not for the Monday lab meeting.",
+    "Edits a booking (booking, an id from list_meetings) or a standing meeting (series, an id from list_standing_meetings; its booked occurrences from today on change too): external_url, the meeting people really join when it is someone else's, such as another company's Teams (https, null clears it), agenda (null clears it), and meet_room, whether it has the meet.winlab.tw room (not for an online-only one). A key left out stays as it is. Its creator or any member of its project group may edit it. external_url and agenda mail nothing: invites already sent keep their old links; meet reads the agenda when the room opens. meet_room mails everyone the updated invite: false takes the meet room down (it no longer opens or records, and the join link says there is no online meeting); true asks meet for a new room with a new link. For a series it sets every week to come and its booked weeks from today on. meet_errors lists the weeks whose meet room did not follow; when a week could not switch at all, the series keeps its old meet_room (returned) so the same call can be retried. Not for the Monday lab meeting.",
   kind: "mutation",
   input: z
     .object({
@@ -610,17 +610,33 @@ export const updateMeeting = defineAction({
             )
           )
       const meetErrors: string[] = []
+      let notSwitched = 0
       if (switching)
         for (const { id } of bookings) {
           const outcome = await setMeetRoom(id, input.meet_room!).catch(
-            (error: Error) => ({ changed: false, meetError: error.message })
+            (error: Error) => {
+              notSwitched++
+              return { changed: false, meetError: error.message }
+            }
           )
           if (outcome.meetError) meetErrors.push(outcome.meetError)
         }
+      // A week that could not switch keeps its old value, and reconcile reads
+      // each week's own flag. Put the series back so the editor still shows
+      // the old value and saving again retries; weeks already switched stay
+      // as they are and the retry skips them.
+      const reverted = switching && notSwitched > 0
+      if (reverted)
+        await db
+          .update(roomSeries)
+          .set({ online: series.online })
+          .where(eq(roomSeries.id, series.id))
       return {
         series: series.id,
         ...patch,
-        ...(switching ? { meet_room: input.meet_room } : {}),
+        ...(switching
+          ? { meet_room: reverted ? series.online : input.meet_room }
+          : {}),
         bookings: bookings.length,
         meet_errors: meetErrors,
       }
