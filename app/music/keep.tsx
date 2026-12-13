@@ -1,6 +1,6 @@
 "use client"
 
-import { ListMusicIcon, PlusIcon } from "lucide-react"
+import { ListMusicIcon, LockIcon, PlusIcon, UsersIcon } from "lucide-react"
 import { useRouter } from "next/navigation"
 import * as React from "react"
 import { toast } from "sonner"
@@ -15,8 +15,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Switch } from "@/components/ui/switch"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import type { listPlaylists } from "@/lib/actions/music-playlists"
 
 import { keep, newPlaylist, playlists } from "./actions"
@@ -88,13 +87,15 @@ export function NewPlaylistDialog({
   trigger?: React.ReactElement
 }) {
   const router = useRouter()
-  const [shared, setShared] = React.useState(false)
+  const [visibility, setVisibility] = React.useState<"private" | "public">(
+    "private"
+  )
   return (
     <FormDialog
       trigger={trigger}
       open={open}
       onOpenChange={(next) => {
-        if (!next) setShared(false)
+        if (!next) setVisibility("private")
         onOpenChange?.(next)
       }}
       title="新歌單"
@@ -103,7 +104,7 @@ export function NewPlaylistDialog({
         const result = await newPlaylist({
           title: String(data.get("title") ?? ""),
           videoIds: videoId ? [videoId] : [],
-          visibility: shared ? "public" : "private",
+          visibility,
         })
         if (!ok(result)) throw new Error(result.error)
         toast.success(`建立 ${result.data!.title}`)
@@ -113,14 +114,21 @@ export function NewPlaylistDialog({
       <FormField label="名稱" required>
         <Input name="title" maxLength={100} autoFocus />
       </FormField>
-      <div className="flex items-center justify-between gap-4">
-        <Label htmlFor="new-playlist-public">公開給大家</Label>
-        <Switch
-          id="new-playlist-public"
-          checked={shared}
-          onCheckedChange={setShared}
-        />
-      </div>
+      <Tabs
+        value={visibility}
+        onValueChange={(value) => setVisibility(value as typeof visibility)}
+      >
+        <TabsList aria-label="誰看得到" className="w-full">
+          <TabsTrigger value="private">
+            <LockIcon />
+            私人
+          </TabsTrigger>
+          <TabsTrigger value="public">
+            <UsersIcon />
+            公開
+          </TabsTrigger>
+        </TabsList>
+      </Tabs>
     </FormDialog>
   )
 }
