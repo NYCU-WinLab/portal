@@ -71,11 +71,14 @@ export const LINK_FAILURES = {
   failed: "連結失敗，請再試一次",
 } as const
 
+/** What a member sees when their link stopped working. */
+export const LINK_EXPIRED = "Nextcloud 連結已失效，請重新連結"
+
 /** Nextcloud refused the token: the link is gone (revoked in Nextcloud's
  * security settings, or the refresh token already used). */
 export class TokenRevoked extends Error {
   constructor() {
-    super("Nextcloud 連結已失效，請重新連結")
+    super(LINK_EXPIRED)
   }
 }
 

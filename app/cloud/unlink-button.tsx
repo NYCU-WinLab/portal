@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button"
 import { report } from "@/lib/report"
 
 import { unlinkCloudAction } from "./actions"
+import { forgetAll } from "./listings"
 
 export function UnlinkButton() {
   return (
@@ -13,7 +14,9 @@ export function UnlinkButton() {
       title="取消連結 Nextcloud？"
       confirmLabel="取消連結"
       variant="default"
-      onConfirm={() => report(unlinkCloudAction(), "已取消連結")}
+      onConfirm={() =>
+        report(unlinkCloudAction(), "已取消連結").then(forgetAll)
+      }
     />
   )
 }

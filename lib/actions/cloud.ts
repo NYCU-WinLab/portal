@@ -8,6 +8,7 @@ import { account, nextcloudLinks } from "@/lib/db/schema"
 import {
   cleanPath,
   exchangeCode,
+  LINK_EXPIRED,
   listFolder,
   type NextcloudToken,
   nextcloudConfigured,
@@ -99,19 +100,18 @@ async function memberToken(actor: Actor): Promise<NextcloudToken | null> {
     await db
       .delete(nextcloudLinks)
       .where(eq(nextcloudLinks.userId, actor.userId))
-    throw new Refusal("Nextcloud 連結已失效，請重新連結")
+    throw new Refusal(LINK_EXPIRED)
   }
   return token
 }
 
-/** Runs one read with the member's token; a token Nextcloud no longer
+/** Runs one read with a token of the member; a token Nextcloud no longer
  * takes ends the link. */
-async function asMember<T>(
+async function readWith<T>(
   actor: Actor,
+  token: NextcloudToken,
   read: (token: NextcloudToken) => Promise<T>
 ): Promise<T> {
-  const token = await memberToken(actor)
-  if (!token) throw new Refusal("還沒有連結 Nextcloud")
   try {
     return await read(token)
   } catch (error) {
@@ -119,8 +119,18 @@ async function asMember<T>(
     await db
       .delete(nextcloudLinks)
       .where(eq(nextcloudLinks.userId, actor.userId))
-    throw new Refusal("Nextcloud 連結已失效，請重新連結")
+    throw new Refusal(LINK_EXPIRED)
   }
+}
+
+/** Runs one read as the member, who must have linked Nextcloud. */
+async function asMember<T>(
+  actor: Actor,
+  read: (token: NextcloudToken) => Promise<T>
+): Promise<T> {
+  const token = await memberToken(actor)
+  if (!token) throw new Refusal("還沒有連結 Nextcloud")
+  return readWith(actor, token, read)
 }
 
 export const listCloudFiles = defineAction({
@@ -134,7 +144,9 @@ export const listCloudFiles = defineAction({
     const configured = nextcloudConfigured()
     const token = configured ? await memberToken(actor) : null
     if (!token) return { configured, linked: false as const, path, entries: [] }
-    const entries = await asMember(actor, () => listFolder(token, path))
+    // One token read per listing: the row lock in memberToken would line
+    // up the page's parallel prefetches.
+    const entries = await readWith(actor, token, (t) => listFolder(t, path))
     return { configured, linked: true as const, path, entries }
   },
 })
