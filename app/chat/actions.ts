@@ -1,0 +1,88 @@
+"use server"
+
+import { revalidatePath } from "next/cache"
+
+import {
+  createAgent,
+  createAgentKey,
+  disableAgent,
+  revokeAgentKey,
+} from "@/lib/actions/agents"
+import {
+  addChannelMembers,
+  createChannel,
+  deleteChatMessage,
+  editChatMessage,
+  joinChannel,
+  leaveChannel,
+  markChannelRead,
+  openDm,
+  removeChannelMember,
+  sendChatMessage,
+  setChannelNotify,
+  updateChannel,
+} from "@/lib/actions/chat"
+import { type Action, errorMessage, runAction } from "@/lib/actions/define"
+import { requireActor } from "@/lib/auth/session"
+
+// The chat pages' writes: the same actions MCP and agents run.
+
+async function call<T>(action: Action, input: unknown) {
+  const actor = await requireActor("/chat")
+  try {
+    const result = (await runAction(action, actor, input)) as T
+    revalidatePath("/chat", "layout")
+    revalidatePath("/agents")
+    return { result }
+  } catch (error) {
+    return { error: errorMessage(error) }
+  }
+}
+
+export const send = async (input: {
+  channel_id: string
+  body: string
+  thread_root_id?: string
+  thread_title?: string
+}) => call<{ message_id: string | null }>(sendChatMessage, input)
+export const edit = async (message_id: string, body: string) =>
+  call(editChatMessage, { message_id, body })
+export const remove = async (message_id: string) =>
+  call(deleteChatMessage, { message_id })
+export const dm = async (who: string) =>
+  call<{ channel_id: string }>(openDm, { with: who })
+export const newChannel = async (input: unknown) =>
+  call<{ id: string }>(createChannel, input)
+export const join = async (channel_id: string) =>
+  call(joinChannel, { channel_id })
+export const leave = async (channel_id: string) =>
+  call(leaveChannel, { channel_id })
+export const addMembers = async (channel_id: string, members: string[]) =>
+  call(addChannelMembers, { channel_id, members })
+export const removeMember = async (channel_id: string, member: string) =>
+  call(removeChannelMember, { channel_id, member })
+export const changeChannel = async (input: unknown) =>
+  call(updateChannel, input)
+export const setNotify = async (channel_id: string, notify: string) =>
+  call(setChannelNotify, { channel_id, notify })
+export const newAgent = async (handle: string, name: string) =>
+  call(createAgent, { handle, name })
+export const newAgentKey = async (agent_id: string, name: string) =>
+  call<{ token: string }>(createAgentKey, { agent_id, name })
+export const revokeKey = async (id: string) => call(revokeAgentKey, { id })
+export const setAgentDisabled = async (agent_id: string, disabled: boolean) =>
+  call(disableAgent, { agent_id, disabled })
+
+// Read as the member sees it: no revalidation, the page already shows it.
+export async function markRead(
+  channel_id: string,
+  seq: number,
+  thread_root_id?: string
+) {
+  const actor = await requireActor("/chat")
+  await runAction(markChannelRead, actor, {
+    channel_id,
+    seq,
+    ...(thread_root_id && { thread_root_id }),
+  }).catch(() => {})
+}

@@ -1,0 +1,113 @@
+import { notFound } from "next/navigation"
+import { ZodError } from "zod"
+
+import { PageHeader } from "@/components/page-header"
+import { PortalShell } from "@/components/portal-shell"
+import { Badge } from "@/components/ui/badge"
+import { listMembers } from "@/lib/actions/admins"
+import { isAdmin } from "@/lib/actions/authz"
+import { getChannel } from "@/lib/actions/chat"
+import { Refusal, runAction } from "@/lib/actions/define"
+import { requireActor } from "@/lib/auth/session"
+
+import { chatNav, chatPage } from "../../nav"
+import {
+  AddMembers,
+  ArchiveChannel,
+  ChannelDetails,
+  LeaveChannel,
+  NotifySelect,
+  RemoveMember,
+} from "./forms"
+
+export const dynamic = "force-dynamic"
+
+export default async function ChannelSettingsPage({
+  params,
+}: {
+  params: Promise<{ id: string }>
+}) {
+  const { id } = await params
+  const actor = await requireActor(`/chat/${id}/settings`)
+  const channel = await runAction(getChannel, actor, { channel_id: id }).catch(
+    (error: unknown) => {
+      if (error instanceof Refusal || error instanceof ZodError) notFound()
+      throw error
+    }
+  )
+  if (channel.kind === "dm") notFound()
+  const [members, admin] = await Promise.all([
+    runAction(listMembers, actor, {}),
+    isAdmin(actor, "portal"),
+  ])
+  const owner = channel.role === "owner" || admin
+  const inIt = new Set(channel.members.map((m) => m.id))
+
+  return (
+    <PortalShell page={chatPage} nav={chatNav}>
+      <div className="flex flex-col gap-12">
+        <PageHeader
+          title={`# ${channel.name}`}
+          actions={channel.joined && <LeaveChannel channelId={id} />}
+        />
+        {owner && (
+          <ChannelDetails
+            channelId={id}
+            name={channel.name}
+            topic={channel.topic ?? ""}
+          />
+        )}
+        {channel.joined && (
+          <section className="flex flex-col gap-6">
+            <h2 className="font-semibold">通知</h2>
+            <NotifySelect channelId={id} value={channel.notify ?? "all"} />
+          </section>
+        )}
+        <section className="flex flex-col gap-6">
+          <div className="flex items-center justify-between gap-4">
+            <h2 className="font-semibold">成員</h2>
+            {channel.joined && !channel.archived && (
+              <AddMembers
+                channelId={id}
+                members={members.filter((m) => !inIt.has(m.id))}
+              />
+            )}
+          </div>
+          <ul className="flex stagger-rise flex-col">
+            {channel.members.map((m) => (
+              <li
+                key={m.id}
+                className="flex min-h-14 items-center gap-4 border-b border-border py-2"
+              >
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="truncate">{m.label}</span>
+                  {m.handle && (
+                    <span className="truncate text-muted-foreground">
+                      @{m.handle}
+                    </span>
+                  )}
+                </span>
+                {m.role === "owner" && <Badge variant="outline">擁有者</Badge>}
+                {(owner ||
+                  (m.kind === "agent" && m.owner_id === actor.userId)) &&
+                  m.id !== actor.userId && (
+                    <RemoveMember
+                      channelId={id}
+                      member={m.kind === "agent" ? `@${m.handle}` : m.id}
+                      label={m.label}
+                    />
+                  )}
+              </li>
+            ))}
+          </ul>
+        </section>
+        {owner && (
+          <section className="flex flex-col gap-6">
+            <h2 className="font-semibold">封存</h2>
+            <ArchiveChannel channelId={id} archived={channel.archived} />
+          </section>
+        )}
+      </div>
+    </PortalShell>
+  )
+}

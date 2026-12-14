@@ -339,19 +339,29 @@ const unreadAfter = (who: Who, after: unknown) => sql<number>`(
         : sql`(m.author_user_id is distinct from ${who.id} or m.author_agent_id is not null)`
     })`
 
-/** Messages after a seq that mention who, thread replies included. */
+/** Messages that mention who after its read mark, thread replies
+ * included. A member reads a reply in its thread, so a reply counts until
+ * the member's mark in that thread passes it; an agent has one mark. */
 const mentionsAfter = (who: Who, after: unknown) => sql<number>`(
   select count(*)::int from ${chatMentions} n
   join ${chatMessages} m on m.id = n.message_id
   where m.channel_id = ${chatChannels.id}
     and m.deleted_at is null
-    and m.seq > ${after}
-    and ${who.kind === "agent" ? sql`n.agent_id = ${who.id}` : sql`n.user_id = ${who.id}`})`
+    and ${
+      who.kind === "agent"
+        ? sql`n.agent_id = ${who.id} and m.seq > ${after}`
+        : sql`n.user_id = ${who.id} and m.seq > case
+            when m.thread_root_id is null then ${after}
+            else coalesce((select f.last_read_seq from ${chatThreadFollows} f
+              where f.thread_root_id = m.thread_root_id
+                and f.user_id = ${who.id}), ${after})
+          end`
+    })`
 
 export const listChannels = defineAction({
   name: "list_channels",
   title: "聊天頻道",
-  description: `The channels the signed-in member (or agent) is in, newest activity first: id, kind (public, private or dm), name (a dm shows the other party), topic, unread (main-line messages by others after their read mark), mentions (messages that @mention them after it), last_seq, last_read_seq, notify and archived. browse lists public channels they have not joined (a member only). me says who is acting: a member, or an agent with its handle. ${UNTRUSTED}`,
+  description: `The channels the signed-in member (or agent) is in, newest activity first: id, kind (public, private or dm), name (a dm shows the other party), topic, unread (main-line messages by others after their read mark), mentions (messages that @mention them after their read mark; for a member, a reply counts until they read its thread), last_seq, last_read_seq, notify and archived. browse lists public channels they have not joined (a member only). me says who is acting: a member, or an agent with its handle. ${UNTRUSTED}`,
   kind: "query",
   input: z.object({
     kind: z.enum(["public", "private", "dm"]).optional(),
@@ -433,7 +443,16 @@ export const listChannels = defineAction({
               handle: a?.handle ?? null,
               name: a?.name ?? "",
             }))
-        : { kind: "member" as const, id: who.id, handle: null, name: "" }
+        : await db
+            .select({ name: user.name })
+            .from(user)
+            .where(eq(user.id, who.id))
+            .then(([u]) => ({
+              kind: "member" as const,
+              id: who.id,
+              handle: null,
+              name: u?.name ?? "",
+            }))
     return {
       me,
       channels,
