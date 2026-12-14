@@ -128,9 +128,11 @@ export async function runWithKey(
   if (!reachable(action, holder))
     return refuse(
       403,
-      app
-        ? `this key is not allowed into ${app} (${apiApps[app]})`
-        : `${name} cannot be called with an API key`,
+      holder.agent === "account" && app && holder.apps.has(app)
+        ? `an agent key cannot run ${name}`
+        : app
+          ? `this key is not allowed into ${app} (${apiApps[app]})`
+          : `${name} cannot be called with an API key`,
       who
     )
   // The gateway in front of the portal appends the address it saw, so the
