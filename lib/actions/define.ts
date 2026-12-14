@@ -21,8 +21,12 @@ export type Actor = {
   // then the key's id, not a member.
   service?: string
   // Set when Stanny runs the action for the member (lib/actions/stanny.ts):
-  // the member's own rights, never their admin rights.
-  agent?: "stanny"
+  // the member's own rights, never their admin rights. "account" is an
+  // agent account (lib/actions/agents.ts) acting with its agent key: userId
+  // is then its owner, for the owner's rights as a ceiling, and agentId the
+  // agent, which is who it is in chat. It may run only AGENT_ACTIONS.
+  agent?: "stanny" | "account"
+  agentId?: string
   // The name the calling client gives itself (User-Agent), for the inbox
   // to show beside an agent's post. Self-reported.
   client?: string
@@ -73,6 +77,18 @@ export type Action<
 
 export { Refusal }
 
+/** The only actions an agent account may run, whatever route it came by:
+ * the chat it takes part in, as itself. Everything else (the owner's inbox,
+ * profile, door, admin tools) is refused, so an agent key never reaches
+ * what is its owner's alone. */
+export const AGENT_ACTIONS: ReadonlySet<string> = new Set<string>([])
+
+/** Refused before any action an agent account may not run. */
+export function requireAgentMay(actor: Actor, name: string) {
+  if (actor.agent === "account" && !AGENT_ACTIONS.has(name))
+    throw new Refusal("agent 帳號不能用這個動作")
+}
+
 /** Names of every action created, for the registry check. */
 export const defined = new Set<string>()
 
@@ -94,6 +110,7 @@ export async function runAction<Input extends z.ZodObject, Output>(
     `action ${action.name}`,
     { "action.name": action.name, "action.kind": action.kind, via: actor.via },
     async () => {
+      requireAgentMay(actor, action.name)
       const parsed = action.input.parse(input)
       if (action.admin) await requireAdmin(actor, action.admin)
       const result = await action.run(actor, parsed)

@@ -1651,6 +1651,82 @@
     }
   },
   {
+    "name": "create_agent",
+    "title": "建立 agent",
+    "description": "Makes an agent account for the signed-in member: a handle (unique, lowercase, others @mention it in chat) and a display name. It is shown as \"<name>(<owner> 的 agent)\". It acts only with an agent key (create_agent_key), only in the chat channels it is added to, never with the member's admin rights and never in the member's direct messages. At most 5 per member.",
+    "kind": "mutation",
+    "app": "chat",
+    "hash": "6f5965ad20eecbd1",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "handle": {
+          "pattern": "^[a-z][a-z0-9_-]{1,31}$",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 60,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "handle",
+        "name"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "created_at": {
+          "type": "string"
+        },
+        "disabled": {
+          "type": "boolean"
+        },
+        "handle": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "owner": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "name"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "handle",
+        "name",
+        "owner",
+        "label",
+        "disabled",
+        "created_at"
+      ],
+      "type": "object"
+    }
+  },
+  {
     "name": "create_announcement",
     "title": "發公告",
     "description": "Posts an announcement to the lab board, for portal admins only. notify=true also mails it to every current lab member (the Keycloak /lab-member groups, alumni left out), once; notify=false posts quietly. Mail cannot be recalled, so confirm the wording and whether to notify with the member first.",
@@ -3178,6 +3254,81 @@
       },
       "required": [
         "fileId"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "disable_agent",
+    "title": "停用 agent",
+    "description": "Stops an agent (disabled true) or lets it act again (disabled false). Its keys stop working while it is disabled. The owner may, and a portal admin may stop anyone's agent. An agent is also stopped when its owner leaves the lab.",
+    "kind": "mutation",
+    "app": "chat",
+    "hash": "ab5e5edb5246755f",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "agent_id": {
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "type": "string"
+        },
+        "disabled": {
+          "default": true,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "agent_id"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "created_at": {
+          "type": "string"
+        },
+        "disabled": {
+          "type": "boolean"
+        },
+        "handle": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "owner": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "name"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "handle",
+        "name",
+        "owner",
+        "label",
+        "disabled",
+        "created_at"
       ],
       "type": "object"
     }
@@ -12538,6 +12689,119 @@
     }
   },
   {
+    "name": "list_my_agents",
+    "title": "我的 agent",
+    "description": "The signed-in member's agents, each with its active keys (id, name, the first characters, when made and last used; never the key itself).",
+    "kind": "query",
+    "app": "chat",
+    "hash": "ed763495019edc75",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {},
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "agents": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "created_at": {
+                "type": "string"
+              },
+              "disabled": {
+                "type": "boolean"
+              },
+              "handle": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "keys": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "created_at": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "last_used_at": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "prefix": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "prefix",
+                    "created_at",
+                    "last_used_at"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "label": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "owner": {
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "keys",
+              "id",
+              "handle",
+              "name",
+              "owner",
+              "label",
+              "disabled",
+              "created_at"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "agents"
+      ],
+      "type": "object"
+    }
+  },
+  {
     "name": "list_my_appointments",
     "title": "我的預約",
     "description": "The signed-in member's upcoming appointments, soonest first, in both directions: withMe (labmates booked a meeting with them) and byMe (they booked one with a labmate). Each has the booking id (cancel it with cancel_meeting, either side may), date, start and end (Asia/Taipei), startsAt (ISO), the title, and the other member's id (withId) and name (with).",
@@ -20349,6 +20613,83 @@
       },
       "required": [
         "unlinked"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "update_agent",
+    "title": "改 agent",
+    "description": "Renames one of the signed-in member's agents (agent_id from list_my_agents). The handle stays.",
+    "kind": "mutation",
+    "app": "chat",
+    "hash": "304bf3dae6716a3d",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "agent_id": {
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 60,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "agent_id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "created_at": {
+          "type": "string"
+        },
+        "disabled": {
+          "type": "boolean"
+        },
+        "handle": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "owner": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "name"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "handle",
+        "name",
+        "owner",
+        "label",
+        "disabled",
+        "created_at"
       ],
       "type": "object"
     }
