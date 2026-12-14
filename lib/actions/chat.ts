@@ -16,7 +16,7 @@ import { z } from "zod"
 
 import { isAdmin } from "@/lib/actions/authz"
 import { type Actor, defineAction, Refusal } from "@/lib/actions/define"
-import { queueChatEvents } from "@/lib/actions/inbox-events"
+import { queueChatEvents, queueInboxEvents } from "@/lib/actions/inbox-events"
 import {
   blockersOf,
   clientRef,
@@ -1099,9 +1099,10 @@ export const sendChatMessage = defineAction({
         ...mentioned.agents.map((agentId) => ({ messageId: row.id, agentId })),
       ]
       if (rows.length) await tx.insert(chatMentions).values(rows)
-      if (input.thread_root_id)
+      if (input.thread_root_id) {
         await followThread(tx, input.thread_root_id, who, seq, mentioned.users)
-      else if (who.kind === "user")
+        await tellInbox(tx, actor, input.thread_root_id, row.id)
+      } else if (who.kind === "user")
         await tx
           .update(chatMembers)
           .set({
@@ -1125,8 +1126,35 @@ export const sendChatMessage = defineAction({
   },
 })
 
+/** A reply in an inbox thread reaches its inbox as before: the people in
+ * it but the sender hear inbox.post.created (their stream, webhook and
+ * mail), less those who blocked the sender's member. */
+async function tellInbox(tx: Tx, actor: Actor, rootId: string, id: string) {
+  const rows = await tx
+    .select({ userId: chatThreadFollows.userId })
+    .from(chatThreadFollows)
+    .where(
+      and(
+        eq(chatThreadFollows.threadRootId, rootId),
+        inArray(chatThreadFollows.role, ["from", "to", "assignee"])
+      )
+    )
+  const ids = rows
+    .map((r) => r.userId)
+    .filter((u) => actor.agent === "account" || u !== actor.userId)
+  const blockers = await blockersOf(tx, actor.userId, ids)
+  await queueInboxEvents(
+    tx,
+    "inbox.post.created",
+    { threadId: rootId, postId: id },
+    ids.filter((u) => !blockers.has(u))
+  )
+}
+
 /** A reply makes its thread followed: by the root's author, the replier
- * (read up to the reply) and anyone it mentions. Members only. */
+ * (read up to the reply) and anyone it mentions. Members only. Roles from,
+ * to and assignee belong to inbox threads (lib/actions/inbox.ts); a chat
+ * thread's followers are follower. */
 async function followThread(
   tx: Tx,
   rootId: string,
@@ -1143,7 +1171,7 @@ async function followThread(
     .where(eq(chatMessages.id, rootId))
   const rows: { userId: string; role: string; lastReadSeq: number }[] = []
   if (root?.authorUserId && !root.authorAgentId)
-    rows.push({ userId: root.authorUserId, role: "from", lastReadSeq: 0 })
+    rows.push({ userId: root.authorUserId, role: "follower", lastReadSeq: 0 })
   for (const id of mentioned)
     rows.push({ userId: id, role: "follower", lastReadSeq: 0 })
   if (rows.length)

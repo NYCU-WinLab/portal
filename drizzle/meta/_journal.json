@@ -722,6 +722,13 @@
       "when": 1797264576487,
       "tag": "0102_chat_core",
       "breakpoints": true
+    },
+    {
+      "idx": 103,
+      "version": "7",
+      "when": 1797266487120,
+      "tag": "0103_inbox_into_chat",
+      "breakpoints": true
     }
   ]
 }

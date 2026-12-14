@@ -14,7 +14,7 @@ import {
   eq,
   gt,
   inArray,
-  ne,
+  isNull,
   sql,
 } from "drizzle-orm"
 import { z } from "zod"
@@ -29,14 +29,8 @@ import { type MailMode, mailModes } from "@/lib/actions/inbox-mail"
 import { resolveRecipients } from "@/lib/actions/member-aliases"
 import { db, type Db } from "@/lib/db"
 import { user } from "@/lib/db/auth-schema"
-import {
-  inboxBlocks,
-  inboxHeldSends,
-  inboxPosts,
-  inboxRecipients,
-  inboxSettings,
-  inboxThreads,
-} from "@/lib/db/inbox"
+import { chatMessages, chatThreadFollows } from "@/lib/db/chat"
+import { inboxBlocks, inboxHeldSends, inboxSettings } from "@/lib/db/inbox"
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0]
 
@@ -78,14 +72,22 @@ export type HeldAction =
   | "update_task"
   | "send_chat_message"
 
-/** The post a client_ref already made, if any. */
+/** The post a client_ref already made as the member, if any, with its
+ * thread (the root's id). */
 export async function postByRef(tx: Db | Tx, authorId: string, ref?: string) {
   if (!ref) return null
   const [row] = await tx
-    .select({ id: inboxPosts.id, threadId: inboxPosts.threadId })
-    .from(inboxPosts)
+    .select({
+      id: chatMessages.id,
+      threadId: sql<string>`coalesce(${chatMessages.threadRootId}, ${chatMessages.id})`,
+    })
+    .from(chatMessages)
     .where(
-      and(eq(inboxPosts.authorId, authorId), eq(inboxPosts.clientRef, ref))
+      and(
+        eq(chatMessages.authorUserId, authorId),
+        isNull(chatMessages.authorAgentId),
+        eq(chatMessages.clientRef, ref)
+      )
     )
   return row ?? null
 }
@@ -138,9 +140,13 @@ export async function guardSend(
   const hour = sql`now() - interval '1 hour'`
   const [{ n }] = await tx
     .select({ n: count() })
-    .from(inboxPosts)
+    .from(chatMessages)
     .where(
-      and(eq(inboxPosts.authorId, actor.userId), gt(inboxPosts.createdAt, hour))
+      and(
+        eq(chatMessages.authorUserId, actor.userId),
+        isNull(chatMessages.authorAgentId),
+        gt(chatMessages.createdAt, hour)
+      )
     )
   if (n + posts > HOURLY_POSTS)
     throw new Refusal(
@@ -148,14 +154,19 @@ export async function guardSend(
     )
   if (!newPeople.length) return
   const recent = await tx
-    .selectDistinct({ id: inboxRecipients.userId })
-    .from(inboxRecipients)
-    .innerJoin(inboxThreads, eq(inboxThreads.id, inboxRecipients.threadId))
+    .selectDistinct({ id: chatThreadFollows.userId })
+    .from(chatThreadFollows)
+    .innerJoin(
+      chatMessages,
+      eq(chatMessages.id, chatThreadFollows.threadRootId)
+    )
     .where(
       and(
-        eq(inboxThreads.createdBy, actor.userId),
-        gt(inboxThreads.createdAt, hour),
-        ne(inboxRecipients.userId, actor.userId)
+        eq(chatMessages.authorUserId, actor.userId),
+        isNull(chatMessages.authorAgentId),
+        isNull(chatMessages.threadRootId),
+        gt(chatMessages.createdAt, hour),
+        inArray(chatThreadFollows.role, ["to", "assignee"])
       )
     )
   const people = new Set([...recent.map((r) => r.id), ...newPeople])

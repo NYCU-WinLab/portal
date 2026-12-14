@@ -13,13 +13,8 @@ import { queueImmediateMail } from "@/lib/actions/inbox-mail"
 import { defineAction, Refusal, type Actor } from "@/lib/actions/define"
 import { db, type Db } from "@/lib/db"
 import { user } from "@/lib/db/auth-schema"
-import { agents, chatChannels, chatMessages } from "@/lib/db/chat"
-import {
-  inboxEvents,
-  inboxPosts,
-  inboxThreads,
-  inboxWebhooks,
-} from "@/lib/db/inbox"
+import { agents, chatChannels, chatMessages, chatTasks } from "@/lib/db/chat"
+import { inboxEvents, inboxWebhooks } from "@/lib/db/inbox"
 import {
   deliver,
   testInsecure,
@@ -117,6 +112,10 @@ const readerIs = (reader: EventReader) =>
     : eq(inboxEvents.agentId, reader.agentId)
 
 const messageAuthor = alias(user, "message_author")
+// An inbox.* event names its thread (the root message) and its post.
+const eventRoot = alias(chatMessages, "event_root")
+const eventPost = alias(chatMessages, "event_post")
+const postAgent = alias(agents, "event_post_agent")
 
 /** A reader's events after id `after`, oldest first. chat.* events only
  * with chat: true (an agent account always reads them). */
@@ -132,13 +131,15 @@ export async function eventsAfter(
       type: inboxEvents.type,
       at: inboxEvents.createdAt,
       threadId: inboxEvents.threadId,
-      kind: inboxThreads.kind,
-      subject: inboxThreads.subject,
-      authorId: inboxPosts.authorId,
+      isTask: sql<boolean>`${chatTasks.threadRootId} is not null`,
+      subject: eventRoot.threadTitle,
+      authorId: eventPost.authorUserId,
       author: user.name,
-      origin: inboxPosts.origin,
-      client: inboxPosts.client,
-      body: inboxPosts.body,
+      postAgentId: eventPost.authorAgentId,
+      postAgentName: postAgent.name,
+      origin: eventPost.origin,
+      client: eventPost.client,
+      body: eventPost.body,
       channelId: inboxEvents.channelId,
       channelKind: chatChannels.kind,
       channelName: chatChannels.name,
@@ -156,9 +157,11 @@ export async function eventsAfter(
       mDeleted: chatMessages.deletedAt,
     })
     .from(inboxEvents)
-    .leftJoin(inboxThreads, eq(inboxThreads.id, inboxEvents.threadId))
-    .leftJoin(inboxPosts, eq(inboxPosts.id, inboxEvents.postId))
-    .leftJoin(user, eq(user.id, inboxPosts.authorId))
+    .leftJoin(eventRoot, eq(eventRoot.id, inboxEvents.threadId))
+    .leftJoin(chatTasks, eq(chatTasks.threadRootId, inboxEvents.threadId))
+    .leftJoin(eventPost, eq(eventPost.id, inboxEvents.postId))
+    .leftJoin(user, eq(user.id, eventPost.authorUserId))
+    .leftJoin(postAgent, eq(postAgent.id, eventPost.authorAgentId))
     .leftJoin(chatChannels, eq(chatChannels.id, inboxEvents.channelId))
     .leftJoin(chatMessages, eq(chatMessages.id, inboxEvents.messageId))
     .leftJoin(messageAuthor, eq(messageAuthor.id, chatMessages.authorUserId))
@@ -215,9 +218,13 @@ export async function eventsAfter(
       type: r.type as EventType,
       at: r.at.toISOString(),
       thread_id: r.threadId,
-      kind: (r.kind as "message" | "task" | null) ?? null,
+      kind: r.threadId ? (r.isTask ? "task" : "message") : null,
       subject: r.subject,
-      from: r.authorId ? { id: r.authorId, name: r.author ?? "" } : null,
+      from: r.postAgentId
+        ? { id: r.postAgentId, name: r.postAgentName ?? "" }
+        : r.authorId
+          ? { id: r.authorId, name: r.author ?? "" }
+          : null,
       agent: r.origin === "agent",
       client: r.client,
       excerpt:

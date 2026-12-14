@@ -6,11 +6,13 @@
 // threads of the past day still unread, taken from inbox_events; the
 // claim on last_digest_at makes it once a day, whichever process runs it.
 import { eq, inArray, sql } from "drizzle-orm"
+import { alias } from "drizzle-orm/pg-core"
 
 import { queueMail } from "@/lib/actions/mail"
 import { db, type Db } from "@/lib/db"
 import { user } from "@/lib/db/auth-schema"
-import { inboxPosts, inboxSettings, inboxThreads } from "@/lib/db/inbox"
+import { chatMessages, chatTasks } from "@/lib/db/chat"
+import { inboxSettings } from "@/lib/db/inbox"
 import { mailBody } from "@/lib/mail-body"
 import { emitErrorLog } from "@/lib/otel"
 
@@ -56,20 +58,27 @@ export async function queueImmediateMail(
   userIds: string[]
 ) {
   if (!at.threadId || !at.postId || !TITLE[type] || !userIds.length) return
-  const [item] = await tx
+  const root = alias(chatMessages, "mail_root")
+  const [found] = await tx
     .select({
-      kind: inboxThreads.kind,
-      subject: inboxThreads.subject,
-      body: inboxPosts.body,
-      origin: inboxPosts.origin,
-      client: inboxPosts.client,
+      isTask: sql<boolean>`${chatTasks.threadRootId} is not null`,
+      subject: root.threadTitle,
+      body: chatMessages.body,
+      origin: chatMessages.origin,
+      client: chatMessages.client,
       author: user.name,
     })
-    .from(inboxPosts)
-    .innerJoin(inboxThreads, eq(inboxThreads.id, inboxPosts.threadId))
-    .leftJoin(user, eq(user.id, inboxPosts.authorId))
-    .where(eq(inboxPosts.id, at.postId))
-  if (!item) return
+    .from(chatMessages)
+    .innerJoin(root, eq(root.id, at.threadId))
+    .leftJoin(chatTasks, eq(chatTasks.threadRootId, root.id))
+    .leftJoin(user, eq(user.id, chatMessages.authorUserId))
+    .where(eq(chatMessages.id, at.postId))
+  if (!found) return
+  const item = {
+    ...found,
+    kind: found.isTask ? "task" : "message",
+    subject: found.subject ?? "",
+  }
   const mode = await modesOf(tx, userIds)
   const want = userIds.filter(
     (id) =>
@@ -131,18 +140,25 @@ async function digestOne(userId: string) {
     // Threads with events since the last digest that the member has not
     // read on the web since.
     const { rows } = await tx.execute<DigestRow>(sql`
-      select t.id as thread_id, t.subject, t.kind,
+      select t.id as thread_id, t.thread_title as subject,
+        case when k.thread_root_id is null then 'message' else 'task' end as kind,
         count(*)::int as posts,
-        (select u.name from inbox_posts p left join users u on u.id = p.author_id
-          where p.thread_id = t.id order by p.created_at desc limit 1) as last_author
+        (select coalesce(a.name, u.name) from chat_messages p
+          left join users u on u.id = p.author_user_id
+          left join agents a on a.id = p.author_agent_id
+          where p.id = t.id or p.thread_root_id = t.id
+          order by p.seq desc limit 1) as last_author
       from inbox_events e
-      join inbox_threads t on t.id = e.thread_id
-      join inbox_recipients r on r.thread_id = t.id and r.user_id = e.user_id
+      join chat_messages t on t.id = e.thread_id
+      join chat_messages p on p.id = e.post_id
+      left join chat_tasks k on k.thread_root_id = t.id
+      join chat_thread_follows r on r.thread_root_id = t.id and r.user_id = e.user_id
       where e.user_id = ${userId}
+        and e.type like 'inbox.%'
         and e.type <> 'inbox.test'
         and e.created_at > ${since ?? sql`now() - interval '1 day'`}
-        and (r.read_at is null or r.read_at < e.created_at)
-      group by t.id
+        and r.last_read_seq < p.seq
+      group by t.id, t.thread_title, k.thread_root_id
       order by max(e.created_at) desc
       limit 30`)
     const items = rows.filter((r) => daily(r.kind))
@@ -178,11 +194,13 @@ export async function sendInboxDigests(only?: string[]) {
     select distinct e.user_id
     from inbox_events e
     left join inbox_settings s on s.user_id = e.user_id
-    join inbox_threads t on t.id = e.thread_id
-    where e.type <> 'inbox.test'
+    left join chat_tasks k on k.thread_root_id = e.thread_id
+    where e.type like 'inbox.%'
+      and e.type <> 'inbox.test'
+      and e.thread_id is not null
       and e.created_at > coalesce(s.last_digest_at, now() - interval '1 day')
       and now() >= ((date_trunc('day', now() at time zone 'Asia/Taipei') + interval '8 hours') at time zone 'Asia/Taipei')
-      and (case when t.kind = 'task'
+      and (case when k.thread_root_id is not null
             then coalesce(s.mail_tasks, ${DEFAULTS.tasks})
             else coalesce(s.mail_messages, ${DEFAULTS.messages}) end) = 'daily'
       ${only ? sql`and e.user_id in ${only}` : sql``}`)

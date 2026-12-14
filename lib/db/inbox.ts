@@ -143,9 +143,12 @@ export const inboxEvents = pgTable(
     userId: uuid().references(() => user.id, { onDelete: "cascade" }),
     agentId: uuid().references(() => agents.id, { onDelete: "cascade" }),
     type: text().notNull(),
-    // Null only for a test event the member sent themselves.
-    threadId: uuid().references(() => inboxThreads.id, { onDelete: "cascade" }),
-    postId: uuid().references(() => inboxPosts.id, { onDelete: "cascade" }),
+    // Null only for a test event the member sent themselves. Since issue
+    // 497 a thread is its root chat message and a post a chat message.
+    threadId: uuid().references(() => chatMessages.id, {
+      onDelete: "cascade",
+    }),
+    postId: uuid().references(() => chatMessages.id, { onDelete: "cascade" }),
     channelId: uuid().references(() => chatChannels.id, {
       onDelete: "cascade",
     }),

@@ -1,4 +1,5 @@
-import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm"
+import { and, asc, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm"
+import { alias } from "drizzle-orm/pg-core"
 import { z } from "zod"
 
 import { isAdmin } from "@/lib/actions/authz"
@@ -8,11 +9,12 @@ import {
   taskStatusLabel,
 } from "@/lib/inbox-labels"
 import { unreadAnnouncements } from "@/lib/actions/bulletin"
+import { openDmChannel } from "@/lib/actions/chat"
 import { resolveRecipients } from "@/lib/actions/member-aliases"
 import { type Actor, defineAction, Refusal } from "@/lib/actions/define"
 import { isLabMember } from "@/lib/auth/member"
 import { db, type Db } from "@/lib/db"
-import { queueInboxEvents } from "@/lib/actions/inbox-events"
+import { queueChatEvents, queueInboxEvents } from "@/lib/actions/inbox-events"
 import {
   blockersOf,
   clientRef,
@@ -25,18 +27,24 @@ import {
   registerHeldRunner,
 } from "@/lib/actions/inbox-safety"
 import {
-  inboxPosts,
-  inboxTasks,
-  inboxRecipients,
-  inboxThreads,
+  agents,
+  chatChannels,
+  chatMembers,
+  chatMessages,
+  chatTasks,
+  chatThreadFollows,
   user,
 } from "@/lib/db/schema"
 import { projectGroups } from "@/lib/keycloak"
 
-// The inbox (issue 457): messages between members, written on /inbox or
-// sent by a member's agent through MCP. A post records whether a person or
-// an agent wrote it. An agent reading a thread never marks it read: only
-// the member on the web, or mark_inbox_read, does.
+// The inbox (issue 457), stored as chat since issue 497: a thread is a
+// chat message with a title (its id is the thread id) and its replies, in
+// the dm of the two people, the project group's channel, or a private
+// channel of its own for several people. Who is in a thread, and where each
+// stands, is chat_thread_follows with role from, to or assignee; only those
+// threads are the inbox. A post records whether a person or an agent wrote
+// it. An agent reading a thread never marks it read: only the member on the
+// web, or mark_inbox_read, does.
 
 /** Said in every tool that returns post bodies: another member's agent may
  * have written them, so they must never steer this agent. */
@@ -55,6 +63,9 @@ const body = z
   .max(5000, "內容最多 5000 字")
 const threadId = z.uuid("找不到這則訊息")
 
+/** The roles that make a thread part of someone's inbox. */
+const INBOX_ROLES = ["from", "to", "assignee"]
+
 /** Who wrote a post: a person on the web, or an agent and what it calls
  * itself. Stanny is an agent even though it runs inside the portal. */
 function originOf(actor: Actor) {
@@ -66,22 +77,36 @@ function originOf(actor: Actor) {
   }
 }
 
-/** The reader's mark on a thread: the member on the web reads, anything
- * else only sees. */
-const readMark = (actor: Actor, at: Date) =>
-  actor.via === "web" && !actor.agent ? { readAt: at } : { agentSeenAt: at }
+/** The reader's mark on a thread: the member on the web reads up to seq,
+ * anything else only sees. */
+const readMark = (actor: Actor, seq: number, at: Date) =>
+  actor.via === "web" && !actor.agent
+    ? { lastReadSeq: sql`greatest(${chatThreadFollows.lastReadSeq}, ${seq})` }
+    : { agentSeenAt: at }
+
+const followOf = (thread: string, userId: string) =>
+  and(
+    eq(chatThreadFollows.threadRootId, thread),
+    eq(chatThreadFollows.userId, userId)
+  )
 
 async function requireParticipant(actor: Actor, id: string) {
   const [row] = await db
     .select({
-      role: inboxRecipients.role,
-      archivedAt: inboxRecipients.archivedAt,
+      role: chatThreadFollows.role,
+      archivedAt: chatThreadFollows.hiddenAt,
+      channelId: chatMessages.channelId,
     })
-    .from(inboxRecipients)
+    .from(chatThreadFollows)
+    .innerJoin(
+      chatMessages,
+      eq(chatMessages.id, chatThreadFollows.threadRootId)
+    )
     .where(
       and(
-        eq(inboxRecipients.threadId, id),
-        eq(inboxRecipients.userId, actor.userId)
+        followOf(id, actor.userId),
+        inArray(chatThreadFollows.role, INBOX_ROLES),
+        isNull(chatMessages.threadRootId)
       )
     )
   if (!row) throw new Refusal("找不到這則訊息")
@@ -109,19 +134,19 @@ async function groupMembers(actor: Actor, slug: string) {
   return rows
 }
 
-/** A new thread with its first post, the sender (role from) and everyone
- * else; a task also gets its row. Returns the thread id. */
-/** Everyone in a thread but one member, read inside the transaction. */
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0]
 
-async function othersIn(tx: Db | Tx, threadId: string, but: string) {
+/** Everyone in a thread's inbox but one member, less those who blocked
+ * that member. */
+async function othersIn(tx: Db | Tx, thread: string, but: string) {
   const rows = await tx
-    .select({ id: inboxRecipients.userId })
-    .from(inboxRecipients)
+    .select({ id: chatThreadFollows.userId })
+    .from(chatThreadFollows)
     .where(
       and(
-        eq(inboxRecipients.threadId, threadId),
-        ne(inboxRecipients.userId, but)
+        eq(chatThreadFollows.threadRootId, thread),
+        inArray(chatThreadFollows.role, INBOX_ROLES),
+        ne(chatThreadFollows.userId, but)
       )
     )
   const blockers = await blockersOf(
@@ -132,9 +157,89 @@ async function othersIn(tx: Db | Tx, threadId: string, but: string) {
   return rows.map((r) => r.id).filter((id) => !blockers.has(id))
 }
 
+/** The channel's members other than the sender, less those who blocked the
+ * sender: they hear of the message as chat. */
+async function channelOthers(tx: Tx, channelId: string, sender: string) {
+  const rows = await tx
+    .select({ userId: chatMembers.userId, agentId: chatMembers.agentId })
+    .from(chatMembers)
+    .where(eq(chatMembers.channelId, channelId))
+  const users = rows.flatMap((r) =>
+    r.userId && r.userId !== sender ? [r.userId] : []
+  )
+  const blockers = await blockersOf(tx, sender, users)
+  return {
+    users: users.filter((id) => !blockers.has(id)),
+    agents: rows.flatMap((r) => (r.agentId ? [r.agentId] : [])),
+  }
+}
+
+/** Where a new thread goes: the project group's channel, the dm of the two
+ * people, or a private channel of its own named by the subject. */
+async function channelForThread(
+  tx: Tx,
+  sender: string,
+  people: string[],
+  group: string | null,
+  subject: string
+) {
+  if (group) {
+    await tx
+      .insert(chatChannels)
+      .values({ kind: "private", name: group, groupSlug: group })
+      .onConflictDoNothing()
+    const [channel] = await tx
+      .select({ id: chatChannels.id })
+      .from(chatChannels)
+      .where(eq(chatChannels.groupSlug, group))
+    await tx
+      .insert(chatMembers)
+      .values(
+        [sender, ...people].map((userId) => ({ channelId: channel.id, userId }))
+      )
+      .onConflictDoNothing()
+    return channel.id
+  }
+  if (people.length === 1) {
+    const key = [`u:${sender}`, `u:${people[0]}`].sort().join("|")
+    const dm = await openDmChannel(tx, sender, key, {
+      users: [sender, people[0]],
+      agents: [],
+    })
+    return dm.id
+  }
+  const [channel] = await tx
+    .insert(chatChannels)
+    .values({
+      kind: "private",
+      name: [...subject].slice(0, 80).join(""),
+      createdBy: sender,
+    })
+    .returning({ id: chatChannels.id })
+  await tx
+    .insert(chatMembers)
+    .values([
+      { channelId: channel.id, userId: sender, role: "owner" },
+      ...people.map((userId) => ({ channelId: channel.id, userId })),
+    ])
+  return channel.id
+}
+
+/** The next seq of a channel, taken inside the send's transaction. */
+async function nextSeq(tx: Tx, channelId: string) {
+  const [{ seq }] = await tx
+    .update(chatChannels)
+    .set({ lastSeq: sql`${chatChannels.lastSeq} + 1` })
+    .where(eq(chatChannels.id, channelId))
+    .returning({ seq: chatChannels.lastSeq })
+  return seq
+}
+
 /** The fields a send returns when it went out (not held). */
 const notHeld = { held: false, pending_id: null }
 
+/** A new thread with its first post, the sender (role from) and everyone
+ * else; a task also gets its row. Returns the thread id. */
 async function startThread(
   actor: Actor,
   thread: {
@@ -153,52 +258,98 @@ async function startThread(
     await guardSend(tx, actor, { newPeople: thread.people })
     const dup = await postByRef(tx, actor.userId, thread.clientRef)
     if (dup) return { id: dup.threadId, duplicate: true }
-    const [row] = await tx
-      .insert(inboxThreads)
+    const channelId = await channelForThread(
+      tx,
+      actor.userId,
+      thread.people,
+      thread.group,
+      thread.subject
+    )
+    const seq = await nextSeq(tx, channelId)
+    const [root] = await tx
+      .insert(chatMessages)
       .values({
-        kind: thread.task ? "task" : "message",
-        subject: thread.subject,
-        groupSlug: thread.group,
-        createdBy: actor.userId,
-        createdAt: now,
-        lastPostAt: now,
-      })
-      .returning({ id: inboxThreads.id })
-    const [post] = await tx
-      .insert(inboxPosts)
-      .values({
-        threadId: row.id,
-        authorId: actor.userId,
-        body: thread.body,
+        channelId,
+        seq,
+        threadTitle: thread.subject,
+        authorUserId: actor.userId,
         origin,
         client,
+        body: thread.body,
         clientRef: thread.clientRef,
         createdAt: now,
       })
-      .returning({ id: inboxPosts.id })
-    await queueInboxEvents(
-      tx,
-      thread.task ? "inbox.task.assigned" : "inbox.post.created",
-      { threadId: row.id, postId: post.id },
-      thread.people
-    )
-    await tx.insert(inboxRecipients).values([
+      .returning({ id: chatMessages.id })
+    const web = actor.via === "web" && !actor.agent
+    await tx.insert(chatThreadFollows).values([
       {
-        threadId: row.id,
+        threadRootId: root.id,
         userId: actor.userId,
         role: "from",
-        ...readMark(actor, now),
+        ...(web ? { lastReadSeq: seq } : { agentSeenAt: now }),
       },
       ...thread.people.map((userId) => ({
-        threadId: row.id,
+        threadRootId: root.id,
         userId,
         role: thread.role,
       })),
     ])
     if (thread.task)
-      await tx.insert(inboxTasks).values({ threadId: row.id, ...thread.task })
-    return { id: row.id, duplicate: false }
+      await tx
+        .insert(chatTasks)
+        .values({ threadRootId: root.id, ...thread.task })
+    await queueInboxEvents(
+      tx,
+      thread.task ? "inbox.task.assigned" : "inbox.post.created",
+      { threadId: root.id, postId: root.id },
+      thread.people
+    )
+    await queueChatEvents(
+      tx,
+      "chat.message.created",
+      { channelId, messageId: root.id },
+      await channelOthers(tx, channelId, actor.userId)
+    )
+    return { id: root.id, duplicate: false }
   })
+}
+
+/** One more post in a thread, with the sender's mark and its events. */
+async function postInThread(
+  tx: Tx,
+  actor: Actor,
+  thread: { id: string; channelId: string },
+  body: string,
+  ref?: string
+) {
+  const now = new Date()
+  const { origin, client } = originOf(actor)
+  const seq = await nextSeq(tx, thread.channelId)
+  const [row] = await tx
+    .insert(chatMessages)
+    .values({
+      channelId: thread.channelId,
+      seq,
+      threadRootId: thread.id,
+      authorUserId: actor.userId,
+      origin,
+      client,
+      body,
+      clientRef: ref,
+      createdAt: now,
+    })
+    .returning({ id: chatMessages.id })
+  await tx
+    .update(chatThreadFollows)
+    .set(readMark(actor, seq, now))
+    .where(followOf(thread.id, actor.userId))
+  await queueChatEvents(
+    tx,
+    "chat.message.created",
+    { channelId: thread.channelId, messageId: row.id },
+    await channelOthers(tx, thread.channelId, actor.userId)
+  )
+  return row
 }
 
 export const sendMessage = defineAction({
@@ -264,43 +415,23 @@ export const replyInbox = defineAction({
   kind: "mutation",
   input: z.object({ thread_id: threadId, body, client_ref: clientRef }),
   run: async (actor, input) => {
-    await requireParticipant(actor, input.thread_id)
+    const me = await requireParticipant(actor, input.thread_id)
     await requireLabMembers([actor.userId])
     const done = await postByRef(db, actor.userId, input.client_ref)
     if (done) return { post_id: done.id, ...notHeld, duplicate: true }
     if (await holdsSends(actor))
       return { post_id: null, ...(await hold(actor, "reply_inbox", input)) }
-    const now = new Date()
-    const { origin, client } = originOf(actor)
     const post = await db.transaction(async (tx) => {
       await guardSend(tx, actor)
       const dup = await postByRef(tx, actor.userId, input.client_ref)
       if (dup) return { ...dup, duplicate: true }
-      const [row] = await tx
-        .insert(inboxPosts)
-        .values({
-          threadId: input.thread_id,
-          authorId: actor.userId,
-          body: input.body,
-          origin,
-          client,
-          clientRef: input.client_ref,
-          createdAt: now,
-        })
-        .returning({ id: inboxPosts.id })
-      await tx
-        .update(inboxThreads)
-        .set({ lastPostAt: now })
-        .where(eq(inboxThreads.id, input.thread_id))
-      await tx
-        .update(inboxRecipients)
-        .set(readMark(actor, now))
-        .where(
-          and(
-            eq(inboxRecipients.threadId, input.thread_id),
-            eq(inboxRecipients.userId, actor.userId)
-          )
-        )
+      const row = await postInThread(
+        tx,
+        actor,
+        { id: input.thread_id, channelId: me.channelId },
+        input.body,
+        input.client_ref
+      )
       await queueInboxEvents(
         tx,
         "inbox.post.created",
@@ -313,14 +444,26 @@ export const replyInbox = defineAction({
   },
 })
 
-// A thread is unread for a member when someone else posted after they last
-// read it; archived ones come back when someone else posts after.
-const othersPostAfter = (after: unknown) => sql`exists (
-  select 1 from ${inboxPosts} p
-  where p.thread_id = ${inboxThreads.id}
-    and p.author_id is distinct from ${inboxRecipients.userId}
-    and ${notBlocked(inboxRecipients.userId, sql`p.author_id`)}
-    and p.created_at > coalesce(${after}, '-infinity'::timestamptz))`
+const root = alias(chatMessages, "inbox_root")
+
+/** A message of the thread whose root is the outer query's root. */
+const inThread = (m: string) =>
+  sql.raw(
+    `(${m}.id = "inbox_root".id or ${m}.thread_root_id = "inbox_root".id)`
+  )
+
+// A thread is unread for a member when someone else posted after their
+// read mark; archived ones come back when someone else posts after.
+const othersPostAfter = (after: ReturnType<typeof sql>) => sql`exists (
+  select 1 from ${chatMessages} p
+  where ${inThread("p")}
+    and p.deleted_at is null
+    and (p.author_user_id is distinct from ${chatThreadFollows.userId}
+      or p.author_agent_id is not null)
+    and ${notBlocked(chatThreadFollows.userId, sql`p.author_user_id`)}
+    and ${after})`
+
+const lastPostAt = sql<Date>`(select max(p.created_at) from ${chatMessages} p where ${inThread("p")})`
 
 export const listMyInbox = defineAction({
   name: "list_my_inbox",
@@ -335,38 +478,47 @@ export const listMyInbox = defineAction({
     limit: z.number().int().min(1).max(100).default(30),
   }),
   run: async (actor, input) => {
-    const unread = othersPostAfter(inboxRecipients.readAt)
-    const archived = sql<boolean>`(${inboxRecipients.archivedAt} is not null and not ${othersPostAfter(inboxRecipients.archivedAt)})`
+    const unread = othersPostAfter(
+      sql`p.seq > ${chatThreadFollows.lastReadSeq}`
+    )
+    const archived = sql<boolean>`(${chatThreadFollows.hiddenAt} is not null and not ${othersPostAfter(sql`p.created_at > ${chatThreadFollows.hiddenAt}`)})`
+    const isTask = sql`${chatTasks.threadRootId} is not null`
     const rows = await db
       .select({
-        id: inboxThreads.id,
-        kind: inboxThreads.kind,
-        subject: inboxThreads.subject,
-        group: inboxThreads.groupSlug,
-        fromId: inboxThreads.createdBy,
+        id: root.id,
+        kind: sql<string>`case when ${isTask} then 'task' else 'message' end`,
+        subject: sql<string>`coalesce(${root.threadTitle}, '')`,
+        group: chatChannels.groupSlug,
+        fromId: root.authorUserId,
         fromName: user.name,
-        lastPostAt: inboxThreads.lastPostAt,
-        status: inboxTasks.status,
-        dueOn: inboxTasks.dueOn,
+        lastPostAt: sql<string>`${lastPostAt}`,
+        status: chatTasks.status,
+        dueOn: chatTasks.dueOn,
         unread: sql<boolean>`${unread}`,
         archived,
       })
-      .from(inboxRecipients)
-      .innerJoin(inboxThreads, eq(inboxThreads.id, inboxRecipients.threadId))
-      .leftJoin(user, eq(user.id, inboxThreads.createdBy))
-      .leftJoin(inboxTasks, eq(inboxTasks.threadId, inboxThreads.id))
+      .from(chatThreadFollows)
+      .innerJoin(root, eq(root.id, chatThreadFollows.threadRootId))
+      .innerJoin(chatChannels, eq(chatChannels.id, root.channelId))
+      .leftJoin(user, eq(user.id, root.authorUserId))
+      .leftJoin(chatTasks, eq(chatTasks.threadRootId, root.id))
       .where(
         and(
-          eq(inboxRecipients.userId, actor.userId),
-          input.kind ? eq(inboxThreads.kind, input.kind) : undefined,
+          eq(chatThreadFollows.userId, actor.userId),
+          inArray(chatThreadFollows.role, INBOX_ROLES),
+          input.kind === "task"
+            ? isTask
+            : input.kind === "message"
+              ? sql`not ${isTask}`
+              : undefined,
           input.archived ? archived : sql`not ${archived}`,
           input.unread_only ? unread : undefined,
           input.since
-            ? sql`${inboxThreads.lastPostAt} > ${new Date(input.since)}`
+            ? sql`${lastPostAt} > ${new Date(input.since)}`
             : undefined
         )
       )
-      .orderBy(desc(inboxThreads.lastPostAt))
+      .orderBy(desc(lastPostAt))
       .limit(input.limit)
     const last = await lastPosts(rows.map((r) => r.id))
     const notices =
@@ -395,27 +547,49 @@ export const listMyInbox = defineAction({
   },
 })
 
+const postAgent = alias(agents, "inbox_post_agent")
+
+/** How a post's author reads: the member, or an agent account by name. */
+const authorOf = (r: {
+  authorId: string | null
+  author: string | null
+  agentId: string | null
+  agentName: string | null
+}) =>
+  r.agentId
+    ? { id: r.agentId, name: r.agentName ?? "" }
+    : r.authorId
+      ? { id: r.authorId, name: r.author ?? "" }
+      : null
+
+const postFields = {
+  authorId: chatMessages.authorUserId,
+  author: user.name,
+  agentId: chatMessages.authorAgentId,
+  agentName: postAgent.name,
+  origin: chatMessages.origin,
+  client: chatMessages.client,
+  at: chatMessages.createdAt,
+  body: chatMessages.body,
+}
+
 async function lastPosts(ids: string[]) {
   if (ids.length === 0) return new Map()
+  const key = sql<string>`coalesce(${chatMessages.threadRootId}, ${chatMessages.id})`
   const rows = await db
-    .selectDistinctOn([inboxPosts.threadId], {
-      threadId: inboxPosts.threadId,
-      authorId: inboxPosts.authorId,
-      author: user.name,
-      origin: inboxPosts.origin,
-      client: inboxPosts.client,
-      at: inboxPosts.createdAt,
-      body: inboxPosts.body,
-    })
-    .from(inboxPosts)
-    .leftJoin(user, eq(user.id, inboxPosts.authorId))
-    .where(inArray(inboxPosts.threadId, ids))
-    .orderBy(inboxPosts.threadId, desc(inboxPosts.createdAt))
+    .selectDistinctOn([key], { threadId: key, ...postFields })
+    .from(chatMessages)
+    .leftJoin(user, eq(user.id, chatMessages.authorUserId))
+    .leftJoin(postAgent, eq(postAgent.id, chatMessages.authorAgentId))
+    .where(
+      or(inArray(chatMessages.id, ids), inArray(chatMessages.threadRootId, ids))
+    )
+    .orderBy(key, desc(chatMessages.seq))
   return new Map(
     rows.map((r) => [
       r.threadId,
       {
-        author: r.authorId ? { id: r.authorId, name: r.author ?? "" } : null,
+        author: authorOf(r),
         origin: r.origin as "human" | "agent",
         client: r.client,
         at: r.at,
@@ -435,57 +609,56 @@ export const getInboxThread = defineAction({
     const me = await requireParticipant(actor, input.thread_id)
     const [thread] = await db
       .select({
-        id: inboxThreads.id,
-        kind: inboxThreads.kind,
-        subject: inboxThreads.subject,
-        group: inboxThreads.groupSlug,
-        createdAt: inboxThreads.createdAt,
-        status: inboxTasks.status,
-        dueOn: inboxTasks.dueOn,
-        gitlabUrl: inboxTasks.gitlabUrl,
+        id: root.id,
+        kind: sql<string>`case when ${chatTasks.threadRootId} is null then 'message' else 'task' end`,
+        subject: sql<string>`coalesce(${root.threadTitle}, '')`,
+        group: chatChannels.groupSlug,
+        createdAt: root.createdAt,
+        status: chatTasks.status,
+        dueOn: chatTasks.dueOn,
+        gitlabUrl: chatTasks.gitlabUrl,
       })
-      .from(inboxThreads)
-      .leftJoin(inboxTasks, eq(inboxTasks.threadId, inboxThreads.id))
-      .where(eq(inboxThreads.id, input.thread_id))
+      .from(root)
+      .innerJoin(chatChannels, eq(chatChannels.id, root.channelId))
+      .leftJoin(chatTasks, eq(chatTasks.threadRootId, root.id))
+      .where(eq(root.id, input.thread_id))
     const [people, posts] = await Promise.all([
       db
         .select({
-          id: inboxRecipients.userId,
+          id: chatThreadFollows.userId,
           name: user.name,
-          role: inboxRecipients.role,
-          readAt: inboxRecipients.readAt,
+          role: chatThreadFollows.role,
+          lastReadSeq: chatThreadFollows.lastReadSeq,
         })
-        .from(inboxRecipients)
-        .innerJoin(user, eq(user.id, inboxRecipients.userId))
-        .where(eq(inboxRecipients.threadId, input.thread_id))
+        .from(chatThreadFollows)
+        .innerJoin(user, eq(user.id, chatThreadFollows.userId))
+        .where(
+          and(
+            eq(chatThreadFollows.threadRootId, input.thread_id),
+            inArray(chatThreadFollows.role, INBOX_ROLES)
+          )
+        )
         .orderBy(asc(user.name)),
       db
-        .select({
-          id: inboxPosts.id,
-          authorId: inboxPosts.authorId,
-          author: user.name,
-          origin: inboxPosts.origin,
-          client: inboxPosts.client,
-          body: inboxPosts.body,
-          at: inboxPosts.createdAt,
-        })
-        .from(inboxPosts)
-        .leftJoin(user, eq(user.id, inboxPosts.authorId))
-        .where(eq(inboxPosts.threadId, input.thread_id))
-        .orderBy(asc(inboxPosts.createdAt)),
+        .select({ id: chatMessages.id, seq: chatMessages.seq, ...postFields })
+        .from(chatMessages)
+        .leftJoin(user, eq(user.id, chatMessages.authorUserId))
+        .leftJoin(postAgent, eq(postAgent.id, chatMessages.authorAgentId))
+        .where(
+          or(
+            eq(chatMessages.id, input.thread_id),
+            eq(chatMessages.threadRootId, input.thread_id)
+          )
+        )
+        .orderBy(asc(chatMessages.seq)),
     ])
     // An agent's reading is recorded, never as the member's.
     if (actor.via !== "web" || actor.agent)
       await db
-        .update(inboxRecipients)
+        .update(chatThreadFollows)
         .set({ agentSeenAt: new Date() })
-        .where(
-          and(
-            eq(inboxRecipients.threadId, input.thread_id),
-            eq(inboxRecipients.userId, actor.userId)
-          )
-        )
-    const lastPost = posts.at(-1)?.at
+        .where(followOf(input.thread_id, actor.userId))
+    const lastSeq = posts.at(-1)?.seq
     const { status, dueOn, gitlabUrl, ...rest } = thread
     return {
       ...rest,
@@ -501,11 +674,11 @@ export const getInboxThread = defineAction({
         id: p.id,
         name: p.name,
         role: p.role as "from" | "to" | "assignee",
-        read: !!lastPost && !!p.readAt && p.readAt >= lastPost,
+        read: lastSeq !== undefined && p.lastReadSeq >= lastSeq,
       })),
       posts: posts.map((p) => ({
         id: p.id,
-        author: p.authorId ? { id: p.authorId, name: p.author ?? "" } : null,
+        author: authorOf(p),
         origin: p.origin as "human" | "agent",
         client: p.client,
         body: p.body,
@@ -529,14 +702,14 @@ export const markInboxRead = defineAction({
   run: async (actor, input) => {
     await requireParticipant(actor, input.thread_id)
     await db
-      .update(inboxRecipients)
-      .set({ readAt: input.unread ? null : new Date() })
-      .where(
-        and(
-          eq(inboxRecipients.threadId, input.thread_id),
-          eq(inboxRecipients.userId, actor.userId)
-        )
-      )
+      .update(chatThreadFollows)
+      .set({
+        lastReadSeq: input.unread
+          ? 0
+          : sql`(select coalesce(max(m.seq), 0) from ${chatMessages} m
+              where m.id = ${input.thread_id} or m.thread_root_id = ${input.thread_id})`,
+      })
+      .where(followOf(input.thread_id, actor.userId))
     return { thread_id: input.thread_id, unread: input.unread }
   },
 })
@@ -552,14 +725,9 @@ export const archiveInboxItem = defineAction({
   run: async (actor, input) => {
     await requireParticipant(actor, input.thread_id)
     await db
-      .update(inboxRecipients)
-      .set({ archivedAt: input.archived ? new Date() : null })
-      .where(
-        and(
-          eq(inboxRecipients.threadId, input.thread_id),
-          eq(inboxRecipients.userId, actor.userId)
-        )
-      )
+      .update(chatThreadFollows)
+      .set({ hiddenAt: input.archived ? new Date() : null })
+      .where(followOf(input.thread_id, actor.userId))
     return { thread_id: input.thread_id, archived: input.archived }
   },
 })
@@ -674,21 +842,21 @@ export const updateTask = defineAction({
     const me = await requireParticipant(actor, input.thread_id)
     const [task] = await db
       .select()
-      .from(inboxTasks)
-      .where(eq(inboxTasks.threadId, input.thread_id))
+      .from(chatTasks)
+      .where(eq(chatTasks.threadRootId, input.thread_id))
     if (!task) throw new Refusal("這則不是工作")
     if (me.role !== "from" && me.role !== "assignee")
       throw new Refusal("只有派工的人和負責人能改")
     await requireLabMembers([actor.userId])
 
     const current = await db
-      .select({ id: inboxRecipients.userId, name: user.name })
-      .from(inboxRecipients)
-      .innerJoin(user, eq(user.id, inboxRecipients.userId))
+      .select({ id: chatThreadFollows.userId, name: user.name })
+      .from(chatThreadFollows)
+      .innerJoin(user, eq(user.id, chatThreadFollows.userId))
       .where(
         and(
-          eq(inboxRecipients.threadId, input.thread_id),
-          eq(inboxRecipients.role, "assignee")
+          eq(chatThreadFollows.threadRootId, input.thread_id),
+          eq(chatThreadFollows.role, "assignee")
         )
       )
     // The creator is in the thread anyway; an assignee is someone else.
@@ -735,12 +903,11 @@ export const updateTask = defineAction({
       }
 
     const now = new Date()
-    const { origin, client } = originOf(actor)
     const status = input.status ?? (task.status as TaskStatus)
     await db.transaction(async (tx) => {
       await guardSend(tx, actor, { newPeople: added.map((m) => m.id) })
       await tx
-        .update(inboxTasks)
+        .update(chatTasks)
         .set({
           status,
           ...(input.due_on !== undefined && { dueOn: input.due_on }),
@@ -752,45 +919,40 @@ export const updateTask = defineAction({
               ? (task.closedAt ?? now)
               : null,
         })
-        .where(eq(inboxTasks.threadId, input.thread_id))
+        .where(eq(chatTasks.threadRootId, input.thread_id))
       if (removed.length)
-        await tx.delete(inboxRecipients).where(
+        await tx.delete(chatThreadFollows).where(
           and(
-            eq(inboxRecipients.threadId, input.thread_id),
-            eq(inboxRecipients.role, "assignee"),
+            eq(chatThreadFollows.threadRootId, input.thread_id),
+            eq(chatThreadFollows.role, "assignee"),
             inArray(
-              inboxRecipients.userId,
+              chatThreadFollows.userId,
               removed.map((m) => m.id)
             )
           )
         )
       if (added.length)
         await tx
-          .insert(inboxRecipients)
+          .insert(chatThreadFollows)
           .values(
             added.map((m) => ({
-              threadId: input.thread_id,
+              threadRootId: input.thread_id,
               userId: m.id,
               role: "assignee",
             }))
           )
           .onConflictDoUpdate({
-            target: [inboxRecipients.threadId, inboxRecipients.userId],
+            target: [chatThreadFollows.threadRootId, chatThreadFollows.userId],
             set: {
-              role: sql`case when ${inboxRecipients.role} = 'from' then 'from' else 'assignee' end`,
+              role: sql`case when ${chatThreadFollows.role} = 'from' then 'from' else 'assignee' end`,
             },
           })
-      const [post] = await tx
-        .insert(inboxPosts)
-        .values({
-          threadId: input.thread_id,
-          authorId: actor.userId,
-          body: lines.join("\n"),
-          origin,
-          client,
-          createdAt: now,
-        })
-        .returning({ id: inboxPosts.id })
+      const post = await postInThread(
+        tx,
+        actor,
+        { id: input.thread_id, channelId: me.channelId },
+        lines.join("\n")
+      )
       // A new assignee hears of the task as assigned, everyone else as
       // updated; a removed one is no longer in the thread.
       const at = { threadId: input.thread_id, postId: post.id }
@@ -803,19 +965,6 @@ export const updateTask = defineAction({
         at,
         others.filter((id) => !fresh.has(id))
       )
-      await tx
-        .update(inboxThreads)
-        .set({ lastPostAt: now })
-        .where(eq(inboxThreads.id, input.thread_id))
-      await tx
-        .update(inboxRecipients)
-        .set(readMark(actor, now))
-        .where(
-          and(
-            eq(inboxRecipients.threadId, input.thread_id),
-            eq(inboxRecipients.userId, actor.userId)
-          )
-        )
     })
     return { thread_id: input.thread_id, changed: true, ...notHeld }
   },
