@@ -77,6 +77,7 @@ type Messages = {
   messages: {
     id: string
     seq: number
+    thread_title?: string | null
     body: string
     author: { kind: string; label: string } | null
     replies: { count: number } | null
@@ -463,5 +464,82 @@ test.skipIf(!url)(
       channel_id: c.id,
     })
     expect(messages[0]).toMatchObject({ body: "", deleted: true })
+  }
+)
+
+test.skipIf(!url)(
+  "the inbox lives in chat: a thread in the dm, replies from chat reach it, agents hear none",
+  async () => {
+    const sent = await run<{ thread_id: string }>(ib.sendMessage, web.alice, {
+      to: [u("bob")],
+      subject: "Inbox in chat",
+      body: "hello bob",
+    })
+    // The thread is a titled message in the dm of the two.
+    const dm = (await listed(web.bob)).channels.find(
+      (c) => c.kind === "dm" && c.name === `${TAG}alice`
+    )
+    expect(dm).toBeDefined()
+    const thread = await run<Messages>(ch.listMessages, web.bob, {
+      channel_id: dm!.id,
+      thread_root_id: sent.thread_id,
+    })
+    expect(thread.messages[0]).toMatchObject({
+      id: sent.thread_id,
+      thread_title: "Inbox in chat",
+    })
+    // Bob answers in chat; Alice's inbox shows it unread and her stream
+    // hears it as an inbox post.
+    const before = await ev.latestEventId(web.alice.userId)
+    const reply = await send(web.bob, dm!.id, "answered in chat", {
+      thread_root_id: sent.thread_id,
+    })
+    const mine = await run<{ threads: { id: string; unread: boolean }[] }>(
+      ib.listMyInbox,
+      web.alice,
+      {}
+    )
+    expect(mine.threads.find((t) => t.id === sent.thread_id)?.unread).toBe(true)
+    const heard = await ev.eventsAfter(web.alice.userId, before)
+    expect(heard.map((e) => [e.type, e.thread_id])).toContainEqual([
+      "inbox.post.created",
+      sent.thread_id,
+    ])
+    expect(reply.message_id).toBeTruthy()
+    // A chat thread is not an inbox thread.
+    const c = await channel("alice", "public", [u("bob")])
+    const root = await send(web.alice, c.id, "chat only", {
+      thread_title: "Not inbox",
+    })
+    await send(web.bob, c.id, "re", { thread_root_id: root.message_id })
+    const after = await run<{ threads: { id: string }[] }>(
+      ib.listMyInbox,
+      web.alice,
+      {}
+    )
+    expect(after.threads.some((t) => t.id === root.message_id)).toBe(false)
+    // Alice's agent sees neither the dm nor any inbox event.
+    expect(
+      (await listed(agentActor)).channels.some((x) => x.id === dm!.id)
+    ).toBe(false)
+    await refused(
+      run(ch.listMessages, agentActor, {
+        channel_id: dm!.id,
+        thread_root_id: sent.thread_id,
+      })
+    )
+    const agentHeard = await ev.eventsAfter(
+      { agentId: agentActor.agentId! },
+      0,
+      1000
+    )
+    expect(agentHeard.filter((e) => e.type.startsWith("inbox."))).toEqual([])
+    await refused(run(ib.listMyInbox, agentActor, {}))
+    await refused(
+      run(ib.replyInbox, agentActor, {
+        thread_id: sent.thread_id,
+        body: "x",
+      })
+    )
   }
 )
