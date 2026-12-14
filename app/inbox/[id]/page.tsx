@@ -1,10 +1,11 @@
-import { notFound } from "next/navigation"
+import { notFound, redirect } from "next/navigation"
 import { ZodError } from "zod"
 
 import { Badge } from "@/components/ui/badge"
 import { PageHeader } from "@/components/page-header"
 import { PortalShell } from "@/components/portal-shell"
 import { Refusal, runAction } from "@/lib/actions/define"
+import { getChannel } from "@/lib/actions/chat"
 import { getInboxThread } from "@/lib/actions/inbox"
 import { requireActor } from "@/lib/auth/session"
 
@@ -28,6 +29,15 @@ export default async function ThreadPage({
     if (error instanceof Refusal || error instanceof ZodError) notFound()
     throw error
   })
+  // A thread opens in its chat channel; only someone added to it who is
+  // not in that channel (a later assignee in a dm) reads it here.
+  const inChannel = await runAction(getChannel, actor, {
+    channel_id: thread.channel_id,
+  }).then(
+    () => true,
+    () => false
+  )
+  if (inChannel) redirect(`/chat/${thread.channel_id}?thread=${id}`)
   const others = thread.participants.filter((p) => p.id !== actor.userId)
 
   return (

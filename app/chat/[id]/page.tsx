@@ -7,9 +7,11 @@ import { PortalShell } from "@/components/portal-shell"
 import { Badge } from "@/components/ui/badge"
 import { getChannel, listMessages } from "@/lib/actions/chat"
 import { Refusal, runAction } from "@/lib/actions/define"
+import { getInboxThread } from "@/lib/actions/inbox"
 import { requireActor } from "@/lib/auth/session"
 
 import { when } from "../../inbox/when"
+import { TaskControls } from "../../inbox/forms"
 import { JoinButton } from "../forms"
 import { ChatLive, MarkRead } from "../live"
 import { chatNav, chatPage } from "../nav"
@@ -85,7 +87,7 @@ export default async function ChannelPage({
     if (error instanceof Refusal || error instanceof ZodError) notFound()
     throw error
   }
-  const [channel, main, replies] = await Promise.all([
+  const [channel, main, replies, inboxThread] = await Promise.all([
     runAction(getChannel, actor, { channel_id: id }).catch(refuse),
     runAction(listMessages, actor, { channel_id: id, limit: 100 }).catch(
       refuse
@@ -96,6 +98,12 @@ export default async function ChannelPage({
           thread_root_id: thread,
           limit: 200,
         }).catch(() => null)
+      : null,
+    // A thread from the inbox may be a task the member is in.
+    thread
+      ? runAction(getInboxThread, actor, { thread_id: thread }).catch(
+          () => null
+        )
       : null,
   ])
   const mine = (m: Message) =>
@@ -164,6 +172,13 @@ export default async function ChannelPage({
                   關閉
                 </Link>
               </div>
+              {inboxThread?.task && (
+                <TaskControls
+                  threadId={inboxThread.id}
+                  status={inboxThread.task.status}
+                  dueOn={inboxThread.task.due_on}
+                />
+              )}
               <ol className="flex flex-col">
                 {replies.messages.map((m) => (
                   <MessageRow

@@ -3796,6 +3796,9 @@
       "archived": {
         "type": "boolean"
       },
+      "channel_id": {
+        "type": "string"
+      },
       "createdAt": {
         "format": "date-time",
         "type": "string"
@@ -3958,6 +3961,7 @@
       "kind",
       "subject",
       "group",
+      "channel_id",
       "createdAt"
     ],
     "type": "object"
@@ -11936,6 +11940,9 @@
             "archived": {
               "type": "boolean"
             },
+            "channel_id": {
+              "type": "string"
+            },
             "from": {
               "anyOf": [
                 {
@@ -12025,6 +12032,7 @@
             "kind",
             "subject",
             "group",
+            "channel_id",
             "from",
             "task",
             "last",

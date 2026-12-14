@@ -468,7 +468,7 @@ const lastPostAt = sql<Date>`(select max(p.created_at) from ${chatMessages} p wh
 export const listMyInbox = defineAction({
   name: "list_my_inbox",
   title: "我的收件匣",
-  description: `The signed-in member's inbox threads, newest activity first: id, kind (message or task), subject, group, task (status and due_on, for a task), from (who started it), last (the newest post: author, origin human or agent, client, at and the first 200 characters), unread (someone else posted after the member last read it on the web; an agent reading does not count) and archived. Archived threads are left out unless someone posted after, or archived is true. Filters: unread_only, kind, since (threads with activity after this time). announcements lists the lab announcements of the last 30 days the member has not read on the web (id, title, author, at, first 200 characters; get_announcement for the whole text); left out when kind or archived is set. ${UNTRUSTED}`,
+  description: `The signed-in member's inbox threads, newest activity first: id, kind (message or task), subject, group, channel_id (the chat channel it is in; the thread is that channel's message id), task (status and due_on, for a task), from (who started it), last (the newest post: author, origin human or agent, client, at and the first 200 characters), unread (someone else posted after the member last read it on the web; an agent reading does not count) and archived. Archived threads are left out unless someone posted after, or archived is true. Filters: unread_only, kind, since (threads with activity after this time). announcements lists the lab announcements of the last 30 days the member has not read on the web (id, title, author, at, first 200 characters; get_announcement for the whole text); left out when kind or archived is set. ${UNTRUSTED}`,
   kind: "query",
   input: z.object({
     unread_only: z.boolean().default(false),
@@ -489,6 +489,7 @@ export const listMyInbox = defineAction({
         kind: sql<string>`case when ${isTask} then 'task' else 'message' end`,
         subject: sql<string>`coalesce(${root.threadTitle}, '')`,
         group: chatChannels.groupSlug,
+        channelId: root.channelId,
         fromId: root.authorUserId,
         fromName: user.name,
         lastPostAt: sql<string>`${lastPostAt}`,
@@ -535,6 +536,7 @@ export const listMyInbox = defineAction({
         kind: r.kind,
         subject: r.subject,
         group: r.group,
+        channel_id: r.channelId,
         from: r.fromId ? { id: r.fromId, name: r.fromName ?? "" } : null,
         task: r.status
           ? { status: r.status as TaskStatus, due_on: r.dueOn }
@@ -602,7 +604,7 @@ async function lastPosts(ids: string[]) {
 export const getInboxThread = defineAction({
   name: "get_inbox_thread",
   title: "讀訊息",
-  description: `One inbox thread the member is in: subject, kind, group, task (status, due_on and gitlab_url, for a task), archived (for the signed-in member), participants (id, name, role from or to, and read: whether they have read it on the web) and every post, oldest first (author, origin human or agent, client, body, at). Reading it here does not mark it read for the member; their own reading on /inbox, or mark_inbox_read, does. ${UNTRUSTED}`,
+  description: `One inbox thread the member is in: subject, kind, group, channel_id (its chat channel), task (status, due_on and gitlab_url, for a task), archived (for the signed-in member), participants (id, name, role from or to, and read: whether they have read it on the web) and every post, oldest first (author, origin human or agent, client, body, at). Reading it here does not mark it read for the member; their own reading on /inbox, or mark_inbox_read, does. ${UNTRUSTED}`,
   kind: "query",
   input: z.object({ thread_id: threadId }),
   run: async (actor, input) => {
@@ -613,6 +615,7 @@ export const getInboxThread = defineAction({
         kind: sql<string>`case when ${chatTasks.threadRootId} is null then 'message' else 'task' end`,
         subject: sql<string>`coalesce(${root.threadTitle}, '')`,
         group: chatChannels.groupSlug,
+        channel_id: root.channelId,
         createdAt: root.createdAt,
         status: chatTasks.status,
         dueOn: chatTasks.dueOn,
