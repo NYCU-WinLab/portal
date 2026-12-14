@@ -22,7 +22,10 @@ export async function GET(request: Request) {
     )
     if (!result.linked)
       return answer({ error: "還沒有連結 Nextcloud", relink: true }, 409)
-    return answer({ path: result.path, entries: result.entries }, 200)
+    return answer(
+      { member: session.user.id, path: result.path, entries: result.entries },
+      200
+    )
   } catch (failure) {
     if (failure instanceof Refusal || failure instanceof z.ZodError) {
       const error = errorMessage(failure)
