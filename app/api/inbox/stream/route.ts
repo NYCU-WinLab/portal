@@ -15,7 +15,7 @@ import { getSession } from "@/lib/auth/session"
 // on the web, or with an API key that has the inbox app; a key is checked
 // again every minute and the stream ends when it no longer holds. Chat
 // events (chat.*) come only with ?chat=1, so the listeners of before chat
-// are not flooded. An agent key reads its agent's own events, chat only,
+// are not flooded, and a member's key needs the chat app for them. An agent key reads its agent's own events, chat only,
 // never its owner's.
 const KEY_RECHECK_MS = 60_000
 const KEY_RECHECK_TIMEOUT_MS = 10_000
@@ -39,11 +39,20 @@ export async function GET(request: Request) {
         { error: "this key is not allowed into inbox (收件匣)" },
         { status: 403 }
       )
+    else if (chat && !holder.apps.has("chat"))
+      return Response.json(
+        { error: "this key is not allowed into chat (聊天); drop ?chat=1" },
+        { status: 403 }
+      )
     else reader = holder.userId
+    const member = holder.agent !== "account"
+    // The key must still hold the apps it came in with, not only exist.
     recheck = () =>
       Promise.race([
         authenticate(request, { touch: false, agents: true }).then(
-          (h) => !(h instanceof Response)
+          (h) =>
+            !(h instanceof Response) &&
+            (!member || (h.apps.has("inbox") && (!chat || h.apps.has("chat"))))
         ),
         new Promise<boolean>((done) =>
           setTimeout(() => done(false), KEY_RECHECK_TIMEOUT_MS)

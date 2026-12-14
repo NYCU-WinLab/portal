@@ -199,6 +199,38 @@ test.skipIf(!url)("agent keys work only on routes that opted in", async () => {
 })
 
 test.skipIf(!url)(
+  "a member key reads chat on the inbox stream only with the chat app",
+  async () => {
+    const { createApiKey } = await import("@/lib/actions/api-keys")
+    const { GET } = await import("@/app/api/inbox/stream/route")
+    const open = async (token: string, query: string) => {
+      const abort = new AbortController()
+      const res = await GET(
+        new Request(`https://portal.test/api/inbox/stream${query}`, {
+          headers: { authorization: `Bearer ${token}` },
+          signal: abort.signal,
+        })
+      )
+      abort.abort()
+      return res
+    }
+    const inboxOnly = await run<{ token: string }>(createApiKey, web.carol, {
+      name: "inbox only",
+      apps: ["inbox"],
+    })
+    expect((await open(inboxOnly.token, "")).status).toBe(200)
+    const refused = await open(inboxOnly.token, "?chat=1")
+    expect(refused.status).toBe(403)
+    expect(await refused.text()).toContain("chat")
+    const both = await run<{ token: string }>(createApiKey, web.carol, {
+      name: "inbox and chat",
+      apps: ["inbox", "chat"],
+    })
+    expect((await open(both.token, "?chat=1")).status).toBe(200)
+  }
+)
+
+test.skipIf(!url)(
   "a disabled agent, a revoked key and an owner who left all stop the key",
   async () => {
     const a = await makeAgent("carol", "stop")
