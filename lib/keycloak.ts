@@ -12,7 +12,7 @@ import {
 import { traced } from "@/lib/otel"
 
 const issuer = () => process.env.KEYCLOAK_ISSUER!
-const timeout = () => AbortSignal.timeout(5000)
+const timeout = (ms = 5000) => AbortSignal.timeout(ms)
 let cached: { token: string; expires: number } | null = null
 
 /** A network error or timeout reaching Keycloak is an outage, not a bug. */
@@ -138,16 +138,47 @@ export function labStatusOf(names: Iterable<string>): LabStatus | undefined {
 }
 
 const LAB_DIRECTORY_TTL_MS = 10 * 60 * 1000
-let directory: { members: Map<string, LabMember>; at: number } | null = null
 
-async function adminGet<T>(path: string): Promise<T> {
+/**
+ * Caches one async load for the TTL and lets concurrent cold callers share a
+ * single in-flight load, so a burst of requests makes one Keycloak round. A
+ * failed load is not kept: the next caller tries again.
+ */
+const memoResets: (() => void)[] = []
+
+function memo<T>(load: () => Promise<T>): () => Promise<T> {
+  let hit: { value: T; at: number } | null = null
+  let inflight: Promise<T> | null = null
+  memoResets.push(() => {
+    hit = null
+    inflight = null
+  })
+  return () => {
+    if (hit && Date.now() - hit.at < LAB_DIRECTORY_TTL_MS)
+      return Promise.resolve(hit.value)
+    inflight ??= load()
+      .then((value) => {
+        hit = { value, at: Date.now() }
+        return value
+      })
+      .finally(() => {
+        inflight = null
+      })
+    return inflight
+  }
+}
+
+// The full user list is a large body: give it more than the default 5 s.
+const BIG_LIST_TIMEOUT_MS = 15_000
+
+async function adminGet<T>(path: string, timeoutMs?: number): Promise<T> {
   const url = `${issuer().replace("/realms/", "/admin/realms/")}${path}`
   const token = await adminToken()
   const response = await reach(path, () =>
     fetch(url, {
       headers: { authorization: `Bearer ${token}` },
       cache: "no-store",
-      signal: timeout(),
+      signal: timeout(timeoutMs),
     })
   )
   if (!response.ok) throw new Error(`Keycloak ${path} ${response.status}`)
@@ -161,32 +192,35 @@ async function adminGet<T>(path: string): Promise<T> {
  * labStatusOf picks. Read live, cached for 10 minutes, so nothing copies
  * these into the database to drift.
  */
-export async function labDirectory(): Promise<Map<string, LabMember>> {
-  if (directory && Date.now() - directory.at < LAB_DIRECTORY_TTL_MS)
-    return directory.members
+export const labDirectory = memo(async (): Promise<Map<string, LabMember>> => {
   const root = await adminGet<{ id: string }>("/group-by-path/lab-member")
   const groups = await adminGet<{ id: string; name: string }[]>(
     `/groups/${root.id}/children?max=200&briefRepresentation=true`
   )
-  const members = new Map<string, LabMember>()
-  for (const group of groups) {
+  const wanted = groups.flatMap((group) => {
     const status = labStatuses.find((name) => name === group.name)
     const cohort = /^\d{3}$/.test(group.name) ? Number(group.name) : undefined
-    if (!status && cohort === undefined) continue
-    const people = await adminGet<{ id: string; email?: string }[]>(
-      `/groups/${group.id}/members?max=1000&briefRepresentation=true`
+    return status || cohort !== undefined ? [{ group, status, cohort }] : []
+  })
+  const lists = await Promise.all(
+    wanted.map(({ group }) =>
+      adminGet<{ id: string; email?: string }[]>(
+        `/groups/${group.id}/members?max=1000&briefRepresentation=true`
+      )
     )
-    for (const { id, email } of people) {
+  )
+  const members = new Map<string, LabMember>()
+  wanted.forEach(({ status, cohort }, i) => {
+    for (const { id, email } of lists[i]) {
       const member = members.get(id) ?? {}
       if (email) member.email = email
       if (status) member.status = labStatusOf([status, member.status ?? ""])
       if (cohort !== undefined) member.cohort = cohort
       members.set(id, member)
     }
-  }
-  directory = { members, at: Date.now() }
+  })
   return members
-}
+})
 
 export type ProjectGroup = {
   /** The slug, e.g. "tasa-satsim": the Teams topic prefix. */
@@ -227,15 +261,11 @@ export async function getKeycloakUserGroupPaths(sub: string) {
   return groups.flatMap((g) => (g.path ? [g.path] : []))
 }
 
-let projects: { groups: ProjectGroup[]; at: number } | null = null
-
 /**
  * The project groups under /winlab-projects, with their members, for
  * inviting a whole project to a meeting. Read live, cached for 10 minutes.
  */
-export async function projectGroups(): Promise<ProjectGroup[]> {
-  if (projects && Date.now() - projects.at < LAB_DIRECTORY_TTL_MS)
-    return projects.groups
+export const projectGroups = memo(async (): Promise<ProjectGroup[]> => {
   const root = await adminGet<{ id: string }>("/group-by-path/winlab-projects")
   const children = await adminGet<RawGroup[]>(
     `/groups/${root.id}/children?max=500&briefRepresentation=false`
@@ -273,9 +303,8 @@ export async function projectGroups(): Promise<ProjectGroup[]> {
     })
   )
   groups.sort((a, b) => a.name.localeCompare(b.name))
-  projects = { groups, at: Date.now() }
   return groups
-}
+})
 
 /** A member of a Keycloak group, as /groups invites them. */
 export type KeycloakGroupMember = {
@@ -344,8 +373,6 @@ export type RealmAccount = {
   attributes: Record<string, string | undefined>
 }
 
-let accounts: { list: RealmAccount[]; at: number } | null = null
-
 /**
  * Ids in the realm's /system group: accounts that are not people (shared,
  * bot and test accounts). They carry real groups and attributes, so
@@ -384,9 +411,7 @@ export async function systemAccountUsernames(): Promise<Set<string>> {
  * Every enabled account in the realm except those in /system, with each
  * attribute's first value. Cached 10 minutes.
  */
-export async function realmAccounts(): Promise<RealmAccount[]> {
-  if (accounts && Date.now() - accounts.at < LAB_DIRECTORY_TTL_MS)
-    return accounts.list
+export const realmAccounts = memo(async (): Promise<RealmAccount[]> => {
   const [system, users] = await Promise.all([
     systemAccountIds(),
     adminGet<
@@ -394,7 +419,7 @@ export async function realmAccounts(): Promise<RealmAccount[]> {
         enabled?: boolean
         attributes?: Record<string, string[]>
       })[]
-    >("/users?max=5000&briefRepresentation=false"),
+    >("/users?max=5000&briefRepresentation=false", BIG_LIST_TIMEOUT_MS),
   ])
   // Keycloak ignores enabled=true on this endpoint, so filter here.
   const list = users
@@ -412,9 +437,8 @@ export async function realmAccounts(): Promise<RealmAccount[]> {
         ])
       ),
     }))
-  accounts = { list, at: Date.now() }
   return list
-}
+})
 
 /** The name members see across the portal: the Chinese name when set. */
 function displayName(person: {
@@ -881,9 +905,7 @@ export function keycloakProvisioner(): KeycloakAdmin {
 /** Clears this module's caches and the clients' tokens. */
 export function forgetDirectoryCaches(): void {
   cached = null
-  directory = null
-  projects = null
-  accounts = null
+  for (const reset of memoResets) reset()
   system = null
   systemNames = null
   const store = globalThis as unknown as Record<symbol, KeycloakAdmin>
