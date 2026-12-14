@@ -8,6 +8,7 @@ export const apiApps = {
   members: "成員",
   bulletin: "公告",
   inbox: "收件匣",
+  chat: "聊天",
   leave: "請假",
   calendar: "行事曆",
   meetings: "會議",

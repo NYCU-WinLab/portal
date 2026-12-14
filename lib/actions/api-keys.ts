@@ -7,6 +7,7 @@ import { z } from "zod"
 import { isAdmin } from "@/lib/actions/authz"
 import { type Actor, defineAction } from "@/lib/actions/define"
 import { memberApiAppKeys, type ApiApp } from "@/lib/api-apps"
+import { checkAgentKey } from "@/lib/actions/agents"
 import { checkServiceKey } from "@/lib/actions/service-keys"
 import {
   checkStannySession,
@@ -151,7 +152,9 @@ export type ApiKeyCheck =
       // A Stanny session: only these actions, whatever the apps allow,
       // and never the member's admin rights.
       actions?: readonly string[]
-      agent?: "stanny"
+      agent?: "stanny" | "account"
+      // An agent account's key: userId is its owner, this the agent.
+      agentId?: string
     }
   | { ok: false; status: 401 | 403 | 503; error: string }
 
@@ -177,6 +180,20 @@ export async function checkApiKey(
       keyId: key.id,
       apps: key.apps,
       service: key.service,
+    }
+  }
+  // An agent key acts as the agent, in chat only (AGENT_ACTIONS), with
+  // its owner's rights as the ceiling.
+  if (token.startsWith("wag_")) {
+    const key = await checkAgentKey(token, { touch })
+    if (!key.ok) return key
+    return {
+      ok: true,
+      userId: key.ownerId,
+      keyId: key.keyId,
+      apps: ["chat"],
+      agent: "account",
+      agentId: key.agentId,
     }
   }
   if (token.startsWith("wst_")) {

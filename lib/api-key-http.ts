@@ -3,7 +3,12 @@ import { z } from "zod"
 import { adminAppsOf } from "@/lib/actions/authz"
 import { ApiRefusal, checkApiKey } from "@/lib/actions/api-keys"
 import { stannySessionUsable } from "@/lib/actions/stanny"
-import { type Action, errorMessage, runAction } from "@/lib/actions/define"
+import {
+  type Action,
+  AGENT_ACTIONS,
+  errorMessage,
+  runAction,
+} from "@/lib/actions/define"
 import { actions, appOfAction } from "@/lib/actions/registry"
 import { apiApps } from "@/lib/api-apps"
 import { clientName } from "@/lib/client-name"
@@ -52,16 +57,23 @@ type KeyHolder = {
   service?: string
   // Set for a Stanny session: the only actions it may call.
   actions?: Set<string>
-  agent?: "stanny"
+  agent?: "stanny" | "account"
+  agentId?: string
 }
 
 /** The key in the Authorization header, or the response refusing it.
  * touch: false checks it without counting as a use (the change stream's
  * periodic recheck). A Stanny session is refused unless the route opts in
- * with stanny: true; only listing and running actions do. */
+ * with stanny: true; only listing and running actions do. An agent key
+ * likewise needs agents: true (actions and the inbox stream), so a route
+ * that never thought about agents never lets one in. */
 export async function authenticate(
   request: Request,
-  { touch = true, stanny = false }: { touch?: boolean; stanny?: boolean } = {}
+  {
+    touch = true,
+    stanny = false,
+    agents = false,
+  }: { touch?: boolean; stanny?: boolean; agents?: boolean } = {}
 ): Promise<KeyHolder | Response> {
   const token = /^Bearer (\S{1,256})$/i.exec(
     request.headers.get("authorization") ?? ""
@@ -69,6 +81,8 @@ export async function authenticate(
   if (!token) return refuse(401, "missing bearer key")
   if (token.startsWith("wst_") && !stanny)
     return refuse(403, "a Stanny session cannot be used here")
+  if (token.startsWith("wag_") && !agents)
+    return refuse(403, "an agent key cannot be used here")
   const check = await checkApiKey(token, { touch })
   if (!check.ok) return refuse(check.status, check.error)
   return {
@@ -78,6 +92,7 @@ export async function authenticate(
     service: check.service,
     actions: check.actions ? new Set(check.actions) : undefined,
     agent: check.agent,
+    agentId: check.agentId,
   }
 }
 
@@ -90,7 +105,8 @@ function reachable(action: Action, holder: KeyHolder) {
     !action.mcpExcludedBecause &&
     !!app &&
     holder.apps.has(app) &&
-    (!holder.actions || holder.actions.has(action.name))
+    (!holder.actions || holder.actions.has(action.name)) &&
+    (holder.agent !== "account" || AGENT_ACTIONS.has(action.name))
   )
 }
 
@@ -124,7 +140,7 @@ export async function runWithKey(
     undefined
   // The body may have arrived after the session expired, was replaced or
   // its member left the lab.
-  if (holder.agent) {
+  if (holder.agent === "stanny") {
     const usable = await stannySessionUsable(holder.keyId, holder.userId)
     if (usable === "unknown")
       return refuse(503, "cannot confirm membership now", who)
@@ -141,6 +157,7 @@ export async function runWithKey(
         service: holder.service,
         client: clientName(request),
         agent: holder.agent,
+        agentId: holder.agentId,
       },
       input
     )
@@ -200,6 +217,7 @@ export async function listForKey(holder: KeyHolder) {
     userId: holder.userId,
     via: "api",
     agent: holder.agent,
+    agentId: holder.agentId,
   })
   return actions
     .filter((action) => reachable(action, holder))

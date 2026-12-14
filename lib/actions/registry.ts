@@ -413,6 +413,14 @@ import {
 import { listLabMembers } from "@/lib/actions/members"
 import { listLabMeetingStats } from "@/lib/actions/stats"
 import { whoami } from "@/lib/actions/users"
+import {
+  createAgent,
+  createAgentKey,
+  disableAgent,
+  listMyAgents,
+  revokeAgentKey,
+  updateAgent,
+} from "@/lib/actions/agents"
 
 /** Every action, grouped by the app an API key must name to run it
  * (lib/api-apps.ts). app null: never through an API key, for actions
@@ -482,6 +490,10 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       unblockInboxSender,
       releaseInboxSend,
     ],
+  },
+  {
+    app: "chat",
+    actions: [listMyAgents, createAgent, updateAgent, disableAgent],
   },
   {
     app: "leave",
@@ -744,6 +756,10 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
   {
     app: null,
     actions: [
+      // Agent keys are issued on the web and through MCP only, never with
+      // an API key, as for every other credential.
+      createAgentKey,
+      revokeAgentKey,
       listDoorCards,
       addDoorCard,
       updateDoorCard,

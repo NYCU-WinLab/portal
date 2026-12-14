@@ -765,6 +765,77 @@
     ],
     "type": "object"
   },
+  "create_agent": {
+    "additionalProperties": false,
+    "properties": {
+      "created_at": {
+        "type": "string"
+      },
+      "disabled": {
+        "type": "boolean"
+      },
+      "handle": {
+        "type": "string"
+      },
+      "id": {
+        "type": "string"
+      },
+      "label": {
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      },
+      "owner": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      }
+    },
+    "required": [
+      "id",
+      "handle",
+      "name",
+      "owner",
+      "label",
+      "disabled",
+      "created_at"
+    ],
+    "type": "object"
+  },
+  "create_agent_key": {
+    "additionalProperties": false,
+    "properties": {
+      "agent_id": {
+        "type": "string"
+      },
+      "id": {
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      },
+      "token": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "agent_id",
+      "token"
+    ],
+    "type": "object"
+  },
   "create_announcement": {
     "additionalProperties": false,
     "properties": {
@@ -1357,6 +1428,55 @@
     },
     "required": [
       "fileId"
+    ],
+    "type": "object"
+  },
+  "disable_agent": {
+    "additionalProperties": false,
+    "properties": {
+      "created_at": {
+        "type": "string"
+      },
+      "disabled": {
+        "type": "boolean"
+      },
+      "handle": {
+        "type": "string"
+      },
+      "id": {
+        "type": "string"
+      },
+      "label": {
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      },
+      "owner": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      }
+    },
+    "required": [
+      "id",
+      "handle",
+      "name",
+      "owner",
+      "label",
+      "disabled",
+      "created_at"
     ],
     "type": "object"
   },
@@ -10654,6 +10774,106 @@
     },
     "type": "array"
   },
+  "list_my_agents": {
+    "additionalProperties": false,
+    "properties": {
+      "agents": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "created_at": {
+              "type": "string"
+            },
+            "disabled": {
+              "type": "boolean"
+            },
+            "handle": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            },
+            "keys": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "created_at": {
+                    "type": "string"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "last_used_at": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "prefix": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "prefix",
+                  "created_at",
+                  "last_used_at"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "label": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "owner": {
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "keys",
+            "id",
+            "handle",
+            "name",
+            "owner",
+            "label",
+            "disabled",
+            "created_at"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "agents"
+    ],
+    "type": "object"
+  },
   "list_my_appointments": {
     "additionalProperties": false,
     "properties": {
@@ -14859,6 +15079,22 @@
     ],
     "type": "object"
   },
+  "revoke_agent_key": {
+    "additionalProperties": false,
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "id",
+      "name"
+    ],
+    "type": "object"
+  },
   "revoke_api_key": {
     "additionalProperties": false,
     "properties": {
@@ -16150,6 +16386,55 @@
     },
     "required": [
       "unlinked"
+    ],
+    "type": "object"
+  },
+  "update_agent": {
+    "additionalProperties": false,
+    "properties": {
+      "created_at": {
+        "type": "string"
+      },
+      "disabled": {
+        "type": "boolean"
+      },
+      "handle": {
+        "type": "string"
+      },
+      "id": {
+        "type": "string"
+      },
+      "label": {
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      },
+      "owner": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      }
+    },
+    "required": [
+      "id",
+      "handle",
+      "name",
+      "owner",
+      "label",
+      "disabled",
+      "created_at"
     ],
     "type": "object"
   },
