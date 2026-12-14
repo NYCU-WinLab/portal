@@ -8,6 +8,23 @@ on:
 jobs:
   check:
     runs-on: ubuntu-latest
+    # A throwaway Postgres for the *.db.test.ts files (issue 503). The mail
+    # tests need an empty outbox, so they get a database of their own.
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: portal_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+    env:
+      TEST_DB: postgres://postgres:test@localhost:5432/portal_test
+      MAIL_TEST_DATABASE_URL: postgres://postgres:test@localhost:5432/portal_mail_test
     steps:
       - uses: actions/checkout@v4
         with:
@@ -15,6 +32,14 @@ jobs:
           fetch-depth: 0
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
+      - name: Migrate the test databases
+        run: |
+          psql "$TEST_DB" -c "create database portal_mail_test"
+          DATABASE_URL="$TEST_DB" bun run db:migrate
+          DATABASE_URL="$MAIL_TEST_DATABASE_URL" bun run db:migrate
+          for v in INBOX PLAYLIST GALLERY KEYS ALIAS STANNY; do
+            echo "${v}_TEST_DATABASE_URL=$TEST_DB" >> "$GITHUB_ENV"
+          done
       - run: bun run typecheck
       - run: bun run lint
       - run: bun run format:check

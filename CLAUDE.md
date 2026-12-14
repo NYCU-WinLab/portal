@@ -33,3 +33,5 @@ The rewrite of portal.winlab.tw on plain Postgres. Apps move over one at a time;
 ## Verify
 
 `bun run typecheck && bun run lint && bun run format:check && bun run tokens:check && bun run actions:check && bun run build`. Build and run on the sandbox, not the MacBook.
+
+`bun run test` runs every test file in its own global (`--isolate`), because Bun otherwise shares `mock.module` across files. The `*.db.test.ts` files skip unless their `*_TEST_DATABASE_URL` names a migrated Postgres; CI points them all at a throwaway one, and `MAIL_TEST_DATABASE_URL` at a second database because the mail tests need an empty outbox.
