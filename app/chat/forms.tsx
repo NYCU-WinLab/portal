@@ -93,7 +93,7 @@ export function NewChannel({ members }: { members: Member[] }) {
         <Input name="topic" maxLength={250} autoComplete="off" />
       </FormField>
       <div className="flex items-center justify-between gap-4">
-        <Label htmlFor="chat-public">公開（所有成員都能讀、加入）</Label>
+        <Label htmlFor="chat-public">公開</Label>
         <Switch id="chat-public" checked={open} onCheckedChange={setOpen} />
       </div>
       <FormField label="成員">

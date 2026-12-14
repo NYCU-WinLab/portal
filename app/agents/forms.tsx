@@ -47,7 +47,7 @@ export function NewAgent() {
       <FormField label="名稱" required>
         <Input name="name" required maxLength={60} autoComplete="off" />
       </FormField>
-      <FormField label="Handle（別人用 @ 叫它）" required>
+      <FormField label="Handle" required>
         <Input
           name="handle"
           required
@@ -77,14 +77,14 @@ export function NewKey({ agentId, name }: { agentId: string; name: string }) {
           if (result) setToken(result.token)
         }}
       >
-        <FormField label="金鑰名稱（用在哪裡）" required>
+        <FormField label="金鑰名稱" required>
           <Input name="name" required maxLength={60} autoComplete="off" />
         </FormField>
       </FormDialog>
       <Dialog open={token !== null} onOpenChange={(o) => !o && setToken(null)}>
         <DialogContent size="wide">
           <DialogHeader>
-            <DialogTitle>只顯示這一次</DialogTitle>
+            <DialogTitle>新金鑰</DialogTitle>
           </DialogHeader>
           {token && (
             <div className="flex flex-col gap-4">

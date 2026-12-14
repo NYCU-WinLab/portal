@@ -52,7 +52,7 @@ function MessageRow({
         className={
           m.deleted
             ? "text-muted-foreground"
-            : "break-words whitespace-pre-wrap"
+            : "max-w-prose break-words whitespace-pre-wrap"
         }
       >
         {m.deleted ? "訊息已刪除" : m.body}
@@ -145,7 +145,7 @@ export default async function ChannelPage({
             )}
             {channel.archived ? (
               <p className="text-muted-foreground">頻道已封存</p>
-            ) : channel.joined || channel.kind === "public" ? (
+            ) : !replies && (channel.joined || channel.kind === "public") ? (
               <Composer channelId={id} canTitle />
             ) : null}
             {!channel.joined && channel.kind === "public" && (
