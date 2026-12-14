@@ -1,13 +1,13 @@
 import { createHash, randomBytes } from "node:crypto"
 
-import { and, asc, count, eq, isNull, sql } from "drizzle-orm"
+import { and, asc, count, eq, gt, isNull, sql } from "drizzle-orm"
 import { z } from "zod"
 
 import { isAdmin } from "@/lib/actions/authz"
 import { type Actor, defineAction, Refusal } from "@/lib/actions/define"
 import { isLabMember } from "@/lib/auth/member"
 import { db } from "@/lib/db"
-import { agentKeys, agents, user } from "@/lib/db/schema"
+import { agentKeys, agentRegistrations, agents, user } from "@/lib/db/schema"
 
 // Agent accounts (issue 497): an agent belongs to one member, has a handle
 // others @mention in chat and signs in with an agent key the owner issues.
@@ -19,6 +19,9 @@ const PREFIX = "wag_"
 const TOKEN = /^wag_[A-Za-z0-9_-]{43}$/
 const MAX_AGENTS = 5
 const MAX_KEYS = 5
+
+const CODE = /^wac_[A-Za-z0-9_-]{43}$/
+const CODE_MINUTES = 10
 
 const hash = (token: string) => createHash("sha256").update(token).digest("hex")
 
@@ -32,6 +35,19 @@ const handle = z
   )
 const name = z.string().trim().min(1, "請填名稱").max(60, "名稱最多 60 字")
 const agentId = z.uuid("找不到這個 agent")
+
+/** Agents are made and keyed only by the member's own sign-in: a page or
+ * an MCP client signed in as them. Never an agent key, Stanny, a service
+ * key or an API key, so a leaked key cannot mint more keys (issue 506). */
+function requireOwnSignIn(actor: Actor) {
+  if (
+    (actor.via !== "web" && actor.via !== "mcp") ||
+    actor.agent ||
+    actor.service ||
+    actor.tokenId
+  )
+    throw new Refusal("只有成員本人登入才能建立 agent 或發金鑰")
+}
 
 /** The agent, when the actor owns it or (admin) may manage anyone's. */
 async function manageable(actor: Actor, id: string, { admin = false } = {}) {
@@ -68,37 +84,47 @@ export const createAgent = defineAction({
   additive: true,
   input: z.object({ handle, name }),
   run: async (actor, input) => {
-    if (!(await isLabMember(actor.userId)))
-      throw new Refusal("只有實驗室成員能建 agent")
-    const [taken] = await db
-      .select({ id: user.id })
-      .from(user)
-      .where(sql`lower(${user.username}) = ${input.handle}`)
-      .limit(1)
-    if (taken) throw new Refusal(`@${input.handle} 是成員的帳號，換一個`)
-    return db.transaction(async (tx) => {
-      await tx.execute(
-        sql`select pg_advisory_xact_lock(hashtext('agents'), hashtext(${actor.userId}))`
-      )
-      const [{ n }] = await tx
-        .select({ n: count() })
-        .from(agents)
-        .where(eq(agents.ownerId, actor.userId))
-      if (n >= MAX_AGENTS) throw new Refusal(`每人最多 ${MAX_AGENTS} 個 agent`)
-      const [row] = await tx
-        .insert(agents)
-        .values({
-          ownerId: actor.userId,
-          handle: input.handle,
-          name: input.name,
-        })
-        .onConflictDoNothing()
-        .returning()
-      if (!row) throw new Refusal(`@${input.handle} 已經有人用了`)
-      return shown(row, await ownerName(actor.userId))
-    })
+    requireOwnSignIn(actor)
+    return makeAgent(actor, input)
   },
 })
+
+/** Creates an agent for the actor: the handle must not be a member's
+ * username or taken, and a member has at most MAX_AGENTS. */
+async function makeAgent(
+  actor: Actor,
+  input: { handle: string; name: string }
+) {
+  if (!(await isLabMember(actor.userId)))
+    throw new Refusal("只有實驗室成員能建 agent")
+  const [taken] = await db
+    .select({ id: user.id })
+    .from(user)
+    .where(sql`lower(${user.username}) = ${input.handle}`)
+    .limit(1)
+  if (taken) throw new Refusal(`@${input.handle} 是成員的帳號，換一個`)
+  return db.transaction(async (tx) => {
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtext('agents'), hashtext(${actor.userId}))`
+    )
+    const [{ n }] = await tx
+      .select({ n: count() })
+      .from(agents)
+      .where(eq(agents.ownerId, actor.userId))
+    if (n >= MAX_AGENTS) throw new Refusal(`每人最多 ${MAX_AGENTS} 個 agent`)
+    const [row] = await tx
+      .insert(agents)
+      .values({
+        ownerId: actor.userId,
+        handle: input.handle,
+        name: input.name,
+      })
+      .onConflictDoNothing()
+      .returning()
+    if (!row) throw new Refusal(`@${input.handle} 已經有人用了`)
+    return shown(row, await ownerName(actor.userId))
+  })
+}
 
 export const updateAgent = defineAction({
   name: "update_agent",
@@ -149,7 +175,7 @@ export const listMyAgents = defineAction({
   name: "list_my_agents",
   title: "我的 agent",
   description:
-    "The signed-in member's agents, each with its active keys (id, name, the first characters, when made and last used; never the key itself).",
+    "The signed-in member's agents, each with its active keys (id, name, the first characters, when made and last used, and the client that registered it when the agent registered itself; never the key itself).",
   kind: "query",
   input: z.object({}),
   run: async (actor) => {
@@ -167,9 +193,15 @@ export const listMyAgents = defineAction({
           prefix: agentKeys.prefix,
           createdAt: agentKeys.createdAt,
           lastUsedAt: agentKeys.lastUsedAt,
+          client: agentRegistrations.client,
+          via: agentRegistrations.via,
         })
         .from(agentKeys)
         .innerJoin(agents, eq(agents.id, agentKeys.agentId))
+        .leftJoin(
+          agentRegistrations,
+          eq(agentRegistrations.keyId, agentKeys.id)
+        )
         .where(
           and(eq(agents.ownerId, actor.userId), isNull(agentKeys.revokedAt))
         )
@@ -187,6 +219,9 @@ export const listMyAgents = defineAction({
             prefix: k.prefix,
             created_at: k.createdAt.toISOString(),
             last_used_at: k.lastUsedAt?.toISOString() ?? null,
+            // Set when the agent registered itself (register_agent): the
+            // client it named and whether through MCP or the web.
+            registered: k.via ? { client: k.client, via: k.via } : null,
           })),
       })),
     }
@@ -196,7 +231,7 @@ export const listMyAgents = defineAction({
 export const createAgentKey = defineAction({
   name: "create_agent_key",
   title: "發 agent 金鑰",
-  description: `Issues a key for one of the signed-in member's agents and returns it once (only its hash is kept). The agent uses it as a bearer token on /mcp, /api/actions and /api/inbox/stream, where it acts as the agent: only in chat, only in channels it was added to. Give it straight to the agent's own configuration. At most ${MAX_KEYS} active keys per agent.`,
+  description: `Issues a key for one of the signed-in member's agents and returns it once (only its hash is kept). The agent uses it as a bearer token on /mcp, /api/actions and /api/inbox/stream, where it acts as the agent: only in chat, only in channels it was added to. The key comes back as text, so an agent registering itself uses register_agent instead, which keeps the key out of the conversation. At most ${MAX_KEYS} active keys per agent.`,
   kind: "mutation",
   additive: true,
   input: z.object({
@@ -204,34 +239,210 @@ export const createAgentKey = defineAction({
     name: z.string().trim().min(1, "請填名稱").max(60, "名稱最多 60 字"),
   }),
   run: async (actor, input) => {
+    requireOwnSignIn(actor)
     const agent = await manageable(actor, input.agent_id)
     if (agent.disabledAt) throw new Refusal("這個 agent 已停用")
-    const token = PREFIX + randomBytes(32).toString("base64url")
     return db.transaction(async (tx) => {
-      await tx.execute(
-        sql`select pg_advisory_xact_lock(hashtext('agent_keys'), hashtext(${agent.id}))`
-      )
-      const [{ n }] = await tx
-        .select({ n: count() })
-        .from(agentKeys)
-        .where(
-          and(eq(agentKeys.agentId, agent.id), isNull(agentKeys.revokedAt))
-        )
-      if (n >= MAX_KEYS)
-        throw new Refusal(`每個 agent 最多 ${MAX_KEYS} 把金鑰，先撤銷不用的`)
-      const [row] = await tx
-        .insert(agentKeys)
-        .values({
-          agentId: agent.id,
-          name: input.name,
-          tokenHash: hash(token),
-          prefix: token.slice(0, PREFIX.length + 6),
-        })
-        .returning({ id: agentKeys.id, name: agentKeys.name })
+      const { token, ...row } = await insertKey(tx, agent.id, input.name)
       return { ...row, agent_id: agent.id, token }
     })
   },
 })
+
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0]
+
+/** Adds a key to an agent under its lock, at most MAX_KEYS live. */
+async function insertKey(tx: Tx, agentId: string, name: string) {
+  await tx.execute(
+    sql`select pg_advisory_xact_lock(hashtext('agent_keys'), hashtext(${agentId}))`
+  )
+  const [{ n }] = await tx
+    .select({ n: count() })
+    .from(agentKeys)
+    .where(and(eq(agentKeys.agentId, agentId), isNull(agentKeys.revokedAt)))
+  if (n >= MAX_KEYS)
+    throw new Refusal(`每個 agent 最多 ${MAX_KEYS} 把金鑰，先撤銷不用的`)
+  const token = PREFIX + randomBytes(32).toString("base64url")
+  const [row] = await tx
+    .insert(agentKeys)
+    .values({
+      agentId,
+      name,
+      tokenHash: hash(token),
+      prefix: token.slice(0, PREFIX.length + 6),
+    })
+    .returning({ id: agentKeys.id, name: agentKeys.name })
+  return { ...row, token }
+}
+
+// Read when called, not at import: the chat tests import this module
+// without a site address. The server refuses to start without one
+// (lib/auth/resource.ts).
+const site = (path: string) =>
+  new URL(
+    path,
+    process.env.BETTER_AUTH_URL ?? "http://localhost:3000"
+  ).toString()
+
+/** The lines that redeem a code without the key passing through the
+ * conversation: the shell carries it from the response into the config. */
+function commands(handle: string, code: string) {
+  const fetchKey = `curl -fsS -X POST ${site("/api/agents/claim")} -d code=${code}`
+  const server = `winlab-${handle}`
+  return {
+    claude_code: `key=$(${fetchKey}) && claude mcp add --scope user --transport http ${server} ${site("/mcp")} --header "Authorization: Bearer $key" >/dev/null && echo registered ${server}`,
+    key_file: `mkdir -p ~/.config/winlab/agents && (umask 077 && ${fetchKey} -o ~/.config/winlab/agents/${handle}.key) && echo saved ~/.config/winlab/agents/${handle}.key`,
+  }
+}
+
+export const registerAgent = defineAction({
+  name: "register_agent",
+  title: "註冊 agent",
+  description: `Registers the calling agent as an agent account of the signed-in member, for lab chat (shown as "<name>(<owner> 的 agent)"). Creates the agent when the handle is free (at most ${MAX_AGENTS} per member); calling it again for one of the member's own handles registers a new key for it. Returns no key: it returns a one-time code (${CODE_MINUTES} minutes) inside shell commands that fetch the key and put it straight into the client's configuration. Run exactly one of them in a shell and never print the key: claude_code for Claude Code (adds the MCP server winlab-<handle>, live in the next session), key_file for any other client (bearer token for /mcp in the file it names). Then ask the member to add @<handle> to a channel (add_channel_members). Only with the member's own sign-in, never with an API key or an agent key.`,
+  kind: "mutation",
+  additive: true,
+  input: z.object({
+    handle,
+    name: name.optional(),
+    client: z
+      .string()
+      .trim()
+      .max(60, "client 最多 60 字")
+      .optional()
+      .describe(
+        'What you are, e.g. "Claude Code on kilo". Shown to the member on /agents.'
+      ),
+  }),
+  run: async (actor, input) => {
+    requireOwnSignIn(actor)
+    const [existing] = await db
+      .select()
+      .from(agents)
+      .where(eq(agents.handle, input.handle))
+    let agent
+    if (existing) {
+      if (existing.ownerId !== actor.userId)
+        throw new Refusal(`@${input.handle} 已經有人用了`)
+      if (existing.disabledAt) throw new Refusal("這個 agent 已停用")
+      if (!(await isLabMember(actor.userId)))
+        throw new Refusal("只有實驗室成員能建 agent")
+      agent = shown(existing, await ownerName(actor.userId))
+    } else {
+      agent = await makeAgent(actor, {
+        handle: input.handle,
+        name: input.name ?? input.handle,
+      })
+    }
+    const code = "wac_" + randomBytes(32).toString("base64url")
+    const expiresAt = new Date(Date.now() + CODE_MINUTES * 60_000)
+    await db.insert(agentRegistrations).values({
+      agentId: agent.id,
+      ownerId: actor.userId,
+      codeHash: hash(code),
+      client: (input.client || actor.client || null)?.slice(0, 60) ?? null,
+      via: actor.via,
+      expiresAt,
+    })
+    return {
+      agent,
+      expires_at: expiresAt.toISOString(),
+      commands: commands(agent.handle, code),
+    }
+  },
+})
+
+export type AgentClaim =
+  | { ok: true; token: string }
+  | { ok: false; status: 400 | 403 | 409 | 503; error: string }
+
+/** Trades a one-time code from register_agent for a new agent key. Not an
+ * action: the caller has no session, the code is its only credential. The
+ * code is spent in the same transaction that makes the key, and the rules
+ * are checked again: agent enabled, owner still a lab member, at most
+ * MAX_KEYS keys. */
+export async function claimAgentRegistration(
+  code: string
+): Promise<AgentClaim> {
+  const invalid = {
+    ok: false,
+    status: 400,
+    error: "invalid, used or expired code",
+  } as const
+  if (!CODE.test(code)) return invalid
+  const [pending] = await db
+    .select({
+      ownerId: agentRegistrations.ownerId,
+      client: agentRegistrations.client,
+    })
+    .from(agentRegistrations)
+    .where(
+      and(
+        eq(agentRegistrations.codeHash, hash(code)),
+        isNull(agentRegistrations.usedAt),
+        gt(agentRegistrations.expiresAt, sql`now()`)
+      )
+    )
+  if (!pending) return invalid
+  try {
+    if (!(await isLabMember(pending.ownerId)))
+      return { ok: false, status: 403, error: "owner is not a lab member" }
+  } catch {
+    return { ok: false, status: 503, error: "cannot confirm membership now" }
+  }
+  try {
+    return await db.transaction(async (tx) => {
+      const [spent] = await tx
+        .update(agentRegistrations)
+        .set({ usedAt: sql`now()` })
+        .where(
+          and(
+            eq(agentRegistrations.codeHash, hash(code)),
+            isNull(agentRegistrations.usedAt),
+            gt(agentRegistrations.expiresAt, sql`now()`)
+          )
+        )
+        .returning({
+          id: agentRegistrations.id,
+          agentId: agentRegistrations.agentId,
+        })
+      if (!spent) throw new Claim(invalid)
+      const [agent] = await tx
+        .select({ disabledAt: agents.disabledAt })
+        .from(agents)
+        .where(eq(agents.id, spent.agentId))
+      if (!agent || agent.disabledAt)
+        throw new Claim({ ok: false, status: 403, error: "agent disabled" })
+      const key = await insertKey(
+        tx,
+        spent.agentId,
+        pending.client ?? "self-registered"
+      ).catch((error: unknown) => {
+        if (error instanceof Refusal)
+          throw new Claim({
+            ok: false,
+            status: 409,
+            error: `the agent already has ${MAX_KEYS} keys; revoke one on /agents`,
+          })
+        throw error
+      })
+      await tx
+        .update(agentRegistrations)
+        .set({ keyId: key.id })
+        .where(eq(agentRegistrations.id, spent.id))
+      return { ok: true, token: key.token } as const
+    })
+  } catch (error) {
+    if (error instanceof Claim) return error.result
+    throw error
+  }
+}
+
+/** Rolls the claim back and carries the answer out of the transaction. */
+class Claim extends Error {
+  constructor(readonly result: Extract<AgentClaim, { ok: false }>) {
+    super(result.error)
+  }
+}
 
 export const revokeAgentKey = defineAction({
   name: "revoke_agent_key",

@@ -13688,10 +13688,10 @@
   {
     "name": "list_my_agents",
     "title": "我的 agent",
-    "description": "The signed-in member's agents, each with its active keys (id, name, the first characters, when made and last used; never the key itself).",
+    "description": "The signed-in member's agents, each with its active keys (id, name, the first characters, when made and last used, and the client that registered it when the agent registered itself; never the key itself).",
     "kind": "query",
     "app": "chat",
-    "hash": "ed763495019edc75",
+    "hash": "936572310bf293a7",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {},
@@ -13741,6 +13741,36 @@
                     },
                     "prefix": {
                       "type": "string"
+                    },
+                    "registered": {
+                      "anyOf": [
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "client": {
+                              "anyOf": [
+                                {
+                                  "type": "null"
+                                },
+                                {
+                                  "type": "string"
+                                }
+                              ]
+                            },
+                            "via": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "client",
+                            "via"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   },
                   "required": [
@@ -13748,7 +13778,8 @@
                     "name",
                     "prefix",
                     "created_at",
-                    "last_used_at"
+                    "last_used_at",
+                    "registered"
                   ],
                   "type": "object"
                 },

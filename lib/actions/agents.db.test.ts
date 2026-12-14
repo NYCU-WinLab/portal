@@ -82,7 +82,7 @@ async function makeAgent(owner: string, handle: string) {
 
 beforeAll(async () => {
   if (!url) return
-  for (const key of ["alice", "bob", "carol"]) {
+  for (const key of ["alice", "bob", "carol", "dave", "erin"]) {
     const [row] = await db
       .insert(schema.user)
       .values({
@@ -304,5 +304,175 @@ test.skipIf(!url)(
       run(ag.createAgent, web.bob, { handle: u("carol"), name: "x" }),
       "是成員的帳號"
     )
+  }
+)
+
+// Self-registration (issue 506): register_agent hands out a one-time code,
+// /api/agents/claim trades it for a key.
+type Registered = {
+  agent: Agent
+  expires_at: string
+  commands: { claude_code: string; key_file: string }
+}
+const codeOf = (r: Registered) =>
+  r.commands.key_file.match(/code=(wac_[A-Za-z0-9_-]{43})/)![1]
+async function claim(code: string) {
+  const { POST } = await import("@/app/api/agents/claim/route")
+  const res = await POST(
+    new Request("https://portal.test/api/agents/claim", {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ code }),
+    })
+  )
+  return { status: res.status, body: await res.text() }
+}
+const mcpOf = (who: string): Actor => ({ ...web[who], via: "mcp" })
+
+test.skipIf(!url)(
+  "an agent registers itself and gets a working key without seeing it in the tool result",
+  async () => {
+    const r = await run<Registered>(ag.registerAgent, mcpOf("carol"), {
+      handle: `${TAG}self`,
+      client: "Claude Code test",
+    })
+    expect(r.agent.label).toBe(`${TAG}self(${TAG}carol 的 agent)`)
+    expect(JSON.stringify(r)).not.toMatch(/wag_/)
+    expect(r.commands.claude_code).toContain("claude mcp add")
+    const got = await claim(codeOf(r))
+    expect(got.status).toBe(200)
+    expect(got.body).toMatch(/^wag_[A-Za-z0-9_-]{43}$/)
+    expect(await checkApiKey(got.body)).toMatchObject({
+      ok: true,
+      agent: "account",
+      agentId: r.agent.id,
+      userId: web.carol.userId,
+    })
+    // The member sees who registered, from which client.
+    const { agents } = await run<{
+      agents: {
+        id: string
+        keys: { registered: { client: string; via: string } | null }[]
+      }[]
+    }>(ag.listMyAgents, web.carol, {})
+    const mine = agents.find((a) => a.id === r.agent.id)!
+    expect(mine.keys[0].registered).toEqual({
+      client: "Claude Code test",
+      via: "mcp",
+    })
+    // The code is spent.
+    expect((await claim(codeOf(r))).status).toBe(400)
+  }
+)
+
+test.skipIf(!url)(
+  "registering again for one's own handle issues a new code; others' handles are refused",
+  async () => {
+    const first = await run<Registered>(ag.registerAgent, mcpOf("carol"), {
+      handle: `${TAG}again`,
+    })
+    const second = await run<Registered>(ag.registerAgent, mcpOf("carol"), {
+      handle: `${TAG}again`,
+    })
+    expect(second.agent.id).toBe(first.agent.id)
+    expect(codeOf(second)).not.toBe(codeOf(first))
+    await refused(
+      run(ag.registerAgent, mcpOf("bob"), { handle: `${TAG}again` }),
+      "已經有人用了"
+    )
+    // A member's username is never an agent handle.
+    await refused(
+      run(ag.registerAgent, mcpOf("bob"), { handle: u("alice") }),
+      "是成員的帳號"
+    )
+  }
+)
+
+test.skipIf(!url)(
+  "registration needs the member's own sign-in: no agent key, API key, Stanny or service key",
+  async () => {
+    const { actor } = await makeAgent("dave", "nokey")
+    const input = { handle: `${TAG}viaother` }
+    const others: Actor[] = [
+      actor,
+      { ...actor, via: "mcp" },
+      { ...web.dave, via: "api", tokenId: "k" } as unknown as Actor,
+      { ...web.dave, via: "mcp", agent: "stanny" } as unknown as Actor,
+      { ...web.dave, via: "api", service: "x" } as unknown as Actor,
+    ]
+    for (const who of others) {
+      await expect(run(ag.registerAgent, who, input)).rejects.toBeInstanceOf(
+        Refusal
+      )
+      await expect(
+        run(ag.createAgent, who, { handle: `${TAG}viaother`, name: "x" })
+      ).rejects.toBeInstanceOf(Refusal)
+      await expect(
+        run(ag.createAgentKey, who, { agent_id: actor.agentId, name: "x" })
+      ).rejects.toBeInstanceOf(Refusal)
+    }
+  }
+)
+
+test.skipIf(!url)("at most 5 agents per member, by any route", async () => {
+  // dave has 1 already (nokey above or made here first).
+  const mine = async () =>
+    (await run<{ agents: unknown[] }>(ag.listMyAgents, web.dave, {})).agents
+      .length
+  while ((await mine()) < 5)
+    await run(ag.registerAgent, mcpOf("dave"), {
+      handle: `${TAG}cap${await mine()}`,
+    })
+  await refused(
+    run(ag.registerAgent, mcpOf("dave"), { handle: `${TAG}capx` }),
+    "每人最多 5 個 agent"
+  )
+})
+
+test.skipIf(!url)(
+  "a claim is refused when the code expired, the agent is disabled, the owner left or the keys are full",
+  async () => {
+    const reg = () =>
+      run<Registered>(ag.registerAgent, mcpOf("erin"), {
+        handle: `${TAG}claims`,
+      })
+    // Expired.
+    const old = await reg()
+    await db
+      .update(schema.agentRegistrations)
+      .set({ expiresAt: new Date(Date.now() - 1000) })
+      .where(inArray(schema.agentRegistrations.agentId, [old.agent.id]))
+    expect((await claim(codeOf(old))).status).toBe(400)
+    // Garbage.
+    expect((await claim("wac_nope")).status).toBe(400)
+    // Disabled after the code was handed out.
+    const off = await reg()
+    await run(ag.disableAgent, web.erin, {
+      agent_id: off.agent.id,
+      disabled: true,
+    })
+    expect((await claim(codeOf(off))).status).toBe(403)
+    await refused(
+      run(ag.registerAgent, mcpOf("erin"), { handle: `${TAG}claims` }),
+      "已停用"
+    )
+    await run(ag.disableAgent, web.erin, {
+      agent_id: off.agent.id,
+      disabled: false,
+    })
+    // Keys full: 5 claims work, the 6th is refused and leaves no key.
+    for (let i = 0; i < 5; i++)
+      expect((await claim(codeOf(await reg()))).status).toBe(200)
+    const sixth = await claim(codeOf(await reg()))
+    expect(sixth.status).toBe(409)
+    expect(sixth.body).not.toMatch(/wag_/)
+    // The owner left the lab.
+    const gone = await reg()
+    left.add(web.erin.userId)
+    try {
+      expect((await claim(codeOf(gone))).status).toBe(403)
+    } finally {
+      left.delete(web.erin.userId)
+    }
   }
 )

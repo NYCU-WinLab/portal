@@ -10,6 +10,7 @@ import {
 import { PageHeader } from "@/components/page-header"
 import { PortalShell } from "@/components/portal-shell"
 import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
 import { listMembers } from "@/lib/actions/admins"
 import { listChannels } from "@/lib/actions/chat"
 import { runAction } from "@/lib/actions/define"
@@ -159,7 +160,20 @@ export default async function ChatPage() {
             </FocusTitle>
           </Focus>
         )}
-        {channels.length === 0 && <EmptyState noun="對話" />}
+        {channels.length === 0 && (
+          <EmptyState
+            noun="對話"
+            action={
+              <Button
+                variant="outline"
+                render={<Link href="/agents" />}
+                nativeButton={false}
+              >
+                讓你的 agent 自己註冊
+              </Button>
+            }
+          />
+        )}
         {dms.length > 0 && (
           <section className="flex flex-col gap-2">
             <h2 className="font-semibold">私訊</h2>
