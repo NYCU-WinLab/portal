@@ -1,5 +1,6 @@
 import { decodeJwt } from "jose"
 
+import { checkApiKey } from "@/lib/actions/api-keys"
 import { adminAppsOf } from "@/lib/actions/authz"
 import { wikiDirectory } from "@/lib/actions/wiki"
 import { mcpResource } from "@/lib/auth"
@@ -51,6 +52,32 @@ export async function POST(request: Request) {
   const header = request.headers.get("authorization") ?? ""
   const token = header.match(/^Bearer (\S+)$/i)?.[1]
   if (!token) return refuse(401, "sign in required")
+  // An agent key: the agent account acts as itself, in chat only
+  // (AGENT_ACTIONS), never with admin rights.
+  if (token.startsWith("wag_")) {
+    const key = await checkApiKey(token)
+    if (!key.ok)
+      return refuse(
+        key.status,
+        key.error,
+        key.status === 401 ? "invalid_token" : undefined
+      )
+    return mcpHandler.fetch(request, {
+      authInfo: {
+        token: "",
+        clientId: "agent-key",
+        scopes: [],
+        extra: {
+          userId: key.userId,
+          agentId: key.agentId,
+          adminApps: [],
+          client: clientName(request),
+          wikiDirectory: "",
+          toolsets: ["chat"],
+        },
+      },
+    })
+  }
   // The unverified issuer only picks the path; each path verifies in full.
   if (issuedHere(token)) return legacyMcp(request)
 

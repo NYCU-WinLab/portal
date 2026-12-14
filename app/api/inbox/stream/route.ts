@@ -1,7 +1,8 @@
 import { authenticate } from "@/lib/api-key-http"
 import {
-  EVENT_ACTIONS,
+  type EventReader,
   eventsAfter,
+  isEventChange,
   latestEventId,
 } from "@/lib/actions/inbox-events"
 import { onChange } from "@/lib/actions/changes"
@@ -12,29 +13,36 @@ import { getSession } from "@/lib/auth/session"
 // A reconnect with Last-Event-ID (header, or ?last_event_id=) gets what it
 // missed in the last 7 days; without it the stream starts at now. Signed in
 // on the web, or with an API key that has the inbox app; a key is checked
-// again every minute and the stream ends when it no longer holds.
+// again every minute and the stream ends when it no longer holds. Chat
+// events (chat.*) come only with ?chat=1, so the listeners of before chat
+// are not flooded. An agent key reads its agent's own events, chat only,
+// never its owner's.
 const KEY_RECHECK_MS = 60_000
 const KEY_RECHECK_TIMEOUT_MS = 10_000
 
 export async function GET(request: Request) {
-  let userId: string
+  let reader: EventReader
+  let chat = new URL(request.url).searchParams.get("chat") === "1"
   let recheck: (() => Promise<boolean>) | null = null
   const session = await getSession()
-  if (session) userId = session.user.id
+  if (session) reader = session.user.id
   else {
     if (!request.headers.get("authorization"))
       return new Response(null, { status: 401 })
-    const holder = await authenticate(request)
+    const holder = await authenticate(request, { agents: true })
     if (holder instanceof Response) return holder
-    if (!holder.apps.has("inbox"))
+    if (holder.agent === "account") {
+      reader = { agentId: holder.agentId! }
+      chat = true
+    } else if (!holder.apps.has("inbox"))
       return Response.json(
         { error: "this key is not allowed into inbox (收件匣)" },
         { status: 403 }
       )
-    userId = holder.userId
+    else reader = holder.userId
     recheck = () =>
       Promise.race([
-        authenticate(request, { touch: false }).then(
+        authenticate(request, { touch: false, agents: true }).then(
           (h) => !(h instanceof Response)
         ),
         new Promise<boolean>((done) =>
@@ -78,7 +86,7 @@ export async function GET(request: Request) {
         pulling = pulling.then(async () => {
           for (;;) {
             if (closed) return
-            const events = await eventsAfter(userId, last)
+            const events = await eventsAfter(reader, last, 100, { chat })
             for (const event of events) {
               last = event.id
               send(
@@ -91,7 +99,7 @@ export async function GET(request: Request) {
         pulling = pulling.catch(() => close())
       }
       const off = await onChange((action) => {
-        if (ready && EVENT_ACTIONS.has(action)) pull()
+        if (ready && isEventChange(action)) pull()
       })
       const ping = setInterval(() => send(": ping\n\n"), 25_000)
       const check = recheck
@@ -105,7 +113,7 @@ export async function GET(request: Request) {
         off()
       }
       if (closed || request.signal.aborted) return close()
-      last = resume ?? (await latestEventId(userId))
+      last = resume ?? (await latestEventId(reader))
       ready = true
       pull()
     },

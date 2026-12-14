@@ -6,8 +6,8 @@ import * as React from "react"
 // Keeps the page current: when anyone changes data, /api/events says so and
 // the page fetches itself again (router.refresh also drops prefetched pages,
 // so the next click is fresh too). Bursts of changes refresh once.
-// topic null: every change but a long job's progress; else only the
-// progress of that job.
+// topic null: every change but a long job's progress and chat (the chat
+// page follows its own stream); else only the progress of that job.
 function useRefreshOn(topic: string | null) {
   const router = useRouter()
   React.useEffect(() => {
@@ -22,7 +22,7 @@ function useRefreshOn(topic: string | null) {
       const message = String(event.data)
       if (
         topic === null
-          ? !message.startsWith("progress:")
+          ? !message.startsWith("progress:") && !message.startsWith("chat:")
           : message === `progress:${topic}`
       )
         refresh()

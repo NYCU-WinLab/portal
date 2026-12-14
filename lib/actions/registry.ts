@@ -414,6 +414,23 @@ import { listLabMembers } from "@/lib/actions/members"
 import { listLabMeetingStats } from "@/lib/actions/stats"
 import { whoami } from "@/lib/actions/users"
 import {
+  addChannelMembers,
+  createChannel,
+  deleteChatMessage,
+  editChatMessage,
+  getChannel,
+  joinChannel,
+  leaveChannel,
+  listChannels,
+  listMessages,
+  markChannelRead,
+  openDm,
+  removeChannelMember,
+  sendChatMessage,
+  setChannelNotify,
+  updateChannel,
+} from "@/lib/actions/chat"
+import {
   createAgent,
   createAgentKey,
   disableAgent,
@@ -493,7 +510,27 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
   },
   {
     app: "chat",
-    actions: [listMyAgents, createAgent, updateAgent, disableAgent],
+    actions: [
+      listChannels,
+      getChannel,
+      listMessages,
+      sendChatMessage,
+      editChatMessage,
+      deleteChatMessage,
+      markChannelRead,
+      setChannelNotify,
+      openDm,
+      createChannel,
+      updateChannel,
+      joinChannel,
+      leaveChannel,
+      addChannelMembers,
+      removeChannelMember,
+      listMyAgents,
+      createAgent,
+      updateAgent,
+      disableAgent,
+    ],
   },
   {
     app: "leave",
@@ -929,6 +966,7 @@ export const backgroundChanges: Record<string, ApiApp | null> = {
 
 /** The app a change on /api/events belongs to, or null. */
 export function appOfChange(name: string): ApiApp | null {
+  if (name.startsWith("chat:")) return "chat"
   if (name.startsWith("player_")) return backgroundChanges["player_*"] ?? null
   if (Object.hasOwn(backgroundChanges, name))
     return backgroundChanges[name] ?? null

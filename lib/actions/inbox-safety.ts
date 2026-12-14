@@ -72,7 +72,11 @@ export async function holdsSends(actor: Actor) {
 }
 
 export type HeldAction =
-  "send_message" | "reply_inbox" | "create_task" | "update_task"
+  | "send_message"
+  | "reply_inbox"
+  | "create_task"
+  | "update_task"
+  | "send_chat_message"
 
 /** The post a client_ref already made, if any. */
 export async function postByRef(tx: Db | Tx, authorId: string, ref?: string) {
@@ -98,6 +102,7 @@ export async function hold(
     .insert(inboxHeldSends)
     .values({
       authorId: actor.userId,
+      agentId: actor.agent === "account" ? actor.agentId : null,
       action,
       input,
       client: actor.agent === "stanny" ? "Stanny" : (actor.client ?? null),
@@ -357,6 +362,11 @@ export const releaseInboxSend = defineAction({
       via: "mcp",
       client: row.client ?? undefined,
       ...(row.client === "Stanny" && { agent: "stanny" as const }),
+      // An agent account's send runs as that agent, never as the member.
+      ...(row.agentId && {
+        agent: "account" as const,
+        agentId: row.agentId,
+      }),
     }
     released.add(agent)
     const runner = runners.get(row.action as HeldAction)

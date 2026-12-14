@@ -73,6 +73,10 @@ export type Action<
   /** Set on a write only its own member sees (closing the release dialog),
    * so it does not refresh every open page in the lab. */
   quiet?: true
+  /** Set on a chat write: announced as "chat:<name>", which the chat page
+   * and the inbox stream follow and other open pages ignore, so a message
+   * never refreshes every page in the lab. */
+  live?: true
 }
 
 export { Refusal }
@@ -81,7 +85,17 @@ export { Refusal }
  * the chat it takes part in, as itself. Everything else (the owner's inbox,
  * profile, door, admin tools) is refused, so an agent key never reaches
  * what is its owner's alone. */
-export const AGENT_ACTIONS: ReadonlySet<string> = new Set<string>([])
+export const AGENT_ACTIONS: ReadonlySet<string> = new Set<string>([
+  "list_channels",
+  "get_channel",
+  "list_messages",
+  "send_chat_message",
+  "edit_chat_message",
+  "delete_chat_message",
+  "mark_channel_read",
+  "set_channel_notify",
+  "leave_channel",
+])
 
 /** Refused before any action an agent account may not run. */
 export function requireAgentMay(actor: Actor, name: string) {
@@ -117,7 +131,9 @@ export async function runAction<Input extends z.ZodObject, Output>(
       // Open pages refresh on this; a failed announcement never fails the
       // change itself.
       if (action.kind === "mutation" && !action.quiet)
-        await announceChange(action.name).catch(() => {})
+        await announceChange(
+          action.live ? `chat:${action.name}` : action.name
+        ).catch(() => {})
       if (action.kind === "mutation" && action.refreshesDoorPanel)
         void reloadGreetings()
       return result

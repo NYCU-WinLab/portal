@@ -68,6 +68,25 @@
     ],
     "type": "object"
   },
+  "add_channel_members": {
+    "additionalProperties": false,
+    "properties": {
+      "added": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "channel_id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "channel_id",
+      "added"
+    ],
+    "type": "object"
+  },
   "add_door_card": {
     "additionalProperties": {},
     "properties": {},
@@ -898,6 +917,46 @@
     ],
     "type": "object"
   },
+  "create_channel": {
+    "additionalProperties": false,
+    "properties": {
+      "archived": {
+        "type": "boolean"
+      },
+      "id": {
+        "type": "string"
+      },
+      "kind": {
+        "enum": [
+          "dm",
+          "private",
+          "public"
+        ],
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      },
+      "topic": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "required": [
+      "id",
+      "kind",
+      "name",
+      "topic",
+      "archived"
+    ],
+    "type": "object"
+  },
   "create_claim": {
     "additionalProperties": false,
     "properties": {
@@ -1163,6 +1222,22 @@
     },
     "required": [
       "restaurantId"
+    ],
+    "type": "object"
+  },
+  "delete_chat_message": {
+    "additionalProperties": false,
+    "properties": {
+      "deleted": {
+        "type": "boolean"
+      },
+      "message_id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "message_id",
+      "deleted"
     ],
     "type": "object"
   },
@@ -1477,6 +1552,22 @@
       "label",
       "disabled",
       "created_at"
+    ],
+    "type": "object"
+  },
+  "edit_chat_message": {
+    "additionalProperties": false,
+    "properties": {
+      "edited": {
+        "type": "boolean"
+      },
+      "message_id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "message_id",
+      "edited"
     ],
     "type": "object"
   },
@@ -3073,6 +3164,209 @@
     ],
     "type": "object"
   },
+  "get_channel": {
+    "additionalProperties": false,
+    "properties": {
+      "archived": {
+        "type": "boolean"
+      },
+      "group": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      },
+      "id": {
+        "type": "string"
+      },
+      "joined": {
+        "type": "boolean"
+      },
+      "kind": {
+        "enum": [
+          "dm",
+          "private",
+          "public"
+        ],
+        "type": "string"
+      },
+      "last_read_seq": {
+        "type": "number"
+      },
+      "last_seq": {
+        "type": "number"
+      },
+      "members": {
+        "items": {
+          "anyOf": [
+            {
+              "additionalProperties": false,
+              "properties": {
+                "handle": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "const": "agent",
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "owner_id": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "role": {
+                  "enum": [
+                    "member",
+                    "owner"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind",
+                "id",
+                "name",
+                "handle",
+                "label",
+                "owner_id",
+                "role"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "handle": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "const": "member",
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "owner_id": {
+                  "type": "null"
+                },
+                "role": {
+                  "enum": [
+                    "member",
+                    "owner"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind",
+                "id",
+                "name",
+                "handle",
+                "label",
+                "owner_id",
+                "role"
+              ],
+              "type": "object"
+            }
+          ]
+        },
+        "type": "array"
+      },
+      "name": {},
+      "notify": {
+        "anyOf": [
+          {
+            "enum": [
+              "all",
+              "mentions",
+              "none"
+            ],
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "role": {
+        "anyOf": [
+          {
+            "enum": [
+              "member",
+              "owner"
+            ],
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "topic": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "required": [
+      "id",
+      "kind",
+      "name",
+      "topic",
+      "group",
+      "archived",
+      "last_seq",
+      "joined",
+      "role",
+      "notify",
+      "last_read_seq",
+      "members"
+    ],
+    "type": "object"
+  },
   "get_cloud_file": {
     "additionalProperties": false,
     "properties": {
@@ -3428,6 +3722,7 @@
               "enum": [
                 "create_task",
                 "reply_inbox",
+                "send_chat_message",
                 "send_message",
                 "update_task"
               ],
@@ -6276,6 +6571,22 @@
     ],
     "type": "object"
   },
+  "join_channel": {
+    "additionalProperties": false,
+    "properties": {
+      "channel_id": {
+        "type": "string"
+      },
+      "joined": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "channel_id",
+      "joined"
+    ],
+    "type": "object"
+  },
   "label_faces": {
     "additionalProperties": false,
     "properties": {
@@ -6289,6 +6600,22 @@
     "required": [
       "named",
       "matched"
+    ],
+    "type": "object"
+  },
+  "leave_channel": {
+    "additionalProperties": false,
+    "properties": {
+      "channel_id": {
+        "type": "string"
+      },
+      "left": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "channel_id",
+      "left"
     ],
     "type": "object"
   },
@@ -7143,6 +7470,198 @@
     },
     "required": [
       "calendars"
+    ],
+    "type": "object"
+  },
+  "list_channels": {
+    "additionalProperties": false,
+    "properties": {
+      "browse": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "topic": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "required": [
+            "name",
+            "id",
+            "topic"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "channels": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "archived": {
+              "type": "boolean"
+            },
+            "group": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "dm",
+                "private",
+                "public"
+              ],
+              "type": "string"
+            },
+            "last_at": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "last_read_seq": {
+              "type": "number"
+            },
+            "last_seq": {
+              "type": "number"
+            },
+            "mentions": {
+              "type": "number"
+            },
+            "name": {
+              "type": "string"
+            },
+            "notify": {
+              "enum": [
+                "all",
+                "mentions",
+                "none"
+              ],
+              "type": "string"
+            },
+            "topic": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "unread": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "id",
+            "kind",
+            "name",
+            "topic",
+            "group",
+            "unread",
+            "mentions",
+            "last_seq",
+            "last_read_seq",
+            "notify",
+            "archived",
+            "last_at"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "me": {
+        "anyOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "handle": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "const": "agent",
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "id",
+              "handle",
+              "name"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "handle": {
+                "type": "null"
+              },
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "const": "member",
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "id",
+              "handle",
+              "name"
+            ],
+            "type": "object"
+          }
+        ]
+      }
+    },
+    "required": [
+      "me",
+      "channels",
+      "browse"
     ],
     "type": "object"
   },
@@ -10774,6 +11293,214 @@
     },
     "type": "array"
   },
+  "list_messages": {
+    "additionalProperties": false,
+    "properties": {
+      "channel_id": {
+        "type": "string"
+      },
+      "last_read_seq": {
+        "type": "number"
+      },
+      "last_seq": {
+        "type": "number"
+      },
+      "messages": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "at": {
+              "type": "string"
+            },
+            "author": {
+              "anyOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "handle": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "const": "agent",
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "id",
+                    "name",
+                    "handle",
+                    "label"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "handle": {
+                      "type": "null"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "const": "member",
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "id",
+                    "name",
+                    "handle",
+                    "label"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "body": {
+              "type": "string"
+            },
+            "client": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "deleted": {
+              "type": "boolean"
+            },
+            "edited_at": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "id": {
+              "type": "string"
+            },
+            "origin": {
+              "enum": [
+                "agent",
+                "human"
+              ],
+              "type": "string"
+            },
+            "replies": {
+              "anyOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "count": {
+                      "type": "number"
+                    },
+                    "last_at": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "string"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "count",
+                    "last_at"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "seq": {
+              "type": "number"
+            },
+            "thread_root_id": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "thread_title": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "required": [
+            "replies",
+            "id",
+            "seq",
+            "thread_root_id",
+            "thread_title",
+            "author",
+            "origin",
+            "client",
+            "body",
+            "deleted",
+            "at",
+            "edited_at"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "channel_id",
+      "last_seq",
+      "last_read_seq",
+      "messages"
+    ],
+    "type": "object"
+  },
   "list_my_agents": {
     "additionalProperties": false,
     "properties": {
@@ -13702,6 +14429,22 @@
     ],
     "type": "object"
   },
+  "mark_channel_read": {
+    "additionalProperties": false,
+    "properties": {
+      "channel_id": {
+        "type": "string"
+      },
+      "seq": {
+        "type": "number"
+      }
+    },
+    "required": [
+      "channel_id",
+      "seq"
+    ],
+    "type": "object"
+  },
   "mark_inbox_read": {
     "additionalProperties": false,
     "properties": {
@@ -14303,6 +15046,22 @@
     ],
     "type": "object"
   },
+  "open_dm": {
+    "additionalProperties": false,
+    "properties": {
+      "channel_id": {
+        "type": "string"
+      },
+      "created": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "channel_id",
+      "created"
+    ],
+    "type": "object"
+  },
   "open_door": {
     "additionalProperties": false,
     "properties": {
@@ -14483,6 +15242,22 @@
       }
     },
     "required": [
+      "removed"
+    ],
+    "type": "object"
+  },
+  "remove_channel_member": {
+    "additionalProperties": false,
+    "properties": {
+      "channel_id": {
+        "type": "string"
+      },
+      "removed": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "channel_id",
       "removed"
     ],
     "type": "object"
@@ -15628,6 +16403,71 @@
       }
     ]
   },
+  "send_chat_message": {
+    "anyOf": [
+      {
+        "additionalProperties": false,
+        "properties": {
+          "duplicate": {
+            "type": "boolean"
+          },
+          "held": {
+            "type": "boolean"
+          },
+          "message_id": {
+            "type": "null"
+          },
+          "pending_id": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "seq": {
+            "type": "null"
+          }
+        },
+        "required": [
+          "held",
+          "pending_id",
+          "duplicate",
+          "message_id",
+          "seq"
+        ],
+        "type": "object"
+      },
+      {
+        "additionalProperties": false,
+        "properties": {
+          "duplicate": {
+            "type": "boolean"
+          },
+          "held": {
+            "type": "boolean"
+          },
+          "message_id": {
+            "type": "string"
+          },
+          "pending_id": {
+            "type": "null"
+          },
+          "seq": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "duplicate",
+          "held",
+          "pending_id"
+        ],
+        "type": "object"
+      }
+    ]
+  },
   "send_invitation": {
     "additionalProperties": false,
     "properties": {
@@ -15910,6 +16750,27 @@
       "enabled",
       "visibility",
       "label"
+    ],
+    "type": "object"
+  },
+  "set_channel_notify": {
+    "additionalProperties": false,
+    "properties": {
+      "channel_id": {
+        "type": "string"
+      },
+      "notify": {
+        "enum": [
+          "all",
+          "mentions",
+          "none"
+        ],
+        "type": "string"
+      }
+    },
+    "required": [
+      "channel_id",
+      "notify"
     ],
     "type": "object"
   },
@@ -16463,6 +17324,46 @@
     "required": [
       "id",
       "name"
+    ],
+    "type": "object"
+  },
+  "update_channel": {
+    "additionalProperties": false,
+    "properties": {
+      "archived": {
+        "type": "boolean"
+      },
+      "id": {
+        "type": "string"
+      },
+      "kind": {
+        "enum": [
+          "dm",
+          "private",
+          "public"
+        ],
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      },
+      "topic": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "required": [
+      "id",
+      "kind",
+      "name",
+      "topic",
+      "archived"
     ],
     "type": "object"
   },
