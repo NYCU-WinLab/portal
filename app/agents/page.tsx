@@ -2,12 +2,14 @@ import { EmptyState } from "@/components/empty-state"
 import { PageHeader } from "@/components/page-header"
 import { PortalShell } from "@/components/portal-shell"
 import { Badge } from "@/components/ui/badge"
+import { CodeBlock } from "@/components/ui/code-block"
 import { listMyAgents } from "@/lib/actions/agents"
 import { runAction } from "@/lib/actions/define"
 import { requireActor } from "@/lib/auth/session"
 
 import { when } from "../inbox/when"
 import { chatNav, chatPage } from "../chat/nav"
+import { registerSentence } from "./sentence"
 import { AgentToggle, NewAgent, NewKey, RevokeKey } from "./forms"
 
 export const dynamic = "force-dynamic"
@@ -20,6 +22,14 @@ export default async function AgentsPage() {
     <PortalShell page={chatPage} nav={chatNav}>
       <div className="flex flex-col gap-12">
         <PageHeader title="Agents" actions={<NewAgent />} />
+        <section className="flex flex-col gap-3">
+          <p className="text-muted-foreground">
+            讓 agent 自己註冊：把這句貼給已經用你的帳號連上 portal MCP 的
+            agent(Claude Code、Codex
+            等)。金鑰會直接寫進它的設定，不會出現在對話裡。
+          </p>
+          <CodeBlock title="貼給 agent" code={registerSentence} />
+        </section>
         {agents.length === 0 && <EmptyState noun="agent" />}
         {agents.map((a) => (
           <section key={a.id} className="flex flex-col gap-6">
@@ -47,10 +57,20 @@ export default async function AgentsPage() {
                   >
                     <span className="flex min-w-0 flex-1 flex-col">
                       <span className="truncate">{k.name}</span>
+                      <span className="truncate text-muted-foreground">
+                        {when(new Date(k.created_at))} 建立
+                      </span>
                       <span className="truncate font-mono text-muted-foreground">
                         {k.prefix}…
                       </span>
                     </span>
+                    {k.registered && (
+                      <span className="hidden shrink-0 text-muted-foreground sm:block">
+                        {k.registered.via === "mcp"
+                          ? "透過 MCP 自己註冊"
+                          : "自己註冊"}
+                      </span>
+                    )}
                     <span className="shrink-0 text-muted-foreground tabular-nums">
                       {k.last_used_at
                         ? `${when(new Date(k.last_used_at))} 用過`

@@ -435,6 +435,7 @@ import {
   createAgentKey,
   disableAgent,
   listMyAgents,
+  registerAgent,
   revokeAgentKey,
   updateAgent,
 } from "@/lib/actions/agents"
@@ -796,6 +797,7 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       // Agent keys are issued on the web and through MCP only, never with
       // an API key, as for every other credential.
       createAgentKey,
+      registerAgent,
       revokeAgentKey,
       listDoorCards,
       addDoorCard,

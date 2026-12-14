@@ -61,6 +61,35 @@ export const agentKeys = pgTable(
   (table) => [index().on(table.agentId)]
 )
 
+/** One self-registration (issue 506): register_agent stores a one-time
+ * code's SHA-256 here, and POST /api/agents/claim trades the code for a
+ * new agent key once, before expires_at. The row stays as the record of
+ * who registered which agent, when and from which client. */
+export const agentRegistrations = pgTable(
+  "agent_registrations",
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    agentId: uuid()
+      .notNull()
+      .references(() => agents.id, { onDelete: "cascade" }),
+    ownerId: uuid()
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    codeHash: text().notNull().unique(),
+    /** What the client calls itself (its own words, or its User-Agent). */
+    client: text(),
+    via: text().notNull(),
+    createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+    expiresAt: timestamp({ withTimezone: true }).notNull(),
+    usedAt: timestamp({ withTimezone: true }),
+    keyId: uuid().references(() => agentKeys.id, { onDelete: "set null" }),
+  },
+  (table) => [
+    index().on(table.agentId),
+    check("agent_registrations_via", sql`${table.via} in ('web', 'mcp')`),
+  ]
+)
+
 /** A conversation: public, private, or a dm between two. last_seq is the
  * seq of its newest message, raised in the sending transaction. */
 export const chatChannels = pgTable(

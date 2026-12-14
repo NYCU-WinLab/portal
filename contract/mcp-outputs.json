@@ -11549,6 +11549,36 @@
                   },
                   "prefix": {
                     "type": "string"
+                  },
+                  "registered": {
+                    "anyOf": [
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "client": {
+                            "anyOf": [
+                              {
+                                "type": "null"
+                              },
+                              {
+                                "type": "string"
+                              }
+                            ]
+                          },
+                          "via": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "client",
+                          "via"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "required": [
@@ -11556,7 +11586,8 @@
                   "name",
                   "prefix",
                   "created_at",
-                  "last_used_at"
+                  "last_used_at",
+                  "registered"
                 ],
                 "type": "object"
               },
@@ -15163,6 +15194,85 @@
     },
     "required": [
       "id"
+    ],
+    "type": "object"
+  },
+  "register_agent": {
+    "additionalProperties": false,
+    "properties": {
+      "agent": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "type": "string"
+          },
+          "disabled": {
+            "type": "boolean"
+          },
+          "handle": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "owner": {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "handle",
+          "name",
+          "owner",
+          "label",
+          "disabled",
+          "created_at"
+        ],
+        "type": "object"
+      },
+      "commands": {
+        "additionalProperties": false,
+        "properties": {
+          "claude_code": {
+            "type": "string"
+          },
+          "key_file": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "claude_code",
+          "key_file"
+        ],
+        "type": "object"
+      },
+      "expires_at": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "agent",
+      "expires_at",
+      "commands"
     ],
     "type": "object"
   },
