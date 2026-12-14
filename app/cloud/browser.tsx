@@ -12,6 +12,8 @@ import { cn } from "@/lib/utils"
 
 import {
   cached,
+  forget,
+  forgetAll,
   isFresh,
   type Listing,
   ListingError,
@@ -273,15 +275,16 @@ export function CloudBrowser({
       },
       (error: unknown) => {
         if (!live) return
-        // A quiet refresh that fails keeps the rows on screen.
-        if (known) return
-        setFailure({
-          path,
-          error:
-            error instanceof ListingError
-              ? error
-              : new ListingError("Nextcloud 暫時連不上"),
-        })
+        const failed =
+          error instanceof ListingError
+            ? error
+            : new ListingError("Nextcloud 暫時連不上", { transient: true })
+        // A quiet refresh that Nextcloud or the network missed keeps the
+        // rows; a folder that is gone, an ended link or session does not.
+        if (known && failed.transient) return
+        if (failed.relink || failed.reload) forgetAll()
+        else forget(member, path)
+        setFailure({ path, error: failed })
       }
     )
     return () => {
@@ -294,9 +297,20 @@ export function CloudBrowser({
     window.scrollTo(0, 0)
   }, [])
 
+  // Opened from the keyboard: the first row of the new folder takes focus,
+  // so the arrows keep working.
+  const focusFirst = React.useRef(false)
+  React.useEffect(() => {
+    if (!focusFirst.current || !listing) return
+    focusFirst.current = false
+    listRef.current?.querySelector<HTMLElement>("[data-cloud-row]")?.focus()
+  }, [path, listing])
+
   const onOpen = (to: string) => (event: React.MouseEvent) => {
     if (!plainClick(event)) return
     event.preventDefault()
+    // detail 0: Enter on a focused link, not a pointer click.
+    focusFirst.current = event.detail === 0
     open(to)
   }
 
@@ -312,10 +326,10 @@ export function CloudBrowser({
     onFocus: () => prefetch(member, to),
   })
 
-  // Backspace goes up a folder, unless the member is typing somewhere.
+  // Backspace goes up a folder, unless the member is typing somewhere; an
+  // arrow with nothing focused picks the first or last row.
   React.useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Backspace" || path === "/") return
       if (event.metaKey || event.ctrlKey || event.altKey) return
       const target = event.target as HTMLElement | null
       if (
@@ -324,8 +338,22 @@ export function CloudBrowser({
         )
       )
         return
-      event.preventDefault()
-      open(parentOf(path))
+      if (event.key === "Backspace" && path !== "/") {
+        event.preventDefault()
+        focusFirst.current = true
+        open(parentOf(path))
+        return
+      }
+      const idle = !target || target === document.body
+      if (idle && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
+        const rows =
+          listRef.current?.querySelectorAll<HTMLElement>("[data-cloud-row]")
+        const row =
+          event.key === "ArrowDown" ? rows?.[0] : rows?.[rows.length - 1]
+        if (!row) return
+        event.preventDefault()
+        row.focus()
+      }
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)

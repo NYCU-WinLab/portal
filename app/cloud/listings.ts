@@ -8,14 +8,21 @@ import type { CloudEntry } from "@/lib/nextcloud"
 export type Listing = { entries: CloudEntry[]; at: number }
 
 export class ListingError extends Error {
+  /** Linking again is the fix: the link expired or is gone. */
+  readonly relink: boolean
+  /** The portal session ended or changed hands: reload to sign in. */
+  readonly reload: boolean
+  /** Nextcloud or the network may answer next time; rows already on
+   * screen may stay. */
+  readonly transient: boolean
   constructor(
     message: string,
-    /** Linking again is the fix: the link expired or is gone. */
-    readonly relink = false,
-    /** The portal session ended: reload to sign in. */
-    readonly reload = false
+    { relink = false, reload = false, transient = false } = {}
   ) {
     super(message)
+    this.relink = relink
+    this.reload = reload
+    this.transient = transient
   }
 }
 
@@ -50,7 +57,13 @@ export function remember(member: string, path: string, entries: CloudEntry[]) {
   return listing
 }
 
-/** Forgets every listing, after unlinking Nextcloud. */
+/** Forgets one folder, after Nextcloud said it is gone. */
+export function forget(member: string, path: string) {
+  listings.delete(key(member, path))
+}
+
+/** Forgets every listing: after unlinking, or when the link or the
+ * session ended. */
 export function forgetAll() {
   listings.clear()
   pending.clear()
@@ -69,23 +82,34 @@ export function load(member: string, path: string): Promise<Listing> {
       async (response) => {
         // No session cookie: the proxy sends the request to the sign-in page.
         if (response.redirected)
-          throw new ListingError("登入已過期，請重新整理頁面", false, true)
+          throw new ListingError("登入已過期，請重新整理頁面", { reload: true })
         const body = (await response.json().catch(() => ({}))) as {
+          member?: string
           entries?: CloudEntry[]
           error?: string
           relink?: boolean
           reload?: boolean
         }
         if (!response.ok || !body.entries)
-          throw new ListingError(
-            body.error ?? "Nextcloud 暫時連不上",
-            body.relink,
-            body.reload
-          )
+          throw new ListingError(body.error ?? "Nextcloud 暫時連不上", {
+            relink: body.relink,
+            reload: body.reload,
+            transient: response.status >= 500,
+          })
+        // Someone else signed in on this browser meanwhile: nothing kept for
+        // the member this page was drawn for may stay.
+        if (body.member !== member) {
+          forgetAll()
+          throw new ListingError("登入的帳號換了，請重新整理頁面", {
+            reload: true,
+          })
+        }
         return remember(member, path, body.entries)
       },
       () => {
-        throw new ListingError("連不上 portal，請檢查網路")
+        throw new ListingError("連不上 portal，請檢查網路", {
+          transient: true,
+        })
       }
     )
     .finally(() => {
