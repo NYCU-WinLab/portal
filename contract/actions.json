@@ -5060,6 +5060,45 @@
     }
   },
   {
+    "name": "get_cloud_file",
+    "title": "下載雲端檔案",
+    "description": "One file of the signed-in member's own Nextcloud files as base64 with its name and size, read with their own Nextcloud link (exactly what Nextcloud lets them read). path comes from list_cloud_files. Files over 10 MB are refused: the member downloads those on portal.winlab.tw/cloud.",
+    "kind": "query",
+    "app": "cloud",
+    "hash": "5b69c80fd6daa052",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "path": {
+          "default": "/",
+          "maxLength": 2000,
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "base64": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "size": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "name",
+        "size",
+        "base64"
+      ],
+      "type": "object"
+    }
+  },
+  {
     "name": "get_door_sound",
     "title": "試聽門口音效",
     "description": "One sound from the door sound pool as base64 with its content type and version (it changes when the file is replaced), to listen to it.",
@@ -9802,6 +9841,108 @@
         "claims"
       ],
       "type": "object"
+    }
+  },
+  {
+    "name": "list_cloud_files",
+    "title": "雲端檔案",
+    "description": "Lists one folder of the signed-in member's own Nextcloud files (nextcloud.winlab.tw), read with their own Nextcloud link, so it shows exactly what Nextcloud lets them see, including folders shared with them. path is the folder, '/' the top (default). Returns linked=false when the member has not linked Nextcloud on portal.winlab.tw/cloud yet; otherwise each entry's name, path, folder, size in bytes and modified time, folders first. A path the member cannot reach answers not found. Use get_cloud_file for a file's contents.",
+    "kind": "query",
+    "app": "cloud",
+    "hash": "3f4ddcf819480d92",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "path": {
+          "default": "/",
+          "maxLength": 2000,
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "output": {
+      "anyOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "configured": {
+              "type": "boolean"
+            },
+            "entries": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "folder": {
+                    "type": "boolean"
+                  },
+                  "modified": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "path": {
+                    "type": "string"
+                  },
+                  "size": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "name",
+                  "path",
+                  "folder",
+                  "size",
+                  "modified"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "linked": {
+              "const": true,
+              "type": "boolean"
+            },
+            "path": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "configured",
+            "linked",
+            "path",
+            "entries"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "configured": {
+              "type": "boolean"
+            },
+            "entries": {
+              "items": {},
+              "type": "array"
+            },
+            "linked": {
+              "const": false,
+              "type": "boolean"
+            },
+            "path": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "configured",
+            "linked",
+            "path",
+            "entries"
+          ],
+          "type": "object"
+        }
+      ]
     }
   },
   {
@@ -20158,6 +20299,31 @@
       },
       "required": [
         "liked"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "unlink_cloud",
+    "title": "取消連結 Nextcloud",
+    "description": "Removes the signed-in member's Nextcloud link from the portal. Their files in Nextcloud are untouched; the grant itself stays listed in Nextcloud's security settings until they remove it there.",
+    "kind": "mutation",
+    "app": "cloud",
+    "hash": "47cffb44b48baa90",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {},
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "linked": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "linked"
       ],
       "type": "object"
     }

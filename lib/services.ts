@@ -236,6 +236,13 @@ export const serviceGroups: { title: string; apps: Service[] }[] = [
         href: "https://carrel.winlab.tw",
       },
       {
+        key: "cloud",
+        label: "Cloud",
+        name: "雲端檔案",
+        emoji: "📁",
+        href: "/cloud",
+      },
+      {
         key: "github",
         label: "GitHub",
         name: "程式碼",

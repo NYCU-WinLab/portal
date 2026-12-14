@@ -193,6 +193,13 @@ import {
   setDeveloperAppEnabled,
   updateDeveloperApp,
 } from "@/lib/actions/developers"
+import {
+  getCloudFile,
+  linkCloud,
+  listCloudFiles,
+  openCloudFile,
+  unlinkCloud,
+} from "@/lib/actions/cloud"
 import { createLeave, deleteLeave, listLeaves } from "@/lib/actions/leave"
 import {
   getNextLabMeeting,
@@ -843,6 +850,16 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       removeFromPlaylist,
       movePlaylistSong,
       queuePlaylist,
+    ],
+  },
+  {
+    app: "cloud",
+    actions: [
+      listCloudFiles,
+      getCloudFile,
+      openCloudFile,
+      linkCloud,
+      unlinkCloud,
     ],
   },
   {
