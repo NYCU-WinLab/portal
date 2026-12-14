@@ -74,13 +74,22 @@ export async function register() {
       ]
     : []
 
+  // A member's Nextcloud requests carry their file paths in the URL.
+  const nextcloudFiles = process.env.NEXTCLOUD_URL
+    ? [`${process.env.NEXTCLOUD_URL.replace(/\/$/, "")}/remote.php/dav/`]
+    : []
+
   registerOTel({
     serviceName: process.env.OTEL_SERVICE_NAME ?? "portal",
     // LRCLIB answers 503 now and then and lrclib.ts retries it, so each failed
     // try would be an error span and an alert for a call that recovers.
     instrumentationConfig: {
       fetch: {
-        ignoreUrls: [/^https:\/\/lrclib\.net\//, ...keycloakLookups],
+        ignoreUrls: [
+          /^https:\/\/lrclib\.net\//,
+          ...keycloakLookups,
+          ...nextcloudFiles,
+        ],
       },
     },
     spanProcessors: [],

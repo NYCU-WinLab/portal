@@ -2953,6 +2953,26 @@
     ],
     "type": "object"
   },
+  "get_cloud_file": {
+    "additionalProperties": false,
+    "properties": {
+      "base64": {
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      },
+      "size": {
+        "type": "number"
+      }
+    },
+    "required": [
+      "name",
+      "size",
+      "base64"
+    ],
+    "type": "object"
+  },
   "get_developer_app": {
     "additionalProperties": false,
     "properties": {
@@ -7211,6 +7231,89 @@
       "claims"
     ],
     "type": "object"
+  },
+  "list_cloud_files": {
+    "anyOf": [
+      {
+        "additionalProperties": false,
+        "properties": {
+          "configured": {
+            "type": "boolean"
+          },
+          "entries": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "folder": {
+                  "type": "boolean"
+                },
+                "modified": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "path": {
+                  "type": "string"
+                },
+                "size": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "name",
+                "path",
+                "folder",
+                "size",
+                "modified"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "linked": {
+            "const": true,
+            "type": "boolean"
+          },
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "configured",
+          "linked",
+          "path",
+          "entries"
+        ],
+        "type": "object"
+      },
+      {
+        "additionalProperties": false,
+        "properties": {
+          "configured": {
+            "type": "boolean"
+          },
+          "entries": {
+            "items": {},
+            "type": "array"
+          },
+          "linked": {
+            "const": false,
+            "type": "boolean"
+          },
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "configured",
+          "linked",
+          "path",
+          "entries"
+        ],
+        "type": "object"
+      }
+    ]
   },
   "list_cohorts": {
     "additionalProperties": false,
@@ -16023,6 +16126,18 @@
     },
     "required": [
       "liked"
+    ],
+    "type": "object"
+  },
+  "unlink_cloud": {
+    "additionalProperties": false,
+    "properties": {
+      "linked": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "linked"
     ],
     "type": "object"
   },

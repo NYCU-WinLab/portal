@@ -28,6 +28,7 @@ export const apiApps = {
   applications: "帳號申請",
   wiki: "Wiki 與搜尋",
   gallery: "相簿",
+  cloud: "雲端檔案",
 } as const
 
 export type ApiApp = keyof typeof apiApps
