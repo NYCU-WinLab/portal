@@ -169,30 +169,34 @@ test.skipIf(!url)(
   }
 )
 
-test.skipIf(!url)(
-  "agent keys are refused on routes that did not opt in",
-  async () => {
-    const { key } = await makeAgent("bob", "routes")
-    const req = () =>
-      new Request("https://portal.test/api/x", {
-        headers: { authorization: `Bearer ${key.token}` },
-      })
-    const plain = await authenticate(req())
-    expect(plain).toBeInstanceOf(Response)
-    expect((plain as Response).status).toBe(403)
-    const opted = await authenticate(req(), { agents: true })
-    expect(opted).not.toBeInstanceOf(Response)
-    expect(opted).toMatchObject({ agent: "account", apps: new Set(["chat"]) })
-    // The inbox stream checks keys with plain authenticate: refused.
-    const { GET } = await import("@/app/api/inbox/stream/route")
-    const stream = await GET(
-      new Request("https://portal.test/api/inbox/stream", {
-        headers: { authorization: `Bearer ${key.token}` },
-      })
-    )
-    expect(stream.status).toBe(403)
-  }
-)
+test.skipIf(!url)("agent keys work only on routes that opted in", async () => {
+  const { key } = await makeAgent("bob", "routes")
+  const req = () =>
+    new Request("https://portal.test/api/x", {
+      headers: { authorization: `Bearer ${key.token}` },
+    })
+  const plain = await authenticate(req())
+  expect(plain).toBeInstanceOf(Response)
+  expect((plain as Response).status).toBe(403)
+  const opted = await authenticate(req(), { agents: true })
+  expect(opted).not.toBeInstanceOf(Response)
+  expect(opted).toMatchObject({ agent: "account", apps: new Set(["chat"]) })
+  // The lab-wide change stream did not opt in.
+  const changes = await import("@/app/api/events/route")
+  expect((await changes.GET(req())).status).toBe(403)
+  // The inbox stream did: the agent reads its own events there.
+  const { GET } = await import("@/app/api/inbox/stream/route")
+  const abort = new AbortController()
+  const stream = await GET(
+    new Request("https://portal.test/api/inbox/stream", {
+      headers: { authorization: `Bearer ${key.token}` },
+      signal: abort.signal,
+    })
+  )
+  expect(stream.status).toBe(200)
+  expect(stream.headers.get("content-type")).toBe("text/event-stream")
+  abort.abort()
+})
 
 test.skipIf(!url)(
   "a disabled agent, a revoked key and an owner who left all stop the key",

@@ -40,6 +40,7 @@ const heldLabel = {
   reply_inbox: "回覆",
   create_task: "派工作",
   update_task: "更新工作",
+  send_chat_message: "聊天訊息",
 } as const
 
 export default async function InboxPage({

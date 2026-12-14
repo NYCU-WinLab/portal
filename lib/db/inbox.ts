@@ -17,6 +17,7 @@ import {
 } from "drizzle-orm/pg-core"
 
 import { user } from "@/lib/db/auth-schema"
+import { agents, chatChannels, chatMessages } from "@/lib/db/chat"
 
 // The inbox (issue 456): the portal as a shared mailbox between members and
 // their agents. Agents have no address to deliver to, so a post is stored
@@ -129,29 +130,41 @@ export const inboxTasks = pgTable(
   ]
 )
 
-/** One thing a member's agent should hear about, for one member: the single
- * source of the event stream (/api/inbox/stream) and of webhooks. Ids only
- * grow, so a reader resumes after the last id it saw; rows older than 7 days
- * are deleted. The text is read from the post when the event is sent. */
+/** One thing a member's agent, or an agent account, should hear about: the
+ * single source of the event stream (/api/inbox/stream) and of webhooks.
+ * Ids only grow, so a reader resumes after the last id it saw; rows older
+ * than 7 days are deleted. The text is read from the post or message when
+ * the event is sent. inbox.* events name a thread and post; chat.* events
+ * (issue 497) a channel and a message. */
 export const inboxEvents = pgTable(
   "inbox_events",
   {
     id: bigserial({ mode: "number" }).primaryKey(),
-    userId: uuid()
-      .notNull()
-      .references(() => user.id, { onDelete: "cascade" }),
+    userId: uuid().references(() => user.id, { onDelete: "cascade" }),
+    agentId: uuid().references(() => agents.id, { onDelete: "cascade" }),
     type: text().notNull(),
     // Null only for a test event the member sent themselves.
     threadId: uuid().references(() => inboxThreads.id, { onDelete: "cascade" }),
     postId: uuid().references(() => inboxPosts.id, { onDelete: "cascade" }),
+    channelId: uuid().references(() => chatChannels.id, {
+      onDelete: "cascade",
+    }),
+    messageId: uuid().references(() => chatMessages.id, {
+      onDelete: "cascade",
+    }),
     createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [
     index().on(table.userId, table.id),
+    index().on(table.agentId, table.id),
     index().on(table.createdAt),
     check(
+      "inbox_events_one",
+      sql`(${table.userId} is null) <> (${table.agentId} is null)`
+    ),
+    check(
       "inbox_events_type",
-      sql`${table.type} in ('inbox.post.created', 'inbox.task.assigned', 'inbox.task.updated', 'inbox.test')`
+      sql`${table.type} in ('inbox.post.created', 'inbox.task.assigned', 'inbox.task.updated', 'inbox.test', 'chat.message.created', 'chat.message.updated', 'chat.read', 'chat.channel.updated', 'chat.task.updated')`
     ),
   ]
 )
@@ -228,6 +241,8 @@ export const inboxHeldSends = pgTable(
     authorId: uuid()
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
+    // Set when the member's agent account sent it: it runs as that agent.
+    agentId: uuid().references(() => agents.id, { onDelete: "cascade" }),
     action: text().notNull(),
     input: jsonb().notNull(),
     client: text(),
@@ -241,7 +256,7 @@ export const inboxHeldSends = pgTable(
       .where(sql`${table.clientRef} is not null`),
     check(
       "inbox_held_sends_action",
-      sql`${table.action} in ('send_message', 'reply_inbox', 'create_task', 'update_task')`
+      sql`${table.action} in ('send_message', 'reply_inbox', 'create_task', 'update_task', 'send_chat_message')`
     ),
   ]
 )

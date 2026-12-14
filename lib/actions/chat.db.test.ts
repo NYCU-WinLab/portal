@@ -1,0 +1,456 @@
+import { afterAll, beforeAll, expect, mock, test } from "bun:test"
+import { randomBytes } from "node:crypto"
+
+// Lab chat (issue 497) against a real, migrated Postgres named by
+// INBOX_TEST_DATABASE_URL; skipped without one. Keycloak is stubbed.
+const url = process.env.INBOX_TEST_DATABASE_URL
+if (url) process.env.DATABASE_URL = url
+
+const TAG = `chtest${randomBytes(3).toString("hex")}`
+const u = (key: string) => `${TAG}-${key}`
+const KEYS = ["alice", "bob", "carol", "dave"]
+
+if (url) {
+  const keycloak = await import("@/lib/keycloak")
+  mock.module("@/lib/keycloak", () => ({
+    ...keycloak,
+    realmAccounts: async () => [],
+    systemAccountIds: async () => new Set<string>(),
+    projectGroups: async () => [],
+  }))
+  const auth = await import("@/lib/auth/member")
+  mock.module("@/lib/auth/member", () => ({
+    ...auth,
+    isLabMember: async () => true,
+    isLabMemberNow: async () => true,
+  }))
+}
+
+const { db } = await import("@/lib/db")
+const { inArray } = await import("drizzle-orm")
+const schema = await import("@/lib/db/schema")
+const { Refusal, runAction } = await import("@/lib/actions/define")
+const ch = await import("@/lib/actions/chat")
+const ag = await import("@/lib/actions/agents")
+const ib = await import("@/lib/actions/inbox")
+const sf = await import("@/lib/actions/inbox-safety")
+const ev = await import("@/lib/actions/inbox-events")
+
+type Actor = {
+  userId: string
+  via: "web" | "mcp" | "api"
+  client?: string
+  agent?: "account"
+  agentId?: string
+}
+const web: Record<string, Actor> = {}
+const run = <O>(action: unknown, actor: Actor, input: unknown) =>
+  runAction(action as never, actor, input) as Promise<O>
+async function refused(promise: Promise<unknown>, text?: string) {
+  const error = await promise.then(
+    () => null,
+    (e: unknown) => e
+  )
+  expect(error).toBeInstanceOf(Refusal)
+  if (text) expect(String(error)).toContain(text)
+}
+
+type Sent = {
+  message_id: string | null
+  seq: number | null
+  held: boolean
+  pending_id: string | null
+  duplicate: boolean
+}
+type Listed = {
+  channels: {
+    id: string
+    kind: string
+    name: string
+    unread: number
+    mentions: number
+  }[]
+  browse: { id: string }[]
+  me: { kind: string; handle: string | null }
+}
+type Messages = {
+  messages: {
+    id: string
+    seq: number
+    body: string
+    author: { kind: string; label: string } | null
+    replies: { count: number } | null
+    deleted: boolean
+  }[]
+}
+
+let agentActor: Actor
+let agentHandle: string
+
+async function channel(
+  owner: string,
+  kind: "public" | "private",
+  members: string[]
+) {
+  return run<{ id: string }>(ch.createChannel, web[owner], {
+    kind,
+    name: `${TAG} ${kind} ${randomBytes(2).toString("hex")}`,
+    members,
+  })
+}
+const send = (actor: Actor, channel_id: string, body: string, extra = {}) =>
+  run<Sent>(ch.sendChatMessage, actor, { channel_id, body, ...extra })
+const listed = (actor: Actor) => run<Listed>(ch.listChannels, actor, {})
+const unreadOf = async (actor: Actor, id: string) =>
+  (await listed(actor)).channels.find((c) => c.id === id)
+
+beforeAll(async () => {
+  if (!url) return
+  for (const key of KEYS) {
+    const [row] = await db
+      .insert(schema.user)
+      .values({
+        name: `${TAG}${key}`,
+        username: u(key),
+        email: `${key}@${TAG}.test`,
+        emailVerified: true,
+      })
+      .returning({ id: schema.user.id })
+    web[key] = { userId: row.id, via: "web" }
+  }
+  agentHandle = `${TAG}bot`
+  const agent = await run<{ id: string }>(ag.createAgent, web.alice, {
+    handle: agentHandle,
+    name: "Bot",
+  })
+  agentActor = {
+    userId: web.alice.userId,
+    via: "api",
+    agent: "account",
+    agentId: agent.id,
+    client: "test-agent",
+  }
+})
+
+afterAll(async () => {
+  if (!url) return
+  await db.delete(schema.user).where(
+    inArray(
+      schema.user.id,
+      Object.values(web).map((p) => p.userId)
+    )
+  )
+})
+
+test.skipIf(!url)(
+  "concurrent sends get seq 1..n with no gap or repeat",
+  async () => {
+    const c = await channel("alice", "private", [u("bob")])
+    const sent = await Promise.all(
+      Array.from({ length: 20 }, (_, i) =>
+        send(i % 2 ? web.alice : web.bob, c.id, `m${i}`)
+      )
+    )
+    expect(sent.map((s) => s.seq!).sort((a, b) => a - b)).toEqual(
+      Array.from({ length: 20 }, (_, i) => i + 1)
+    )
+    const { messages } = await run<Messages>(ch.listMessages, web.alice, {
+      channel_id: c.id,
+      limit: 200,
+    })
+    expect(messages.map((m) => m.seq)).toEqual(
+      Array.from({ length: 20 }, (_, i) => i + 1)
+    )
+  }
+)
+
+test.skipIf(!url)(
+  "a repeated client_ref returns the first message",
+  async () => {
+    const c = await channel("alice", "private", [u("bob")])
+    const first = await send(web.alice, c.id, "once", { client_ref: "r-1" })
+    const again = await send(web.alice, c.id, "once", { client_ref: "r-1" })
+    expect(again).toMatchObject({
+      message_id: first.message_id,
+      seq: first.seq,
+      duplicate: true,
+    })
+    const { messages } = await run<Messages>(ch.listMessages, web.bob, {
+      channel_id: c.id,
+    })
+    expect(messages).toHaveLength(1)
+  }
+)
+
+test.skipIf(!url)(
+  "unread and mentions count others' messages after the read mark",
+  async () => {
+    const c = await channel("alice", "private", [u("bob")])
+    await send(web.alice, c.id, "one")
+    await send(web.alice, c.id, `two @${u("bob")}`)
+    expect(await unreadOf(web.bob, c.id)).toMatchObject({
+      unread: 2,
+      mentions: 1,
+    })
+    // The sender's own messages are read.
+    expect(await unreadOf(web.alice, c.id)).toMatchObject({ unread: 0 })
+    // Posting reads the channel up to one's own message.
+    await send(web.bob, c.id, "mine")
+    expect(await unreadOf(web.bob, c.id)).toMatchObject({
+      unread: 0,
+      mentions: 0,
+    })
+    expect(await unreadOf(web.alice, c.id)).toMatchObject({ unread: 1 })
+    // Unread from seq 2 again: alice's second message counts, bob's own not.
+    await run(ch.markChannelRead, web.bob, {
+      channel_id: c.id,
+      seq: 2,
+      unread: true,
+    })
+    expect(await unreadOf(web.bob, c.id)).toMatchObject({
+      unread: 1,
+      mentions: 1,
+    })
+    await run(ch.markChannelRead, web.bob, { channel_id: c.id })
+    expect(await unreadOf(web.bob, c.id)).toMatchObject({
+      unread: 0,
+      mentions: 0,
+    })
+    // Someone outside a private channel cannot post in it.
+    await refused(send(web.carol, c.id, "x"), "找不到")
+  }
+)
+
+test.skipIf(!url)(
+  "threads: replies follow their root, titles only on a root",
+  async () => {
+    const c = await channel("alice", "public", [u("bob")])
+    const root = await send(web.alice, c.id, "topic", {
+      thread_title: "A task",
+    })
+    await send(web.bob, c.id, "reply", { thread_root_id: root.message_id })
+    await refused(
+      send(web.bob, c.id, "x", {
+        thread_root_id: root.message_id,
+        thread_title: "t",
+      }),
+      "只有串的第 1 則"
+    )
+    const main = await run<Messages>(ch.listMessages, web.alice, {
+      channel_id: c.id,
+    })
+    expect(main.messages).toHaveLength(1)
+    expect(main.messages[0].replies).toMatchObject({ count: 1 })
+    const thread = await run<Messages>(ch.listMessages, web.alice, {
+      channel_id: c.id,
+      thread_root_id: root.message_id,
+    })
+    expect(thread.messages.map((m) => m.body)).toEqual(["topic", "reply"])
+  }
+)
+
+test.skipIf(!url)(
+  "private channels are invisible outside; public ones readable and joinable",
+  async () => {
+    const priv = await channel("alice", "private", [])
+    await send(web.alice, priv.id, "secret")
+    await refused(
+      run(ch.listMessages, web.dave, { channel_id: priv.id }),
+      "找不到"
+    )
+    await refused(send(web.dave, priv.id, "hi"), "找不到")
+    await refused(run(ch.joinChannel, web.dave, { channel_id: priv.id }))
+    const pub = await channel("alice", "public", [])
+    await send(web.alice, pub.id, "hello")
+    expect((await listed(web.dave)).browse.map((b) => b.id)).toContain(pub.id)
+    const read = await run<Messages>(ch.listMessages, web.dave, {
+      channel_id: pub.id,
+    })
+    expect(read.messages[0].body).toBe("hello")
+    // Posting in a public channel joins it.
+    await send(web.dave, pub.id, "me too")
+    expect((await listed(web.dave)).channels.map((c) => c.id)).toContain(pub.id)
+  }
+)
+
+test.skipIf(!url)("a dm is one per pair, and a block stops it", async () => {
+  const a = await run<{ channel_id: string }>(ch.openDm, web.carol, {
+    with: u("dave"),
+  })
+  const b = await run<{ channel_id: string }>(ch.openDm, web.dave, {
+    with: u("carol"),
+  })
+  expect(b.channel_id).toBe(a.channel_id)
+  await send(web.carol, a.channel_id, "hi dave")
+  await run(sf.blockInboxSender, web.dave, { member: u("carol") })
+  await refused(send(web.carol, a.channel_id, "again"), "不收你的訊息")
+  await refused(run(ch.openDm, web.carol, { with: u("dave") }), "不收你的訊息")
+  // The blocked one may still be written to by the blocker.
+  await send(web.dave, a.channel_id, "bye")
+  await run(sf.unblockInboxSender, web.dave, { member: u("carol") })
+})
+
+test.skipIf(!url)(
+  "an agent posts as itself in a channel it was added to",
+  async () => {
+    const c = await channel("bob", "private", [`@${agentHandle}`])
+    const root = await send(web.bob, c.id, `@${agentHandle} please`)
+    expect(await unreadOf(agentActor, c.id)).toMatchObject({ mentions: 1 })
+    const reply = await send(agentActor, c.id, "on it", {
+      thread_root_id: root.message_id,
+    })
+    expect(reply.held).toBe(false)
+    const thread = await run<Messages>(ch.listMessages, web.bob, {
+      channel_id: c.id,
+      thread_root_id: root.message_id,
+    })
+    expect(thread.messages[1].author).toMatchObject({
+      kind: "agent",
+      label: `Bot(${TAG}alice 的 agent)`,
+    })
+    expect((await listed(agentActor)).me).toMatchObject({
+      kind: "agent",
+      handle: agentHandle,
+    })
+  }
+)
+
+test.skipIf(!url)(
+  "an agent cannot reach a channel it is not in, nor its owner's dms",
+  async () => {
+    const pub = await channel("bob", "public", [])
+    await refused(
+      run(ch.listMessages, agentActor, { channel_id: pub.id }),
+      "找不到"
+    )
+    await refused(send(agentActor, pub.id, "hi"), "找不到")
+    // Its owner's dm with bob.
+    const dm = await run<{ channel_id: string }>(ch.openDm, web.alice, {
+      with: u("bob"),
+    })
+    await send(web.bob, dm.channel_id, "private to alice")
+    await refused(
+      run(ch.listMessages, agentActor, { channel_id: dm.channel_id }),
+      "找不到"
+    )
+    await refused(
+      run(ch.getChannel, agentActor, { channel_id: dm.channel_id }),
+      "找不到"
+    )
+    const mine = (await listed(agentActor)).channels.map((c) => c.id)
+    expect(mine).not.toContain(dm.channel_id)
+    // Nor the owner's inbox, nor opening channels or dms.
+    await refused(run(ib.listMyInbox, agentActor, {}), "agent 帳號不能用")
+    await refused(
+      run(ch.openDm, agentActor, { with: u("bob") }),
+      "agent 帳號不能用"
+    )
+    await refused(
+      run(ch.createChannel, agentActor, { kind: "public", name: "x" }),
+      "agent 帳號不能用"
+    )
+    // Anyone may open a dm with the agent; the owner is not in it.
+    const withBot = await run<{ channel_id: string }>(ch.openDm, web.bob, {
+      with: `@${agentHandle}`,
+    })
+    await send(agentActor, withBot.channel_id, "hello bob")
+    await refused(
+      run(ch.listMessages, web.alice, { channel_id: withBot.channel_id }),
+      "找不到"
+    )
+  }
+)
+
+test.skipIf(!url)(
+  "events: others hear a message, the author does not, old listeners see none",
+  async () => {
+    const c = await channel("carol", "private", [u("dave"), `@${agentHandle}`])
+    const before = {
+      dave: await ev.latestEventId(web.dave.userId),
+      carol: await ev.latestEventId(web.carol.userId),
+      bot: await ev.latestEventId({ agentId: agentActor.agentId! }),
+    }
+    const sent = await send(web.carol, c.id, "news")
+    const dave = await ev.eventsAfter(web.dave.userId, before.dave, 100, {
+      chat: true,
+    })
+    expect(dave.map((e) => [e.type, e.chat?.message_id])).toEqual([
+      ["chat.message.created", sent.message_id],
+    ])
+    expect(await ev.eventsAfter(web.dave.userId, before.dave)).toEqual([])
+    expect(
+      await ev.eventsAfter(web.carol.userId, before.carol, 100, { chat: true })
+    ).toEqual([])
+    const bot = await ev.eventsAfter(
+      { agentId: agentActor.agentId! },
+      before.bot
+    )
+    expect(bot.map((e) => e.chat?.seq)).toEqual([sent.seq])
+  }
+)
+
+test.skipIf(!url)(
+  "an agent is held by its owner's hold, and limited per hour",
+  async () => {
+    const c = await channel("dave", "private", [`@${agentHandle}`])
+    await run(sf.setInboxSettings, web.alice, { hold_agent_sends: true })
+    const held = await send(agentActor, c.id, "wait for alice")
+    expect(held).toMatchObject({ held: true, message_id: null })
+    const empty = await run<Messages>(ch.listMessages, web.dave, {
+      channel_id: c.id,
+    })
+    expect(empty.messages).toHaveLength(0)
+    const out = await run<{ released: boolean; result: Sent }>(
+      sf.releaseInboxSend,
+      web.alice,
+      { pending_id: held.pending_id, approve: true }
+    )
+    expect(out.released).toBe(true)
+    const after = await run<Messages>(ch.listMessages, web.dave, {
+      channel_id: c.id,
+    })
+    expect(after.messages[0].author).toMatchObject({ kind: "agent" })
+    await run(sf.setInboxSettings, web.alice, { hold_agent_sends: false })
+
+    // The hourly limit counts this agent's own messages.
+    const { count, and, eq, gt, sql } = await import("drizzle-orm")
+    const [{ n }] = await db
+      .select({ n: count() })
+      .from(schema.chatMessages)
+      .where(
+        and(
+          eq(schema.chatMessages.authorAgentId, agentActor.agentId!),
+          gt(schema.chatMessages.createdAt, sql`now() - interval '1 hour'`)
+        )
+      )
+    for (let i = n; i < sf.HOURLY_POSTS; i++)
+      await send(agentActor, c.id, `n${i}`)
+    await refused(send(agentActor, c.id, "one too many"), "1 小時最多")
+  }
+)
+
+test.skipIf(!url)(
+  "edit and delete only one's own; a deleted message keeps no text",
+  async () => {
+    const c = await channel("bob", "private", [u("carol")])
+    const m = await send(web.bob, c.id, "typo")
+    await refused(
+      run(ch.editChatMessage, web.carol, {
+        message_id: m.message_id,
+        body: "x",
+      })
+    )
+    await run(ch.editChatMessage, web.bob, {
+      message_id: m.message_id,
+      body: "fixed",
+    })
+    await refused(
+      run(ch.deleteChatMessage, web.carol, { message_id: m.message_id })
+    )
+    await run(ch.deleteChatMessage, web.bob, { message_id: m.message_id })
+    const { messages } = await run<Messages>(ch.listMessages, web.carol, {
+      channel_id: c.id,
+    })
+    expect(messages[0]).toMatchObject({ body: "", deleted: true })
+  }
+)
