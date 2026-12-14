@@ -86,10 +86,7 @@ export default async function CloudPage({
               </Button>
             </div>
           ) : configured ? (
-            <div className="flex flex-col items-start gap-6">
-              <p className="text-muted-foreground">
-                連結你的 Nextcloud 帳號，就能在這裡瀏覽和下載你的檔案
-              </p>
+            <div>
               <Button render={<a href="/cloud/connect" />}>
                 連結 Nextcloud
               </Button>

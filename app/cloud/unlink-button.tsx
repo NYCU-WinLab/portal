@@ -10,7 +10,7 @@ export function UnlinkButton() {
   return (
     <ConfirmDialog
       trigger={<Button variant="outline">取消連結</Button>}
-      title="取消連結 Nextcloud？檔案本身不受影響"
+      title="取消連結 Nextcloud？"
       confirmLabel="取消連結"
       variant="default"
       onConfirm={() => report(unlinkCloudAction(), "已取消連結")}
