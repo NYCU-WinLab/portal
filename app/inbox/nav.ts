@@ -1,5 +1,3 @@
-export const inboxPage = {
-  label: "Inbox",
-  href: "/inbox",
-  tip: "成員之間的訊息",
-}
+// The inbox's remaining pages (settings, announcements, a thread someone
+// reads outside its channel) sit under Chat since issue 497.
+export { chatPage as inboxPage } from "../chat/nav"

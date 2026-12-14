@@ -34,10 +34,17 @@ import {
 
 const text = (data: FormData, key: string) => String(data.get(key) ?? "")
 
-export function NewMessage({ members }: { members: Member[] }) {
+/** Writes a new thread, or with taskOnly assigns a task. */
+export function NewMessage({
+  members,
+  taskOnly = false,
+}: {
+  members: Member[]
+  taskOnly?: boolean
+}) {
   const router = useRouter()
   const [to, setTo] = React.useState<string[]>([])
-  const [task, setTask] = React.useState(false)
+  const [task, setTask] = React.useState(taskOnly)
 
   async function submit(data: FormData) {
     const fields = {
@@ -52,22 +59,24 @@ export function NewMessage({ members }: { members: Member[] }) {
     await report(pending, task ? "已派工作" : "已寄出")
     const { result } = await pending
     setTo([])
-    setTask(false)
+    setTask(taskOnly)
     if (result) router.push(`/inbox/${result.thread_id}`)
   }
 
   return (
     <FormDialog
-      trigger={<Button>寫訊息</Button>}
+      trigger={<Button>{taskOnly ? "派工作" : "寫訊息"}</Button>}
       size="wide"
-      title="寫訊息"
+      title={taskOnly ? "派工作" : "寫訊息"}
       submitLabel={task ? "派出" : "寄出"}
       onSubmit={submit}
     >
-      <div className="flex items-center justify-between gap-4">
-        <Label htmlFor="inbox-task">派成工作</Label>
-        <Switch id="inbox-task" checked={task} onCheckedChange={setTask} />
-      </div>
+      {!taskOnly && (
+        <div className="flex items-center justify-between gap-4">
+          <Label htmlFor="inbox-task">派成工作</Label>
+          <Switch id="inbox-task" checked={task} onCheckedChange={setTask} />
+        </div>
+      )}
       <FormField label={task ? "負責人" : "收件人"} required>
         <MemberCombobox
           multiple

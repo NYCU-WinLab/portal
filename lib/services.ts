@@ -47,6 +47,13 @@ export const serviceGroups: { title: string; apps: Service[] }[] = [
         emoji: "🆕",
         href: "/changelog",
       },
+      {
+        key: "inbox",
+        label: "Chat",
+        name: "聊天",
+        emoji: "💬",
+        href: "/chat",
+      },
       { key: "door", label: "Door", name: "門禁", emoji: "🚪", href: "/door" },
       {
         key: "gallery",
@@ -61,13 +68,6 @@ export const serviceGroups: { title: string; apps: Service[] }[] = [
         name: "遊戲",
         emoji: "🎮",
         href: "/games",
-      },
-      {
-        key: "inbox",
-        label: "Inbox",
-        name: "收件匣",
-        emoji: "📥",
-        href: "/inbox",
       },
       {
         key: "leave",
