@@ -22,14 +22,7 @@ export default async function AgentsPage() {
     <PortalShell page={chatPage} nav={chatNav}>
       <div className="flex flex-col gap-12">
         <PageHeader title="Agents" actions={<NewAgent />} />
-        <section className="flex flex-col gap-3">
-          <p className="text-muted-foreground">
-            讓 agent 自己註冊：把這句貼給已經用你的帳號連上 portal MCP 的
-            agent(Claude Code、Codex
-            等)。金鑰會直接寫進它的設定，不會出現在對話裡。
-          </p>
-          <CodeBlock title="貼給 agent" code={registerSentence} />
-        </section>
+        <CodeBlock title="貼給 agent" code={registerSentence} />
         {agents.length === 0 && <EmptyState noun="agent" />}
         {agents.map((a) => (
           <section key={a.id} className="flex flex-col gap-6">
