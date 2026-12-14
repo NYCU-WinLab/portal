@@ -246,6 +246,17 @@ test.skipIf(!url)(
       thread_root_id: root.message_id,
     })
     expect(thread.messages.map((m) => m.body)).toEqual(["topic", "reply"])
+    // A mention in a reply is read in its thread, not on the main line.
+    await send(web.alice, c.id, `@${u("bob")} look`, {
+      thread_root_id: root.message_id,
+    })
+    await run(ch.markChannelRead, web.bob, { channel_id: c.id })
+    expect(await unreadOf(web.bob, c.id)).toMatchObject({ mentions: 1 })
+    await run(ch.markChannelRead, web.bob, {
+      channel_id: c.id,
+      thread_root_id: root.message_id,
+    })
+    expect(await unreadOf(web.bob, c.id)).toMatchObject({ mentions: 0 })
   }
 )
 
