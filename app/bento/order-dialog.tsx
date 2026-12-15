@@ -49,7 +49,7 @@ type Pick = {
 // Buttons sit on one row at every width, the same size, and stay in view
 // at the bottom while a long menu scrolls under them.
 const footer =
-  "sticky -bottom-6 -mx-6 -mb-6 flex-row justify-end bg-background/80 px-6 pt-4 pb-6 backdrop-blur-md"
+  "sticky -bottom-4 -mx-4 -mb-4 flex-row justify-end bg-background/80 px-4 pt-4 pb-4 backdrop-blur-md"
 
 function Stepper({
   value,
