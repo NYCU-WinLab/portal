@@ -8,7 +8,6 @@ import {
   createTask,
   markInboxRead,
   replyInbox,
-  sendMessage,
   updateTask,
 } from "@/lib/actions/inbox"
 import {
@@ -38,8 +37,6 @@ async function call<T>(action: Action, input: unknown) {
   }
 }
 
-export const send = async (input: unknown) =>
-  call<{ thread_id: string }>(sendMessage, input)
 export const reply = async (thread_id: string, body: string) =>
   call(replyInbox, { thread_id, body })
 export const archive = async (thread_id: string, archived: boolean) =>

@@ -1,17 +1,13 @@
 "use client"
 
 import { useRouter } from "next/navigation"
-import { PlusIcon } from "lucide-react"
 import * as React from "react"
 
-import { FormDialog, FormField } from "@/components/form-dialog"
-import { type Member, MemberCombobox } from "@/components/member-combobox"
+import { DatePicker, toDateString } from "@/components/date-picker"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { report } from "@/lib/report"
 
-import { Label } from "@/components/ui/label"
 import {
   Select,
   SelectContent,
@@ -19,104 +15,16 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Switch } from "@/components/ui/switch"
 import { type TaskStatus, taskStatusLabel } from "@/lib/inbox-labels"
 
 import {
   archive,
-  assign,
   changeTask,
   markNoticeRead,
   markRead,
   markUnread,
   reply,
-  send,
 } from "./actions"
-
-const text = (data: FormData, key: string) => String(data.get(key) ?? "")
-
-/** Writes a new thread, or with taskOnly assigns a task. */
-export function NewMessage({
-  members,
-  taskOnly = false,
-  icon = false,
-}: {
-  members: Member[]
-  taskOnly?: boolean
-  /** A + button, for the heading of a list. */
-  icon?: boolean
-}) {
-  const router = useRouter()
-  const [to, setTo] = React.useState<string[]>([])
-  const [task, setTask] = React.useState(taskOnly)
-
-  async function submit(data: FormData) {
-    const fields = {
-      to,
-      subject: text(data, "subject"),
-      body: text(data, "body"),
-    }
-    const due = text(data, "due_on")
-    const pending = task
-      ? assign({ ...fields, ...(due && { due_on: due }) })
-      : send(fields)
-    await report(pending, task ? "已派工作" : "已寄出")
-    const { result } = await pending
-    setTo([])
-    setTask(taskOnly)
-    if (result) router.push(`/inbox/${result.thread_id}`)
-  }
-
-  return (
-    <FormDialog
-      trigger={
-        icon ? (
-          <Button
-            variant="ghost"
-            size="icon"
-            className="size-10"
-            aria-label={taskOnly ? "派工作" : "寫訊息"}
-          >
-            <PlusIcon />
-          </Button>
-        ) : (
-          <Button>{taskOnly ? "派工作" : "寫訊息"}</Button>
-        )
-      }
-      size="wide"
-      title={taskOnly ? "派工作" : "寫訊息"}
-      submitLabel={task ? "派出" : "寄出"}
-      onSubmit={submit}
-    >
-      {!taskOnly && (
-        <div className="flex items-center justify-between gap-4">
-          <Label htmlFor="inbox-task">派成工作</Label>
-          <Switch id="inbox-task" checked={task} onCheckedChange={setTask} />
-        </div>
-      )}
-      <FormField label={task ? "負責人" : "收件人"} required>
-        <MemberCombobox
-          multiple
-          className="w-full"
-          members={members}
-          value={to}
-          onValueChange={setTo}
-        />
-      </FormField>
-      <FormField label="主旨" required>
-        <Input name="subject" maxLength={200} />
-      </FormField>
-      <FormField label="內容" required>
-        <Textarea name="body" rows={8} maxLength={5000} />
-      </FormField>
-      {task && (
-        <FormField label="期限">
-          <Input name="due_on" type="date" className="md:w-48" />
-        </FormField>
-      )}
-    </FormDialog>
-  )
-}
 
 export function ReplyForm({ threadId }: { threadId: string }) {
   const [body, setBody] = React.useState("")
@@ -245,13 +153,12 @@ export function TaskControls({
           ))}
         </SelectContent>
       </Select>
-      <Input
-        type="date"
+      <DatePicker
         aria-label="期限"
         className="md:w-48"
-        defaultValue={dueOn ?? ""}
-        onBlur={(event) => {
-          const value = event.target.value || null
+        defaultValue={dueOn}
+        onValueChange={(day) => {
+          const value = day && toDateString(day)
           if (value === dueOn) return
           report(
             changeTask({ thread_id: threadId, due_on: value }),

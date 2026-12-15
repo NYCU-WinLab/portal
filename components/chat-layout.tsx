@@ -5,11 +5,10 @@ import { cn } from "@/lib/utils"
 type ChatView = "channels" | "conversation" | "aside"
 
 // Chat as three panes side by side, the way Discord lays it out: the
-// channel list, the conversation, and an aside (the members, or the thread
-// that is open). Panes are split by a line, never by a second fill: layer 1
+// channel list, the conversation, and an aside (the members). Panes are split by a line, never by a second fill: layer 1
 // keeps one surface. Below md only one pane fits, so the page says which
 // one shows (view) and the panes follow each other like screens of a phone
-// app (list, conversation, thread); the breadcrumb leads back. Between md
+// app (list, conversation, members); the breadcrumb leads back. Between md
 // and lg an open aside takes the channel list's place.
 // Put it in app-shell's fill layout: it takes the height it is given and
 // each pane scrolls on its own.
@@ -22,8 +21,7 @@ function ChatLayout({
 }: {
   /** The channel list (channel-list). */
   channels: React.ReactNode
-  /** Members (member-list) or the open thread (ChatPane); none hides the
-   * pane. */
+  /** Members (member-list in a ChatPane); none hides the pane. */
   aside?: React.ReactNode
   /** Which pane a phone shows. */
   view?: ChatView
@@ -71,8 +69,8 @@ function ChatLayout({
 }
 
 // One pane with a head row, a body that scrolls (a message-list) and a foot
-// that stays at the bottom (a composer). The conversation and a thread are
-// both panes.
+// that stays at the bottom (a composer). The conversation and the members
+// are both panes.
 function ChatPane({
   title,
   detail,
@@ -81,9 +79,9 @@ function ChatPane({
   className,
   children,
 }: {
-  /** The channel's name or the thread's title. */
+  /** The channel's name, or what the pane holds. */
   title: React.ReactNode
-  /** Muted, after the title: a channel's topic, the channel a thread is in. */
+  /** Muted, after the title: a channel's topic. */
   detail?: React.ReactNode
   /** Icon buttons on the right: members, settings, close. */
   actions?: React.ReactNode
@@ -98,7 +96,9 @@ function ChatPane({
     >
       <header className="flex min-h-12 shrink-0 items-center gap-2">
         <div className="flex min-w-0 flex-1 items-baseline gap-2">
-          <h2 className="shrink-0 truncate font-semibold">{title}</h2>
+          <h2 className="max-w-full shrink-0 truncate font-semibold">
+            {title}
+          </h2>
           {detail && (
             <span className="truncate text-muted-foreground">{detail}</span>
           )}
