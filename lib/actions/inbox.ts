@@ -14,6 +14,7 @@ import { resolveRecipients } from "@/lib/actions/member-aliases"
 import { type Actor, defineAction, Refusal } from "@/lib/actions/define"
 import { isLabMember } from "@/lib/auth/member"
 import { db, type Db } from "@/lib/db"
+import { queueAgentNotices } from "@/lib/actions/agent-notices"
 import { queueChatEvents, queueInboxEvents } from "@/lib/actions/inbox-events"
 import {
   blockersOf,
@@ -309,6 +310,17 @@ async function startThread(
       thread.task ? "inbox.task.assigned" : "inbox.post.created",
       { threadId: root.id, postId: root.id },
       thread.people
+    )
+    await queueAgentNotices(
+      tx,
+      { channelId, messageId: root.id, threadRootId: root.id },
+      { userId: actor.userId, agentId: null },
+      [
+        {
+          type: thread.task ? "owner.task.assigned" : "owner.direct_message",
+          owners: thread.people,
+        },
+      ]
     )
     await queueChatEvents(
       tx,
@@ -950,6 +962,16 @@ export const updateTask = defineAction({
       const fresh = new Set(added.map((m) => m.id))
       const others = await othersIn(tx, input.thread_id, actor.userId)
       await queueInboxEvents(tx, "inbox.task.assigned", at, [...fresh])
+      await queueAgentNotices(
+        tx,
+        {
+          channelId: me.channelId,
+          messageId: post.id,
+          threadRootId: input.thread_id,
+        },
+        { userId: actor.userId, agentId: null },
+        [{ type: "owner.task.assigned", owners: [...fresh] }]
+      )
       await queueInboxEvents(
         tx,
         "inbox.task.updated",

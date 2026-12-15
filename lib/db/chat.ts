@@ -226,6 +226,26 @@ export const chatMessages = pgTable(
 )
 
 /** A member or an agent @mentioned in a message. */
+/** A thread an agent may read and answer in without being in its channel
+ * (issue 515): granted by a notice about its owner, or by an @mention of
+ * the agent itself. Only that thread, never the rest of the channel. */
+export const agentThreads = pgTable(
+  "agent_threads",
+  {
+    agentId: uuid()
+      .notNull()
+      .references(() => agents.id, { onDelete: "cascade" }),
+    threadRootId: uuid()
+      .notNull()
+      .references(() => chatMessages.id, { onDelete: "cascade" }),
+    channelId: uuid()
+      .notNull()
+      .references(() => chatChannels.id, { onDelete: "cascade" }),
+    createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.agentId, table.threadRootId] })]
+)
+
 export const chatMentions = pgTable(
   "chat_mentions",
   {

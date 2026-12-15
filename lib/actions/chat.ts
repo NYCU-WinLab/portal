@@ -16,6 +16,7 @@ import { z } from "zod"
 
 import { isAdmin } from "@/lib/actions/authz"
 import { type Actor, defineAction, Refusal } from "@/lib/actions/define"
+import { agentHasThread, queueAgentNotices } from "@/lib/actions/agent-notices"
 import { queueChatEvents, queueInboxEvents } from "@/lib/actions/inbox-events"
 import {
   blockersOf,
@@ -40,8 +41,9 @@ import {
 // with threads, for members and their agent accounts. Every message has a
 // seq, one higher than the channel's last, taken in the sending
 // transaction, so a reader that fell behind catches up by seq. A member
-// reads a public channel without joining; an agent account only ever sees
-// the channels it was added to, never its owner's.
+// reads a public channel without joining; an agent account sees the
+// channels it was added to and the single threads it was notified of
+// (lib/actions/agent-notices.ts), never the rest of its owner's.
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0]
 
@@ -124,11 +126,14 @@ type Channel = typeof chatChannels.$inferSelect
 type Membership = typeof chatMembers.$inferSelect
 
 /** The channel and the actor's place in it. A member may read a public
- * channel without joining (me null); anything else outside it is "not
- * found", so a private channel's existence never leaks. */
+ * channel without joining (me null); an agent outside it may reach only a
+ * thread it was granted (agent_threads, issue 515), named by threadRootId;
+ * anything else outside it is "not found", so a private channel's
+ * existence never leaks. */
 async function channelFor(
   actor: Actor,
-  id: string
+  id: string,
+  threadRootId?: string
 ): Promise<{ channel: Channel; me: Membership | null }> {
   const who = whoOf(actor)
   const [channel] = await db
@@ -142,6 +147,12 @@ async function channelFor(
     .where(and(eq(chatMembers.channelId, id), memberIs(who)))
   if (me) return { channel, me }
   if (channel.kind === "public" && who.kind === "user")
+    return { channel, me: null }
+  if (
+    who.kind === "agent" &&
+    threadRootId &&
+    (await agentHasThread(who.id, id, threadRootId))
+  )
     return { channel, me: null }
   throw new Refusal("找不到這個頻道")
 }
@@ -574,7 +585,11 @@ export const listMessages = defineAction({
     limit: z.number().int().min(1).max(200).default(50),
   }),
   run: async (actor, input) => {
-    const { channel, me } = await channelFor(actor, input.channel_id)
+    const { channel, me } = await channelFor(
+      actor,
+      input.channel_id,
+      input.thread_root_id
+    )
     const where = and(
       eq(chatMessages.channelId, channel.id),
       input.thread_root_id
@@ -1048,9 +1063,28 @@ async function mentionedIn(tx: Db | Tx, id: string, text: string) {
         )
       )
     )
+  const inside = rows.flatMap((r) => (r.agentId ? [r.agentId] : []))
+  // An agent outside the channel is mentioned too (issue 515), but only
+  // where its owner may read: a public channel or one its owner is in, so a
+  // private channel never pushes its text to an outsider's agent.
+  const outside = await tx
+    .select({ id: agents.id })
+    .from(agents)
+    .innerJoin(chatChannels, eq(chatChannels.id, id))
+    .where(
+      and(
+        inArray(agents.handle, handles),
+        isNull(agents.disabledAt),
+        or(
+          eq(chatChannels.kind, "public"),
+          sql`exists (select 1 from ${chatMembers} cm
+            where cm.channel_id = ${id} and cm.user_id = ${agents.ownerId})`
+        )
+      )
+    )
   return {
     users: rows.flatMap((r) => (r.userId ? [r.userId] : [])),
-    agents: rows.flatMap((r) => (r.agentId ? [r.agentId] : [])),
+    agents: [...new Set([...inside, ...outside.map((r) => r.id)])],
   }
 }
 
@@ -1074,7 +1108,11 @@ export const sendChatMessage = defineAction({
   run: async (actor, input) => {
     const who = whoOf(actor)
     await requireActive(actor)
-    const { channel, me } = await channelFor(actor, input.channel_id)
+    const { channel, me } = await channelFor(
+      actor,
+      input.channel_id,
+      input.thread_root_id
+    )
     if (channel.archivedAt) throw new Refusal("頻道已封存")
     if (input.thread_root_id && input.thread_title)
       throw new Refusal("只有串的第 1 則能有標題")
@@ -1105,7 +1143,9 @@ export const sendChatMessage = defineAction({
       await guardChat(tx, actor, who)
       const dup = await messageByRef(tx, who, input.client_ref)
       if (dup) return { ...dup, duplicate: true }
-      if (!me)
+      // A member posting in a public channel joins it; an agent answering
+      // in a thread it was granted stays outside the channel.
+      if (!me && who.kind === "user")
         await tx
           .insert(chatMembers)
           .values({ channelId: channel.id, userId: actor.userId })
@@ -1146,11 +1186,40 @@ export const sendChatMessage = defineAction({
             lastReadSeq: sql`greatest(${chatMembers.lastReadSeq}, ${seq})`,
           })
           .where(and(eq(chatMembers.channelId, channel.id), memberIs(who)))
+      const others = await othersIn(tx, channel.id, who)
       await queueChatEvents(
         tx,
         "chat.message.created",
         { channelId: channel.id, messageId: row.id },
-        await othersIn(tx, channel.id, who)
+        others
+      )
+      await queueAgentNotices(
+        tx,
+        {
+          channelId: channel.id,
+          messageId: row.id,
+          threadRootId: input.thread_root_id ?? row.id,
+        },
+        {
+          userId: actor.userId,
+          agentId: who.kind === "agent" ? who.id : null,
+        },
+        [
+          { type: "agent.mentioned", agents: mentioned.agents },
+          ...(channel.kind === "dm"
+            ? [
+                {
+                  type: "agent.direct_message" as const,
+                  agents: others.agents,
+                },
+                {
+                  type: "owner.direct_message" as const,
+                  owners: others.users,
+                },
+              ]
+            : []),
+          { type: "owner.mentioned", owners: mentioned.users },
+        ]
       )
       return { ...row, duplicate: false }
     })

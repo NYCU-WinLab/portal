@@ -15,8 +15,9 @@ import { getSession } from "@/lib/auth/session"
 // on the web, or with an API key that has the inbox app; a key is checked
 // again every minute and the stream ends when it no longer holds. Chat
 // events (chat.*) come only with ?chat=1, so the listeners of before chat
-// are not flooded, and a member's key needs the chat app for them. An agent key reads its agent's own events, chat only,
-// never its owner's.
+// are not flooded, and a member's key needs the chat app for them. An agent key reads its agent's own events:
+// chat events of its channels, and notices (owner.*, agent.*: issue 515)
+// of what concerns its owner or itself; never its owner's own events.
 const KEY_RECHECK_MS = 60_000
 const KEY_RECHECK_TIMEOUT_MS = 10_000
 

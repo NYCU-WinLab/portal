@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache"
 
+import { setAgentNoticeSettings } from "@/lib/actions/agent-notices"
 import {
   createAgent,
   createAgentKey,
@@ -72,6 +73,11 @@ export const newAgentKey = async (agent_id: string, name: string) =>
 export const revokeKey = async (id: string) => call(revokeAgentKey, { id })
 export const setAgentDisabled = async (agent_id: string, disabled: boolean) =>
   call(disableAgent, { agent_id, disabled })
+
+export const setAgentNotice = async (
+  kind: "tasks" | "mentions" | "direct_messages",
+  on: boolean
+) => call(setAgentNoticeSettings, { [kind]: on })
 
 // Read as the member sees it: no revalidation, the page already shows it.
 export async function markRead(

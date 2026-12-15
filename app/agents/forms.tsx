@@ -4,6 +4,7 @@ import { Trash2Icon } from "lucide-react"
 import * as React from "react"
 
 import { ConfirmDialog } from "@/components/confirm-dialog"
+import { FieldList, FieldRow } from "@/components/field-list"
 import { FormDialog, FormField } from "@/components/form-dialog"
 import { Button } from "@/components/ui/button"
 import { CodeBlock } from "@/components/ui/code-block"
@@ -15,6 +16,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
+import { Switch } from "@/components/ui/switch"
 import {
   Tooltip,
   TooltipContent,
@@ -27,6 +29,7 @@ import {
   newAgentKey,
   revokeKey,
   setAgentDisabled,
+  setAgentNotice,
 } from "../chat/actions"
 
 const text = (data: FormData, key: string) => String(data.get(key) ?? "").trim()
@@ -162,5 +165,37 @@ export function AgentToggle({
       confirmLabel="停用"
       onConfirm={() => report(setAgentDisabled(agentId, true), "已停用")}
     />
+  )
+}
+
+const noticeRows = [
+  { kind: "tasks", label: "指派給我的任務" },
+  { kind: "mentions", label: "有人 @我" },
+  { kind: "direct_messages", label: "私訊我" },
+] as const
+
+/** What the member's agents hear of: each on unless turned off. */
+export function AgentNotices({
+  settings,
+}: {
+  settings: Record<(typeof noticeRows)[number]["kind"], boolean>
+}) {
+  return (
+    <FieldList>
+      {noticeRows.map((row) => (
+        <FieldRow key={row.kind} label={row.label}>
+          <Switch
+            checked={settings[row.kind]}
+            aria-label={row.label}
+            onCheckedChange={(on) =>
+              report(
+                setAgentNotice(row.kind, on),
+                on ? "agent 會收到" : "agent 不再收到"
+              ).catch(() => {})
+            }
+          />
+        </FieldRow>
+      ))}
+    </FieldList>
   )
 }
