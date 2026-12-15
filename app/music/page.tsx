@@ -19,11 +19,11 @@ export default async function MusicPage() {
     runAction(musicHome, actor, {}),
   ])
   return (
-    <PortalShell page={musicPage} nav={musicNav} layout="wide">
-      <div className="flex flex-col gap-12">
-        <NowPlaying playing={playing} upcoming={queue.items} />
+    <PortalShell page={musicPage} nav={musicNav} layout="wide" footer={false}>
+      <div className="flex flex-col gap-12 pb-20">
         <AddSongs />
         <Shelves home={home} />
+        <NowPlaying playing={playing} upcoming={queue.items} />
       </div>
     </PortalShell>
   )
