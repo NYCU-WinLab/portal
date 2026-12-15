@@ -5,6 +5,7 @@ import { ZodError } from "zod"
 
 import { ChatPane } from "@/components/chat-layout"
 import { MemberList } from "@/components/member-list"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { getChannel, listMessages } from "@/lib/actions/chat"
 import { Refusal, runAction } from "@/lib/actions/define"
@@ -120,9 +121,7 @@ export default async function ChannelPage({
   ) : showMembers && channel.kind !== "dm" ? (
     <ChatPane title="成員" actions={icon(here, "關閉", <XIcon />)}>
       {channel.group && (
-        <p className="text-muted-foreground">
-          成員跟著 Keycloak 專案群組「{channel.group}」，不能自己離開或移人。
-        </p>
+        <Badge variant="outline">跟著專案群組 {channel.group}</Badge>
       )}
       <MemberList
         groups={[

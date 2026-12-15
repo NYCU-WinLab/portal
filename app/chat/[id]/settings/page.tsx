@@ -65,16 +65,13 @@ export default async function ChannelSettingsPage({
         <PageHeader
           title={`# ${channel.name}`}
           actions={
-            channel.joined && !project && <LeaveChannel channelId={id} />
+            project ? (
+              <Badge variant="outline">跟著專案群組 {channel.group}</Badge>
+            ) : (
+              channel.joined && <LeaveChannel channelId={id} />
+            )
           }
         />
-        {project && (
-          <p className="text-muted-foreground">
-            專案頻道：成員跟著 Keycloak 專案群組「{channel.group}
-            」，加入或退出群組就會進出頻道，不能自己離開或移人。可以加自己的
-            agent。
-          </p>
-        )}
         {owner && !project && (
           <ChannelDetails
             channelId={id}

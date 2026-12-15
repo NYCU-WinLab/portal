@@ -12988,9 +12988,9 @@
             }
           },
           "required": [
-            "gitlabLinked",
             "name",
             "label",
+            "gitlabLinked",
             "members",
             "unmailable"
           ],
