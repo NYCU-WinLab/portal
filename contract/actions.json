@@ -2484,16 +2484,21 @@
   {
     "name": "create_task",
     "title": "派工作",
-    "description": "Asks members to do something: a thread of kind task, in their inbox, with status open. Name assignees in to as for send_message; each must share a project group with the member (list_project_groups), unless the member is a portal admin. due_on is a day (YYYY-MM-DD), gitlab_url an optional https link to the issue it is about. It notifies people: confirm the assignees, text and due day with the member first. Agent sends are limited to 30 posts and 10 new people an hour. Pass client_ref to make a retry safe.",
+    "description": "Asks members to do something: a thread of kind task, in their inbox, with status open. Name assignees in to as for send_message; each must share a project group with the member (list_project_groups), unless the member is a portal admin. due_on is a day (YYYY-MM-DD), gitlab_url an optional https link to the issue it is about. channel_id (optional) posts it in that channel, where the member and every assignee must already be; without it the task goes to the dm, the project group's channel or a private channel of its own. It notifies people: confirm the assignees, text and due day with the member first. Agent sends are limited to 30 posts and 10 new people an hour. Pass client_ref to make a retry safe.",
     "kind": "mutation",
     "app": "inbox",
-    "hash": "ec795111910e162b",
+    "hash": "668aa07aead9d8db",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
         "body": {
           "maxLength": 5000,
           "minLength": 1,
+          "type": "string"
+        },
+        "channel_id": {
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
           "type": "string"
         },
         "client_ref": {
