@@ -6,6 +6,7 @@ import {
   MegaphoneIcon,
   PencilIcon,
   ReplyIcon,
+  TagIcon,
   Trash2Icon,
 } from "lucide-react"
 import Link from "next/link"
@@ -25,7 +26,9 @@ import {
   MessageList,
   NewDivider,
   ReplyQuote,
+  SystemLine,
 } from "@/components/message-list"
+import { NameLine } from "@/components/name-line"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -37,6 +40,7 @@ import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { report } from "@/lib/report"
 import { avatarSrc } from "@/lib/avatar-src"
+import { shownName } from "@/lib/chat/shown-name"
 
 import { PostForm } from "../../bulletin/post-forms"
 import { assign } from "../../inbox/actions"
@@ -58,6 +62,7 @@ import {
   useDroppedFiles,
   useUploads,
 } from "./files"
+import { RenameDialog, type Renamed } from "./rename"
 import { type MessageTask, TaskLine } from "./task-line"
 
 export type Item = {
@@ -68,9 +73,13 @@ export type Item = {
     kind: "member" | "agent"
     id: string
     name: string
-    label: string
+    display_name: string
+    nickname: string | null
+    owner: string | null
     avatar: string | null
   } | null
+  /** A line nobody said, such as a changed name. */
+  system?: "nickname" | null
   origin: "human" | "agent"
   client: string | null
   body: string
@@ -83,6 +92,7 @@ export type Item = {
     id: string
     seq: number
     author: string | null
+    author_note: string | null
     text: string
     deleted: boolean
   } | null
@@ -124,21 +134,34 @@ const dayLabel = (at: string) => {
     weekday: "short",
   })
 }
-/** The owner's name, from the parentheses that end an agent's label. */
-const ownerOf = (label: string) => /\((.*) 的 agent\)$/.exec(label)?.[1] ?? ""
-
 /** How a message reads in a quote: its start, or what it is without text. */
 const quoted = (text: string, deleted: boolean) =>
   deleted ? "訊息已刪除" : text || "圖片或檔案"
 
-/** @account and @handle in a body, marked. */
-function Body({ text }: { text: string }) {
+/** @account and @handle in a body, marked. The text keeps the handle, which
+ * never changes; whoever is in the channel shows by their name here. */
+function Body({
+  text,
+  called,
+}: {
+  text: string
+  called: Record<string, string>
+}) {
   const parts = text.split(/(@[\p{L}\p{N}_.-]+)/gu)
   return (
     <>
-      {parts.map((p, i) =>
-        p.startsWith("@") && i % 2 ? <Mention key={i}>{p}</Mention> : p
-      )}
+      {parts.map((p, i) => {
+        if (!p.startsWith("@") || !(i % 2)) return p
+        // A full stop or a dash after a handle belongs to the sentence.
+        const handle = p.slice(1).replace(/[.-]+$/, "")
+        const name = called[handle.toLowerCase()]
+        return (
+          <React.Fragment key={i}>
+            <Mention>{name ? `@${name}` : p}</Mention>
+            {name && p.slice(1 + handle.length)}
+          </React.Fragment>
+        )
+      })}
     </>
   )
 }
@@ -157,6 +180,8 @@ export function Messages({
   older = false,
   announcer = false,
   assignable = [],
+  called,
+  renamable = [],
 }: {
   channelId: string
   items: Item[]
@@ -173,6 +198,10 @@ export function Messages({
   announcer?: boolean
   /** Who a task here can go to: the channel's members, without the reader. */
   assignable?: Member[]
+  /** What each handle in the channel is called here, for @mentions. */
+  called: Record<string, string>
+  /** Ids the reader may rename here: whoever is in the channel now. */
+  renamable?: string[]
 }) {
   const router = useRouter()
   const [firstRead] = React.useState(readSeq)
@@ -194,8 +223,9 @@ export function Messages({
     else setUnreadBy(result?.readers?.unread.map((p) => p.name) ?? [])
   }
   const [tasking, setTasking] = React.useState(false)
+  const [renaming, setRenaming] = React.useState<Renamed | null>(null)
   const firstNew = items.find(
-    (m) => m.seq > firstRead && m.author?.id !== me.id
+    (m) => m.seq > firstRead && !m.system && m.author?.id !== me.id
   )?.id
   // After the list has opened at the bottom or the new line, the hit is
   // brought to the middle and lit for a moment.
@@ -240,7 +270,7 @@ export function Messages({
           }
         : {
             id: m.id,
-            name: m.author?.name || "已離開的成員",
+            name: m.author?.display_name || "已離開的成員",
             text: quoted(m.thread_title ?? m.body, m.deleted),
           }
     )
@@ -281,6 +311,7 @@ export function Messages({
           const newDay = !prev || day(prev.at) !== day(m.at)
           const grouped =
             !!prev &&
+            !prev.system &&
             !newDay &&
             m.id !== firstNew &&
             prev.author?.id === m.author?.id &&
@@ -290,7 +321,17 @@ export function Messages({
             !m.thread_title &&
             !m.announcement &&
             new Date(m.at).getTime() - new Date(prev.at).getTime() < 5 * 6e4
-          const name = m.author?.name || "已離開的成員"
+          if (m.system)
+            return (
+              <React.Fragment key={m.id}>
+                {newDay && <DayDivider>{dayLabel(m.at)}</DayDivider>}
+                <SystemLine>{m.body}</SystemLine>
+              </React.Fragment>
+            )
+          const author = m.author
+          const named = author
+            ? shownName(author)
+            : { name: "已離開的成員", original: null, agent: undefined }
           const notice = m.deleted ? null : m.announcement
           // An announcement is changed as one, by its author or an admin.
           const own = notice ? announcer : mine(m) && !m.deleted
@@ -306,14 +347,10 @@ export function Messages({
                     : undefined
                 }
                 author={{
-                  name,
-                  image: m.author
-                    ? avatarSrc(m.author.id, m.author.avatar, m.author.kind)
+                  ...named,
+                  image: author
+                    ? avatarSrc(author.id, author.avatar, author.kind)
                     : null,
-                  agent:
-                    m.author?.kind === "agent"
-                      ? { owner: ownerOf(m.author.label) }
-                      : undefined,
                   via:
                     m.origin === "agent" && m.author?.kind !== "agent"
                       ? `${m.client?.split("/")[0] ?? "agent"} 代發`
@@ -342,6 +379,16 @@ export function Messages({
                         },
                       ]
                     : []),
+                  ...(author && renamable.includes(author.id)
+                    ? [
+                        {
+                          label: "改名字",
+                          icon: <TagIcon />,
+                          menuOnly: true,
+                          onSelect: () => setRenaming(author),
+                        },
+                      ]
+                    : []),
                   ...(own
                     ? [
                         {
@@ -361,7 +408,12 @@ export function Messages({
                 quote={
                   m.reply_to ? (
                     <ReplyQuote
-                      name={m.reply_to.author ?? "已離開的成員"}
+                      name={
+                        <NameLine
+                          name={m.reply_to.author ?? "已離開的成員"}
+                          original={m.reply_to.author_note}
+                        />
+                      }
                       onSelect={() => goTo(m.reply_to!.seq)}
                     >
                       {quoted(m.reply_to.text, m.reply_to.deleted)}
@@ -376,11 +428,11 @@ export function Messages({
                     readers={notice.readers ?? undefined}
                     onReaders={() => void showUnread(notice.id)}
                   >
-                    <Body text={m.body} />
+                    <Body text={m.body} called={called} />
                     {notice.unread && <MarkNoticeRead id={notice.id} />}
                   </Announcement>
                 ) : (
-                  m.body && <Body text={m.body} />
+                  m.body && <Body text={m.body} called={called} />
                 )}
                 {!!m.attachments?.length && (
                   <MessageFiles files={m.attachments} own={own} />
@@ -495,6 +547,11 @@ export function Messages({
           </p>
         </DialogContent>
       </Dialog>
+      <RenameDialog
+        channelId={channelId}
+        who={renaming}
+        onClose={() => setRenaming(null)}
+      />
       <NewTask
         open={tasking}
         onOpenChange={setTasking}

@@ -1,5 +1,7 @@
 import Link from "next/link"
 
+import { NameLine } from "@/components/name-line"
+
 import { SectionHeader } from "@/components/page-header"
 import { Badge } from "@/components/ui/badge"
 import { Markdown } from "@/components/markdown"
@@ -41,7 +43,11 @@ export function MessageHit({ hit }: { hit: SearchResult["messages"][number] }) {
   return (
     <>
       <span className="flex w-full min-w-0 items-baseline gap-2">
-        <span className="truncate font-medium">{hit.author}</span>
+        <NameLine
+          name={hit.author}
+          original={hit.author_note}
+          className="font-medium"
+        />
         <span className="truncate text-muted-foreground">{hit.channel}</span>
         <time
           dateTime={hit.at}

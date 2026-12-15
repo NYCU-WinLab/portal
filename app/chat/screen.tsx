@@ -12,6 +12,7 @@ import {
   ChannelSection,
 } from "@/components/channel-list"
 import { ChatLayout, type ChatView } from "@/components/chat-layout"
+import { NameLine } from "@/components/name-line"
 import { PortalShell } from "@/components/portal-shell"
 import { Badge } from "@/components/ui/badge"
 import { listMembers } from "@/lib/actions/admins"
@@ -210,7 +211,17 @@ export async function ChatScreen({
                           <UserIcon />
                         )
                       }
-                      label={c.name}
+                      label={
+                        c.peer ? (
+                          <NameLine
+                            name={c.peer.display_name}
+                            original={c.peer.nickname && c.peer.name}
+                            owner={c.peer.owner}
+                          />
+                        ) : (
+                          c.name
+                        )
+                      }
                       unread={unread(c)}
                       mentions={c.notify === "none" ? 0 : c.mentions}
                       current={c.id === current}

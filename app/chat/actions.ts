@@ -31,6 +31,7 @@ import {
   setChannelNotify,
   updateChannel,
 } from "@/lib/actions/chat"
+import { setChannelNickname } from "@/lib/actions/chat-nicknames"
 import { removeChatAttachment } from "@/lib/actions/chat-attachments"
 import { type Action, errorMessage, runAction } from "@/lib/actions/define"
 import { requireActor } from "@/lib/auth/session"
@@ -78,6 +79,11 @@ export const changeChannel = async (input: unknown) =>
   call(updateChannel, input)
 export const setNotify = async (channel_id: string, notify: string) =>
   call(setChannelNotify, { channel_id, notify })
+export const rename = async (
+  channel_id: string,
+  member: string,
+  nickname: string | null
+) => call(setChannelNickname, { channel_id, member, nickname })
 export const newAgent = async (handle: string, name: string) =>
   call(createAgent, { handle, name })
 export const newAgentKey = async (agent_id: string, name: string) =>

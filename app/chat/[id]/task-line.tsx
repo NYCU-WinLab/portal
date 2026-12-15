@@ -28,7 +28,7 @@ import { changeTask } from "../../inbox/actions"
 export type MessageTask = {
   status: string
   due_on: string | null
-  assignees: { id: string; name: string; avatar: string | null }[]
+  assignees: { id: string; display_name: string; avatar: string | null }[]
 }
 
 const tone: Record<TaskStatus, "muted" | "default" | "warning" | "success"> = {
@@ -113,12 +113,12 @@ export function TaskLine({
                 {a.avatar && (
                   <AvatarImage src={avatarSrc(a.id, a.avatar) ?? undefined} />
                 )}
-                <AvatarFallback>{a.name.slice(0, 1)}</AvatarFallback>
+                <AvatarFallback>{a.display_name.slice(0, 1)}</AvatarFallback>
               </Avatar>
             ))}
           </span>
           <span className="truncate text-muted-foreground">
-            {task.assignees.map((a) => a.name).join("、")}
+            {task.assignees.map((a) => a.display_name).join("、")}
           </span>
         </span>
       )}

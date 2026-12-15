@@ -667,7 +667,7 @@ export const getChannel = defineAction({
   name: "get_channel",
   title: "看頻道",
   description:
-    "One channel: id, kind, name, topic, group, winlab (the channel of the whole lab, where announcements are), archived, last_seq, joined (whether the signed-in member or agent is in it), role, notify, last_read_seq, and its members and agents, with the handle that @mentions each and, under a nickname, who gave it and when (nickname_by, nickname_at). avatar is the version of the picture (null without one): show a member's from /avatars/<id>?v=<avatar>, an agent's from /avatars/agents/<id>?v=<avatar>. " +
+    "One channel: id, kind, name, peer (a dm's other party, as list_channels gives it; null otherwise), topic, group, winlab (the channel of the whole lab, where announcements are), archived, last_seq, joined (whether the signed-in member or agent is in it), role, notify, last_read_seq, and its members and agents, with the handle that @mentions each and, under a nickname, who gave it and when (nickname_by, nickname_at). avatar is the version of the picture (null without one): show a member's from /avatars/<id>?v=<avatar>, an agent's from /avatars/agents/<id>?v=<avatar>. " +
     NAMES,
   kind: "query",
   input: z.object({ channel_id: channelId }),
@@ -721,6 +721,7 @@ export const getChannel = defineAction({
         channel.kind === "dm"
           ? (peers.get(channel.id)?.display_name ?? "")
           : (channel.name ?? ""),
+      peer: peers.get(channel.id) ?? null,
       topic: channel.topic,
       group: channel.groupSlug,
       winlab: channel.keycloakGroupId === WINLAB_KEY,
@@ -888,7 +889,10 @@ async function repliedTo(nicknames: Nicknames, ids: string[]) {
 type ShownTask = {
   status: string
   due_on: string | null
-  assignees: { id: string; name: string; avatar: string | null }[]
+  assignees: (ReturnType<typeof namesOf> & {
+    id: string
+    avatar: string | null
+  })[]
 }
 
 /** The task row and assignees of each root that is a task, in one query

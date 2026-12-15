@@ -430,8 +430,8 @@ function ReplyQuote({
   onSelect,
   children,
 }: {
-  /** Who wrote the original. */
-  name: string
+  /** Who wrote the original: a name, or a NameLine. */
+  name: React.ReactNode
   onSelect?: () => void
   /** The start of the original, as plain text. */
   children: React.ReactNode
