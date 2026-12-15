@@ -3164,6 +3164,68 @@
             {
               "additionalProperties": false,
               "properties": {
+                "avatar": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "handle": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "const": "member",
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "owner_id": {
+                  "type": "null"
+                },
+                "role": {
+                  "enum": [
+                    "member",
+                    "owner"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind",
+                "id",
+                "name",
+                "handle",
+                "label",
+                "owner_id",
+                "avatar",
+                "role"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "avatar": {
+                  "type": "null"
+                },
                 "handle": {
                   "anyOf": [
                     {
@@ -3212,54 +3274,7 @@
                 "handle",
                 "label",
                 "owner_id",
-                "role"
-              ],
-              "type": "object"
-            },
-            {
-              "additionalProperties": false,
-              "properties": {
-                "handle": {
-                  "anyOf": [
-                    {
-                      "type": "null"
-                    },
-                    {
-                      "type": "string"
-                    }
-                  ]
-                },
-                "id": {
-                  "type": "string"
-                },
-                "kind": {
-                  "const": "member",
-                  "type": "string"
-                },
-                "label": {
-                  "type": "string"
-                },
-                "name": {
-                  "type": "string"
-                },
-                "owner_id": {
-                  "type": "null"
-                },
-                "role": {
-                  "enum": [
-                    "member",
-                    "owner"
-                  ],
-                  "type": "string"
-                }
-              },
-              "required": [
-                "kind",
-                "id",
-                "name",
-                "handle",
-                "label",
-                "owner_id",
+                "avatar",
                 "role"
               ],
               "type": "object"
@@ -7527,6 +7542,59 @@
               ],
               "type": "string"
             },
+            "peer": {
+              "anyOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "avatar": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "handle": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "enum": [
+                        "agent",
+                        "member"
+                      ],
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "kind",
+                    "id",
+                    "handle",
+                    "avatar"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "topic": {
               "anyOf": [
                 {
@@ -7545,6 +7613,7 @@
             "id",
             "kind",
             "name",
+            "peer",
             "topic",
             "group",
             "unread",
@@ -11226,6 +11295,16 @@
     "items": {
       "additionalProperties": false,
       "properties": {
+        "avatar": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
         "email": {
           "type": "string"
         },
@@ -11250,7 +11329,8 @@
         "id",
         "name",
         "username",
-        "email"
+        "email",
+        "avatar"
       ],
       "type": "object"
     },
@@ -11280,6 +11360,49 @@
                 {
                   "additionalProperties": false,
                   "properties": {
+                    "avatar": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "handle": {
+                      "type": "null"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "const": "member",
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "id",
+                    "name",
+                    "handle",
+                    "label",
+                    "avatar"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "avatar": {
+                      "type": "null"
+                    },
                     "handle": {
                       "anyOf": [
                         {
@@ -11309,36 +11432,8 @@
                     "id",
                     "name",
                     "handle",
-                    "label"
-                  ],
-                  "type": "object"
-                },
-                {
-                  "additionalProperties": false,
-                  "properties": {
-                    "handle": {
-                      "type": "null"
-                    },
-                    "id": {
-                      "type": "string"
-                    },
-                    "kind": {
-                      "const": "member",
-                      "type": "string"
-                    },
-                    "label": {
-                      "type": "string"
-                    },
-                    "name": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "kind",
-                    "id",
-                    "name",
-                    "handle",
-                    "label"
+                    "label",
+                    "avatar"
                   ],
                   "type": "object"
                 },

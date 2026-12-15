@@ -3,9 +3,11 @@ import { getMemberAvatar } from "@/lib/actions/avatars"
 import { getSession } from "@/lib/auth/session"
 
 // A member's avatar, for signed-in members only; ?size=large is the
-// profile's. The browser keeps it but asks again every time, so the session
-// is checked on each view and a new picture shows at once (a 304 when
-// unchanged). A member with none gets a 404 for a minute: the initial shows.
+// profile's. Without ?v the browser keeps it but asks again every time, so
+// a new picture shows at once (a 304 when unchanged). With ?v=<version>,
+// as lists that carry the version link it, the bytes at that version never
+// change: the browser keeps them for a year and a long list asks for none
+// again. A member with none gets a 404 for a minute: the initial shows.
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const notFound = () =>
@@ -36,8 +38,11 @@ export async function GET(
     })
   if (!avatar) return notFound()
   const etag = `"${avatar.version}-${size}"`
+  const pinned = query.get("v") === avatar.version
   const headers = {
-    "Cache-Control": "private, no-cache",
+    "Cache-Control": pinned
+      ? "private, max-age=31536000, immutable"
+      : "private, no-cache",
     ETag: etag,
     "X-Content-Type-Options": "nosniff",
   }

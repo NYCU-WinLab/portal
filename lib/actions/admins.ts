@@ -5,14 +5,14 @@ import { z } from "zod"
 import { defineAction } from "@/lib/actions/define"
 import { adminAppKeys, adminApps, ownAdminsOnly } from "@/lib/apps"
 import { db } from "@/lib/db"
-import { account, admins, user } from "@/lib/db/schema"
+import { account, admins, memberAvatars, user } from "@/lib/db/schema"
 import { systemAccountIds } from "@/lib/keycloak"
 
 export const listMembers = defineAction({
   name: "list_members",
   title: "成員名單",
   description:
-    "Every lab member on the portal: id, name (Chinese), account name and email, sorted by name. Accounts Keycloak marks as not people (the /system group: bots, shared and test accounts) are left out. Use it to find a member's id for other tools.",
+    "Every lab member on the portal: id, name (Chinese), account name, email and avatar (the version of their picture, null without one; show it from /avatars/<id>?v=<avatar>), sorted by name. Accounts Keycloak marks as not people (the /system group: bots, shared and test accounts) are left out. Use it to find a member's id for other tools.",
   kind: "query",
   input: z.object({}),
   run: async () => {
@@ -24,8 +24,10 @@ export const listMembers = defineAction({
           username: user.username,
           email: user.email,
           sub: account.accountId,
+          avatar: memberAvatars.version,
         })
         .from(user)
+        .leftJoin(memberAvatars, eq(memberAvatars.userId, user.id))
         .leftJoin(
           account,
           and(eq(account.userId, user.id), eq(account.providerId, "keycloak"))
@@ -36,7 +38,13 @@ export const listMembers = defineAction({
     ])
     return rows
       .filter((row) => !row.sub || !system.has(row.sub))
-      .map(({ id, name, username, email }) => ({ id, name, username, email }))
+      .map(({ id, name, username, email, avatar }) => ({
+        id,
+        name,
+        username,
+        email,
+        avatar,
+      }))
   },
 })
 

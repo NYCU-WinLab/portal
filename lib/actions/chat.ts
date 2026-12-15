@@ -33,6 +33,7 @@ import {
   chatMentions,
   chatMessages,
   chatThreadFollows,
+  memberAvatars,
   user,
 } from "@/lib/db/schema"
 
@@ -251,6 +252,7 @@ type MessageRow = {
   agentHandle: string | null
   agentName: string | null
   agentOwner: string | null
+  authorAvatar: string | null
   origin: string
   client: string | null
   body: string
@@ -276,6 +278,7 @@ function selectMessages() {
       agentHandle: agentAuthor.handle,
       agentName: agentAuthor.name,
       agentOwner: ownerOfAgent,
+      authorAvatar: memberAvatars.version,
       origin: chatMessages.origin,
       client: chatMessages.client,
       body: chatMessages.body,
@@ -286,6 +289,10 @@ function selectMessages() {
     .from(chatMessages)
     .leftJoin(user, eq(user.id, chatMessages.authorUserId))
     .leftJoin(agentAuthor, eq(agentAuthor.id, chatMessages.authorAgentId))
+    .leftJoin(
+      memberAvatars,
+      eq(memberAvatars.userId, chatMessages.authorUserId)
+    )
 }
 
 function authorOf(r: MessageRow) {
@@ -296,6 +303,7 @@ function authorOf(r: MessageRow) {
       name: r.agentName ?? "",
       handle: r.agentHandle,
       label: `${r.agentName ?? ""}(${r.agentOwner ?? ""} 的 agent)`,
+      avatar: null,
     }
   if (r.authorUserId)
     return {
@@ -304,6 +312,7 @@ function authorOf(r: MessageRow) {
       name: r.authorName ?? "",
       handle: null,
       label: r.authorName ?? "",
+      avatar: r.authorAvatar,
     }
   return null
 }
@@ -322,9 +331,17 @@ const shownMessage = (r: MessageRow) => ({
   edited_at: r.editedAt?.toISOString() ?? null,
 })
 
-/** The name a channel shows to who: a dm shows the other party. */
+/** Who a dm is with, as seen by who: its name (an agent with its owner),
+ * a member's id and avatar version, or an agent's handle. */
+type Peer = {
+  name: string
+  kind: "member" | "agent"
+  id: string
+  handle: string | null
+  avatar: string | null
+}
 async function dmPeers(ids: string[], who: Who) {
-  if (!ids.length) return new Map<string, string>()
+  if (!ids.length) return new Map<string, Peer>()
   const rows = await db
     .select({
       channelId: chatMembers.channelId,
@@ -332,6 +349,8 @@ async function dmPeers(ids: string[], who: Who) {
       agentId: chatMembers.agentId,
       userName: user.name,
       agentName: agents.name,
+      agentHandle: agents.handle,
+      avatar: memberAvatars.version,
       owner: sql<
         string | null
       >`(select u.name from ${user} u where u.id = ${agents.ownerId})`,
@@ -339,8 +358,9 @@ async function dmPeers(ids: string[], who: Who) {
     .from(chatMembers)
     .leftJoin(user, eq(user.id, chatMembers.userId))
     .leftJoin(agents, eq(agents.id, chatMembers.agentId))
+    .leftJoin(memberAvatars, eq(memberAvatars.userId, chatMembers.userId))
     .where(inArray(chatMembers.channelId, ids))
-  const out = new Map<string, string>()
+  const out = new Map<string, Peer>()
   for (const r of rows) {
     const mine =
       (who.kind === "user" && r.userId === who.id) ||
@@ -348,7 +368,21 @@ async function dmPeers(ids: string[], who: Who) {
     if (mine) continue
     out.set(
       r.channelId,
-      r.agentId ? `${r.agentName}(${r.owner} 的 agent)` : (r.userName ?? "")
+      r.agentId
+        ? {
+            name: `${r.agentName}(${r.owner} 的 agent)`,
+            kind: "agent",
+            id: r.agentId,
+            handle: r.agentHandle,
+            avatar: null,
+          }
+        : {
+            name: r.userName ?? "",
+            kind: "member",
+            id: r.userId ?? "",
+            handle: null,
+            avatar: r.avatar,
+          }
     )
   }
   return out
@@ -389,7 +423,7 @@ const mentionsAfter = (who: Who, after: unknown) => sql<number>`(
 export const listChannels = defineAction({
   name: "list_channels",
   title: "聊天頻道",
-  description: `The channels the signed-in member (or agent) is in, newest activity first: id, kind (public, private or dm), name (a dm shows the other party), topic, unread (main-line messages by others after their read mark), mentions (messages that @mention them after their read mark; for a member, a reply counts until they read its thread), last_seq, last_read_seq, notify and archived. browse lists public channels they have not joined (a member only). me says who is acting: a member, or an agent with its handle. ${UNTRUSTED}`,
+  description: `The channels the signed-in member (or agent) is in, newest activity first: id, kind (public, private or dm), name (a dm shows the other party), peer (a dm's other party: kind, id, handle for an agent, avatar version for a member; null otherwise), topic, unread (main-line messages by others after their read mark), mentions (messages that @mention them after their read mark; for a member, a reply counts until they read its thread), last_seq, last_read_seq, notify and archived. browse lists public channels they have not joined (a member only). me says who is acting: a member, or an agent with its handle. ${UNTRUSTED}`,
   kind: "query",
   input: z.object({
     kind: z.enum(["public", "private", "dm"]).optional(),
@@ -429,7 +463,8 @@ export const listChannels = defineAction({
       .map((r) => ({
         id: r.id,
         kind: r.kind as "public" | "private" | "dm",
-        name: r.kind === "dm" ? (peers.get(r.id) ?? "") : (r.name ?? ""),
+        name: r.kind === "dm" ? (peers.get(r.id)?.name ?? "") : (r.name ?? ""),
+        peer: peers.get(r.id) ?? null,
         topic: r.topic,
         group: r.group,
         unread: r.unread,
@@ -493,7 +528,7 @@ export const getChannel = defineAction({
   name: "get_channel",
   title: "看頻道",
   description:
-    "One channel: id, kind, name, topic, group, archived, last_seq, joined (whether the signed-in member or agent is in it), role, notify, last_read_seq, and its members and agents (an agent shown as '<name>(<owner> 的 agent)', with its handle for @mentions).",
+    "One channel: id, kind, name, topic, group, archived, last_seq, joined (whether the signed-in member or agent is in it), role, notify, last_read_seq, and its members and agents (an agent shown as '<name>(<owner> 的 agent)', with its handle for @mentions). A member's avatar is the version of their picture (null without one): show it from /avatars/<id>?v=<avatar>.",
   kind: "query",
   input: z.object({ channel_id: channelId }),
   run: async (actor, input) => {
@@ -511,10 +546,12 @@ export const getChannel = defineAction({
           string | null
         >`(select u.name from ${user} u where u.id = ${agents.ownerId})`,
         ownerId: agents.ownerId,
+        avatar: memberAvatars.version,
       })
       .from(chatMembers)
       .leftJoin(user, eq(user.id, chatMembers.userId))
       .leftJoin(agents, eq(agents.id, chatMembers.agentId))
+      .leftJoin(memberAvatars, eq(memberAvatars.userId, chatMembers.userId))
       .where(eq(chatMembers.channelId, channel.id))
       .orderBy(asc(chatMembers.joinedAt))
     const peers =
@@ -526,7 +563,7 @@ export const getChannel = defineAction({
       kind: channel.kind as "public" | "private" | "dm",
       name:
         channel.kind === "dm"
-          ? (peers.get(channel.id) ?? "")
+          ? (peers.get(channel.id)?.name ?? "")
           : (channel.name ?? ""),
       topic: channel.topic,
       group: channel.groupSlug,
@@ -545,6 +582,7 @@ export const getChannel = defineAction({
               handle: r.agentHandle,
               label: `${r.agentName}(${r.owner} 的 agent)`,
               owner_id: r.ownerId,
+              avatar: null,
               role: r.role as "owner" | "member",
             }
           : {
@@ -554,6 +592,7 @@ export const getChannel = defineAction({
               handle: r.username,
               label: r.userName ?? "",
               owner_id: null,
+              avatar: r.avatar,
               role: r.role as "owner" | "member",
             }
       ),
