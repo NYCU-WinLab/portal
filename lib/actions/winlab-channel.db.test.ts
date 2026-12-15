@@ -443,9 +443,18 @@ test.skipIf(!url)(
       after.messages.find((m) => m.id === row.messageId)!.announcement?.unread
     ).toBe(false)
     const readers = await run<{
-      readers: { read: number; unread: { name: string }[] } | null
+      readers: {
+        read: number
+        unread: { name: string }[]
+        read_by: { name: string; read_at: string }[]
+      } | null
     }>(bl.getAnnouncement, web.admin, { id: created.id })
     expect(readers.readers?.read).toBe(2)
+    // The latest reader first: bob just now, the admin when posting.
+    expect(readers.readers?.read_by.map((p) => p.name)).toEqual([
+      `${TAG}bob`,
+      `${TAG}admin`,
+    ])
     expect(readers.readers?.unread.map((p) => p.name).sort()).toEqual([
       `${TAG}alice`,
       `${TAG}carol`,

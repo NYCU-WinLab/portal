@@ -7,7 +7,6 @@ import { setAgentNoticeSettings } from "@/lib/actions/agent-notices"
 import {
   createAnnouncement,
   deleteAnnouncement,
-  getAnnouncement,
   updateAnnouncement,
 } from "@/lib/actions/bulletin"
 import {
@@ -127,10 +126,6 @@ export const changeAnnouncement = async (input: {
 }) => call(updateAnnouncement, input)
 export const removeAnnouncement = async (id: string) =>
   call(deleteAnnouncement, { id })
-export const announcementReaders = async (id: string) =>
-  call<Awaited<ReturnType<typeof getAnnouncement.run>>>(getAnnouncement, {
-    id,
-  })
 
 // ---- Calls (issue 526) ----
 

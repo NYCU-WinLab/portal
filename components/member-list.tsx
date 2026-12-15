@@ -1,17 +1,22 @@
 import * as React from "react"
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { Badge } from "@/components/ui/badge"
+import { NameLine } from "@/components/name-line"
 import { cn } from "@/lib/utils"
 
 type Person = {
   id: string
   name: string
   image?: string | null
-  /** An agent shows whose it is and the agent badge. */
+  /** The name behind a nickname: shown muted after it. */
+  original?: string | null
+  /** An agent shows whose it is. */
   agent?: { owner: string }
   /** After the name, muted: a role such as owner. */
   role?: string
+  /** At the end of the row: one icon button, such as rename, or a muted
+   * time. */
+  action?: React.ReactNode
 }
 
 // Who is in a conversation, as Discord's member pane: people first, then
@@ -20,7 +25,9 @@ function MemberList({
   groups,
   className,
 }: {
-  groups: { title: string; people: Person[] }[]
+  /** Without a title a group has no head row: one list whose count is
+   * already shown above it, such as on a tab. */
+  groups: { title?: string; people: Person[] }[]
   className?: string
 }) {
   return (
@@ -31,10 +38,12 @@ function MemberList({
       {groups
         .filter((group) => group.people.length > 0)
         .map((group) => (
-          <section key={group.title} className="flex flex-col">
-            <h3 className="flex h-10 items-center font-medium text-muted-foreground">
-              {group.title} {group.people.length}
-            </h3>
+          <section key={group.title ?? ""} className="flex flex-col">
+            {group.title && (
+              <h3 className="flex h-10 items-center font-medium text-muted-foreground">
+                {group.title} {group.people.length}
+              </h3>
+            )}
             <ul className="flex flex-col">
               {group.people.map((person) => (
                 <li key={person.id} className="flex h-12 items-center gap-3">
@@ -42,17 +51,14 @@ function MemberList({
                     {person.image && <AvatarImage src={person.image} alt="" />}
                     <AvatarFallback>{person.name.slice(0, 1)}</AvatarFallback>
                   </Avatar>
-                  <span className="flex min-w-0 flex-1 items-center gap-2">
-                    <span className="truncate">{person.name}</span>
-                    {(person.agent || person.role) && (
-                      <span className="truncate text-muted-foreground">
-                        {person.agent
-                          ? `${person.agent.owner} 的 agent`
-                          : person.role}
-                      </span>
-                    )}
-                    {person.agent && <Badge variant="outline">agent</Badge>}
-                  </span>
+                  <NameLine
+                    name={person.name}
+                    original={person.original}
+                    owner={person.agent?.owner}
+                    note={person.role}
+                    className="flex-1"
+                  />
+                  {person.action}
                 </li>
               ))}
             </ul>

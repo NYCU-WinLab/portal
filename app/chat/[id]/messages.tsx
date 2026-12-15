@@ -25,12 +25,6 @@ import {
   MessageThread,
   NewDivider,
 } from "@/components/message-list"
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import type { ShownCall } from "@/lib/actions/call-cards"
@@ -40,9 +34,9 @@ import { avatarSrc } from "@/lib/avatar-src"
 import { PostForm } from "../../bulletin/post-forms"
 import { assign } from "../../inbox/actions"
 import { MarkNoticeRead } from "../../inbox/forms"
+import { clock, day, stamp, tz } from "../time"
 import {
   announce,
-  announcementReaders,
   changeAnnouncement,
   edit,
   remove,
@@ -90,24 +84,6 @@ export type Item = {
   task?: MessageTask | null
 }
 
-const tz = "Asia/Taipei"
-const day = (at: string) =>
-  new Date(at).toLocaleDateString("zh-TW", { timeZone: tz })
-const clock = (at: string) =>
-  new Date(at).toLocaleTimeString("zh-TW", {
-    timeZone: tz,
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  })
-/** The time today; with the date on any other day, and the year in another. */
-const stamp = (at: string) => {
-  const now = new Date().toISOString()
-  if (day(at) === day(now)) return clock(at)
-  const year = (d: string) =>
-    new Date(d).toLocaleDateString("zh-TW", { timeZone: tz, year: "numeric" })
-  return `${year(at) === year(now) ? day(at).replace(/^\d+\//, "") : day(at)} ${clock(at)}`
-}
 const dayLabel = (at: string) => {
   const d = new Date(at)
   if (day(at) === day(new Date().toISOString())) return "今天"
@@ -147,6 +123,7 @@ export function Messages({
   canSend,
   highlight,
   announcer = false,
+  filtered = false,
   assignable = [],
 }: {
   channelId: string
@@ -162,6 +139,8 @@ export function Messages({
   highlight?: number
   /** May post and change announcements here (WinLab, portal admins). */
   announcer?: boolean
+  /** Only the announcements are listed (?f=announcements). */
+  filtered?: boolean
   /** Who a task here can go to: the channel's members, without the reader. */
   assignable?: Member[]
 }) {
@@ -177,13 +156,13 @@ export function Messages({
   const [editing, setEditing] = React.useState<Item | null>(null)
   const [deleting, setDeleting] = React.useState<Item | null>(null)
   const [announcing, setAnnouncing] = React.useState(false)
-  const [unreadBy, setUnreadBy] = React.useState<string[] | null>(null)
   const saveAnnouncement = { create: announce, update: changeAnnouncement }
-  const showUnread = async (id: string) => {
-    const { result, error } = await announcementReaders(id)
-    if (error) toast.error(error)
-    else setUnreadBy(result?.readers?.unread.map((p) => p.name) ?? [])
-  }
+  // Who read it opens beside the messages, like the members.
+  const showReaders = (id: string) =>
+    router.push(
+      `/chat/${channelId}?readers=${id}${filtered ? "&f=announcements" : ""}`,
+      { scroll: false }
+    )
   const [tasking, setTasking] = React.useState(false)
   const firstNew = items.find(
     (m) => m.seq > firstRead && m.author?.id !== me.id
@@ -332,7 +311,7 @@ export function Messages({
                     title={m.thread_title}
                     unread={notice.unread || keptUnread.includes(m.id)}
                     readers={notice.readers ?? undefined}
-                    onReaders={() => void showUnread(notice.id)}
+                    onReaders={() => showReaders(notice.id)}
                   >
                     <Body text={m.body} />
                     {notice.unread && <MarkNoticeRead id={notice.id} />}
@@ -433,19 +412,6 @@ export function Messages({
           save={saveAnnouncement}
         />
       )}
-      <Dialog
-        open={unreadBy !== null}
-        onOpenChange={(open) => !open && setUnreadBy(null)}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>還沒讀的人</DialogTitle>
-          </DialogHeader>
-          <p className="wrap-anywhere">
-            {unreadBy?.length ? unreadBy.join("、") : "大家都讀了"}
-          </p>
-        </DialogContent>
-      </Dialog>
       <NewTask
         open={tasking}
         onOpenChange={setTasking}
