@@ -127,7 +127,7 @@ function MenuEditor({
           <div key={row.id ?? `new-${index}`} className="flex gap-2">
             <Input
               aria-label="分類"
-              className="w-28 shrink-0"
+              className="shrink-0 basis-28"
               value={row.category}
               onChange={(event) =>
                 edit(index, { category: event.target.value })
@@ -141,7 +141,7 @@ function MenuEditor({
             />
             <Input
               aria-label="價格"
-              className="w-20 shrink-0 tabular-nums"
+              className="shrink-0 basis-20 tabular-nums"
               inputMode="numeric"
               value={row.price}
               onChange={(event) => edit(index, { price: event.target.value })}
@@ -297,7 +297,7 @@ function OptionsEditor({
                 <Input
                   aria-label="加價"
                   placeholder="加價"
-                  className="w-20 shrink-0 tabular-nums"
+                  className="shrink-0 basis-20 tabular-nums"
                   inputMode="numeric"
                   value={option.priceDelta === "0" ? "" : option.priceDelta}
                   onChange={(event) =>

@@ -33,7 +33,7 @@ export function SourceSelect({
       }
       items={items}
     >
-      <SelectTrigger aria-label="來源" className="w-36">
+      <SelectTrigger aria-label="來源" className="md:w-36">
         <SelectValue />
       </SelectTrigger>
       <SelectContent>

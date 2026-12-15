@@ -128,7 +128,7 @@ export function IpUserTable({ entries }: { entries: Entry[] }) {
           onValueChange={(v) => setCategory(String(v))}
           items={[{ value: ALL, label: "全部分類" }, ...categories]}
         >
-          <SelectTrigger className="w-40">
+          <SelectTrigger className="md:w-40">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

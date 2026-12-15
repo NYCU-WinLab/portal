@@ -51,7 +51,7 @@ export function AliasSettings({ aliases }: { aliases: string[] }) {
               placeholder="球球、GitHub 帳號、英文名"
               aria-label="新暱稱"
               maxLength={40}
-              className="w-56"
+              className="md:w-56"
               onChange={(event) => setText(event.target.value)}
               onKeyDown={(event) => {
                 // Enter that picks an IME candidate must not add the alias.

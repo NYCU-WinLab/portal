@@ -115,7 +115,7 @@ export function MemberList({
           onValueChange={(v) => setFilter(String(v))}
           items={filters}
         >
-          <SelectTrigger className="w-40">
+          <SelectTrigger className="md:w-40">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

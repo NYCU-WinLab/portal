@@ -53,7 +53,7 @@ export function Managers({
       {canEdit && (
         <div className="flex gap-2">
           <MemberCombobox
-            className="w-64"
+            className="md:w-64"
             members={members}
             value={picked}
             onValueChange={setPicked}

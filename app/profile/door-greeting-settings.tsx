@@ -39,7 +39,7 @@ export function DoorGreetingSettings({
             value={text}
             placeholder="！！"
             aria-label="名字後面"
-            className="w-32"
+            className="md:w-32"
             onChange={(event) => setText(event.target.value)}
           />
           <Button type="submit" variant="outline">
