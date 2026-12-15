@@ -11,6 +11,7 @@ import { getChannel, listMessages } from "@/lib/actions/chat"
 import { Refusal, runAction } from "@/lib/actions/define"
 import { getInboxThread } from "@/lib/actions/inbox"
 import { requireActor } from "@/lib/auth/session"
+import { avatarSrc } from "@/lib/avatar-src"
 
 import { TaskControls } from "../../inbox/forms"
 import { JoinButton } from "../forms"
@@ -78,7 +79,7 @@ export default async function ChannelPage({
     .map((m) => ({
       handle: m.handle!,
       name: m.name,
-      image: m.kind === "member" ? `/avatars/${m.id}` : null,
+      image: m.kind === "member" ? avatarSrc(m.id, m.avatar) : null,
       agent:
         m.kind === "agent"
           ? { owner: /\((.*) 的 agent\)$/.exec(m.label)?.[1] ?? "" }
@@ -132,7 +133,7 @@ export default async function ChannelPage({
               .map((m) => ({
                 id: m.id,
                 name: m.name,
-                image: `/avatars/${m.id}`,
+                image: avatarSrc(m.id, m.avatar),
                 role: m.role === "owner" ? "擁有者" : undefined,
               })),
           },

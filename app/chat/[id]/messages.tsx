@@ -25,6 +25,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { report } from "@/lib/report"
+import { avatarSrc } from "@/lib/avatar-src"
 
 import { edit, remove, send } from "../actions"
 
@@ -37,6 +38,7 @@ export type Item = {
     id: string
     name: string
     label: string
+    avatar: string | null
   } | null
   origin: "human" | "agent"
   client: string | null
@@ -152,7 +154,7 @@ export function Messages({
                   name,
                   image:
                     m.author?.kind === "member"
-                      ? `/avatars/${m.author.id}`
+                      ? avatarSrc(m.author.id, m.author.avatar)
                       : null,
                   agent:
                     m.author?.kind === "agent"
@@ -181,6 +183,7 @@ export function Messages({
                         {
                           label: "回覆",
                           icon: <MessageSquareIcon />,
+                          swipe: true,
                           onSelect: () =>
                             router.push(`/chat/${channelId}?thread=${m.id}`, {
                               scroll: false,

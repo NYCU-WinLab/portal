@@ -21,6 +21,8 @@ import { listChannels } from "@/lib/actions/chat"
 import { type Actor, runAction } from "@/lib/actions/define"
 import { listMyInbox } from "@/lib/actions/inbox"
 import { type TaskStatus, taskStatusLabel } from "@/lib/inbox-labels"
+import { avatarSrc } from "@/lib/avatar-src"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 
 import { NewMessage } from "../inbox/forms"
 import { ChannelFilter, NewChannel, NewDm } from "./forms"
@@ -174,7 +176,23 @@ export async function ChatScreen({
                     <ChannelItem
                       key={c.id}
                       href={`/chat/${c.id}`}
-                      icon={<UserIcon />}
+                      icon={
+                        c.peer ? (
+                          <Avatar aria-hidden className="-my-1">
+                            {c.peer.kind === "member" && c.peer.avatar && (
+                              <AvatarImage
+                                src={avatarSrc(c.peer.id, c.peer.avatar)!}
+                                alt=""
+                              />
+                            )}
+                            <AvatarFallback>
+                              {Array.from(c.name.trim())[0] ?? "?"}
+                            </AvatarFallback>
+                          </Avatar>
+                        ) : (
+                          <UserIcon />
+                        )
+                      }
                       label={c.name}
                       unread={unread(c)}
                       mentions={c.notify === "none" ? 0 : c.mentions}
