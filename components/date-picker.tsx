@@ -6,6 +6,7 @@ import { CalendarIcon } from "lucide-react"
 import type { Matcher } from "react-day-picker"
 
 import { fieldTriggerClassName } from "@/lib/field"
+import { Button } from "@/components/ui/button"
 import { Calendar } from "@/components/ui/calendar"
 import {
   Popover,
@@ -34,7 +35,7 @@ type DatePickerProps = {
   placeholder?: string
   /** Posts the date as yyyy-mm-dd under this name, for FormDialog. */
   name?: string
-  /** A required date cannot be cleared by choosing it again. */
+  /** A required date cannot be cleared. */
   required?: boolean
   /** Days that cannot be chosen, such as { before: new Date() }. */
   disabledDays?: Matcher | Matcher[]
@@ -45,7 +46,8 @@ type DatePickerProps = {
 }
 
 // A date field: closed it looks like every other field, open it is a
-// calendar, and choosing a day closes it.
+// calendar, and choosing a day closes it. The chosen day, or today, has the
+// focus when it opens, so the arrow keys move from there.
 function DatePicker({
   value: controlled,
   onValueChange,
@@ -60,11 +62,18 @@ function DatePicker({
   "aria-label": label,
 }: DatePickerProps) {
   const [open, setOpen] = React.useState(false)
+  const content = React.useRef<HTMLDivElement>(null)
   const [own, setOwn] = React.useState(() => fromDateString(defaultValue))
   const value = controlled === undefined ? own : controlled
   const shown = value
     ? `${value.getFullYear()} 年 ${value.getMonth() + 1} 月 ${value.getDate()} 日`
     : placeholder
+
+  function choose(date: Date | null) {
+    setOwn(date)
+    onValueChange?.(date)
+    setOpen(false)
+  }
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -79,19 +88,34 @@ function DatePicker({
         <span className="flex-1 truncate text-left">{shown}</span>
         <CalendarIcon className="text-muted-foreground" />
       </PopoverTrigger>
-      <PopoverContent className="w-auto">
+      <PopoverContent
+        ref={content}
+        className="w-auto"
+        initialFocus={(by) =>
+          by === "touch" ||
+          (content.current?.querySelector<HTMLElement>(
+            '[data-day][tabindex="0"]'
+          ) ??
+            true)
+        }
+      >
         <Calendar
           mode="single"
           required={required}
           selected={value ?? undefined}
           defaultMonth={value ?? undefined}
           disabled={disabledDays}
-          onSelect={(date: Date | undefined) => {
-            setOwn(date ?? null)
-            onValueChange?.(date ?? null)
-            setOpen(false)
-          }}
+          onSelect={(date: Date | undefined) => choose(date ?? null)}
         />
+        {value && !required && (
+          <Button
+            variant="ghost"
+            className="w-full"
+            onClick={() => choose(null)}
+          >
+            清除
+          </Button>
+        )}
       </PopoverContent>
       {name && (
         <input
