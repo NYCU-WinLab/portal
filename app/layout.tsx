@@ -10,7 +10,7 @@ import "./globals.css"
 import { ThemeProvider } from "@/components/theme-provider"
 import { Toaster } from "@/components/ui/sonner"
 import { startupImages } from "@/lib/splash"
-import { firstPaint, themeColor } from "@/lib/theme-color"
+import { firstPaint, followTheme, themeColor } from "@/lib/theme-color"
 import { cn } from "@/lib/utils"
 
 // The font variables the WinLab base expects; the stack order lives in
@@ -61,6 +61,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <head>
         <style dangerouslySetInnerHTML={{ __html: firstPaint }} />
+        <script dangerouslySetInnerHTML={{ __html: followTheme }} />
       </head>
       <body>
         <ThemeProvider>
