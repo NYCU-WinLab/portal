@@ -50,6 +50,7 @@ const ib = await import("@/lib/actions/inbox")
 const { HOURLY_TASKS } = await import("@/lib/actions/inbox-safety")
 const { listMembers } = await import("@/lib/actions/admins")
 const { listAgents } = await import("@/lib/actions/agents")
+const chat = await import("@/lib/actions/chat")
 
 type Actor = {
   userId: string
@@ -250,6 +251,24 @@ test.skipIf(!url)("the assignee moves it; each change is posted", async () => {
     status: "done",
   })
   expect(again.changed).toBe(false)
+})
+
+test.skipIf(!url)("in a dm a task goes to the other person", async () => {
+  const { alice, bob, dave } = people
+  const { channel_id } = await run<{ channel_id: string }>(chat.openDm, alice, {
+    with: bob.userId,
+  })
+  const { assignees } = await run<{ assignees: string[] }>(
+    ib.createTask,
+    alice,
+    { subject: "lunch", body: "please", channel_id }
+  )
+  expect(assignees).toEqual([`${TAG}bob`])
+  // Nobody named and no dm to take it from, or a dm of other people.
+  await refused(run(ib.createTask, alice, { subject: "s", body: "b" }))
+  await refused(
+    run(ib.createTask, dave, { subject: "s", body: "b", channel_id })
+  )
 })
 
 test.skipIf(!url)("only the creator or an assignee changes it", async () => {
