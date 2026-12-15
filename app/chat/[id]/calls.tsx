@@ -55,7 +55,7 @@ const says = (call: ShownCall) =>
   })[call.state]
 
 /** A call on the timeline: its state, who is in it now and a way in; its
- * length once it ended. */
+ * length once it ended. The button sits 4px inside the menu corner. */
 export function CallCard({
   call,
   canJoin,
@@ -66,7 +66,7 @@ export function CallCard({
   const router = useRouter()
   const open = call.state === "ringing" || call.state === "active"
   return (
-    <div className="mt-1 flex w-fit max-w-full flex-wrap items-center gap-4 rounded-control bg-muted px-4 py-2">
+    <div className="mt-1 flex min-h-12 w-fit max-w-full items-center gap-4 rounded-menu bg-muted p-1 px-4 has-[>button]:pr-1">
       <span className="flex items-center gap-2 font-medium">
         <PhoneIcon className="size-4 shrink-0" />
         {says(call)}

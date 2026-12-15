@@ -309,6 +309,7 @@ export default async function ChannelPage({
           older={older}
           keep={older || onlyAnnouncements ? undefined : title}
           highlight={hit}
+          dm={channel.kind === "dm"}
           assignable={channel.members.flatMap((m) =>
             m.kind === "member" && reachable.has(m.id)
               ? [{ id: m.id, name: m.name }]

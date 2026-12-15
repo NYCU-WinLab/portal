@@ -7,9 +7,11 @@ import { Button } from "@/components/ui/button"
 
 type AttachmentState = "idle" | "uploading" | "error" | "done"
 
-// One file: a 40px icon or thumbnail, its name and a detail line, then
-// actions. It keeps its own outline like an input, since it is a control;
-// rounded-menu with p-1 around the control-radius media (concentric).
+// One file: an icon or thumbnail, its name and a detail line, then actions.
+// It keeps its own outline like an input, since it is a control; rounded-menu
+// with p-1 around the control-radius media and actions (concentric). Those
+// are 48px, as tall as the two lines between them, so the gap to the outline
+// is the same on every side.
 // idle is dashed (not sent yet), uploading pulses, error turns destructive.
 function Attachment({
   className,
@@ -21,7 +23,7 @@ function Attachment({
       data-slot="attachment"
       data-state={state}
       className={cn(
-        "group/attachment relative flex w-full min-w-0 items-center gap-3 rounded-menu border border-border p-1 pr-2 text-body transition-colors duration-state has-[>[data-slot=attachment-trigger]]:hover:bg-muted/50 data-[state=error]:border-destructive/30 data-[state=idle]:border-dashed",
+        "group/attachment relative flex w-full min-w-0 items-center gap-3 rounded-menu border border-border p-1 text-body transition-colors duration-state has-[>[data-slot=attachment-trigger]]:hover:bg-muted/50 data-[state=error]:border-destructive/30 data-[state=idle]:border-dashed",
         className
       )}
       {...props}
@@ -34,7 +36,7 @@ function AttachmentMedia({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="attachment-media"
       className={cn(
-        "flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-control bg-muted group-data-[state=error]/attachment:bg-destructive/10 group-data-[state=error]/attachment:text-destructive group-data-[state=uploading]/attachment:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 *:[img]:size-full *:[img]:object-cover",
+        "flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-control bg-muted group-data-[state=error]/attachment:bg-destructive/10 group-data-[state=error]/attachment:text-destructive group-data-[state=uploading]/attachment:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 *:[img]:size-full *:[img]:object-cover",
         className
       )}
       {...props}
@@ -87,7 +89,8 @@ function AttachmentDescription({
   )
 }
 
-// Sits above the trigger, so its buttons stay clickable.
+// Sits above the trigger, so its buttons stay clickable. A bare icon takes
+// the same 48px as a button.
 function AttachmentActions({
   className,
   ...props
@@ -95,7 +98,10 @@ function AttachmentActions({
   return (
     <div
       data-slot="attachment-actions"
-      className={cn("relative z-20 flex shrink-0 items-center", className)}
+      className={cn(
+        "relative z-20 flex shrink-0 items-center *:[svg]:mx-4 *:[svg]:size-4",
+        className
+      )}
       {...props}
     />
   )
@@ -111,7 +117,7 @@ function AttachmentAction({
       data-slot="attachment-action"
       variant="ghost"
       size="icon"
-      className={cn(className)}
+      className={cn("size-12", className)}
       {...props}
     />
   )

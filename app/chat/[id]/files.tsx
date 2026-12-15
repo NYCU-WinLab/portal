@@ -23,12 +23,7 @@ import {
   AttachmentTrigger,
 } from "@/components/ui/attachment"
 import { Button } from "@/components/ui/button"
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogTitle,
-} from "@/components/ui/dialog"
+import { ImageViewer } from "@/components/image-viewer"
 import { cn } from "@/lib/utils"
 
 import { removeFile } from "../actions"
@@ -361,32 +356,27 @@ export function MessageFiles({
                     <Trash2Icon />
                   </AttachmentAction>
                 ) : (
-                  <DownloadIcon className="size-4 text-muted-foreground" />
+                  <DownloadIcon className="text-muted-foreground" />
                 )}
               </AttachmentActions>
             </Attachment>
           ))}
         </AttachmentGroup>
       )}
-      <Dialog open={!!open} onOpenChange={(o) => !o && setOpen(null)}>
-        <DialogContent className="sm:max-w-4xl">
-          <DialogTitle className="truncate">{open?.name}</DialogTitle>
-          {open && (
-            // eslint-disable-next-line @next/next/no-img-element -- served by /chat/files behind the session
-            <img
-              src={url(open.id, "large")}
-              alt={open.name}
-              className="max-h-180 w-full rounded-control object-contain"
-            />
-          )}
-          <DialogFooter>
-            {own && open && (
-              <Button variant="ghost" onClick={() => void drop(open)}>
-                <Trash2Icon />
-                移除
-              </Button>
-            )}
-            {open && (
+      <ImageViewer
+        open={!!open}
+        onOpenChange={(o) => !o && setOpen(null)}
+        src={open ? url(open.id, "large") : undefined}
+        alt={open?.name ?? ""}
+        actions={
+          open && (
+            <>
+              {own && (
+                <Button variant="ghost" onClick={() => void drop(open)}>
+                  <Trash2Icon />
+                  移除
+                </Button>
+              )}
               <Button
                 variant="outline"
                 render={<a href={`${url(open.id, "full")}?download`} />}
@@ -394,10 +384,10 @@ export function MessageFiles({
                 <DownloadIcon />
                 下載原圖
               </Button>
-            )}
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+            </>
+          )
+        }
+      />
     </div>
   )
 }

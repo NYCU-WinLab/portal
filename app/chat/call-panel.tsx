@@ -173,7 +173,7 @@ function Elsewhere({ call }: { call: Call }) {
   const room = useRoomContext()
   return (
     <TooltipProvider>
-      <div className="fixed bottom-20 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-surface bg-overlay p-2 backdrop-blur-md">
+      <div className="fixed bottom-20 left-1/2 z-50 flex -translate-x-1/2 items-center gap-1 rounded-menu bg-overlay p-1 backdrop-blur-md">
         <Button
           variant="ghost"
           onClick={() =>
