@@ -9665,6 +9665,72 @@
     }
   },
   {
+    "name": "list_agents",
+    "title": "所有 agent",
+    "description": "Every enabled agent account in the lab, by name: its handle (what @mentions it and what open_dm takes as @handle), its name and its owner. For picking whom to message or add to a channel; to manage your own, use list_my_agents.",
+    "kind": "query",
+    "app": "chat",
+    "hash": "06b98539cf15c5df",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {},
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "agents": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "handle": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "owner": {
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "id",
+              "handle",
+              "name",
+              "owner",
+              "label"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "agents"
+      ],
+      "type": "object"
+    }
+  },
+  {
     "name": "list_announcements",
     "title": "公告",
     "description": "Lab announcements, newest first, each with id, title, full content, author name, created_at, updated_at and mail: null when it was posted without mail, otherwise the mail's status (queued, sent or failed) and how many members it went to. Every member sees the same list.",
