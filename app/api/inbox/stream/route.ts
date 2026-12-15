@@ -6,10 +6,7 @@ import {
   latestEventId,
 } from "@/lib/actions/inbox-events"
 import { onChange } from "@/lib/actions/changes"
-import {
-  eventForStannyWorker,
-  isStannyWorker,
-} from "@/lib/actions/stanny-chat"
+import { eventForStannyWorker, isStannyWorker } from "@/lib/actions/stanny-chat"
 import { stannyAgentId } from "@/lib/actions/stanny-open"
 import { getSession } from "@/lib/auth/session"
 

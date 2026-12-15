@@ -302,73 +302,89 @@ test.skipIf(!url)("a session only right after the member wrote", async () => {
   await refused(sc.startStannyDmSession(channel_id), "沒有剛傳的訊息")
 })
 
-test.skipIf(!url)("Stanny hears the member; the member sees Stanny; no agent of hers does", async () => {
-  open("alice")
-  const stanny = (await stannyAgentId())!
-  const { channel_id } = await dmWithStanny("alice")
-  const [{ last }] = (
-    await db.execute(sql`select coalesce(max(id), 0)::bigint as last from inbox_events`)
-  ).rows as { last: string }[]
-  const sent = await run<{ message_id: string }>(ch.sendChatMessage, web.alice, {
-    channel_id,
-    body: "幫我記一下明天考試",
-  })
-  // The worker's stream: Stanny's own events, the dm notice among them.
-  const { eventsAfter } = await import("@/lib/actions/inbox-events")
-  const heard = await eventsAfter({ agentId: stanny }, Number(last), 100, { chat: true })
-  const notice = heard.find(
-    (e) => e.type === "agent.direct_message" && e.chat?.message_id === sent.message_id
-  )
-  expect(notice).toBeDefined()
-  // What the worker's token is sent carries no text.
-  const shown = JSON.stringify(sc.eventForStannyWorker(notice!))
-  expect(shown).not.toContain("明天考試")
-  expect(shown).toContain(sent.message_id)
-
-  const s = await session(channel_id)
-  await run(sc.postStannyReply, s, { body: `@${TAG}-alice 記住了` })
-
-  // Alice sees it in her dm, from 小昱宏, the lab's assistant.
-  const list = await run<{
-    messages: { body: string; author: { display_name: string; note: string | null } }[]
-  }>(ch.listMessages, web.alice, { channel_id })
-  const reply = list.messages.find((m) => m.body.includes("記住了"))!
-  expect(reply.author.display_name).toBe("小昱宏")
-  expect(reply.author.note).toBe("實驗室助理")
-  const channels = await run<{ channels: { id: string; kind: string }[] }>(
-    ch.listChannels,
-    web.alice,
-    {}
-  )
-  expect(channels.channels.some((c) => c.id === channel_id)).toBe(true)
-
-  // None of alice's own agents heard any of it, the @mention included.
-  const mine = await db
-    .select({ id: schema.agents.id })
-    .from(schema.agents)
-    .where(eq(schema.agents.ownerId, web.alice.userId))
-  const ids = mine.map((a) => a.id)
-  const events = await db
-    .select({ id: schema.inboxEvents.id })
-    .from(schema.inboxEvents)
-    .where(
-      and(
-        inArray(schema.inboxEvents.agentId, ids),
-        eq(schema.inboxEvents.channelId, channel_id)
+test.skipIf(!url)(
+  "Stanny hears the member; the member sees Stanny; no agent of hers does",
+  async () => {
+    open("alice")
+    const stanny = (await stannyAgentId())!
+    const { channel_id } = await dmWithStanny("alice")
+    const [{ last }] = (
+      await db.execute(
+        sql`select coalesce(max(id), 0)::bigint as last from inbox_events`
       )
+    ).rows as { last: string }[]
+    const sent = await run<{ message_id: string }>(
+      ch.sendChatMessage,
+      web.alice,
+      {
+        channel_id,
+        body: "幫我記一下明天考試",
+      }
     )
-  expect(events).toEqual([])
-  const threads = await db
-    .select({ id: schema.agentThreads.agentId })
-    .from(schema.agentThreads)
-    .where(
-      and(
-        inArray(schema.agentThreads.agentId, ids),
-        eq(schema.agentThreads.channelId, channel_id)
+    // The worker's stream: Stanny's own events, the dm notice among them.
+    const { eventsAfter } = await import("@/lib/actions/inbox-events")
+    const heard = await eventsAfter({ agentId: stanny }, Number(last), 100, {
+      chat: true,
+    })
+    const notice = heard.find(
+      (e) =>
+        e.type === "agent.direct_message" &&
+        e.chat?.message_id === sent.message_id
+    )
+    expect(notice).toBeDefined()
+    // What the worker's token is sent carries no text.
+    const shown = JSON.stringify(sc.eventForStannyWorker(notice!))
+    expect(shown).not.toContain("明天考試")
+    expect(shown).toContain(sent.message_id)
+
+    const s = await session(channel_id)
+    await run(sc.postStannyReply, s, { body: `@${TAG}-alice 記住了` })
+
+    // Alice sees it in her dm, from 小昱宏, the lab's assistant.
+    const list = await run<{
+      messages: {
+        body: string
+        author: { display_name: string; note: string | null }
+      }[]
+    }>(ch.listMessages, web.alice, { channel_id })
+    const reply = list.messages.find((m) => m.body.includes("記住了"))!
+    expect(reply.author.display_name).toBe("小昱宏")
+    expect(reply.author.note).toBe("實驗室助理")
+    const channels = await run<{ channels: { id: string; kind: string }[] }>(
+      ch.listChannels,
+      web.alice,
+      {}
+    )
+    expect(channels.channels.some((c) => c.id === channel_id)).toBe(true)
+
+    // None of alice's own agents heard any of it, the @mention included.
+    const mine = await db
+      .select({ id: schema.agents.id })
+      .from(schema.agents)
+      .where(eq(schema.agents.ownerId, web.alice.userId))
+    const ids = mine.map((a) => a.id)
+    const events = await db
+      .select({ id: schema.inboxEvents.id })
+      .from(schema.inboxEvents)
+      .where(
+        and(
+          inArray(schema.inboxEvents.agentId, ids),
+          eq(schema.inboxEvents.channelId, channel_id)
+        )
       )
-    )
-  expect(threads).toEqual([])
-})
+    expect(events).toEqual([])
+    const threads = await db
+      .select({ id: schema.agentThreads.agentId })
+      .from(schema.agentThreads)
+      .where(
+        and(
+          inArray(schema.agentThreads.agentId, ids),
+          eq(schema.agentThreads.channelId, channel_id)
+        )
+      )
+    expect(threads).toEqual([])
+  }
+)
 
 test.skipIf(!url)("one client_ref in two dms is two replies", async () => {
   open("alice,bob")
