@@ -16,7 +16,6 @@ export function ChatLive({ channelId }: { channelId?: string }) {
   React.useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined
     let due = 0
-    let opened = false
     const refresh = (delay = 150) => {
       const at = Date.now() + delay
       // A refresh already coming sooner covers this one.
@@ -54,11 +53,10 @@ export function ChatLive({ channelId }: { channelId?: string }) {
         "chat.read",
       ])
         source.addEventListener(type, onEvent)
-      // Back after sleep or a dropped network: catch up once.
-      source.onopen = () => {
-        if (opened) refresh()
-        opened = true
-      }
+      // The stream opens after the load event, so events from before it (the
+      // read mark this page just set, a message) were missed. Catch up once
+      // when it opens, and again after sleep or a dropped network.
+      source.onopen = () => refresh()
       return () => source.close()
     })
     return () => {
