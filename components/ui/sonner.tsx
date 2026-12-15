@@ -18,6 +18,9 @@ const Toaster = ({ ...props }: ToasterProps) => {
   return (
     <Sonner
       className="toaster group"
+      // Above a dock (app-shell) when the page has one.
+      offset={{ bottom: "calc(1.5rem + var(--dock, 0px))" }}
+      mobileOffset={{ bottom: "calc(1rem + var(--dock, 0px))" }}
       icons={{
         success: <CircleCheckIcon className="size-4 text-success" />,
         info: <InfoIcon className="size-4 text-muted-foreground" />,

@@ -2,6 +2,7 @@
 
 import * as React from "react"
 
+import { PlayerBarRow } from "@/components/player-bar"
 import { Switch } from "@/components/ui/switch"
 import type { listQueue, nowPlaying } from "@/lib/actions/music"
 import { cn } from "@/lib/utils"
@@ -105,7 +106,52 @@ function useFile(id: string | null) {
 const SILENCE =
   "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA="
 
-export function LocalListening({
+// Listening is kept here, not in a component, so it goes on while the member
+// moves between pages that show the player bar. It stops shortly after the
+// last bar is gone (a page without one): a page change mounts the next bar
+// well within that.
+type Listening = { on: boolean; blocked: boolean }
+let listening: Listening = { on: false, blocked: false }
+const listeners = new Set<() => void>()
+const setListening = (next: Partial<Listening>) => {
+  listening = { ...listening, ...next }
+  listeners.forEach((listener) => listener())
+}
+const subscribe = (listener: () => void) => {
+  listeners.add(listener)
+  return () => {
+    listeners.delete(listener)
+  }
+}
+const useListening = () =>
+  React.useSyncExternalStore(
+    subscribe,
+    () => listening,
+    () => listening
+  )
+
+let element: HTMLAudioElement | null = null
+const audio = () => (element ??= new Audio())
+// The queue item whose song is in the element now.
+let loaded: string | null = null
+// Where the lab was when the page last heard, to start a song from.
+let lab = { positionS: 0, running: false, at: 0 }
+
+let mounted = 0
+let stopping: ReturnType<typeof setTimeout> | undefined
+function stop() {
+  setListening({ on: false, blocked: false })
+  if (element) {
+    element.pause()
+    element.removeAttribute("src")
+    element.load()
+  }
+  loaded = null
+  wantFiles([])
+}
+
+/** Plays along on the bar, which is always there; no interface. */
+export function ListeningEngine({
   playing,
   upcoming,
 }: {
@@ -113,16 +159,7 @@ export function LocalListening({
   upcoming: Item[]
 }) {
   const { current, paused } = playing
-  // Off on every visit: a member turns it on each time they want to listen,
-  // and the click is also what lets the browser make sound.
-  const [on, setOn] = React.useState(false)
-  // The browser would not let a song start without a click.
-  const [blocked, setBlocked] = React.useState(false)
-  const audio = React.useRef<HTMLAudioElement | null>(null)
-  // The queue item whose song is in the element now.
-  const loaded = React.useRef<string | null>(null)
-  // Where the lab was when the page last heard, to start a song from.
-  const lab = React.useRef({ positionS: 0, running: false, at: 0 })
+  const { on } = useListening()
 
   const itemId = current?.id ?? null
   const live = !!current && !current.track.durationS
@@ -150,38 +187,36 @@ export function LocalListening({
   }, [wanted])
 
   React.useEffect(() => {
-    const element = new Audio()
-    audio.current = element
+    mounted++
+    clearTimeout(stopping)
     return () => {
-      element.pause()
-      element.removeAttribute("src")
-      element.load()
-      audio.current = null
-      loaded.current = null
-      wantFiles([])
+      mounted--
+      clearTimeout(stopping)
+      stopping = setTimeout(() => {
+        if (mounted === 0) stop()
+      }, 1500)
     }
   }, [])
 
   const running = playing.state === "playing" && !paused
   React.useEffect(() => {
-    lab.current = { positionS: playing.positionS, running, at: Date.now() }
+    lab = { positionS: playing.positionS, running, at: Date.now() }
   }, [playing.positionS, running, itemId])
 
   React.useEffect(() => {
-    const element = audio.current
-    if (!element) return
+    const element = audio()
     if (!on || !url || !itemId) {
       element.pause()
-      if (loaded.current !== null) {
-        loaded.current = null
+      if (loaded !== null) {
+        loaded = null
         element.removeAttribute("src")
         element.load()
       }
       return
     }
-    if (loaded.current !== itemId) {
-      loaded.current = itemId
-      const { positionS, running, at } = lab.current
+    if (loaded !== itemId) {
+      loaded = itemId
+      const { positionS, running, at } = lab
       const start = positionS + (running ? (Date.now() - at) / 1000 : 0)
       element.src = url
       element.addEventListener(
@@ -198,13 +233,22 @@ export function LocalListening({
     }
     element
       .play()
-      .then(() => setBlocked(false))
+      .then(() => setListening({ blocked: false }))
       .catch((error) => {
         if (error instanceof DOMException && error.name === "NotAllowedError")
-          setBlocked(true)
+          setListening({ blocked: true })
       })
   }, [on, url, itemId, paused])
 
+  return null
+}
+
+/** The switch, in the bar's panel, with what is wrong under it. */
+export function ListeningSwitch({ playing }: { playing: Playing }) {
+  const { current } = playing
+  const { on, blocked } = useListening()
+  const live = !!current && !current.track.durationS
+  const file = useFile(on && current && !live ? current.track.videoId : null)
   const note = !on
     ? null
     : blocked
@@ -216,36 +260,35 @@ export function LocalListening({
           : file.state === "error"
             ? file.message
             : null
-
   return (
     <>
       {/* A live stream has no file, so the switch waits, with its choice
           kept: the next song listens again if it was on. */}
-      <label
-        className={cn("flex items-center gap-2", live && "cursor-not-allowed")}
+      <PlayerBarRow
+        label={
+          <span className={cn(live && "text-muted-foreground")}>
+            {live ? "直播暫不支援在本機收聽" : "在本機收聽"}
+          </span>
+        }
       >
         <Switch
+          aria-label="在本機收聽"
           checked={on}
           disabled={live}
           onCheckedChange={(next) => {
-            if (next && audio.current) {
-              audio.current.src = SILENCE
-              void audio.current.play().catch(() => {})
+            if (next) {
+              const element = audio()
+              element.src = SILENCE
+              void element.play().catch(() => {})
             }
-            setBlocked(false)
-            setOn(next)
+            setListening({ on: next, blocked: false })
           }}
         />
-        <span className={cn(live && "opacity-50")}>
-          {live ? "直播暫不支援在本機收聽" : "在本機收聽"}
-        </span>
-      </label>
-      {/* The line stays while listening, so a note coming and going does
-          not move what is below. */}
-      {on && (
-        <span role="status" className="basis-full text-muted-foreground">
-          {note ?? "\u00a0"}
-        </span>
+      </PlayerBarRow>
+      {note && (
+        <p role="status" className="px-3 pb-2 text-muted-foreground">
+          {note}
+        </p>
       )}
     </>
   )

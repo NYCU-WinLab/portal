@@ -7980,6 +7980,31 @@
     }
   },
   {
+    "name": "get_music_settings",
+    "title": "音樂設定",
+    "description": "The caller's own music settings: showEverywhere says whether the player bar shows on every portal page (default false). Always about the caller; no one else's settings can be read.",
+    "kind": "query",
+    "app": "music",
+    "hash": "bdcf1486dc39b30e",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {},
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "showEverywhere": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "showEverywhere"
+      ],
+      "type": "object"
+    }
+  },
+  {
     "name": "get_my_appointment_schedule",
     "title": "我的預約時段",
     "description": "The signed-in member's appointment schedule: weekly windows (weekday 0 = Sunday, Asia/Taipei HH:MM), slot length in minutes and how many days ahead labmates may book, or null when they take no appointments. linked is false when their portal calendar has no enabled source (get_my_calendar), which a schedule needs. Their booked appointments are in list_my_appointments.",
@@ -24468,6 +24493,38 @@
       "required": [
         "url",
         "secret"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "set_music_settings",
+    "title": "設定音樂",
+    "description": "Set the caller's own music settings: showEverywhere shows the player bar on every portal page (true) or only on the music pages (false). Setting the same value again changes nothing.",
+    "kind": "mutation",
+    "app": "music",
+    "hash": "54f6a18126be5194",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "showEverywhere": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "showEverywhere"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "showEverywhere": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "showEverywhere"
       ],
       "type": "object"
     }

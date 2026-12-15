@@ -8,8 +8,11 @@ import { SearchPalette } from "@/components/search-palette"
 import { ServiceWorker } from "@/components/service-worker"
 import { readUnread } from "@/components/unread-action"
 import { adminAppsOf, type Gated, visibleTo } from "@/lib/actions/authz"
-import { runAction } from "@/lib/actions/define"
+import { type Actor, runAction } from "@/lib/actions/define"
+import { listQueue, nowPlaying } from "@/lib/actions/music"
+import { getMusicSettings } from "@/lib/actions/music-settings"
 import { getUnseenReleaseNotes } from "@/lib/actions/releases"
+import { MusicDock } from "@/app/music/player-dock"
 import { getSession } from "@/lib/auth/session"
 
 // The build in the bottom left. The deploy sets PORTAL_VERSION (sha-<commit>)
@@ -19,6 +22,29 @@ export const runningBuild = () => {
   return sha
     ? { sha, time: process.env.BUILD_TIME, url: process.env.BUILD_URL }
     : undefined
+}
+
+// The lab's player bar: on every music page, and on every other page for a
+// member who turned that on. A player that cannot be read leaves no bar.
+async function musicDock(actor: Actor, page?: Crumb) {
+  const music = page?.href === "/music"
+  if (!music) {
+    const { showEverywhere } = await runAction(getMusicSettings, actor, {})
+    if (!showEverywhere) return null
+  }
+  const [playing, queue, settings] = await Promise.all([
+    runAction(nowPlaying, actor, {}),
+    runAction(listQueue, actor, {}),
+    music ? runAction(getMusicSettings, actor, {}) : { showEverywhere: true },
+  ]).catch(() => [null, null, null] as const)
+  if (!playing || !queue || !settings) return null
+  return (
+    <MusicDock
+      playing={playing}
+      upcoming={queue.items.slice(0, 2)}
+      everywhere={settings.showEverywhere}
+    />
+  )
 }
 
 // The portal's corners: the lab in the breadcrumb, the app's pages in the
@@ -73,12 +99,16 @@ export async function PortalShell({
     : { notes: [] }
   // The unread chat count beside the name, on every page (in chat too).
   const unread = session ? await readUnread() : null
+  const dock = session
+    ? await musicDock({ userId: session.user.id, via: "web" }, page)
+    : null
   return (
     <LiveShell
       unread={unread}
       layout={layout}
       build={runningBuild()}
       footer={footer}
+      dock={dock}
       breadcrumb={[
         { label: "WinLab", href: "/", tip: "所有服務" },
         ...(page ? [page] : []),

@@ -271,7 +271,7 @@ function Elsewhere({ call }: { call: Call }) {
       <div
         className={cn(
           floatingClassName,
-          "fixed bottom-20 left-1/2 z-50 flex -translate-x-1/2 items-center gap-1"
+          "fixed bottom-edge left-1/2 z-50 mb-16 flex -translate-x-1/2 items-center gap-1"
         )}
       >
         <Button
