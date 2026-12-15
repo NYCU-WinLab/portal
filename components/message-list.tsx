@@ -380,6 +380,8 @@ function MessageActions({ actions }: { actions: MessageAction[] }) {
   // For a mouse or a keyboard only: a touch screen never draws this bar
   // (pointer-coarse:hidden), a long press opens the same menu there.
   const quick = actions.filter((a) => !a.destructive).slice(0, 2)
+  // The menu holds what the bar does not; with nothing left there is none.
+  const rest = actions.filter((a) => !quick.includes(a))
   const button =
     "flex size-8 items-center justify-center rounded-control text-muted-foreground transition-colors duration-state outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 [&_svg]:size-4"
   return (
@@ -405,14 +407,16 @@ function MessageActions({ actions }: { actions: MessageAction[] }) {
             <TooltipContent>{action.label}</TooltipContent>
           </Tooltip>
         ))}
-        <DropdownMenu>
-          <DropdownMenuTrigger aria-label="更多動作" className={button}>
-            <EllipsisIcon />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <MenuItems actions={actions} />
-          </DropdownMenuContent>
-        </DropdownMenu>
+        {rest.length > 0 && (
+          <DropdownMenu>
+            <DropdownMenuTrigger aria-label="更多動作" className={button}>
+              <EllipsisIcon />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <MenuItems actions={rest} />
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
       </div>
     </div>
   )

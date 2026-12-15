@@ -10,8 +10,8 @@ import { Button, buttonVariants } from "@/components/ui/button"
 
 const weekdayNames = "日一二三四五六"
 
-// A month of 40px days, weeks starting on Monday, captions in Chinese
-// ("2026 年 10 月"). Fits a popover's 288px exactly. Single dates only:
+// A month of 40px days, weeks starting on Monday, captions in Chinese: the
+// year, then the month. Fits a popover's 288px exactly. Single dates only:
 // WinLab apps pick one day at a time.
 function Calendar({
   className,
