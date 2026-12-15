@@ -12050,6 +12050,48 @@
                 }
               ]
             },
+            "reply_to": {
+              "anyOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "author": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "deleted": {
+                      "type": "boolean"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "seq": {
+                      "type": "number"
+                    },
+                    "text": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "seq",
+                    "author",
+                    "text",
+                    "deleted"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "seq": {
               "type": "number"
             },
@@ -12136,6 +12178,7 @@
             }
           },
           "required": [
+            "reply_to",
             "attachments",
             "replies",
             "announcement",
