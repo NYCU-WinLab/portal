@@ -11,7 +11,11 @@ import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm"
 import { z } from "zod"
 
 import { defineAction, Refusal } from "@/lib/actions/define"
-import { eventsAfter, type NoticeType } from "@/lib/actions/inbox-events"
+import {
+  eventsAfter,
+  type InboxEvent,
+  type NoticeType,
+} from "@/lib/actions/inbox-events"
 import { blockersOf } from "@/lib/actions/inbox-safety"
 import { db, type Db } from "@/lib/db"
 import {
@@ -262,7 +266,11 @@ export const listAgentNotices = defineAction({
       input.limit,
       { notices: true }
     )
-    return { notices }
+    // Agents are never told of reactions, so that type is not in the answer.
+    type Told = Exclude<InboxEvent["type"], "chat.reaction.updated">
+    return {
+      notices: notices as (Omit<InboxEvent, "type"> & { type: Told })[],
+    }
   },
 })
 

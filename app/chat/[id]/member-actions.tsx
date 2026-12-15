@@ -40,7 +40,7 @@ export function MemberActions({
               variant="ghost"
               size="icon"
               aria-label={`${who.display_name} 的動作`}
-              className="opacity-0 focus-visible:opacity-100 in-[li:hover]:opacity-100 aria-expanded:opacity-100 pointer-coarse:opacity-100"
+              className="opacity-0 ring-inset focus-visible:opacity-100 in-[li:hover]:opacity-100 aria-expanded:opacity-100 pointer-coarse:opacity-100"
             />
           }
         >

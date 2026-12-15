@@ -58,6 +58,9 @@ export const eventTypes = [
 export const chatEventTypes = [
   "chat.message.created",
   "chat.message.updated",
+  // An emoji added or removed (issue 567): to members only, apart from
+  // message.updated so it never recounts unread or wakes an agent.
+  "chat.reaction.updated",
   "chat.read",
   "chat.channel.updated",
   "chat.task.updated",
@@ -245,7 +248,10 @@ export async function eventsAfter(
     .limit(limit)
   return rows.map((r) => {
     if (r.type.startsWith("chat.") || isNotice(r.type)) {
-      const body = r.mDeleted ? "" : (r.mBody ?? "")
+      // A reaction names only its message: from and excerpt would read as
+      // the message's author having written again.
+      const reaction = r.type === "chat.reaction.updated"
+      const body = r.mDeleted || reaction ? "" : (r.mBody ?? "")
       const notice = isNotice(r.type)
         ? {
             about: r.type.startsWith("owner.")
@@ -269,11 +275,13 @@ export async function eventsAfter(
         thread_id: r.messageId ? (r.rootId ?? r.messageId) : null,
         kind: null,
         subject: r.channelName,
-        from: r.mUserId
-          ? { id: r.mUserId, name: r.mUser ?? "" }
-          : r.mAgentId
-            ? { id: r.mAgentId, name: r.mAgentName ?? "" }
-            : null,
+        from: reaction
+          ? null
+          : r.mUserId
+            ? { id: r.mUserId, name: r.mUser ?? "" }
+            : r.mAgentId
+              ? { id: r.mAgentId, name: r.mAgentName ?? "" }
+              : null,
         agent: r.mOrigin === "agent",
         client: r.mClient,
         excerpt: [...body].slice(0, 200).join(""),

@@ -14,6 +14,7 @@ import {
 } from "@/lib/actions/chat"
 import { type Actor, defineAction, Refusal } from "@/lib/actions/define"
 import { queueChatEvents } from "@/lib/actions/inbox-events"
+import { clearReactions } from "@/lib/actions/message-reactions"
 import {
   cleanName,
   MAX_ATTACHMENT_BYTES,
@@ -346,11 +347,13 @@ async function afterRemoval(who: Who, messageId: string) {
       .select({ n: count() })
       .from(attachments)
       .where(eq(attachments.messageId, messageId))
-    if (!message.deletedAt && n === 0 && message.body === "")
+    if (!message.deletedAt && n === 0 && message.body === "") {
       await tx
         .update(chatMessages)
         .set({ deletedAt: new Date() })
         .where(eq(chatMessages.id, messageId))
+      await clearReactions(tx, messageId)
+    }
     await queueChatEvents(
       tx,
       "chat.message.updated",

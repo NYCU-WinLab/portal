@@ -435,6 +435,11 @@ import {
   updateChannel,
 } from "@/lib/actions/chat"
 import { setChannelNickname } from "@/lib/actions/chat-nicknames"
+import {
+  addMessageReaction,
+  listMessageReactions,
+  removeMessageReaction,
+} from "@/lib/actions/chat-reactions"
 import { searchMessages } from "@/lib/actions/chat-search"
 import {
   endCall,
@@ -552,6 +557,9 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       sendChatMessage,
       editChatMessage,
       deleteChatMessage,
+      listMessageReactions,
+      addMessageReaction,
+      removeMessageReaction,
       uploadChatAttachment,
       receiveChatUpload,
       getChatAttachment,

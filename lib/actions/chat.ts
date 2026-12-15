@@ -29,6 +29,7 @@ import { announcementMarks, unreadAnnouncements } from "@/lib/actions/bulletin"
 import { callsFor } from "@/lib/actions/call-cards"
 import { endGrants, primaryAgentsOf } from "@/lib/actions/dm-agents"
 import { queueChatEvents, queueInboxEvents } from "@/lib/actions/inbox-events"
+import { clearReactions, reactionsFor } from "@/lib/actions/message-reactions"
 import { queuePush } from "@/lib/actions/push"
 import {
   blockersOf,
@@ -772,7 +773,7 @@ export const getChannel = defineAction({
 export const listMessages = defineAction({
   name: "list_messages",
   title: "讀聊天訊息",
-  description: `Messages of a channel the member or agent can read, by seq. Without thread_root_id: every message on one timeline, replies included, each with replies (count and last_at of the replies to it), reply_to (on a reply, the message it answers: id, seq, author (its display_name) and author_note, the start of its text, deleted; null otherwise) and task (status, due_on and assignees, or null when it is not a task). With thread_root_id: only that message and the replies to it. after_seq returns what came after it, oldest first (to catch up after the event stream); otherwise the newest page before before_seq. In the WinLab channel, announcement is set on a lab announcement (its id for get_announcement, unread for the reader, and readers counts for its author and portal admins), and announcements_only lists only those; elsewhere it is null. Reading here never marks anything read: mark_channel_read does. A deleted message has an empty body and deleted true. system is set on a line nobody said, such as a changed name: body says what happened, and it is never unread or answered. A message that is a call's card has call (state, who is in it, minutes once ended; see list_calls). ${NAMES} ${UNTRUSTED}`,
+  description: `Messages of a channel the member or agent can read, by seq. Without thread_root_id: every message on one timeline, replies included, each with replies (count and last_at of the replies to it), reply_to (on a reply, the message it answers: id, seq, author (its display_name) and author_note, the start of its text, deleted; null otherwise) and task (status, due_on and assignees, or null when it is not a task). With thread_root_id: only that message and the replies to it. after_seq returns what came after it, oldest first (to catch up after the event stream); otherwise the newest page before before_seq. In the WinLab channel, announcement is set on a lab announcement (its id for get_announcement, unread for the reader, and readers counts for its author and portal admins), and announcements_only lists only those; elsewhere it is null. Reading here never marks anything read: mark_channel_read does. A deleted message has an empty body and deleted true. system is set on a line nobody said, such as a changed name: body says what happened, and it is never unread or answered. A message that is a call's card has call (state, who is in it, minutes once ended; see list_calls). reactions are the emoji on a message, first used first: emoji, count, mine (whether the reader put it there) and people (the first 10; list_message_reactions has all). ${NAMES} ${UNTRUSTED}`,
   kind: "query",
   input: z.object({
     channel_id: channelId,
@@ -822,9 +823,10 @@ export const listMessages = defineAction({
         ? new Map<string, { count: number; last_at: string | null }>()
         : await replyCounts(rows.map((r) => r.id))
     const shown = rows.filter((r) => !r.deletedAt).map((r) => r.id)
-    const [files, calls] = await Promise.all([
+    const [files, calls, reactions] = await Promise.all([
       attachmentsFor(shown),
       callsFor(shown),
+      reactionsFor(shown, whoOf(actor)),
     ])
     const notices =
       channel.keycloakGroupId === WINLAB_KEY
@@ -851,6 +853,7 @@ export const listMessages = defineAction({
         reply_to: answered.get(r.threadRootId ?? "") ?? null,
         attachments: files.get(r.id) ?? [],
         call: calls.get(r.id) ?? null,
+        reactions: reactions.get(r.id) ?? [],
         replies: replies.get(r.id) ?? null,
         announcement: notices.get(r.id) ?? null,
         task: tasks.get(r.id) ?? null,
@@ -1758,6 +1761,7 @@ export const deleteChatMessage = defineAction({
         .update(chatMessages)
         .set({ body: "", deletedAt: new Date() })
         .where(eq(chatMessages.id, row.id))
+      await clearReactions(tx, row.id)
       await tx.delete(chatMentions).where(eq(chatMentions.messageId, row.id))
       await queueChatEvents(
         tx,

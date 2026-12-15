@@ -1,5 +1,5 @@
 {
-  "id": "46bd326a-04ac-477b-b453-13aa97b8ed23",
+  "id": "ca017073-0432-4df2-a051-0e02b5d58a6b",
   "prevId": "9dd4e06d-b69c-4c67-ba35-5dd4e15c1810",
   "version": "7",
   "dialect": "postgresql",
@@ -13351,7 +13351,7 @@
         },
         "inbox_events_type": {
           "name": "inbox_events_type",
-          "value": "\"inbox_events\".\"type\" in ('inbox.post.created', 'inbox.task.assigned', 'inbox.task.updated', 'inbox.test', 'chat.message.created', 'chat.message.updated', 'chat.read', 'chat.channel.updated', 'chat.task.updated', 'owner.task.assigned', 'owner.mentioned', 'owner.direct_message', 'agent.mentioned', 'agent.direct_message', 'owner.announcement')"
+          "value": "\"inbox_events\".\"type\" in ('inbox.post.created', 'inbox.task.assigned', 'inbox.task.updated', 'inbox.test', 'chat.message.created', 'chat.message.updated', 'chat.reaction.updated', 'chat.read', 'chat.channel.updated', 'chat.task.updated', 'owner.task.assigned', 'owner.mentioned', 'owner.direct_message', 'agent.mentioned', 'agent.direct_message', 'owner.announcement')"
         }
       },
       "isRLSEnabled": false
@@ -15362,12 +15362,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "system": {
-          "name": "system",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "client_ref": {
           "name": "client_ref",
           "type": "text",
@@ -15559,10 +15553,6 @@
           "name": "chat_messages_author",
           "value": "\"chat_messages\".\"author_user_id\" is null or \"chat_messages\".\"author_agent_id\" is null"
         },
-        "chat_messages_system": {
-          "name": "chat_messages_system",
-          "value": "\"chat_messages\".\"system\" in ('nickname')"
-        },
         "chat_messages_origin": {
           "name": "chat_messages_origin",
           "value": "\"chat_messages\".\"origin\" in ('human', 'agent')"
@@ -15578,8 +15568,8 @@
       },
       "isRLSEnabled": false
     },
-    "public.chat_nicknames": {
-      "name": "chat_nicknames",
+    "public.chat_reactions": {
+      "name": "chat_reactions",
       "schema": "",
       "columns": {
         "id": {
@@ -15589,8 +15579,8 @@
           "notNull": true,
           "default": "gen_random_uuid()"
         },
-        "channel_id": {
-          "name": "channel_id",
+        "message_id": {
+          "name": "message_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
@@ -15607,26 +15597,14 @@
           "primaryKey": false,
           "notNull": false
         },
-        "nickname": {
-          "name": "nickname",
+        "emoji": {
+          "name": "emoji",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "nickname_key": {
-          "name": "nickname_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "set_by": {
-          "name": "set_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "set_at": {
-          "name": "set_at",
+        "created_at": {
+          "name": "created_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true,
@@ -15634,11 +15612,11 @@
         }
       },
       "indexes": {
-        "chat_nicknames_user": {
-          "name": "chat_nicknames_user",
+        "chat_reactions_user": {
+          "name": "chat_reactions_user",
           "columns": [
             {
-              "expression": "channel_id",
+              "expression": "message_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -15648,19 +15626,25 @@
               "isExpression": false,
               "asc": true,
               "nulls": "last"
+            },
+            {
+              "expression": "emoji",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
             }
           ],
           "isUnique": true,
-          "where": "\"chat_nicknames\".\"user_id\" is not null",
+          "where": "\"chat_reactions\".\"user_id\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
         },
-        "chat_nicknames_agent": {
-          "name": "chat_nicknames_agent",
+        "chat_reactions_agent": {
+          "name": "chat_reactions_agent",
           "columns": [
             {
-              "expression": "channel_id",
+              "expression": "message_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -15670,43 +15654,58 @@
               "isExpression": false,
               "asc": true,
               "nulls": "last"
+            },
+            {
+              "expression": "emoji",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
             }
           ],
           "isUnique": true,
-          "where": "\"chat_nicknames\".\"agent_id\" is not null",
+          "where": "\"chat_reactions\".\"agent_id\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
         },
-        "chat_nicknames_key": {
-          "name": "chat_nicknames_key",
+        "chat_reactions_user_id_index": {
+          "name": "chat_reactions_user_id_index",
           "columns": [
             {
-              "expression": "channel_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "nickname_key",
+              "expression": "user_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             }
           ],
-          "isUnique": true,
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "chat_reactions_agent_id_index": {
+          "name": "chat_reactions_agent_id_index",
+          "columns": [
+            {
+              "expression": "agent_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
           "concurrently": false,
           "method": "btree",
           "with": {}
         }
       },
       "foreignKeys": {
-        "chat_nicknames_channel_id_chat_channels_id_fk": {
-          "name": "chat_nicknames_channel_id_chat_channels_id_fk",
-          "tableFrom": "chat_nicknames",
-          "tableTo": "chat_channels",
+        "chat_reactions_message_id_chat_messages_id_fk": {
+          "name": "chat_reactions_message_id_chat_messages_id_fk",
+          "tableFrom": "chat_reactions",
+          "tableTo": "chat_messages",
           "columnsFrom": [
-            "channel_id"
+            "message_id"
           ],
           "columnsTo": [
             "id"
@@ -15714,9 +15713,9 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "chat_nicknames_user_id_users_id_fk": {
-          "name": "chat_nicknames_user_id_users_id_fk",
-          "tableFrom": "chat_nicknames",
+        "chat_reactions_user_id_users_id_fk": {
+          "name": "chat_reactions_user_id_users_id_fk",
+          "tableFrom": "chat_reactions",
           "tableTo": "users",
           "columnsFrom": [
             "user_id"
@@ -15727,9 +15726,9 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "chat_nicknames_agent_id_agents_id_fk": {
-          "name": "chat_nicknames_agent_id_agents_id_fk",
-          "tableFrom": "chat_nicknames",
+        "chat_reactions_agent_id_agents_id_fk": {
+          "name": "chat_reactions_agent_id_agents_id_fk",
+          "tableFrom": "chat_reactions",
           "tableTo": "agents",
           "columnsFrom": [
             "agent_id"
@@ -15739,32 +15738,19 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
-        },
-        "chat_nicknames_set_by_users_id_fk": {
-          "name": "chat_nicknames_set_by_users_id_fk",
-          "tableFrom": "chat_nicknames",
-          "tableTo": "users",
-          "columnsFrom": [
-            "set_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
-        "chat_nicknames_one": {
-          "name": "chat_nicknames_one",
-          "value": "(\"chat_nicknames\".\"user_id\" is null) <> (\"chat_nicknames\".\"agent_id\" is null)"
+        "chat_reactions_one": {
+          "name": "chat_reactions_one",
+          "value": "(\"chat_reactions\".\"user_id\" is null) <> (\"chat_reactions\".\"agent_id\" is null)"
         },
-        "chat_nicknames_nickname": {
-          "name": "chat_nicknames_nickname",
-          "value": "char_length(\"chat_nicknames\".\"nickname\") between 1 and 20"
+        "chat_reactions_emoji": {
+          "name": "chat_reactions_emoji",
+          "value": "char_length(\"chat_reactions\".\"emoji\") between 1 and 20"
         }
       },
       "isRLSEnabled": false
