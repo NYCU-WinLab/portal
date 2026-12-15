@@ -193,6 +193,38 @@ export const listMyAgents = defineAction({
   },
 })
 
+export const listAgents = defineAction({
+  name: "list_agents",
+  title: "所有 agent",
+  description:
+    "Every enabled agent account in the lab, by name: its handle (what @mentions it and what open_dm takes as @handle), its name and its owner. For picking whom to message or add to a channel; to manage your own, use list_my_agents.",
+  kind: "query",
+  input: z.object({}),
+  run: async () => {
+    const rows = await db
+      .select({
+        id: agents.id,
+        handle: agents.handle,
+        name: agents.name,
+        ownerId: agents.ownerId,
+        owner: user.name,
+      })
+      .from(agents)
+      .innerJoin(user, eq(user.id, agents.ownerId))
+      .where(isNull(agents.disabledAt))
+      .orderBy(asc(agents.name))
+    return {
+      agents: rows.map((r) => ({
+        id: r.id,
+        handle: r.handle,
+        name: r.name,
+        owner: { id: r.ownerId, name: r.owner },
+        label: `${r.name}(${r.owner} 的 agent)`,
+      })),
+    }
+  },
+})
+
 export const createAgentKey = defineAction({
   name: "create_agent_key",
   title: "發 agent 金鑰",
