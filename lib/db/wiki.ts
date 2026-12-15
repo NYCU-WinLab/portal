@@ -17,6 +17,20 @@ import { user } from "@/lib/db/auth-schema"
 
 const bytea = customType<{ data: Buffer }>({ dataType: () => "bytea" })
 
+// The wiki's categories, in the order a member meets them. Any member may
+// add one; portal admins rename, reorder and remove. A system category has
+// behaviour tied to its slug (people, events, places, lore: a member, a day,
+// the timeline), so it keeps its slug and is never removed.
+export const wikiCategories = pgTable("wiki_categories", {
+  slug: text().primaryKey(),
+  title: text().notNull().unique(),
+  emoji: text().notNull(),
+  order: integer().notNull().default(0),
+  system: boolean().notNull().default(false),
+  createdBy: uuid().references(() => user.id, { onDelete: "set null" }),
+  createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+})
+
 // The lab wiki. A page is Markdown with a few fields agents keep up to
 // date: who owns it and where its facts come from. Every save adds a
 // revision, so any change can be undone. Search matches substrings (ILIKE), which finds two-character
@@ -27,7 +41,9 @@ export const wikiPages = pgTable(
   {
     id: uuid().defaultRandom().primaryKey(),
     path: text().notNull().unique(),
-    category: text().notNull(),
+    category: text()
+      .notNull()
+      .references(() => wikiCategories.slug, { onDelete: "restrict" }),
     title: text().notNull(),
     summary: text().notNull().default(""),
     ownerId: uuid().references(() => user.id, { onDelete: "set null" }),

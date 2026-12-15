@@ -13,6 +13,12 @@ import {
   saveWikiPage,
   uploadWikiFile,
 } from "@/lib/actions/wiki"
+import {
+  addWikiCategory,
+  listWikiCategories,
+  removeWikiCategory,
+  updateWikiCategory,
+} from "@/lib/actions/wiki-categories"
 import { listWikiTimeline, setMyWikiMention } from "@/lib/actions/wiki-links"
 import {
   addBentoOrderItem,
@@ -504,6 +510,10 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       uploadWikiFile,
       listWikiTimeline,
       setMyWikiMention,
+      listWikiCategories,
+      addWikiCategory,
+      updateWikiCategory,
+      removeWikiCategory,
     ],
   },
   {

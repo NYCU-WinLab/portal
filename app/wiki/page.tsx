@@ -7,8 +7,8 @@ import { SearchBox } from "@/components/search-palette"
 import { Button } from "@/components/ui/button"
 import { runAction } from "@/lib/actions/define"
 import { listWikiPages } from "@/lib/actions/wiki"
+import { listWikiCategories } from "@/lib/actions/wiki-categories"
 import { requireActor } from "@/lib/auth/session"
-import { categories } from "@/lib/wiki/pages"
 
 import { wikiPage } from "./nav"
 
@@ -28,12 +28,15 @@ const row =
 // when a member meets it.
 export default async function WikiHome() {
   const actor = await requireActor("/wiki")
-  const pages = await runAction(listWikiPages, actor, {})
+  const [pages, { categories }] = await Promise.all([
+    runAction(listWikiPages, actor, {}),
+    runAction(listWikiCategories, actor, {}),
+  ])
   const recent = [...pages]
     .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
     .slice(0, 5)
   const groups = categories
-    .map((c) => ({ ...c, pages: pages.filter((p) => p.category === c.key) }))
+    .map((c) => ({ ...c, pages: pages.filter((p) => p.category === c.slug) }))
     .filter((c) => c.pages.length > 0)
 
   return (
@@ -74,8 +77,8 @@ export default async function WikiHome() {
         </section>
         <div className="grid gap-x-8 gap-y-12 md:grid-cols-2">
           {groups.map((group) => (
-            <section key={group.key} className="flex min-w-0 flex-col gap-2">
-              <SectionHeader title={<CategoryName category={group.key} />} />
+            <section key={group.slug} className="flex min-w-0 flex-col gap-2">
+              <SectionHeader title={<CategoryName category={group} />} />
               <ul className="stagger-rise">
                 {group.pages.map((p) => (
                   <li key={p.path}>
