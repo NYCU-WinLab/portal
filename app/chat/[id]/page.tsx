@@ -326,6 +326,7 @@ export default async function ChannelPage({
               : `傳訊息到 # ${channel.name}`
           }
           canSend={canSend && !older}
+          keep={older || onlyAnnouncements ? undefined : title}
           highlight={thread ? undefined : hit}
           assignable={channel.members.flatMap((m) =>
             m.kind === "member" && m.id !== actor.userId

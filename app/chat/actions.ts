@@ -56,6 +56,7 @@ export const send = async (input: {
   attachment_ids?: string[]
   thread_root_id?: string
   thread_title?: string
+  client_ref?: string
 }) => call<{ message_id: string | null }>(sendChatMessage, input)
 export const removeFile = async (attachment_id: string) =>
   call(removeChatAttachment, { attachment_id })
