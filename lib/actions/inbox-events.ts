@@ -24,6 +24,7 @@ import { z } from "zod"
 import { onChange } from "@/lib/actions/changes"
 import { queueImmediateMail } from "@/lib/actions/inbox-mail"
 import { defineAction, Refusal, type Actor } from "@/lib/actions/define"
+import { bodyOrFiles } from "@/lib/actions/chat-body"
 import { db, type Db } from "@/lib/db"
 import { user } from "@/lib/db/auth-schema"
 import { agents, chatChannels, chatMessages, chatTasks } from "@/lib/db/chat"
@@ -197,7 +198,7 @@ export async function eventsAfter(
       mAgentName: agents.name,
       mOrigin: chatMessages.origin,
       mClient: chatMessages.client,
-      mBody: chatMessages.body,
+      mBody: bodyOrFiles,
       mDeleted: chatMessages.deletedAt,
     })
     .from(inboxEvents)

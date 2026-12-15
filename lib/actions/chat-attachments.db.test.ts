@@ -163,12 +163,19 @@ test.skipIf(!url)(
     })
     expect((await get(web.bob, up.attachment_id)).name).toBe("shot.png")
     const { messages } = await run<{
-      messages: { body: string; attachments: { id: string }[] }[]
+      messages: { id: string; body: string; attachments: { id: string }[] }[]
     }>(ch.listMessages, web.bob, { channel_id: c.id })
     expect(messages.at(-1)).toMatchObject({
       body: "",
       attachments: [{ id: up.attachment_id }],
     })
+    // Mail, notices and inbox previews read the file names instead.
+    const { bodyOrFiles } = await import("@/lib/actions/chat-body")
+    const [shown] = await db
+      .select({ text: bodyOrFiles })
+      .from(schema.chatMessages)
+      .where(eq(schema.chatMessages.id, messages.at(-1)!.id))
+    expect(shown.text).toBe("[shot.png]")
   }
 )
 

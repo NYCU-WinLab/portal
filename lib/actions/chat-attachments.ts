@@ -165,6 +165,8 @@ export const uploadChatAttachment = defineAction({
   description: `Uploads one file (base64, up to ${MAX_ATTACHMENT_MCP_BYTES / 1024 / 1024} MB) to a channel the member or agent may post in, to send with send_chat_message's attachment_ids. Nobody sees it until it is sent; an unsent upload is deleted after ${PENDING_HOURS} hours. Images (JPEG, PNG, GIF, WebP, AVIF, HEIC) are known by their bytes and stored without EXIF or location; anything else is a plain file. Windows programs and scripts (.exe, .bat, .ps1 and the like) are refused. Returns attachment_id and what the message will show.`,
   kind: "mutation",
   additive: true,
+  // Only its uploader sees it until it is sent.
+  quiet: true,
   input: z.object({
     channel_id: channelId,
     name: fileName,
@@ -187,6 +189,8 @@ export const receiveChatUpload = defineAction({
     "Stores one file the browser streamed to /api/chat/upload, as upload_chat_attachment does.",
   kind: "mutation",
   additive: true,
+  // Only its uploader sees it until it is sent.
+  quiet: true,
   mcpExcludedBecause:
     "the file arrives as a server-side temp file from /api/chat/upload, which an MCP client cannot supply; agents use upload_chat_attachment",
   input: z.object({ channel_id: channelId, name: fileName, file: z.string() }),

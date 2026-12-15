@@ -24,6 +24,7 @@ import {
   postByRef,
   refuseBlocked,
 } from "@/lib/actions/inbox-safety"
+import { bodyOrFiles } from "@/lib/actions/chat-body"
 import {
   agents,
   chatChannels,
@@ -601,7 +602,7 @@ const postFields = {
   origin: chatMessages.origin,
   client: chatMessages.client,
   at: chatMessages.createdAt,
-  body: chatMessages.body,
+  body: bodyOrFiles,
 }
 
 async function lastPosts(ids: string[]) {
