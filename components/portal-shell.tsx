@@ -1,8 +1,9 @@
-import { AppShell } from "@/components/app-shell"
 import { InstallHint } from "@/components/install-hint"
 import { LiveRefresh } from "@/components/live-refresh"
+import { LiveShell } from "@/components/live-shell"
 import { ReleaseDialog } from "@/components/release-dialog"
 import { SearchPalette } from "@/components/search-palette"
+import { readUnread } from "@/components/unread-action"
 import { adminAppsOf, type Gated, visibleTo } from "@/lib/actions/authz"
 import { runAction } from "@/lib/actions/define"
 import { getUnseenReleaseNotes } from "@/lib/actions/releases"
@@ -63,8 +64,11 @@ export async function PortalShell({
         {}
       ).catch(() => ({ notes: [] }))
     : { notes: [] }
+  // The unread chat count beside the name, on every page (in chat too).
+  const unread = session ? await readUnread() : null
   return (
-    <AppShell
+    <LiveShell
+      unread={unread}
       layout={layout}
       build={runningBuild()}
       breadcrumb={[
@@ -97,6 +101,6 @@ export async function PortalShell({
       {session && unseen.notes.length === 0 && <InstallHint />}
       {unseen.notes.length > 0 && <ReleaseDialog notes={unseen.notes} />}
       {children}
-    </AppShell>
+    </LiveShell>
   )
 }

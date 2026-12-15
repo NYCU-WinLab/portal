@@ -418,6 +418,7 @@ import {
   deleteChatMessage,
   editChatMessage,
   getChannel,
+  getUnread,
   joinChannel,
   leaveChannel,
   listChannels,
@@ -517,6 +518,7 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
     app: "chat",
     actions: [
       listChannels,
+      getUnread,
       getChannel,
       listMessages,
       sendChatMessage,

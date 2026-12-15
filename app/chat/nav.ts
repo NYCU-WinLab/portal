@@ -6,8 +6,12 @@ export const chatPage = {
 
 // Tasks are threads with a status, so they are a filter of the list on
 // /chat (?show=tasks), not a page of their own.
+// One entry: the Chat crumb goes back to the list, and agents are a section
+// of the settings page.
 export const chatNav = [
-  { label: "對話", href: "/chat", tip: "頻道、私訊與工作" },
-  { label: "Agents", href: "/agents", tip: "你的 agent 帳號與金鑰" },
-  { label: "設定", href: "/inbox/settings", tip: "寄信通知、封鎖與 Webhook" },
+  {
+    label: "設定",
+    href: "/inbox/settings",
+    tip: "寄信通知、封鎖、Webhook 與 agent",
+  },
 ]

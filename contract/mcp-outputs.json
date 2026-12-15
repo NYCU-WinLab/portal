@@ -6115,6 +6115,42 @@
     ],
     "type": "object"
   },
+  "get_unread": {
+    "additionalProperties": false,
+    "properties": {
+      "count": {
+        "type": "number"
+      },
+      "first": {
+        "anyOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "channel_id": {
+                "type": "string"
+              },
+              "last_read_seq": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "channel_id",
+              "last_read_seq"
+            ],
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "required": [
+      "count",
+      "first"
+    ],
+    "type": "object"
+  },
   "get_unseen_release_notes": {
     "additionalProperties": false,
     "properties": {

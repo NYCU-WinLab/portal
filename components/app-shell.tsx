@@ -61,9 +61,11 @@ const COPYRIGHT_YEAR = new Date().getFullYear()
 //   top left     where you are: breadcrumb back to the lab and the app
 //   top right    where you can go: this app's pages, then its actions (such
 //                as search or upload, opening over any page), then the account
-//                (sign in when signed out, the member's name when signed in).
-//                Below md the pages fold into one menu button; the actions
-//                and the account stay.
+//                (sign in when signed out, the member's name when signed in),
+//                then a notice: a count right of the name, such as unread
+//                messages, linking to the first of them, shown only above 0.
+//                Below md two or more pages fold into one menu button; one
+//                page stays a link; the actions and the account stay.
 //   bottom left  which build: the commit this build came from
 //   bottom right the copyright year; the tip names the owner
 // Every item can carry a tip, opening toward the page and lined up with the
@@ -83,6 +85,7 @@ function AppShell({
   nav = [],
   actions,
   account,
+  notice,
   layout = "column",
   corners,
   build,
@@ -96,6 +99,9 @@ function AppShell({
   /** Last in the top right: { label, href: "/sign-in" } signed out;
    * signed in, the member's name linking to their page, or opening `menu`. */
   account?: NavItem | AccountMenu
+  /** Right of the account: a count (unread messages) linking to the first
+   * of them; nothing at 0. label is read out with the count. */
+  notice?: { count: number; href: string; label: string }
   /** A corner set to false stays empty; with both bottom corners false
    * the bottom edge has no band either, for an app whose own bar owns it. */
   corners?: Partial<
@@ -193,6 +199,7 @@ function AppShell({
             {nav.length > 0 && <PageNav nav={nav} isCurrent={isCurrent} />}
             {actions}
             {account && <Account account={account} isCurrent={isCurrent} />}
+            {notice && notice.count > 0 && <Notice {...notice} />}
           </>
         )}
       </div>
@@ -238,8 +245,32 @@ function AppShell({
   )
 }
 
-// Wide screens list the pages; narrow ones fold them into a menu of the same
-// links, so an app with five pages still fits beside the breadcrumb.
+// A count beside the name: a link to what it counts, read out as
+// "<count> <label>". 99+ past two digits.
+function Notice({
+  count,
+  href,
+  label,
+}: {
+  count: number
+  href: string
+  label: string
+}) {
+  return (
+    <Link
+      href={href}
+      data-slot="app-shell-notice"
+      aria-label={`${count} ${label}`}
+      className="flex h-6 min-w-6 items-center justify-center rounded-full bg-primary px-2 font-medium text-primary-foreground tabular-nums outline-none focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:-m-2 pointer-coarse:box-content pointer-coarse:border-8 pointer-coarse:border-transparent pointer-coarse:bg-clip-padding"
+    >
+      {count > 99 ? "99+" : count}
+    </Link>
+  )
+}
+
+// Wide screens list the pages; narrow ones fold two or more into a menu of
+// the same links, so an app with five pages still fits beside the
+// breadcrumb. One page needs no menu: it stays a link.
 function PageNav({
   nav,
   isCurrent,
@@ -250,7 +281,13 @@ function PageNav({
   const [open, setOpen] = React.useState(false)
   return (
     <>
-      <nav aria-label="頁面" className="hidden items-center gap-4 md:flex">
+      <nav
+        aria-label="頁面"
+        className={cn(
+          "items-center gap-4",
+          nav.length > 1 ? "hidden md:flex" : "flex"
+        )}
+      >
         {nav.map((item) => (
           <CornerTip key={item.href} tip={item.tip} corner="top-right">
             <Link
@@ -274,35 +311,37 @@ function PageNav({
           </CornerTip>
         ))}
       </nav>
-      <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger
-          aria-label="頁面選單"
-          className={cn(cornerLinkClassName, "cursor-pointer md:hidden")}
-        >
-          <MenuIcon className="size-5" />
-        </PopoverTrigger>
-        <PopoverContent align="end" className="w-56 p-1">
-          <nav aria-label="頁面" className="flex flex-col">
-            {nav.map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                aria-current={
-                  (item.current ?? isCurrent(item.href)) ? "page" : undefined
-                }
-                onClick={() => setOpen(false)}
-                className={cn(
-                  "flex h-10 items-center rounded-control px-3 text-muted-foreground transition-colors duration-state outline-none hover:bg-muted hover:text-foreground focus-visible:bg-muted",
-                  (item.current ?? isCurrent(item.href)) && "text-foreground",
-                  item.tone === "primary" && "font-semibold text-primary"
-                )}
-              >
-                {item.label}
-              </Link>
-            ))}
-          </nav>
-        </PopoverContent>
-      </Popover>
+      {nav.length > 1 && (
+        <Popover open={open} onOpenChange={setOpen}>
+          <PopoverTrigger
+            aria-label="頁面選單"
+            className={cn(cornerLinkClassName, "cursor-pointer md:hidden")}
+          >
+            <MenuIcon className="size-5" />
+          </PopoverTrigger>
+          <PopoverContent align="end" className="w-56 p-1">
+            <nav aria-label="頁面" className="flex flex-col">
+              {nav.map((item) => (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  aria-current={
+                    (item.current ?? isCurrent(item.href)) ? "page" : undefined
+                  }
+                  onClick={() => setOpen(false)}
+                  className={cn(
+                    "flex h-10 items-center rounded-control px-3 text-muted-foreground transition-colors duration-state outline-none hover:bg-muted hover:text-foreground focus-visible:bg-muted",
+                    (item.current ?? isCurrent(item.href)) && "text-foreground",
+                    item.tone === "primary" && "font-semibold text-primary"
+                  )}
+                >
+                  {item.label}
+                </Link>
+              ))}
+            </nav>
+          </PopoverContent>
+        </Popover>
+      )}
     </>
   )
 }
