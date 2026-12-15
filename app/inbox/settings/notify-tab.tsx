@@ -188,7 +188,7 @@ export function NotifyTab({
             role="alert"
             className="border-b border-border py-4 text-muted-foreground"
           >
-            {help}
+            <p className="max-w-prose">{help}</p>
           </li>
         )}
         {push && (
