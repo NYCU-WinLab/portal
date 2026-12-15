@@ -13,7 +13,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { categories } from "@/lib/wiki/pages"
 
@@ -47,7 +46,6 @@ export function Editor({
 }) {
   const [category, setCategory] = React.useState(page.category)
   const [memberId, setMemberId] = React.useState(page.memberId ?? NOT_MEMBER)
-  const [verified, setVerified] = React.useState(false)
   const [pending, start] = React.useTransition()
   const isNew = !page.revision
 
@@ -64,7 +62,6 @@ export function Editor({
             body: String(form.get("body")),
             reason: String(form.get("reason")),
             baseRevision: page.revision,
-            verified,
             memberId:
               category === "people" && memberId !== NOT_MEMBER
                 ? memberId
@@ -144,14 +141,6 @@ export function Editor({
       <div className="flex flex-col gap-2">
         <Label htmlFor="reason">這次改了什麼</Label>
         <Input id="reason" name="reason" />
-      </div>
-      <div className="flex items-center gap-3">
-        <Switch
-          id="verified"
-          checked={verified}
-          onCheckedChange={setVerified}
-        />
-        <Label htmlFor="verified">已驗證</Label>
       </div>
       <div className="flex justify-end">
         <Button type="submit" disabled={pending}>
