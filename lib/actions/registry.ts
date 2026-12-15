@@ -154,6 +154,7 @@ import {
   rememberStannyFact,
   saveStannyProfile,
 } from "@/lib/actions/stanny-memory"
+import { listStannyDm, postStannyReply } from "@/lib/actions/stanny-chat"
 import {
   createServiceKey,
   listServiceKeys,
@@ -884,6 +885,8 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       saveStannyProfile,
       recordStannyUsage,
       getStannyBudget,
+      listStannyDm,
+      postStannyReply,
     ],
   },
   {

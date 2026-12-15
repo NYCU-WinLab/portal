@@ -6,6 +6,8 @@ import {
   latestEventId,
 } from "@/lib/actions/inbox-events"
 import { onChange } from "@/lib/actions/changes"
+import { isStannyWorker } from "@/lib/actions/stanny-chat"
+import { stannyAgentId } from "@/lib/actions/stanny-open"
 import { getSession } from "@/lib/auth/session"
 
 // Server-sent events: the signed-in member's inbox events (lib/actions/
@@ -26,8 +28,14 @@ export async function GET(request: Request) {
   let chat = new URL(request.url).searchParams.get("chat") === "1"
   let recheck: (() => Promise<boolean>) | null = null
   const session = await getSession()
+  const stanny = isStannyWorker(request) ? await stannyAgentId() : null
   if (session) reader = session.user.id
-  else {
+  else if (stanny) {
+    // The text Stanny's worker (issue 596): the Stanny agent's own events,
+    // the dms members opened with it.
+    reader = { agentId: stanny }
+    chat = true
+  } else {
     if (!request.headers.get("authorization"))
       return new Response(null, { status: 401 })
     const holder = await authenticate(request, { agents: true })

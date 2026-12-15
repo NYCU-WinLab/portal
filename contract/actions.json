@@ -19422,6 +19422,68 @@
     }
   },
   {
+    "name": "list_stanny_dm",
+    "title": "讀小昱宏私訊",
+    "description": "Stanny in a member's dm only: the last messages of that dm, oldest first, each from the member or from Stanny.",
+    "kind": "query",
+    "app": "stanny",
+    "hash": "a09ee7c78a4721ad",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {},
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "channel_id": {
+          "type": "string"
+        },
+        "messages": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "at": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "body": {
+                "type": "string"
+              },
+              "from": {
+                "enum": [
+                  "member",
+                  "stanny"
+                ],
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "seq": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "id",
+              "seq",
+              "from",
+              "body",
+              "at"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "channel_id",
+        "messages"
+      ],
+      "type": "object"
+    }
+  },
+  {
     "name": "list_trips",
     "title": "出差",
     "description": "Business trips, open ones first then newest: id, name, description, status (open takes uploads, closed does not), how many files the signed-in member uploaded, and for trip admins how many people and files in all. Every member sees every trip; files are their own unless they are a trip admin.",
@@ -20899,6 +20961,50 @@
       },
       "required": [
         "ok"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "post_stanny_reply",
+    "title": "小昱宏回覆",
+    "description": "Stanny in a member's dm only: posts its answer in that dm, as Stanny. Pass client_ref so a retry does not post twice.",
+    "kind": "mutation",
+    "app": "stanny",
+    "hash": "5e1c881b32be3b04",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "body": {
+          "maxLength": 5000,
+          "minLength": 1,
+          "type": "string"
+        },
+        "client_ref": {
+          "description": "Your own id for this send (an idempotency key): sending the same client_ref again returns the first result instead of a second post.",
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[\\x21-\\x7e]+$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "body"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "duplicate": {
+          "type": "boolean"
+        },
+        "message_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "duplicate"
       ],
       "type": "object"
     }

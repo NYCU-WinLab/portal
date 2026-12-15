@@ -115,6 +115,8 @@ export const STANNY_DM_ACTIONS = [
   "save_stanny_profile",
   "record_stanny_usage",
   "get_stanny_budget",
+  "list_stanny_dm",
+  "post_stanny_reply",
 ] as const
 
 export const STANNY_DM_APPS = [
