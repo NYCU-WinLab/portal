@@ -6,6 +6,7 @@ import { toast } from "sonner"
 import { FieldList, FieldRow } from "@/components/field-list"
 import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
+import { pushSubscription, pushSupported } from "@/lib/push-subscription"
 import { report } from "@/lib/report"
 
 import { addDevice, removeDevice, setPushPreview } from "../actions"
@@ -64,14 +65,15 @@ export function PushForm({
   const [busy, setBusy] = React.useState(false)
 
   React.useEffect(() => {
-    const supported = "serviceWorker" in navigator && "PushManager" in window
-    void (async () =>
-      supported
-        ? navigator.serviceWorker.register("/sw.js")
-        : Promise.reject(new Error("no push")))()
-      .then((reg) => reg.pushManager.getSubscription())
-      .then((sub) => setHere(sub ? { endpoint: sub.endpoint } : "off"))
-      .catch(() => setHere("unsupported"))
+    void pushSubscription().then((sub) =>
+      setHere(
+        sub
+          ? { endpoint: sub.endpoint }
+          : pushSupported()
+            ? "off"
+            : "unsupported"
+      )
+    )
   }, [])
 
   const mine =
@@ -113,8 +115,7 @@ export function PushForm({
   async function turnOff(device: Device) {
     await report(removeDevice({ id: device.id }), "已移除").catch(() => {})
     if (device === mine) {
-      const reg = await navigator.serviceWorker.getRegistration()
-      await (await reg?.pushManager.getSubscription())?.unsubscribe()
+      await (await pushSubscription())?.unsubscribe()
       setHere("off")
     }
   }
