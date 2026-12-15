@@ -764,6 +764,13 @@
       "when": 1797301673665,
       "tag": "0108_chat_search",
       "breakpoints": true
+    },
+    {
+      "idx": 109,
+      "version": "7",
+      "when": 1797302469226,
+      "tag": "0109_winlab_channel",
+      "breakpoints": true
     }
   ]
 }
