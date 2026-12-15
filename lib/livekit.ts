@@ -97,14 +97,17 @@ export const callRoomName = () =>
 
 export const isCallRoom = (name: string) => name.startsWith("call_")
 
+/** How long a call's room stays after the last person left. */
+export const CALL_EMPTY_SECONDS = 60
+
 /** Opens a call's room. Nobody in it for 2 minutes, or the last person gone
- * for 60 seconds, closes it. */
+ * for CALL_EMPTY_SECONDS, closes it. */
 export async function openCallRoom(name: string, channelId: string) {
   await rooms().createRoom({
     name,
     metadata: JSON.stringify({ channel: channelId }),
     emptyTimeout: 2 * 60,
-    departureTimeout: 60,
+    departureTimeout: CALL_EMPTY_SECONDS,
     maxParticipants: CALL_MAX_PEOPLE,
   })
 }
@@ -113,6 +116,20 @@ export async function openCallRoom(name: string, channelId: string) {
 export async function callRoomOpen(name: string) {
   const list = await rooms().listRooms([name])
   return list.length > 0
+}
+
+/** People only: not egress, agents or hidden services. */
+export const isPerson = (p: {
+  identity: string
+  kind?: number
+  permission?: { hidden?: boolean }
+}) => !p.kind && !p.permission?.hidden && p.identity.includes(".")
+
+/** The identities in a call's room now, or null when the room is gone. */
+export async function callPeople(name: string) {
+  if (!(await callRoomOpen(name))) return null
+  const people = await rooms().listParticipants(name)
+  return people.filter(isPerson).map((p) => p.identity)
 }
 
 /** Disconnects everyone and closes a call's room; already gone is fine. */

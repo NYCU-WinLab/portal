@@ -15,6 +15,8 @@ const KEYS = ["alice", "bob", "carol", "dave"]
 
 const opened: string[] = []
 const closed: string[] = []
+/** Who LiveKit says is in a room; a closed room is gone. */
+const inRoom = new Map<string, string[]>()
 if (url) {
   const keycloak = await import("@/lib/keycloak")
   mock.module("@/lib/keycloak", () => ({
@@ -39,6 +41,8 @@ if (url) {
       closed.push(name)
     },
     callRoomOpen: async (name: string) => !closed.includes(name),
+    callPeople: async (name: string) =>
+      closed.includes(name) ? null : (inRoom.get(name) ?? []),
     enforceCameraLimit: async () => {},
   }))
 }
@@ -51,6 +55,7 @@ const { Refusal, runAction } = await import("@/lib/actions/define")
 const ch = await import("@/lib/actions/chat")
 const ag = await import("@/lib/actions/agents")
 const calls = await import("@/lib/actions/calls")
+const { reconcileCalls } = await import("@/lib/actions/call-cards")
 const { POST } = await import("@/app/api/chat/calls/webhook/route")
 
 type Actor = { userId: string; via: "web" | "mcp" | "api" }
@@ -202,7 +207,7 @@ test.skipIf(!url)(
 )
 
 test.skipIf(!url)(
-  "a direct-message call rings the other person, and declining shows 未接",
+  "a direct-message call rings the other person, and declining shows on the card",
   async () => {
     const { call_id } = await start(web.alice, dm)
     const [forBob] = await listed(web.bob)
@@ -277,7 +282,7 @@ test.skipIf(!url)(
     expect((await listed(web.bob))[0].rings).toBe(true)
     await left(name, web.alice)
     expect(await listed(web.bob)).toEqual([])
-    expect((await listed(web.alice, dm))[0].state).toBe("missed")
+    expect((await listed(web.alice, dm))[0].state).toBe("cancelled")
     expect(closed).toContain(name)
 
     // Answered, then both left: the room lives a minute more, but a new
@@ -318,5 +323,85 @@ test.skipIf(!url)(
       { with: `@${TAG}bot` }
     )
     expect(start(web.carol, channel_id)).rejects.toThrow("agent 不能通話")
+  }
+)
+
+// Portal restarts on every deploy: the next three lose every webhook.
+const age = (id: string, seconds: number) =>
+  db
+    .update(schema.chatCalls)
+    .set({ startedAt: new Date(Date.now() - seconds * 1000) })
+    .where(eq(schema.chatCalls.id, id))
+
+/** One card in the dm: backdating a call changes the list's order. */
+const cardOf = async (id: string) =>
+  (await listed(web.alice, dm)).find((c) => c.id === id)!
+
+test.skipIf(!url)(
+  "answering stops the ringing without any webhook, and hanging up is not a decline",
+  async () => {
+    const { call_id } = await start(web.alice, dm)
+    const name = await roomOf(call_id)
+    await token(web.alice, call_id)
+    expect((await listed(web.bob))[0].rings).toBe(true)
+    await token(web.bob, call_id)
+    expect((await listed(web.bob))[0]).toMatchObject({
+      state: "active",
+      rings: false,
+    })
+    // Pressing the call button while in it goes back to it.
+    inRoom.set(name, [`${web.alice.userId}.a`, `${web.bob.userId}.b`])
+    expect((await start(web.bob, dm)).call_id).toBe(call_id)
+    await run(calls.endCall, web.bob, { call_id })
+    expect((await listed(web.alice, dm))[0].state).toBe("ended")
+  }
+)
+
+test.skipIf(!url)(
+  "reconciling learns who is in a call, and that it is over",
+  async () => {
+    const { call_id } = await start(web.alice, dm)
+    const name = await roomOf(call_id)
+    inRoom.set(name, [`${web.alice.userId}.a`, `${web.bob.userId}.b`])
+    await reconcileCalls()
+    const on = await cardOf(call_id)
+    expect(on).toMatchObject({ state: "active" })
+    expect(on.in_call.length).toBe(2)
+    // The room closed by itself after a minute empty, 3 minutes in.
+    await age(call_id, 180)
+    closed.push(name)
+    await reconcileCalls()
+    expect(await cardOf(call_id)).toMatchObject({
+      state: "ended",
+      minutes: 2,
+      in_call: [],
+    })
+  }
+)
+
+test.skipIf(!url)(
+  "reconciling ends a call nobody answered: missed when it rang out, cancelled when the caller hung up",
+  async () => {
+    const first = await start(web.alice, dm)
+    const name = await roomOf(first.call_id)
+    await token(web.alice, first.call_id)
+    inRoom.set(name, [`${web.alice.userId}.a`])
+    await age(first.call_id, 30)
+    await reconcileCalls()
+    expect((await cardOf(first.call_id)).state).toBe("ringing")
+    await age(first.call_id, 51)
+    await reconcileCalls()
+    expect((await cardOf(first.call_id)).state).toBe("missed")
+    expect(closed).toContain(name)
+
+    const second = await start(web.alice, dm)
+    await token(web.alice, second.call_id)
+    inRoom.set(await roomOf(second.call_id), [])
+    await age(second.call_id, 5)
+    await reconcileCalls()
+    expect((await cardOf(second.call_id)).state).toBe("ringing")
+    await age(second.call_id, 20)
+    await reconcileCalls()
+    expect((await cardOf(second.call_id)).state).toBe("cancelled")
   }
 )

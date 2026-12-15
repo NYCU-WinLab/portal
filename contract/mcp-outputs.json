@@ -8533,6 +8533,7 @@
             "state": {
               "enum": [
                 "active",
+                "cancelled",
                 "declined",
                 "ended",
                 "missed",
@@ -13054,6 +13055,7 @@
                     "state": {
                       "enum": [
                         "active",
+                        "cancelled",
                         "declined",
                         "ended",
                         "missed",
