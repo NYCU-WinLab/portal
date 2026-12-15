@@ -6,11 +6,11 @@ import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { dropPushDevice } from "@/app/push-actions"
 import { authClient } from "@/lib/auth/client"
+import { pushSubscription } from "@/lib/push-subscription"
 
 // This browser stops getting the member's pushes before the session ends.
 async function dropPush() {
-  const reg = await navigator.serviceWorker?.getRegistration()
-  const sub = await reg?.pushManager?.getSubscription()
+  const sub = await pushSubscription()
   if (!sub) return
   await dropPushDevice(sub.endpoint)
   await sub.unsubscribe()
