@@ -2,7 +2,6 @@ import { and, asc, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm"
 import { alias } from "drizzle-orm/pg-core"
 import { z } from "zod"
 
-import { isAdmin } from "@/lib/actions/authz"
 import {
   type TaskStatus,
   taskStatuses,
@@ -266,7 +265,10 @@ async function startThread(
   const now = new Date()
   const { origin, client } = originOf(actor)
   return db.transaction(async (tx) => {
-    await guardSend(tx, actor, { newPeople: thread.people })
+    await guardSend(tx, actor, {
+      newPeople: thread.people,
+      task: !!thread.task,
+    })
     const dup = await postByRef(tx, actor.userId, thread.clientRef)
     if (dup) return { id: dup.threadId, duplicate: true }
     const channelId =
@@ -785,39 +787,30 @@ const gitlabUrl = z
   .url({ protocol: /^https$/, message: "連結要是 https" })
   .max(500)
 
-/** Assignees must share a project group with whoever assigns them; portal
- * admins may assign anyone. */
-async function requireSharedGroup(actor: Actor, ids: string[]) {
-  if (ids.length === 0 || (await isAdmin(actor, "portal"))) return
+// Any lab member may give a task to any other (issue 564); who can be named
+// is list_members, and requireLabMembers refuses a disabled account.
+
+/** The people of a conversation among ids. */
+async function peopleIn(channelId: string, ids: string[]) {
   const rows = await db
-    .select({ id: user.id, name: user.name, username: user.username })
-    .from(user)
-    .where(inArray(user.id, [actor.userId, ...ids]))
-  const groups = await projectGroups()
-  const groupsOf = (username: string | null) =>
-    new Set(
-      groups
-        .filter((g) => g.members.some((m) => m.username === username))
-        .map((g) => g.name)
-    )
-  const mine = groupsOf(
-    rows.find((r) => r.id === actor.userId)?.username ?? null
-  )
-  for (const id of ids) {
-    const row = rows.find((r) => r.id === id)
-    const theirs = groupsOf(row?.username ?? null)
-    if (![...theirs].some((g) => mine.has(g)))
-      throw new Refusal(
-        `只能派工作給同專案群組的成員，${row?.name ?? "這位成員"}跟你沒有共同群組`
+    .select({ userId: chatMembers.userId })
+    .from(chatMembers)
+    .innerJoin(chatChannels, eq(chatChannels.id, chatMembers.channelId))
+    .where(
+      and(
+        eq(chatMembers.channelId, channelId),
+        isNull(chatChannels.archivedAt),
+        inArray(chatMembers.userId, ids)
       )
-  }
+    )
+  return new Set(rows.map((r) => r.userId))
 }
 
 export const createTask = defineAction({
   name: "create_task",
   title: "派工作",
   description:
-    "Asks members to do something: a thread of kind task, in their inbox, with status open. Name assignees in to as for send_message; each must share a project group with the member (list_project_groups), unless the member is a portal admin. due_on is a day (YYYY-MM-DD), gitlab_url an optional https link to the issue it is about. channel_id (optional) posts it in that channel, where the member and every assignee must already be; without it the task goes to the dm, the project group's channel or a private channel of its own. It notifies people: confirm the assignees, text and due day with the member first. Agent sends are limited to 30 posts and 10 new people an hour. Pass client_ref to make a retry safe.",
+    "Asks members to do something: a thread of kind task, in their inbox, with status open. Name assignees in to as for send_message; any active lab member (list_members) may be one. due_on is a day (YYYY-MM-DD), gitlab_url an optional https link to the issue it is about. channel_id (optional) posts it in that channel, where the member and every assignee must already be; without it the task goes to the dm, the project group's channel or a private channel of its own. It notifies people: confirm the assignees, text and due day with the member first. A member gives at most 30 tasks an hour; agent sends are also limited to 30 posts and 10 new people an hour. Pass client_ref to make a retry safe.",
   kind: "mutation",
   input: z.object({
     to: z.array(z.string().trim().min(1).max(100)).min(1, "請選負責人").max(20),
@@ -835,21 +828,9 @@ export const createTask = defineAction({
     if (people.length === 0) throw new Refusal("負責人只有你自己")
     const ids = people.map((m) => m.id)
     await requireLabMembers([actor.userId, ...ids])
-    await requireSharedGroup(actor, ids)
     await refuseBlocked(actor.userId, ids)
     if (input.channel_id) {
-      const inside = await db
-        .select({ userId: chatMembers.userId })
-        .from(chatMembers)
-        .innerJoin(chatChannels, eq(chatChannels.id, chatMembers.channelId))
-        .where(
-          and(
-            eq(chatMembers.channelId, input.channel_id),
-            isNull(chatChannels.archivedAt),
-            inArray(chatMembers.userId, [actor.userId, ...ids])
-          )
-        )
-      const there = new Set(inside.map((r) => r.userId))
+      const there = await peopleIn(input.channel_id, [actor.userId, ...ids])
       if (!there.has(actor.userId)) throw new Refusal("你不在這個頻道")
       const outside = people.filter((m) => !there.has(m.id))
       if (outside.length)
@@ -887,7 +868,7 @@ export const updateTask = defineAction({
   name: "update_task",
   title: "更新工作",
   description:
-    "Changes a task (thread_id from list_my_inbox, kind task): status (open, doing, blocked, done, cancelled), due_on (a day, or null to clear), gitlab_url (or null) and assignees (the full new list, named as for send_message; new ones must share a project group with the member). Only its creator or an assignee may. Each change is posted in the thread for everyone in it, so it notifies them. Agent sends are limited to 30 posts and 10 new people an hour. Pass client_ref to make a retry safe.",
+    "Changes a task (thread_id from list_my_inbox, kind task): status (open, doing, blocked, done, cancelled), due_on (a day, or null to clear), gitlab_url (or null) and assignees (the full new list, named as for send_message; new ones must be in the conversation the task is in, channel_id). Only its creator or an assignee may. Each change is posted in the thread for everyone in it, so it notifies them. Agent sends are limited to 30 posts and 10 new people an hour. Pass client_ref to make a retry safe.",
   kind: "mutation",
   input: z.object({
     thread_id: threadId,
@@ -933,10 +914,18 @@ export const updateTask = defineAction({
       ? current.filter((c) => !next.some((m) => m.id === c.id))
       : []
     await requireLabMembers(added.map((m) => m.id))
-    await requireSharedGroup(
-      actor,
-      added.map((m) => m.id)
-    )
+    // Someone outside the conversation would become a new reader of it.
+    if (added.length) {
+      const there = await peopleIn(
+        me.channelId,
+        added.map((m) => m.id)
+      )
+      const outside = added.filter((m) => !there.has(m.id))
+      if (outside.length)
+        throw new Refusal(
+          `${outside.map((m) => m.name).join("、")} 不在這個對話裡`
+        )
+    }
     await refuseBlocked(
       actor.userId,
       added.map((m) => m.id)

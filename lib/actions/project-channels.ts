@@ -477,7 +477,11 @@ export async function runProjectChannelSync() {
         member.status === "alumni" || system.has(sub) ? [] : [sub]
       ),
     }
-    const result = await syncProjectChannels(groups, lab)
+    const people = groups.map((group) => ({
+      ...group,
+      memberIds: group.memberIds.filter((sub) => !system.has(sub)),
+    }))
+    const result = await syncProjectChannels(people, lab)
     setSpanAttributes(
       Object.fromEntries(
         Object.entries(result).map(([key, value]) => [`chat.${key}`, value])
