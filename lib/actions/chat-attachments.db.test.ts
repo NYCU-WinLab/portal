@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, mock, test } from "bun:test"
 import { randomBytes } from "node:crypto"
+import { existsSync } from "node:fs"
 
 import sharp from "sharp"
 
@@ -10,6 +11,8 @@ const url = process.env.INBOX_TEST_DATABASE_URL
 if (url) process.env.DATABASE_URL = url
 
 const TAG = `attest${randomBytes(3).toString("hex")}`
+const CACHE = `/tmp/${TAG}-cache`
+process.env.CHAT_CACHE_DIR = CACHE
 const u = (key: string) => `${TAG}-${key}`
 const KEYS = ["alice", "bob", "carol"]
 
@@ -241,6 +244,40 @@ test.skipIf(!url)(
     stored.delete(file.attachment_id)
     expect((await ask(web.bob)).body).toBeNull()
     await refused(ask(web.carol))
+  }
+)
+
+test.skipIf(!url)(
+  "an image is read from storage once, still checked every time, and goes with its file",
+  async () => {
+    const { id } = await channel("private", [u("bob")])
+    const file = await upload(web.alice, id)
+    await run(ch.sendChatMessage, web.alice, {
+      channel_id: id,
+      attachment_ids: [file.attachment_id],
+      client_ref: randomBytes(4).toString("hex"),
+    })
+    const open = (actor: Actor) =>
+      run<{ body: Uint8Array }>(at.openChatAttachment, actor, {
+        attachment_id: file.attachment_id,
+        variant: "thumb",
+      })
+    const first = await open(web.bob)
+    // Storage loses it: the copy still answers, for a member only.
+    const kept = stored.get(file.attachment_id)!
+    stored.delete(file.attachment_id)
+    expect(Buffer.from((await open(web.bob)).body)).toEqual(
+      Buffer.from(first.body)
+    )
+    await refused(open(web.carol))
+    // Removed: the copy goes too.
+    const copy = `${CACHE}/${file.attachment_id}-thumb.webp`
+    expect(existsSync(copy)).toBe(true)
+    stored.set(file.attachment_id, kept)
+    await run(at.removeChatAttachment, web.alice, {
+      attachment_id: file.attachment_id,
+    })
+    expect(existsSync(copy)).toBe(false)
   }
 )
 
