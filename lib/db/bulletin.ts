@@ -8,11 +8,15 @@ import {
 } from "drizzle-orm/pg-core"
 
 import { user } from "@/lib/db/auth-schema"
+import { chatMessages } from "@/lib/db/chat"
 import { mailOutbox } from "@/lib/db/mail"
 
 // Lab announcements. Portal admins post, edit and delete; every member
 // reads. mail_id is the mail that told the lab, when the post asked for one;
-// editing never mails again.
+// editing never mails again. Since issue 517 each one is also a message in
+// the WinLab channel (message_id; its thread_title is the title, its body
+// the content). title and content stay here too, written with the message,
+// so the code before 517 still reads every announcement after a rollback.
 export const announcements = pgTable(
   "announcements",
   {
@@ -21,6 +25,9 @@ export const announcements = pgTable(
     content: text().notNull(),
     authorId: uuid().references(() => user.id, { onDelete: "set null" }),
     mailId: uuid().references(() => mailOutbox.id, { onDelete: "set null" }),
+    messageId: uuid()
+      .unique()
+      .references(() => chatMessages.id, { onDelete: "set null" }),
     createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
   },

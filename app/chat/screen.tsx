@@ -80,19 +80,22 @@ export async function ChatScreen({
   aside?: React.ReactNode
   children: React.ReactNode
 }) {
-  const [{ channels, browse }, { announcements }, tasks, picks] =
+  const [{ channels, browse }, tasks, picks] =
     await Promise.all([
       runAction(listChannels, actor, {}),
-      runAction(listMyInbox, actor, { limit: 5 }),
       show === "tasks"
         ? runAction(listMyInbox, actor, { kind: "task", limit: 100 })
         : null,
       people(actor),
     ])
   const unread = (c: (typeof channels)[number]) =>
+    c.announcements > 0 ||
     (c.notify === "all" ? c.unread : c.notify === "mentions" ? c.mentions : 0) >
-    0
-  const rooms = channels.filter((c) => c.kind !== "dm")
+      0
+  // WinLab, where the lab's announcements are, comes first.
+  const rooms = channels
+    .filter((c) => c.kind !== "dm")
+    .sort((a, b) => Number(b.winlab) - Number(a.winlab))
   const dms = channels.filter((c) => c.kind === "dm")
   const members = picks.filter((p) => !p.agent)
 
@@ -141,20 +144,6 @@ export async function ChatScreen({
               </ChannelSection>
             ) : (
               <>
-                {announcements.length > 0 && (
-                  <ChannelSection title="公告">
-                    {announcements.map((a) => (
-                      <ChannelItem
-                        key={a.id}
-                        href={`/inbox/announcements/${a.id}`}
-                        icon={<MegaphoneIcon />}
-                        label={a.title}
-                        detail={a.author ?? "已離開的成員"}
-                        unread
-                      />
-                    ))}
-                  </ChannelSection>
-                )}
                 <ChannelSection
                   title="頻道"
                   action={<NewChannel members={picks} />}
@@ -163,10 +152,20 @@ export async function ChatScreen({
                     <ChannelItem
                       key={c.id}
                       href={`/chat/${c.id}`}
-                      icon={c.kind === "private" ? <LockIcon /> : <HashIcon />}
+                      icon={
+                        c.winlab ? (
+                          <MegaphoneIcon />
+                        ) : c.kind === "private" ? (
+                          <LockIcon />
+                        ) : (
+                          <HashIcon />
+                        )
+                      }
                       label={c.name}
                       unread={unread(c)}
-                      mentions={c.notify === "none" ? 0 : c.mentions}
+                      mentions={
+                        (c.notify === "none" ? 0 : c.mentions) + c.announcements
+                      }
                       current={c.id === current}
                     />
                   ))}

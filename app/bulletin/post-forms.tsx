@@ -19,14 +19,28 @@ type Post = { id: string; title: string; content: string }
 
 const text = (data: FormData, key: string) => String(data.get(key) ?? "")
 
-function PostForm({
+export function PostForm({
   post,
   trigger,
   control,
+  save = { create: createPost, update: updatePost },
 }: {
   post?: Post
   trigger?: React.ReactElement
   control?: DialogControl
+  /** Writes other than the board's own (the chat page's), same shapes. */
+  save?: {
+    create: (input: {
+      title: string
+      content: string
+      notify: boolean
+    }) => Promise<{ error?: string }>
+    update: (input: {
+      id: string
+      title: string
+      content: string
+    }) => Promise<{ error?: string }>
+  }
 }) {
   const [notify, setNotify] = React.useState(true)
 
@@ -37,8 +51,8 @@ function PostForm({
     }
     await report(
       post
-        ? updatePost({ id: post.id, ...fields })
-        : createPost({ ...fields, notify }),
+        ? save.update({ id: post.id, ...fields })
+        : save.create({ ...fields, notify }),
       post ? "已儲存" : notify ? "已發布並寄信" : "已發布"
     )
   }

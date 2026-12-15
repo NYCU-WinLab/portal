@@ -1,9 +1,10 @@
-import { notFound } from "next/navigation"
+import { notFound, redirect } from "next/navigation"
 import { ZodError } from "zod"
 
 import { PageHeader } from "@/components/page-header"
 import { PortalShell } from "@/components/portal-shell"
 import { getAnnouncement } from "@/lib/actions/bulletin"
+import { listChannels } from "@/lib/actions/chat"
 import { Refusal, runAction } from "@/lib/actions/define"
 import { requireActor } from "@/lib/auth/session"
 
@@ -26,6 +27,10 @@ export default async function AnnouncementPage({
       throw error
     }
   )
+  // Shown in the WinLab channel now, for those in it (issue 517).
+  const { channels } = await runAction(listChannels, actor, {})
+  if (post.channel_id && channels.some((c) => c.id === post.channel_id))
+    redirect(`/chat/${post.channel_id}?f=announcements`)
   return (
     <PortalShell page={inboxPage}>
       <div className="flex flex-col gap-8">
