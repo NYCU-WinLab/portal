@@ -198,3 +198,13 @@ export const musicLyrics = pgTable("music_lyrics", {
   plain: text(),
   fetchedAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
 })
+
+// A member's own music preferences. showEverywhere: show the player bar on
+// every portal page, not only under /music. Off until the member opts in.
+export const musicMemberSettings = pgTable("music_member_settings", {
+  userId: uuid()
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  showEverywhere: boolean().notNull().default(false),
+  updatedAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+})

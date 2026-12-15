@@ -22,7 +22,9 @@
   --leading-read: 1.625;
   --spacing-avatar-row: calc((1.5rem + 1rem * 1.625) / 2 + 1rem);
   --spacing-avatar-row-top: calc((1.5rem - 1rem) / 2);
-  --spacing-edge: max(1rem, env(safe-area-inset-bottom));
+  --spacing-edge: calc(
+    max(1rem, env(safe-area-inset-bottom)) + var(--dock, 0px)
+  );
   --spacing-edge-top: max(1rem, env(safe-area-inset-top));
   --spacing-edge-right: max(1rem, env(safe-area-inset-right));
   --font-heading:
@@ -96,6 +98,17 @@
   }
   html {
     @apply font-sans;
+  }
+  /* A dock at the bottom (app-shell) adds its height, 58px and 8px of air, to
+     pb-edge everywhere on the page. Not to its own space, and not to an
+     overlay, which covers it. */
+  :root:has([data-slot="app-shell-dock"]) {
+    --dock: 4.125rem;
+  }
+  [data-slot="app-shell-dock"],
+  [role="dialog"],
+  [role="alertdialog"] {
+    --dock: 0px;
   }
 }
 

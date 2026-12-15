@@ -2,6 +2,8 @@
 
 import * as React from "react"
 
+import { cn } from "@/lib/utils"
+
 import { lyrics } from "./actions"
 
 type Line = { atS: number | null; text: string }
@@ -13,10 +15,13 @@ export function Lyrics({
   videoId,
   positionS,
   running,
+  className,
 }: {
   videoId: string | null
   positionS: number
   running: boolean
+  /** The box's height and the room above and below the lines. */
+  className?: string
 }) {
   const [loaded, setLoaded] = React.useState<{
     videoId: string
@@ -42,7 +47,10 @@ export function Lyrics({
     <section aria-label="歌詞">
       <div
         ref={box}
-        className="relative h-64 overflow-y-auto py-24 text-center"
+        className={cn(
+          "relative overflow-y-auto text-center",
+          className ?? "h-64 py-24"
+        )}
       >
         {!ready ? (
           <p className="text-muted-foreground">歌詞載入中</p>

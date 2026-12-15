@@ -30,6 +30,7 @@ import {
   renamePlaylist,
   setPlaylistVisibility,
 } from "@/lib/actions/music-playlists"
+import { setMusicSettings } from "@/lib/actions/music-settings"
 import { requireActor } from "@/lib/auth/session"
 
 // Every page's writes, one wrapper each. A failure comes back as { error }
@@ -61,6 +62,7 @@ export const pause = async (input: unknown) => call(setPaused, input)
 export const volume = async (input: unknown) => call(setVolume, input)
 export const autoplay = async (input: unknown) => call(setAutoplay, input)
 export const lyrics = async (input: unknown) => call(getLyrics, input)
+export const settings = async (input: unknown) => call(setMusicSettings, input)
 export const like = async (input: unknown) => call(likeSong, input)
 export const unlike = async (input: unknown) => call(unlikeSong, input)
 export const playlists = async (input: unknown) => call(listPlaylists, input)

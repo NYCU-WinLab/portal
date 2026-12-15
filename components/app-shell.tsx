@@ -82,6 +82,10 @@ const COPYRIGHT_YEAR = new Date().getFullYear()
 //              scroll (its panes do) and the bottom corners give way to the
 //              app's own bar. It ends at the window's edge: what is at the
 //              bottom of a pane brings its own space (pb-edge)
+// A dock is a bar that floats over the bottom of the page in any layout, such
+// as a music player (player-bar). It takes the bottom corners' place, every
+// layout ends above it, and pb-edge grows by its height (--dock in the base),
+// so a composer or the end of a pane is never under it.
 function AppShell({
   breadcrumb = [],
   nav = [],
@@ -92,6 +96,7 @@ function AppShell({
   footer = true,
   corners,
   build,
+  dock,
   children,
 }: {
   breadcrumb?: Crumb[]
@@ -120,6 +125,9 @@ function AppShell({
   /** The build running, read on the server at run time (see BuildVersion).
    * Without it the corner falls back to NEXT_PUBLIC_BUILD_*. */
   build?: Build
+  /** A floating bar at the bottom of the page: one row of 40px or 48px
+   * controls, such as player-bar. */
+  dock?: React.ReactNode
   children: React.ReactNode
 }) {
   const pathname = usePathname()
@@ -141,9 +149,12 @@ function AppShell({
     nav.some((item) => item.href === href) ? href === navCurrent : matches(href)
 
   const fill = layout === "fill"
-  const showBottomLeft = footer && !fill && corners?.bottomLeft !== false
-  const showBottomRight = footer && !fill && corners?.bottomRight !== false
-  const bottomOff = !showBottomLeft && !showBottomRight
+  // A dock takes the bottom corners' place and the band stays behind it.
+  const corner = footer && !fill && !dock
+  const showBottomLeft = corner && corners?.bottomLeft !== false
+  const showBottomRight = corner && corners?.bottomRight !== false
+  const bottomOff = !dock && !showBottomLeft && !showBottomRight
+  const end = corner ? "pb-24" : "pb-edge"
 
   return (
     <TooltipProvider>
@@ -232,6 +243,15 @@ function AppShell({
         </div>
       )}
 
+      {dock && (
+        <div
+          data-slot="app-shell-dock"
+          className="pointer-events-none fixed inset-x-0 bottom-0 z-50 mx-auto w-full max-w-4xl px-4 pb-edge *:pointer-events-auto md:px-6"
+        >
+          {dock}
+        </div>
+      )}
+
       {fill ? (
         <main className="flex h-svh w-full flex-col px-4 pt-16">
           {children}
@@ -241,16 +261,9 @@ function AppShell({
           <div className="w-full max-w-2xl">{children}</div>
         </main>
       ) : layout === "wide" ? (
-        <main className={cn("w-full px-4 pt-24", footer ? "pb-24" : "pb-edge")}>
-          {children}
-        </main>
+        <main className={cn("w-full px-4 pt-24", end)}>{children}</main>
       ) : (
-        <main
-          className={cn(
-            "mx-auto w-full max-w-4xl px-6 pt-24",
-            footer ? "pb-24" : "pb-edge"
-          )}
-        >
+        <main className={cn("mx-auto w-full max-w-4xl px-6 pt-24", end)}>
           {children}
         </main>
       )}

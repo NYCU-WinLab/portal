@@ -5377,6 +5377,18 @@
     ],
     "type": "object"
   },
+  "get_music_settings": {
+    "additionalProperties": false,
+    "properties": {
+      "showEverywhere": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "showEverywhere"
+    ],
+    "type": "object"
+  },
   "get_my_appointment_schedule": {
     "additionalProperties": false,
     "properties": {
@@ -19775,6 +19787,18 @@
       "groupId",
       "userId",
       "manager"
+    ],
+    "type": "object"
+  },
+  "set_music_settings": {
+    "additionalProperties": false,
+    "properties": {
+      "showEverywhere": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "showEverywhere"
     ],
     "type": "object"
   },
