@@ -190,7 +190,7 @@ export function AgentNotices({
             onCheckedChange={(on) =>
               report(
                 setAgentNotice(row.kind, on),
-                on ? "agent 會收到" : "agent 不再收到"
+                on ? "已開啟" : "已關閉"
               ).catch(() => {})
             }
           />
