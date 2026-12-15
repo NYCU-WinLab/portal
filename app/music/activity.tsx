@@ -1,5 +1,10 @@
+"use client"
+
+import * as React from "react"
+
 import { EmptyState } from "@/components/empty-state"
 import { SectionHeader } from "@/components/page-header"
+import { Button } from "@/components/ui/button"
 import type { listActivity } from "@/lib/actions/music"
 
 type Entry = Awaited<ReturnType<typeof listActivity.run>>["activities"][number]
@@ -43,14 +48,31 @@ function sentence(entry: Entry) {
   }
 }
 
+/** Entries shown before 全部. */
+const FEW = 5
+
 // Who did what, newest first.
 export function Activity({ activities }: { activities: Entry[] }) {
+  const [open, setOpen] = React.useState(false)
   return (
     <section aria-label="動態" className="flex flex-col gap-4">
-      <SectionHeader title="動態" />
+      <SectionHeader
+        title="動態"
+        actions={
+          activities.length > FEW && (
+            <Button
+              variant="ghost"
+              aria-expanded={open}
+              onClick={() => setOpen(!open)}
+            >
+              {open ? "收起" : "全部"}
+            </Button>
+          )
+        }
+      />
       {activities.length ? (
         <ul className="flex flex-col">
-          {activities.map((entry) => (
+          {(open ? activities : activities.slice(0, FEW)).map((entry) => (
             <li
               key={entry.id}
               className="flex gap-4 border-b border-border py-3"

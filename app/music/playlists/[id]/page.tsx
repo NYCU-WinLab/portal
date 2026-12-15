@@ -11,7 +11,7 @@ import { requireActor } from "@/lib/auth/session"
 
 import { AddButtons } from "../../add-songs"
 import { LikeButton } from "../../like-button"
-import { musicNav, musicPage } from "../../nav"
+import { musicPage } from "../../nav"
 import { Cover, length } from "../../song"
 import { MoveSong, PlaylistActions, RemoveSong } from "./playlist-actions"
 import { SearchIntoPlaylist } from "./search-into-playlist"
@@ -34,7 +34,17 @@ export default async function PlaylistPage({
   if (!found) notFound()
   const { playlist, songs } = found
   return (
-    <PortalShell page={musicPage} nav={musicNav} layout="wide">
+    <PortalShell
+      page={musicPage}
+      trail={[
+        {
+          label: "歌單",
+          href: `/music/playlists/${playlist.id}`,
+          tip: playlist.title,
+        },
+      ]}
+      layout="wide"
+    >
       <div className="flex flex-col gap-8">
         <PageHeader
           title={playlist.title}
@@ -103,7 +113,7 @@ export default async function PlaylistPage({
             noun="歌"
             action={
               <p className="text-muted-foreground">
-                在首頁、搜尋或愛心的歌按加進歌單。
+                用上面的搜尋，或在任何一首歌的選單按加進歌單。
               </p>
             }
           />

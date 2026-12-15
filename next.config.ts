@@ -14,11 +14,16 @@ const nextConfig: NextConfig = {
     authInterrupts: true,
   },
   // Rooms became part of Meetings; /rooms/join/<id> stays, it is in invites.
-  // Door tokens became API keys.
+  // Door tokens became API keys. Music's pages became sections of one page.
   async redirects() {
     return [
       { source: "/door/tokens", destination: "/api-keys", permanent: true },
       { source: "/rooms", destination: "/meetings", permanent: true },
+      ...["queue", "liked", "playlists", "played"].map((section) => ({
+        source: `/music/${section}`,
+        destination: `/music?open=${section}#${section}`,
+        permanent: true,
+      })),
       { source: "/rooms/series", destination: "/meetings", permanent: true },
     ]
   },
