@@ -1,4 +1,4 @@
-import { readFile, rm } from "node:fs/promises"
+import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 
@@ -38,6 +38,29 @@ type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0]
 
 /** Where the browser upload waits while it is processed. */
 export const chatUploadDir = join(tmpdir(), "chat-uploads")
+
+/** thumb and large never change once stored, so the server keeps a copy
+ * after the first read: Nextcloud took about 220 of the 240 ms of every
+ * first view (issue 572). Access is still checked before the copy is read,
+ * and a removed file's copies go with it. full streams from Nextcloud. */
+const cacheDir = process.env.CHAT_CACHE_DIR || join(tmpdir(), "chat-cache")
+const cached = (id: string, variant: "thumb" | "large") =>
+  join(cacheDir, `${id}-${variant}.webp`)
+
+async function cachedImage(id: string, variant: "thumb" | "large") {
+  const hit = await readFile(cached(id, variant)).catch(() => null)
+  if (hit) return hit
+  const response = await chatFiles.get(id, storedName("image", "", variant))
+  if (!response) return null
+  const body = Buffer.from(await response.arrayBuffer())
+  await mkdir(cacheDir, { recursive: true })
+  // Written aside, then renamed: a reader never sees half a file.
+  const part = `${cached(id, variant)}.${crypto.randomUUID()}`
+  await writeFile(part, body)
+    .then(() => rename(part, cached(id, variant)))
+    .catch(() => rm(part, { force: true }))
+  return body
+}
 
 /** Unsent uploads one sender may hold at once. */
 const MAX_PENDING = 30
@@ -82,7 +105,11 @@ export type ShownAttachment = ReturnType<typeof shownAttachment>
  * Nextcloud fails can be removed again; bytes without a row would stay
  * forever. */
 export async function deleteAttachments(ids: string[]) {
-  for (const id of ids) await chatFiles.remove(id)
+  for (const id of ids) {
+    await chatFiles.remove(id)
+    for (const v of ["thumb", "large"] as const)
+      await rm(cached(id, v), { force: true })
+  }
   if (ids.length)
     await db.delete(attachments).where(inArray(attachments.id, ids))
 }
@@ -305,6 +332,17 @@ export const openChatAttachment = defineAction({
     // never came back, and the image stayed blank.
     if (input.known)
       return { name: row.name, kind, contentType, body: null, size: 0 }
+    if (v !== "full") {
+      const body = await cachedImage(row.id, v)
+      if (!body) throw new Refusal("找不到這個檔案")
+      return {
+        name: row.name,
+        kind,
+        contentType,
+        body: new Uint8Array(body) as Uint8Array<ArrayBuffer>,
+        size: body.length,
+      }
+    }
     const response = await chatFiles.get(
       row.id,
       storedName(kind, row.contentType, v)
@@ -314,7 +352,7 @@ export const openChatAttachment = defineAction({
       name: row.name,
       kind,
       contentType,
-      body: response.body!,
+      body: response.body! as ReadableStream | Uint8Array<ArrayBuffer>,
       size: Number(response.headers.get("content-length") ?? 0),
     }
   },

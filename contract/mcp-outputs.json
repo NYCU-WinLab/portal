@@ -547,6 +547,22 @@
     ],
     "type": "object"
   },
+  "add_stanny_episode": {
+    "additionalProperties": false,
+    "properties": {
+      "day": {
+        "type": "string"
+      },
+      "id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "id",
+      "day"
+    ],
+    "type": "object"
+  },
   "add_to_playlist": {
     "additionalProperties": false,
     "properties": {
@@ -1710,6 +1726,31 @@
       "filled"
     ],
     "type": "object"
+  },
+  "forget_stanny_memory": {
+    "anyOf": [
+      {
+        "additionalProperties": false,
+        "properties": {
+          "forgotten": {
+            "type": "null"
+          }
+        },
+        "required": [
+          "forgotten"
+        ],
+        "type": "object"
+      },
+      {
+        "additionalProperties": false,
+        "properties": {
+          "forgotten": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      }
+    ]
   },
   "generate_semester": {
     "additionalProperties": false,
@@ -6400,6 +6441,269 @@
       "applicants"
     ],
     "type": "object"
+  },
+  "get_stanny_budget": {
+    "additionalProperties": false,
+    "properties": {
+      "claude_allowed": {
+        "type": "boolean"
+      },
+      "lab_month_cap_usd": {
+        "type": "number"
+      },
+      "lab_month_usd": {
+        "type": "number"
+      },
+      "member_day_cap_usd": {
+        "type": "number"
+      },
+      "member_today_usd": {
+        "type": "number"
+      }
+    },
+    "required": [
+      "member_today_usd",
+      "member_day_cap_usd",
+      "lab_month_usd",
+      "lab_month_cap_usd",
+      "claude_allowed"
+    ],
+    "type": "object"
+  },
+  "get_stanny_memory": {
+    "anyOf": [
+      {
+        "additionalProperties": false,
+        "properties": {
+          "private": {
+            "additionalProperties": false,
+            "properties": {
+              "bond": {
+                "additionalProperties": {},
+                "properties": {},
+                "type": "object"
+              },
+              "digests": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "key": {
+                      "type": "string"
+                    },
+                    "level": {
+                      "type": "string"
+                    },
+                    "rolled": {
+                      "type": "boolean"
+                    },
+                    "text": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "level",
+                    "key",
+                    "text",
+                    "rolled"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "episodes": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "day": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "summary": {
+                      "type": "string"
+                    },
+                    "surface": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "day",
+                    "surface",
+                    "summary"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "facts": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "at": {
+                      "format": "date-time",
+                      "type": "string"
+                    },
+                    "fact": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "importance": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "fact",
+                    "importance",
+                    "at"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "reflected_at": {
+                "anyOf": [
+                  {
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "reflection": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "facts",
+              "episodes",
+              "digests",
+              "reflection",
+              "reflected_at",
+              "bond"
+            ],
+            "type": "object"
+          },
+          "public": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "at": {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "author": {
+                  "type": "string"
+                },
+                "fact": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "mine": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "fact",
+                "author",
+                "mine",
+                "at"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "scope": {
+            "enum": [
+              "channel",
+              "dm",
+              "meeting",
+              "member",
+              "voice"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "scope",
+          "public",
+          "private"
+        ],
+        "type": "object"
+      },
+      {
+        "additionalProperties": false,
+        "properties": {
+          "private": {
+            "type": "null"
+          },
+          "public": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "at": {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "author": {
+                  "type": "string"
+                },
+                "fact": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "mine": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "fact",
+                "author",
+                "mine",
+                "at"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "scope": {
+            "enum": [
+              "channel",
+              "dm",
+              "meeting",
+              "member",
+              "voice"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "scope",
+          "public",
+          "private"
+        ],
+        "type": "object"
+      }
+    ]
   },
   "get_trip": {
     "additionalProperties": false,
@@ -17203,6 +17507,38 @@
     ],
     "type": "object"
   },
+  "record_stanny_usage": {
+    "additionalProperties": false,
+    "properties": {
+      "claude_allowed": {
+        "type": "boolean"
+      },
+      "lab_month_cap_usd": {
+        "type": "number"
+      },
+      "lab_month_usd": {
+        "type": "number"
+      },
+      "member_day_cap_usd": {
+        "type": "number"
+      },
+      "member_today_usd": {
+        "type": "number"
+      },
+      "usd": {
+        "type": "number"
+      }
+    },
+    "required": [
+      "member_today_usd",
+      "member_day_cap_usd",
+      "lab_month_usd",
+      "lab_month_cap_usd",
+      "claude_allowed",
+      "usd"
+    ],
+    "type": "object"
+  },
   "recover_developer_app_token": {
     "additionalProperties": false,
     "properties": {
@@ -17346,6 +17682,22 @@
     },
     "required": [
       "ok"
+    ],
+    "type": "object"
+  },
+  "remember_stanny_fact": {
+    "additionalProperties": false,
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "public": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "id",
+      "public"
     ],
     "type": "object"
   },
@@ -18240,6 +18592,18 @@
     "required": [
       "id",
       "revision"
+    ],
+    "type": "object"
+  },
+  "save_stanny_profile": {
+    "additionalProperties": false,
+    "properties": {
+      "saved": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "saved"
     ],
     "type": "object"
   },

@@ -1145,6 +1145,44 @@
     }
   },
   {
+    "name": "add_stanny_episode",
+    "title": "記下這次聊天",
+    "description": "Stanny only: saves the one-line summary of a conversation that just ended, with the session's surface (voice or dm) and today's date in Taipei.",
+    "kind": "mutation",
+    "app": "stanny",
+    "hash": "2e51665c8045098e",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "summary": {
+          "maxLength": 1000,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "summary"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "day": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "day"
+      ],
+      "type": "object"
+    }
+  },
+  {
     "name": "add_to_playlist",
     "title": "加進歌單",
     "description": "Add a song (video id, as add_song takes it) to the end of one of the caller's playlists. A song already in it stays where it is. At most 500 songs per playlist.",
@@ -3756,6 +3794,59 @@
         "filled"
       ],
       "type": "object"
+    }
+  },
+  {
+    "name": "forget_stanny_memory",
+    "title": "讓小昱宏忘掉",
+    "description": "Deletes what Stanny remembers about the signed-in member: one fact by fact_id, one conversation summary by episode_id, or everything (all: true; the closeness level stays). Forgetting a private fact also drops the reflection; forgetting a conversation drops the reflection and its week and month lines; Stanny rebuilds them later. Summaries of other conversations that mention a forgotten fact stay until those conversations are forgotten too. A public fact can be deleted by its author or a portal admin. The dm messages themselves stay in chat; delete those there.",
+    "kind": "mutation",
+    "app": "stanny",
+    "hash": "9c09e640d8467394",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "all": {
+          "const": true,
+          "type": "boolean"
+        },
+        "episode_id": {
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "type": "string"
+        },
+        "fact_id": {
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "output": {
+      "anyOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "forgotten": {
+              "type": "null"
+            }
+          },
+          "required": [
+            "forgotten"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "forgotten": {
+              "type": "string"
+            }
+          },
+          "type": "object"
+        }
+      ]
     }
   },
   {
@@ -9123,6 +9214,295 @@
         "applicants"
       ],
       "type": "object"
+    }
+  },
+  {
+    "name": "get_stanny_budget",
+    "title": "看小昱宏今天的額度",
+    "description": "How much of Stanny's Claude budget is used: the signed-in member's spend today (limit US$0.5, Taipei day) and the lab's spend this month (limit US$150). claude_allowed false means Stanny answers with the lab's own model until the limit resets.",
+    "kind": "query",
+    "app": "stanny",
+    "hash": "e1581ded193c17ca",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {},
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "claude_allowed": {
+          "type": "boolean"
+        },
+        "lab_month_cap_usd": {
+          "type": "number"
+        },
+        "lab_month_usd": {
+          "type": "number"
+        },
+        "member_day_cap_usd": {
+          "type": "number"
+        },
+        "member_today_usd": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "member_today_usd",
+        "member_day_cap_usd",
+        "lab_month_usd",
+        "lab_month_cap_usd",
+        "claude_allowed"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "get_stanny_memory",
+    "title": "看小昱宏記得什麼",
+    "description": "What Stanny (小昱宏, the lab assistant) remembers about the signed-in member: facts they told it (with ids for forget_stanny_memory), one-line summaries of past conversations, older summaries by week and month, its reflection, and the facts members asked it to remember for everyone (public, with author). Stanny in a channel sees only the public part.",
+    "kind": "query",
+    "app": "stanny",
+    "hash": "6524e20f1e659c1f",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {},
+      "type": "object"
+    },
+    "output": {
+      "anyOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "private": {
+              "additionalProperties": false,
+              "properties": {
+                "bond": {
+                  "additionalProperties": {},
+                  "properties": {},
+                  "type": "object"
+                },
+                "digests": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "key": {
+                        "type": "string"
+                      },
+                      "level": {
+                        "type": "string"
+                      },
+                      "rolled": {
+                        "type": "boolean"
+                      },
+                      "text": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "level",
+                      "key",
+                      "text",
+                      "rolled"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "episodes": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "day": {
+                        "type": "string"
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "summary": {
+                        "type": "string"
+                      },
+                      "surface": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "day",
+                      "surface",
+                      "summary"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "facts": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "at": {
+                        "format": "date-time",
+                        "type": "string"
+                      },
+                      "fact": {
+                        "type": "string"
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "importance": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "fact",
+                      "importance",
+                      "at"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "reflected_at": {
+                  "anyOf": [
+                    {
+                      "format": "date-time",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "reflection": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "facts",
+                "episodes",
+                "digests",
+                "reflection",
+                "reflected_at",
+                "bond"
+              ],
+              "type": "object"
+            },
+            "public": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "at": {
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  "author": {
+                    "type": "string"
+                  },
+                  "fact": {
+                    "type": "string"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "mine": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "id",
+                  "fact",
+                  "author",
+                  "mine",
+                  "at"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "scope": {
+              "enum": [
+                "channel",
+                "dm",
+                "meeting",
+                "member",
+                "voice"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "scope",
+            "public",
+            "private"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "private": {
+              "type": "null"
+            },
+            "public": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "at": {
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  "author": {
+                    "type": "string"
+                  },
+                  "fact": {
+                    "type": "string"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "mine": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "id",
+                  "fact",
+                  "author",
+                  "mine",
+                  "at"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "scope": {
+              "enum": [
+                "channel",
+                "dm",
+                "meeting",
+                "member",
+                "voice"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "scope",
+            "public",
+            "private"
+          ],
+          "type": "object"
+        }
+      ]
     }
   },
   {
@@ -20247,6 +20627,138 @@
     }
   },
   {
+    "name": "record_stanny_usage",
+    "title": "記下小昱宏的用量",
+    "description": "Stanny only: records the tokens of one model call for the member it is talking to. The portal prices it and returns the budget after it: claude_allowed false means the member's daily limit (US$0.5) or the lab's monthly limit (US$150) is reached, and Stanny should answer with the lab's own model.",
+    "kind": "mutation",
+    "app": "stanny",
+    "hash": "9e54fa643b6aa715",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "cache_read_tokens": {
+          "default": 0,
+          "maximum": 5000000,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "cache_write_1h_tokens": {
+          "default": 0,
+          "maximum": 5000000,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "cache_write_5m_tokens": {
+          "default": 0,
+          "maximum": 5000000,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "input_tokens": {
+          "maximum": 5000000,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "model": {
+          "maxLength": 80,
+          "minLength": 1,
+          "type": "string"
+        },
+        "output_tokens": {
+          "maximum": 5000000,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "model",
+        "input_tokens",
+        "output_tokens"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "claude_allowed": {
+          "type": "boolean"
+        },
+        "lab_month_cap_usd": {
+          "type": "number"
+        },
+        "lab_month_usd": {
+          "type": "number"
+        },
+        "member_day_cap_usd": {
+          "type": "number"
+        },
+        "member_today_usd": {
+          "type": "number"
+        },
+        "usd": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "member_today_usd",
+        "member_day_cap_usd",
+        "lab_month_usd",
+        "lab_month_cap_usd",
+        "claude_allowed",
+        "usd"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "remember_stanny_fact",
+    "title": "讓小昱宏記住一件事",
+    "description": "Has Stanny remember one thing about the signed-in member (importance 1 to 5). public: true makes it something every member's Stanny may bring up, shown with the member as author; use it only when the member asks for everyone to know, never for something about another person. Keeps the member's 100 most important private facts and their 5 newest public ones.",
+    "kind": "mutation",
+    "app": "stanny",
+    "hash": "31c7e7e117f55836",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "fact": {
+          "maxLength": 300,
+          "minLength": 1,
+          "type": "string"
+        },
+        "importance": {
+          "default": 3,
+          "maximum": 5,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "public": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "fact"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "public": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "public"
+      ],
+      "type": "object"
+    }
+  },
+  {
     "name": "remind_expense_uploader",
     "title": "提醒上傳人",
     "description": "Emails whoever added one expense (the member who created it, else the one who uploaded its first receipt), for receipts admins only: message is written by the caller, say what may be missing. The mail copies accounting@winlab.tw and replies go to the caller. Refused when the expense has no member behind it, such as an imported one. Sends every time it runs; it keeps no reminder history.",
@@ -21673,6 +22185,78 @@
       },
       "required": [
         "version"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "save_stanny_profile",
+    "title": "更新小昱宏的整理",
+    "description": "Stanny only: saves what it rewrote about the member: the reflection, week or month digests (upserted by level and key), and the bond state (closeness points, talk days, style; replaced whole). Each field is optional.",
+    "kind": "mutation",
+    "app": "stanny",
+    "hash": "f6f159127cd5a481",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "bond": {
+          "additionalProperties": {},
+          "propertyNames": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "digests": {
+          "items": {
+            "properties": {
+              "key": {
+                "pattern": "^\\d{4}-\\d{2}(-\\d{2})?$",
+                "type": "string"
+              },
+              "level": {
+                "enum": [
+                  "week",
+                  "month"
+                ],
+                "type": "string"
+              },
+              "rolled": {
+                "default": false,
+                "type": "boolean"
+              },
+              "text": {
+                "maxLength": 1000,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "level",
+              "key",
+              "text"
+            ],
+            "type": "object"
+          },
+          "maxItems": 24,
+          "type": "array"
+        },
+        "reflection": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "saved": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "saved"
       ],
       "type": "object"
     }

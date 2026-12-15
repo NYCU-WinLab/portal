@@ -181,6 +181,7 @@ export const startStannySession = defineAction({
           userId: actor.userId,
           tokenHash: hash(credential),
           room,
+          surface: "voice",
           // The clock inside the lock, not the transaction start, so a later
           // opening always has a later created_at (see the revoke below).
           createdAt: sql`clock_timestamp()`,

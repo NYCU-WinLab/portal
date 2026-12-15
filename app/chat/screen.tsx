@@ -113,10 +113,11 @@ export async function ChatScreen({
       </span>
     )
   }
+  // The numbers of all rows add up to the header's (get_unread): a channel
+  // set to no notifications counts in neither. An announcement not opened
+  // yet keeps the name bold after its message was scrolled past.
   const unread = (c: (typeof channels)[number]) =>
-    c.announcements > 0 ||
-    (c.notify === "all" ? c.unread : c.notify === "mentions" ? c.mentions : 0) >
-      0
+    (c.notify === "none" ? 0 : c.unread) || c.announcements > 0
   // WinLab, where the lab's announcements are, comes first.
   const rooms = channels
     .filter((c) => c.kind !== "dm")
@@ -184,9 +185,7 @@ export async function ChatScreen({
                       }
                       label={c.name}
                       unread={unread(c)}
-                      mentions={
-                        (c.notify === "none" ? 0 : c.mentions) + c.announcements
-                      }
+                      alert={c.mentions + c.announcements > 0}
                       current={c.id === current}
                       end={callMark(c.id)}
                     />
@@ -244,7 +243,7 @@ export async function ChatScreen({
                         )
                       }
                       unread={unread(c)}
-                      mentions={c.notify === "none" ? 0 : c.mentions}
+                      alert
                       current={c.id === current}
                       end={callMark(c.id)}
                     />
