@@ -1,8 +1,12 @@
+"use client"
+
 import * as React from "react"
 
 import { cn } from "@/lib/utils"
 
 type ChatView = "channels" | "conversation" | "aside"
+
+const noSubscription = () => () => {}
 
 // Chat as three panes side by side, the way Discord lays it out: the
 // channel list, the conversation, and an aside (the members). Panes are split by a line, never by a second fill: layer 1
@@ -13,6 +17,9 @@ type ChatView = "channels" | "conversation" | "aside"
 // Put it in app-shell's fill layout: it takes the height it is given and
 // each pane scrolls on its own, down to the window's edge, with the space
 // under the last row inside what scrolls (pb-edge).
+// The list and the aside are equally wide, whatever the aside holds. It
+// slides open and shut, its content at full width from the start, so nothing
+// in it wraps again on the way.
 function ChatLayout({
   channels,
   aside,
@@ -30,6 +37,22 @@ function ChatLayout({
   /** The conversation (ChatPane). */
   children: React.ReactNode
 }) {
+  // What the aside held stays until it has slid shut.
+  const [shown, setShown] = React.useState(aside)
+  if (aside && aside !== shown) setShown(aside)
+  const open = !!aside
+  React.useEffect(() => {
+    if (open) return
+    const timer = setTimeout(() => setShown(undefined), 250)
+    return () => clearTimeout(timer)
+  }, [open])
+  // A page that opens with the aside shows it at once.
+  const hydrated = React.useSyncExternalStore(
+    noSubscription,
+    () => true,
+    () => false
+  )
+
   return (
     <div
       data-slot="chat-layout"
@@ -38,7 +61,7 @@ function ChatLayout({
       <nav
         aria-label="對話"
         className={cn(
-          "min-h-0 w-full scroll-pb-edge flex-col overflow-y-auto md:flex md:w-64 md:shrink-0 md:pr-4 lg:w-72",
+          "min-h-0 w-full scroll-pb-edge flex-col overflow-y-auto md:flex md:w-72 md:shrink-0 md:pr-4 xl:w-80",
           view === "channels" ? "flex" : "hidden",
           aside && "md:hidden lg:flex"
         )}
@@ -55,15 +78,21 @@ function ChatLayout({
       >
         {children}
       </section>
-      {aside && (
-        <aside
+      {(aside || shown) && (
+        // The clip at the window's side is 4px out, for focus rings.
+        <div
+          inert={!open}
           className={cn(
-            "min-h-0 w-full flex-col md:ml-4 md:flex md:w-80 md:shrink-0 md:border-l md:border-border md:pl-4 xl:w-96",
-            view === "aside" ? "flex" : "hidden"
+            "min-h-0 w-full md:-mr-1 md:flex md:shrink-0 md:overflow-hidden md:transition-all md:duration-overlay md:motion-reduce:transition-none",
+            view === "aside" ? "flex" : "hidden",
+            open ? "md:w-77 xl:w-85" : "md:w-0 md:opacity-0",
+            hydrated && "starting:md:w-0 starting:md:opacity-0"
           )}
         >
-          {aside}
-        </aside>
+          <aside className="flex min-h-0 w-full shrink-0 flex-col md:mr-1 md:ml-4 md:w-72 md:border-l md:border-border md:pl-4 xl:w-80">
+            {aside ?? shown}
+          </aside>
+        </div>
       )}
     </div>
   )
