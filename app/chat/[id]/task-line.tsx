@@ -10,8 +10,11 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { FormDialog, FormField } from "@/components/form-dialog"
+import { Input } from "@/components/ui/input"
 import { avatarSrc } from "@/lib/avatar-src"
 import {
   type TaskStatus,
@@ -42,7 +45,7 @@ const dueLabel = (day: string) => {
 }
 
 /** A task under its message: status, due day and assignees. Whoever sent it
- * or is assigned changes the status here; follow-up goes in the replies. */
+ * or is assigned changes the status and the day here; follow-up goes in the replies. */
 export function TaskLine({
   threadId,
   task,
@@ -53,6 +56,7 @@ export function TaskLine({
   canChange: boolean
 }) {
   const router = useRouter()
+  const [dating, setDating] = React.useState(false)
   const status = task.status as TaskStatus
   const badge = (
     <Badge variant={tone[status] ?? "muted"}>
@@ -89,6 +93,10 @@ export function TaskLine({
                 {taskStatusLabel[value]}
               </DropdownMenuItem>
             ))}
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={() => setDating(true)}>
+              改期限
+            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       ) : (
@@ -114,6 +122,26 @@ export function TaskLine({
           </span>
         </span>
       )}
+      <FormDialog
+        open={dating}
+        onOpenChange={setDating}
+        title="改期限"
+        submitLabel="儲存"
+        onSubmit={async (data) => {
+          await report(
+            changeTask({
+              thread_id: threadId,
+              due_on: String(data.get("due_on") ?? "") || null,
+            }),
+            "已更新"
+          )
+          router.refresh()
+        }}
+      >
+        <FormField label="期限">
+          <Input name="due_on" type="date" defaultValue={task.due_on ?? ""} />
+        </FormField>
+      </FormDialog>
     </div>
   )
 }

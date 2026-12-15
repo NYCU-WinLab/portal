@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { ArrowUpIcon, PlusIcon } from "lucide-react"
+import { ArrowUpIcon, PlusIcon, ReplyIcon, XIcon } from "lucide-react"
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
@@ -40,7 +40,9 @@ type Mentionable = {
 // to onFiles; the files waiting to be sent show above the box (files), and
 // with ready the message may go with no text. The + at the left opens the
 // menu: one item per thing to add (a task, photos and files, ...), each an
-// icon, a label and onSelect, which may open the caller's own dialog.
+// icon, a label and onSelect, which may open the caller's own dialog. A
+// reply shows whose message it answers above the box (replyTo); Escape or
+// its X drops it.
 function Composer({
   placeholder,
   mentions = [],
@@ -48,6 +50,7 @@ function Composer({
   menu = [],
   before,
   files,
+  replyTo,
   ready = false,
   busy = false,
   onFiles,
@@ -55,7 +58,7 @@ function Composer({
   maxLength = 5000,
   className,
 }: {
-  /** Names where it goes: the channel, the person or the thread. */
+  /** Names where it goes: the channel or the person. */
   placeholder: string
   mentions?: Mentionable[]
   /** Resolves true when sent; the text clears then, and stays on failure. */
@@ -66,6 +69,9 @@ function Composer({
   before?: React.ReactNode
   /** Above the box: the files that go with the message. */
   files?: React.ReactNode
+  /** The message being answered, above the box until sent or cancelled.
+   * A new id puts the caret in the box. */
+  replyTo?: { id: string; name: string; text: string; onCancel: () => void }
   /** Something besides text is ready to send (files): empty text may go. */
   ready?: boolean
   /** Not yet: files are still uploading. */
@@ -90,6 +96,12 @@ function Composer({
     box.style.height = "auto"
     box.style.height = `${box.scrollHeight}px`
   }, [body])
+
+  // Choosing to reply is the start of typing.
+  const replyId = replyTo?.id
+  React.useEffect(() => {
+    if (replyId) ref.current?.focus()
+  }, [replyId])
 
   const found =
     query === null
@@ -184,7 +196,7 @@ function Composer({
               {m.agent ? (
                 <>
                   <span className="truncate text-muted-foreground">
-                    {m.agent.owner} 的 agent
+                    {m.agent.owner}
                   </span>
                   <Badge variant="outline">agent</Badge>
                 </>
@@ -196,6 +208,31 @@ function Composer({
             </li>
           ))}
         </ul>
+      )}
+      {replyTo && (
+        <div
+          data-slot="composer-reply"
+          className="flex items-center gap-3 pt-2 pb-1 pl-3"
+        >
+          <ReplyIcon
+            aria-hidden
+            className="size-5 shrink-0 text-muted-foreground"
+          />
+          <div className="flex min-w-0 flex-1 flex-col">
+            <span className="truncate font-medium">回覆 {replyTo.name}</span>
+            <span className="truncate text-muted-foreground">
+              {replyTo.text}
+            </span>
+          </div>
+          <button
+            type="button"
+            aria-label="取消回覆"
+            onClick={replyTo.onCancel}
+            className="flex size-10 shrink-0 items-center justify-center rounded-control text-muted-foreground transition-colors duration-state outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 [&_svg]:size-4"
+          >
+            <XIcon />
+          </button>
+        </div>
       )}
       {files}
       {/* One rhythm on both sides: the box's edge to the + glyph equals the
@@ -254,6 +291,11 @@ function Composer({
                 return
               }
             }
+            if (event.key === "Escape" && !composing && replyTo) {
+              event.preventDefault()
+              replyTo.onCancel()
+              return
+            }
             if (event.key === "Enter" && !composing) {
               if (open) {
                 event.preventDefault()
@@ -269,9 +311,7 @@ function Composer({
             (before || menu.length > 0) && "pl-0"
           )}
         />
-        {/* Quiet until this box has text: with a thread open beside the
-            channel, only the composer being written in shows a primary
-            button. */}
+        {/* Quiet until there is something to send. */}
         <button
           type="submit"
           aria-label={pending ? "送出中" : "送出"}

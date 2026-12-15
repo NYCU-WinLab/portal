@@ -40,15 +40,9 @@ export function snippetOf(body: string, terms: string[]) {
   return `${start > 0 ? "…" : ""}${text.slice(start, end)}${end < text.length ? "…" : ""}`
 }
 
-/** Where a hit opens: the message in place. A reply opens in its thread. */
-export const messageHref = (m: {
-  channel_id: string
-  seq: number
-  thread_root_id: string | null
-}) =>
-  m.thread_root_id
-    ? `/chat/${m.channel_id}?thread=${m.thread_root_id}&m=${m.seq}`
-    : `/chat/${m.channel_id}?m=${m.seq}`
+/** Where a hit opens: the message in place. */
+export const messageHref = (m: { channel_id: string; seq: number }) =>
+  `/chat/${m.channel_id}?m=${m.seq}`
 
 const memberIs = (who: Who) =>
   who.kind === "agent"

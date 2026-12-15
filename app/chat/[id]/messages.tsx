@@ -4,10 +4,11 @@ import {
   ImageIcon,
   ListTodoIcon,
   MegaphoneIcon,
-  MessageSquareIcon,
   PencilIcon,
+  ReplyIcon,
   Trash2Icon,
 } from "lucide-react"
+import Link from "next/link"
 import { useRouter } from "next/navigation"
 import * as React from "react"
 import { toast } from "sonner"
@@ -22,9 +23,10 @@ import {
   Mention,
   Message,
   MessageList,
-  MessageThread,
   NewDivider,
+  ReplyQuote,
 } from "@/components/message-list"
+import { Button } from "@/components/ui/button"
 import {
   Dialog,
   DialogContent,
@@ -76,7 +78,14 @@ export type Item = {
   at: string
   edited_at: string | null
   attachments?: SentFile[]
-  replies?: { count: number; last_at: string | null } | null
+  /** On a reply: the message it answers. */
+  reply_to?: {
+    id: string
+    seq: number
+    author: string | null
+    text: string
+    deleted: boolean
+  } | null
   /** Set on a lab announcement in the WinLab channel. */
   announcement?: {
     id: string
@@ -118,6 +127,10 @@ const dayLabel = (at: string) => {
 /** The owner's name, from the parentheses that end an agent's label. */
 const ownerOf = (label: string) => /\((.*) 的 agent\)$/.exec(label)?.[1] ?? ""
 
+/** How a message reads in a quote: its start, or what it is without text. */
+const quoted = (text: string, deleted: boolean) =>
+  deleted ? "訊息已刪除" : text || "圖片或檔案"
+
 /** @account and @handle in a body, marked. */
 function Body({ text }: { text: string }) {
   const parts = text.split(/(@[\p{L}\p{N}_.-]+)/gu)
@@ -130,18 +143,18 @@ function Body({ text }: { text: string }) {
   )
 }
 
-// The messages of a channel or a thread with the composer under them. The
-// "new messages" line stays where the member's read mark was when the page opened.
+// The messages of a channel, replies among them, with the composer under
+// them. The "new messages" line stays where the member's read mark was when the page opened.
 export function Messages({
   channelId,
   items,
   me,
   readSeq,
-  thread,
   mentions,
   placeholder,
   canSend,
   highlight,
+  older = false,
   announcer = false,
   assignable = [],
 }: {
@@ -149,13 +162,13 @@ export function Messages({
   items: Item[]
   me: { id: string; username: string | null }
   readSeq: number
-  /** The root of the thread these are, or none for the main line. */
-  thread?: string
   mentions: Mentionable[]
   placeholder: string
   canSend: boolean
   /** The seq of a message to scroll to and light up once (a search hit). */
   highlight?: number
+  /** These are not the newest messages: sending goes to the newest. */
+  older?: boolean
   /** May post and change announcements here (WinLab, portal admins). */
   announcer?: boolean
   /** Who a task here can go to: the channel's members, without the reader. */
@@ -186,38 +199,75 @@ export function Messages({
   )?.id
   // After the list has opened at the bottom or the new line, the hit is
   // brought to the middle and lit for a moment.
-  const hit = React.useRef<HTMLSpanElement>(null)
   const [lit, setLit] = React.useState<number>()
+  const show = React.useCallback((seq: number) => {
+    const mark = document.getElementById(`m${seq}`)
+    if (!mark) return false
+    ;(mark.nextElementSibling ?? mark).scrollIntoView({ block: "center" })
+    setLit(seq)
+    return true
+  }, [])
   React.useEffect(() => {
     if (highlight === undefined) return
-    const mark = hit.current
-    if (!mark) return
-    ;(mark.nextElementSibling ?? mark).scrollIntoView({ block: "center" })
-    setLit(highlight)
+    const frame = requestAnimationFrame(() => show(highlight))
+    return () => cancelAnimationFrame(frame)
+  }, [highlight, show])
+  React.useEffect(() => {
+    if (lit === undefined) return
     const off = setTimeout(() => setLit(undefined), 2500)
     return () => clearTimeout(off)
-  }, [highlight])
+  }, [lit])
+  // A quote goes to its message: in place when it is on the page, else the
+  // page around it.
+  const goTo = (seq: number) => {
+    if (!show(seq))
+      router.push(`/chat/${channelId}?m=${seq}`, { scroll: false })
+  }
+  // A reply to a reply answers the message that one answers (send_chat_message),
+  // so that is what the composer and the quote show.
+  const [replying, setReplying] = React.useState<{
+    id: string
+    name: string
+    text: string
+  } | null>(null)
+  const reply = (m: Item) =>
+    setReplying(
+      m.reply_to
+        ? {
+            id: m.reply_to.id,
+            name: m.reply_to.author ?? "已離開的成員",
+            text: quoted(m.reply_to.text, m.reply_to.deleted),
+          }
+        : {
+            id: m.id,
+            name: m.author?.name || "已離開的成員",
+            text: quoted(m.thread_title ?? m.body, m.deleted),
+          }
+    )
   const mine = (m: Item) => m.author?.kind === "member" && m.author.id === me.id
 
   // Files picked from the composer's + menu, pasted or dropped
-  // upload at once and go with the next message. Only the main line takes
-  // dropped files, so an open reply pane beside it never uploads them twice.
+  // upload at once and go with the next message.
   const uploads = useUploads(channelId)
-  const dropping = useDroppedFiles(canSend && !thread, uploads.add)
+  const dropping = useDroppedFiles(canSend, uploads.add)
   const picker = React.useRef<HTMLInputElement>(null)
 
-  async function post(body: string, title?: string) {
-    const files = title ? [] : uploads.ids
+  async function post(body: string) {
+    const files = uploads.ids
     const { error } = await send({
       channel_id: channelId,
       body,
       ...(files.length && { attachment_ids: files }),
-      ...(thread && { thread_root_id: thread }),
-      ...(title && { thread_title: title }),
+      ...(replying && { thread_root_id: replying.id }),
     })
-    if (error) toast.error(error)
-    else if (files.length) uploads.clear()
-    return !error
+    if (error) {
+      toast.error(error)
+      return false
+    }
+    if (files.length) uploads.clear()
+    setReplying(null)
+    if (older) router.push(`/chat/${channelId}`, { scroll: false })
+    return true
   }
 
   return (
@@ -248,7 +298,7 @@ export function Messages({
             <React.Fragment key={m.id}>
               {newDay && <DayDivider>{dayLabel(m.at)}</DayDivider>}
               {m.id === firstNew && <NewDivider />}
-              {m.seq === highlight && <span ref={hit} aria-hidden />}
+              <span id={`m${m.seq}`} aria-hidden />
               <Message
                 className={
                   lit === m.seq
@@ -283,19 +333,16 @@ export function Messages({
                 edited={!!m.edited_at}
                 deleted={m.deleted}
                 actions={[
-                  ...(thread
-                    ? []
-                    : [
+                  ...(canSend
+                    ? [
                         {
                           label: "回覆",
-                          icon: <MessageSquareIcon />,
+                          icon: <ReplyIcon />,
                           swipe: true,
-                          onSelect: () =>
-                            router.push(`/chat/${channelId}?thread=${m.id}`, {
-                              scroll: false,
-                            }),
+                          onSelect: () => reply(m),
                         },
-                      ]),
+                      ]
+                    : []),
                   ...(own
                     ? [
                         {
@@ -312,15 +359,14 @@ export function Messages({
                       ]
                     : []),
                 ]}
-                thread={
-                  !thread && m.replies ? (
-                    <MessageThread
-                      href={`/chat/${channelId}?thread=${m.id}`}
-                      count={m.replies.count}
-                      last={
-                        m.replies.last_at ? stamp(m.replies.last_at) : undefined
-                      }
-                    />
+                quote={
+                  m.reply_to ? (
+                    <ReplyQuote
+                      name={m.reply_to.author ?? "已離開的成員"}
+                      onSelect={() => goTo(m.reply_to!.seq)}
+                    >
+                      {quoted(m.reply_to.text, m.reply_to.deleted)}
+                    </ReplyQuote>
                   ) : undefined
                 }
               >
@@ -354,17 +400,32 @@ export function Messages({
           )
         })}
       </MessageList>
+      {older && (
+        <Button
+          variant="outline"
+          className="mb-2 self-center"
+          render={<Link href={`/chat/${channelId}`} scroll={false} />}
+          nativeButton={false}
+        >
+          看最新訊息
+        </Button>
+      )}
       {canSend && (
         <Composer
           placeholder={placeholder}
           mentions={mentions}
-          onSend={(body) => post(body)}
+          onSend={post}
+          replyTo={
+            replying
+              ? { ...replying, onCancel: () => setReplying(null) }
+              : undefined
+          }
           files={<UploadTray uploads={uploads} />}
           ready={uploads.ready}
           busy={uploads.busy}
           onFiles={uploads.add}
           menu={[
-            ...(announcer && !thread
+            ...(announcer
               ? [
                   {
                     label: "發公告",
@@ -373,7 +434,7 @@ export function Messages({
                   },
                 ]
               : []),
-            ...(assignable.length > 0 && !thread
+            ...(assignable.length > 0
               ? [
                   {
                     label: "新增工單",
@@ -479,7 +540,6 @@ export function Messages({
   )
 }
 
-/** + in the composer: a message that starts a named thread. */
 // A task posted in this conversation: assignees from its members (several
 // allowed), subject, body and due day. It shows on the timeline as a
 // message with a status; follow-up goes in its replies.

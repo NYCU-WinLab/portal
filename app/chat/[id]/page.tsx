@@ -1,6 +1,6 @@
 import { MegaphoneIcon, SettingsIcon, UsersIcon, XIcon } from "lucide-react"
 import Link from "next/link"
-import { notFound } from "next/navigation"
+import { notFound, redirect } from "next/navigation"
 import { ZodError } from "zod"
 
 import { ChatPane } from "@/components/chat-layout"
@@ -11,11 +11,9 @@ import { isRecentAnnouncement } from "@/lib/actions/bulletin"
 import { isAdmin } from "@/lib/actions/authz"
 import { getChannel, listMessages } from "@/lib/actions/chat"
 import { Refusal, runAction } from "@/lib/actions/define"
-import { getInboxThread } from "@/lib/actions/inbox"
 import { requireActor } from "@/lib/auth/session"
 import { avatarSrc } from "@/lib/avatar-src"
 
-import { TaskControls } from "../../inbox/forms"
 import { JoinButton } from "../forms"
 import { MarkRead } from "../live"
 import { ChatScreen } from "../screen"
@@ -60,32 +58,29 @@ export default async function ChannelPage({
     if (error instanceof Refusal || error instanceof ZodError) notFound()
     throw error
   }
-  const [channel, newest, replies, inboxThread, admin] = await Promise.all([
+  // ?thread=<message>: a task or an inbox message, from a list, a mail or an
+  // old link. It opens in place on the timeline, like a search hit.
+  if (thread) {
+    const { messages } = await runAction(listMessages, actor, {
+      channel_id: id,
+      thread_root_id: thread,
+      after_seq: 0,
+      limit: 1,
+    }).catch(refuse)
+    redirect(`/chat/${id}?m=${hit ?? messages[0]?.seq ?? ""}`)
+  }
+  const [channel, newest, admin] = await Promise.all([
     runAction(getChannel, actor, { channel_id: id }).catch(refuse),
     runAction(listMessages, actor, {
       channel_id: id,
       limit: 100,
       announcements_only: onlyAnnouncements,
     }).catch(refuse),
-    thread
-      ? runAction(listMessages, actor, {
-          channel_id: id,
-          thread_root_id: thread,
-          limit: 200,
-        }).catch(() => null)
-      : null,
-    // A thread may be a task the member is in.
-    thread
-      ? runAction(getInboxThread, actor, { thread_id: thread }).catch(
-          () => null
-        )
-      : null,
     isAdmin(actor, "portal"),
   ])
-  // A main-line hit older than the newest page: the page around it instead,
+  // A hit older than the newest page: the page around it instead,
   // with a way back to the newest.
-  const older =
-    !thread && hit !== undefined && hit < (newest.messages[0]?.seq ?? 0)
+  const older = hit !== undefined && hit < (newest.messages[0]?.seq ?? 0)
   const main = older
     ? await Promise.all([
         runAction(listMessages, actor, {
@@ -121,6 +116,7 @@ export default async function ChannelPage({
     ? dmAgents.map((m) => m.name).join("、")
     : (channel.topic ?? undefined)
   const lastSeq = main.messages.at(-1)?.seq ?? 0
+  const opened = main.messages.find((m) => m.seq === hit)
   const meRow = channel.members.find(
     (m) => m.kind === "member" && m.id === actor.userId
   )
@@ -140,38 +136,7 @@ export default async function ChannelPage({
     !channel.archived && (channel.joined || channel.kind === "public")
   const here = `/chat/${id}`
 
-  const aside = replies ? (
-    <ChatPane
-      title={inboxThread?.subject || replies.messages[0]?.thread_title || "串"}
-      actions={icon(here, "關閉", <XIcon />)}
-    >
-      {inboxThread?.task && (
-        <TaskControls
-          threadId={inboxThread.id}
-          status={inboxThread.task.status}
-          dueOn={inboxThread.task.due_on}
-        />
-      )}
-      <Messages
-        channelId={id}
-        items={replies.messages}
-        me={me}
-        readSeq={replies.messages.at(-1)?.seq ?? 0}
-        thread={thread}
-        mentions={mentions}
-        placeholder="回覆這個串"
-        canSend={!channel.archived && channel.joined}
-        highlight={hit}
-      />
-      {channel.joined && (
-        <MarkRead
-          channelId={id}
-          seq={replies.messages.at(-1)?.seq ?? 0}
-          threadRootId={thread}
-        />
-      )}
-    </ChatPane>
-  ) : showMembers ? (
+  const aside = showMembers ? (
     <ChatPane title="成員" actions={icon(here, "關閉", <XIcon />)}>
       {channel.group && (
         <Badge variant="outline">跟著專案群組 {channel.group}</Badge>
@@ -220,12 +185,7 @@ export default async function ChannelPage({
       actor={actor}
       current={id}
       view={aside ? "aside" : "conversation"}
-      trail={[
-        { label: title, href: here, tip: channel.topic ?? title },
-        ...(thread
-          ? [{ label: "串", href: `${here}?thread=${thread}`, tip: "串" }]
-          : []),
-      ]}
+      trail={[{ label: title, href: here, tip: channel.topic ?? title }]}
       aside={aside}
     >
       <ChatPane
@@ -247,15 +207,7 @@ export default async function ChannelPage({
           </>
         }
         footer={
-          older ? (
-            <Button
-              variant="outline"
-              render={<Link href={here} />}
-              nativeButton={false}
-            >
-              看最新訊息
-            </Button>
-          ) : channel.archived ? (
+          channel.archived ? (
             <p className="text-muted-foreground">頻道已封存</p>
           ) : (
             !channel.joined &&
@@ -289,15 +241,29 @@ export default async function ChannelPage({
               ? `傳訊息給 ${channel.name}`
               : `傳訊息到 # ${channel.name}`
           }
-          canSend={canSend && !older}
-          highlight={thread ? undefined : hit}
+          canSend={canSend}
+          older={older}
+          highlight={hit}
           assignable={channel.members.flatMap((m) =>
             m.kind === "member" && m.id !== actor.userId
               ? [{ id: m.id, name: m.name }]
               : []
           )}
         />
-        {channel.joined && !older && <MarkRead channelId={id} seq={lastSeq} />}
+        {channel.joined &&
+          (older ? (
+            // Away from the newest, only the message opened and its replies
+            // are read: the ones in between were not on screen.
+            opened && (
+              <MarkRead
+                channelId={id}
+                seq={lastSeq}
+                threadRootId={opened.thread_root_id ?? opened.id}
+              />
+            )
+          ) : (
+            <MarkRead channelId={id} seq={lastSeq} />
+          ))}
       </ChatPane>
     </ChatScreen>
   )
