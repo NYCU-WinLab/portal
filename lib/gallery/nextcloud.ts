@@ -1,7 +1,8 @@
 // Portal's own files live in Nextcloud (WebDAV), in one account the lab
-// set up for it, each app in its own folder: gallery/<photo id>/<file> and
-// chat/<attachment id>/<file>. The account may hold other apps' files, so
-// nothing here ever reaches outside the folder it was given.
+// set up for it, each app in its own folder: gallery/<photo id>/<file>,
+// chat/<attachment id>/<file> and music/<clip id>/<file>. The account may
+// hold other apps' files, so nothing here ever reaches outside the folder it
+// was given.
 
 function config(root: string) {
   const url = process.env.GALLERY_NEXTCLOUD_URL
@@ -108,3 +109,7 @@ export const deletePhotoFiles = photos.remove
 
 /** Chat attachments (issue 519), apart from the gallery's folder. */
 export const chatFiles = folder(() => process.env.CHAT_NEXTCLOUD_ROOT || "chat")
+/** Clips members uploaded to play (issue 642). */
+export const musicClipFiles = folder(
+  () => process.env.MUSIC_NEXTCLOUD_ROOT || "music"
+)

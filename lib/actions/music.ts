@@ -3,6 +3,7 @@ import { and, desc, eq, inArray, isNotNull, notInArray, sql } from "drizzle-orm"
 import { z } from "zod"
 
 import { defineAction } from "@/lib/actions/define"
+import { getClipTrack } from "@/lib/actions/music-clips"
 import {
   currentItem,
   describeItems,
@@ -29,6 +30,7 @@ import {
 } from "@/lib/db/schema"
 import * as bilibili from "@/lib/bilibili"
 import { findLyrics, LyricsUnavailable, parseLrc } from "@/lib/lrclib"
+import * as clips from "@/lib/music-clips"
 import * as twitch from "@/lib/twitch"
 import {
   getPlaylist,
@@ -42,20 +44,23 @@ import {
 /** The player counts as online when it reported within this long. */
 const ONLINE_MS = 45_000
 
-// A YouTube video id as is; other sources carry a prefix (bilibili:, twitch:).
+// A YouTube video id as is; other sources carry a prefix (bilibili:,
+// twitch:, clip: for a file a member uploaded).
 export const videoId = z.union(
   [
     z.string().regex(/^[\w-]{11}$/),
     z.string().regex(new RegExp(bilibili.ID_PATTERN)),
     z.string().regex(new RegExp(twitch.ID_PATTERN)),
+    z.string().regex(new RegExp(clips.ID_PATTERN)),
   ],
-  "不是 YouTube、Bilibili 影片或 Twitch 頻道"
+  "不是 YouTube、Bilibili 影片、Twitch 頻道或上傳的檔案"
 )
 
 /** One song's details from the source its id names. */
 export function trackOf(id: string): Promise<Track> {
   if (id.startsWith("bilibili:")) return bilibili.getTrack(id)
   if (id.startsWith("twitch:")) return twitch.getTrack(id)
+  if (id.startsWith("clip:")) return getClipTrack(id)
   return getTrack(id)
 }
 const itemId = z.uuid("找不到這首")
@@ -148,7 +153,7 @@ export const addSong = defineAction({
   name: "add_song",
   title: "點歌",
   description:
-    "Queue a song by id: a YouTube video id, bilibili:<bvid> (bilibili:<bvid>_p<n> for part n) or twitch:<channel> for a channel that is live now; search_music turns a link into one. as=queue adds it at the end, as=next plays it after the current song, as=cut_in plays it now and puts the current song back at the front to resume later. Waiting recommendations (added_as auto) give way and are taken out. A song already in the queue is not added twice: queue leaves it where it is, next moves it to the front, cut_in plays it now.",
+    "Queue a song by id: a YouTube video id, bilibili:<bvid> (bilibili:<bvid>_p<n> for part n), twitch:<channel> for a channel that is live now, or clip:<id> for a file uploaded with upload_music_clip; search_music turns a link into one. as=queue adds it at the end, as=next plays it after the current song, as=cut_in plays it now and puts the current song back at the front to resume later. Waiting recommendations (added_as auto) give way and are taken out. A song already in the queue is not added twice: queue leaves it where it is, next moves it to the front, cut_in plays it now.",
   kind: "mutation",
   input: z.object({
     videoId,

@@ -208,3 +208,19 @@ export const musicMemberSettings = pgTable("music_member_settings", {
   showEverywhere: boolean().notNull().default(false),
   updatedAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
 })
+
+// A file a member uploaded to play (issue 642): music id clip:<id>, its bytes
+// in Nextcloud at music/<id>/<file>. A clip nobody queued for CLIP_DAYS is
+// deleted; its row in music_tracks stays, so history still names it.
+export const musicClips = pgTable("music_clips", {
+  id: uuid().primaryKey(),
+  ownerId: uuid()
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" }),
+  file: text().notNull(),
+  type: text().notNull(),
+  size: integer().notNull(),
+  durationS: integer().notNull(),
+  createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+  usedAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+})

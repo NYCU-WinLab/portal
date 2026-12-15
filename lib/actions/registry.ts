@@ -341,6 +341,7 @@ import {
   skipSong,
   unlikeSong,
 } from "@/lib/actions/music"
+import { receiveMusicUpload, uploadMusicClip } from "@/lib/actions/music-clips"
 import { musicHome } from "@/lib/actions/music-home"
 import {
   getMusicSettings,
@@ -976,6 +977,8 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       getLyrics,
       listLikedSongs,
       searchMusic,
+      uploadMusicClip,
+      receiveMusicUpload,
       addSong,
       addPlaylist,
       playNext,
