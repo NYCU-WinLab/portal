@@ -21,6 +21,35 @@ export const pushConfigured = () => {
 /** The key a browser subscribes with, or null while push is off. */
 export const pushPublicKey = () => (pushConfigured() ? env().publicKey : null)
 
+// The browsers' push services: the portal posts only to these, so a member
+// cannot point the sender at another host (an inside address, say). From
+// https://github.com/pushpad/known-push-services (staging hosts left out).
+const pushHosts = [
+  "fcm.googleapis.com",
+  "android.googleapis.com",
+  "updates.push.services.mozilla.com",
+]
+const pushHostSuffixes = [".push.apple.com", ".notify.windows.com"]
+
+/** Whether a subscription endpoint is an https URL on a known push service. */
+export function pushEndpointAllowed(endpoint: string) {
+  let url: URL
+  try {
+    url = new URL(endpoint)
+  } catch {
+    return false
+  }
+  if (url.protocol !== "https:" || url.port || url.username || url.password)
+    return false
+  const host = url.hostname.toLowerCase()
+  return (
+    pushHosts.includes(host) ||
+    pushHostSuffixes.some(
+      (suffix) => host.endsWith(suffix) && host.length > suffix.length
+    )
+  )
+}
+
 export type PushTarget = { endpoint: string; p256dh: string; auth: string }
 
 /** What the service worker shows. badge is the unread count for the app
@@ -40,6 +69,7 @@ export async function sendPush(
   payload: PushPayload
 ): Promise<"sent" | "gone" | { failed: string }> {
   const { publicKey, privateKey, subject } = env()
+  if (!pushEndpointAllowed(target.endpoint)) return "gone"
   try {
     await sendNotification(
       {

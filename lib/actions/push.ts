@@ -20,6 +20,7 @@ import { emitErrorLog } from "@/lib/otel"
 import {
   type PushPayload,
   pushConfigured,
+  pushEndpointAllowed,
   pushPublicKey,
   sendPush,
 } from "@/lib/web-push"
@@ -98,6 +99,8 @@ export const addPushDevice = defineAction({
   }),
   run: async (actor, input) => {
     if (!pushConfigured()) throw new Refusal("通知還沒開放")
+    if (!pushEndpointAllowed(input.endpoint))
+      throw new Refusal("這不是瀏覽器的通知服務")
     const values = {
       userId: actor.userId,
       endpoint: input.endpoint,

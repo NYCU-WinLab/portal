@@ -28,12 +28,14 @@ if (url) {
     isLabMember: async () => true,
     isLabMemberNow: async () => true,
   }))
+  const real = await import("@/lib/web-push")
   mock.module("@/lib/web-push", () => ({
+    pushEndpointAllowed: real.pushEndpointAllowed,
     pushConfigured: () => true,
     pushPublicKey: () => "test-key",
     sendPush: async (target: { endpoint: string }, payload: Payload) => {
       sent.push({ endpoint: target.endpoint, payload })
-      return target.endpoint.endsWith("/gone") ? "gone" : "sent"
+      return target.endpoint.endsWith("-gone") ? "gone" : "sent"
     },
   }))
 }
@@ -50,7 +52,8 @@ type Actor = { userId: string; via: "web" | "mcp" }
 const web: Record<string, Actor> = {}
 const run = <O>(action: unknown, actor: Actor, input: unknown) =>
   runAction(action as never, actor, input) as Promise<O>
-const endpoint = (key: string) => `https://push.example.invalid/${TAG}/${key}`
+const endpoint = (key: string) =>
+  `https://fcm.googleapis.com/fcm/send/${TAG}-${key}`
 const addDevice = (key: string, at = endpoint(key)) =>
   run<{ id: string }>(pu.addPushDevice, web[key], {
     endpoint: at,
