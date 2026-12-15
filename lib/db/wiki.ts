@@ -31,8 +31,6 @@ export const wikiPages = pgTable(
     title: text().notNull(),
     summary: text().notNull().default(""),
     ownerId: uuid().references(() => user.id, { onDelete: "set null" }),
-    /** Unused; dropped by the next release, once no running image reads it. */
-    verifiedAt: date({ mode: "string" }),
     sources: jsonb().$type<string[]>().notNull().default([]),
     oldPaths: jsonb().$type<string[]>().notNull().default([]),
     /** Position within the category; titles carry no numbers. */
