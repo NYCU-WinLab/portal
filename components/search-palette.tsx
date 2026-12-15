@@ -22,6 +22,7 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command"
+import { useSearchKeys } from "@/lib/key-hint"
 
 const OPEN = "portal:search"
 
@@ -32,6 +33,7 @@ const openPalette = (query = "") =>
 // The home page's search box. It is the palette's trigger, so the box and
 // Ctrl K are one search; Enter alone goes to the full results page.
 export function SearchBox({ defaultValue = "" }: { defaultValue?: string }) {
+  const keys = useSearchKeys()
   return (
     <button
       type="button"
@@ -42,9 +44,12 @@ export function SearchBox({ defaultValue = "" }: { defaultValue?: string }) {
       <span className="min-w-0 flex-1 truncate">
         {defaultValue || "搜尋動作、Wiki、訊息、公告"}
       </span>
-      <kbd className="hidden rounded-menu border border-border px-2 font-sans sm:inline">
-        Ctrl K
-      </kbd>
+      {/* Only with a mouse or trackpad, which a tablet has beside a keyboard. */}
+      {keys && (
+        <kbd className="hidden rounded-menu border border-border px-2 font-sans any-pointer-fine:inline">
+          {keys}
+        </kbd>
+      )}
     </button>
   )
 }
