@@ -13,6 +13,15 @@ export function LaunchTiming() {
     if (!page || !installedApp() || sessionStorage.getItem("portal:launched"))
       return
     sessionStorage.setItem("portal:launched", "1")
+    // Opened with the outline (/offline/launch): the launch began there, and
+    // that is when the member first saw something.
+    let outline: { origin: number; shell: number } | null = null
+    try {
+      outline = JSON.parse(sessionStorage.getItem("portal:launch") ?? "null")
+    } catch {}
+    const before = outline
+      ? Math.max(0, Math.round(performance.timeOrigin - outline.origin))
+      : 0
     const send = () => {
       const fcp = performance.getEntriesByName("first-contentful-paint")[0]
       const fonts = performance
@@ -21,9 +30,10 @@ export function LaunchTiming() {
       navigator.sendBeacon(
         "/api/launch",
         JSON.stringify({
-          ttfb: Math.round(page.responseStart),
-          fcp: Math.round(fcp?.startTime ?? 0),
-          load: Math.round(page.loadEventEnd),
+          ...(outline && { shell: outline.shell }),
+          ttfb: before + Math.round(page.responseStart),
+          fcp: before + Math.round(fcp?.startTime ?? 0),
+          load: before + Math.round(page.loadEventEnd),
           fonts: fonts.length,
         })
       )

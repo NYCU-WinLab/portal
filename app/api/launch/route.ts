@@ -5,6 +5,8 @@ import { recordLaunch } from "@/lib/otel"
 
 const ms = z.number().int().min(0).max(600_000)
 const launch = z.object({
+  /** When the outline was on screen, on a launch that had one. */
+  shell: ms.optional(),
   ttfb: ms,
   fcp: ms,
   load: ms,

@@ -9,6 +9,7 @@ import {
 import "./globals.css"
 import { ThemeProvider } from "@/components/theme-provider"
 import { Toaster } from "@/components/ui/sonner"
+import { reloadDead } from "@/lib/reload-dead"
 import { startupImages } from "@/lib/splash"
 import { firstPaint, followTheme, themeColor } from "@/lib/theme-color"
 import { cn } from "@/lib/utils"
@@ -62,6 +63,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <head>
         <style dangerouslySetInnerHTML={{ __html: firstPaint }} />
         <script dangerouslySetInnerHTML={{ __html: followTheme }} />
+        <script dangerouslySetInnerHTML={{ __html: reloadDead }} />
       </head>
       <body>
         <ThemeProvider>
