@@ -13,7 +13,7 @@ function ChannelList({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="channel-list"
-      className={cn("flex flex-col gap-4 pb-4", className)}
+      className={cn("flex flex-col gap-4 pb-edge", className)}
       {...props}
     />
   )

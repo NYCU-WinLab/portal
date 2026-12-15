@@ -79,7 +79,8 @@ const COPYRIGHT_YEAR = new Date().getFullYear()
 //   fill       an app that is one screen, such as chat: the full width and
 //              the full height under the top corners; the page does not
 //              scroll (its panes do) and the bottom corners give way to the
-//              app's own bar
+//              app's own bar. It ends at the window's edge: what is at the
+//              bottom of a pane brings its own space (pb-edge)
 function AppShell({
   breadcrumb = [],
   nav = [],
@@ -227,7 +228,7 @@ function AppShell({
       )}
 
       {fill ? (
-        <main className="flex h-svh w-full flex-col px-4 pt-16 pb-4">
+        <main className="flex h-svh w-full flex-col px-4 pt-16">
           {children}
         </main>
       ) : layout === "spotlight" ? (

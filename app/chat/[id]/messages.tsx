@@ -2,6 +2,7 @@
 
 import {
   ImageIcon,
+  ImageOffIcon,
   ListTodoIcon,
   MegaphoneIcon,
   PencilIcon,
@@ -51,6 +52,7 @@ import { reacted, type ShownReaction, shownReactions } from "./reactions"
 import {
   DropOverlay,
   MessageFiles,
+  RemovePictures,
   type SentFile,
   UploadTray,
   useDroppedFiles,
@@ -157,6 +159,7 @@ export function Messages({
   if (freshUnread.length) setKeptUnread([...keptUnread, ...freshUnread])
   const [editing, setEditing] = React.useState<Item | null>(null)
   const [deleting, setDeleting] = React.useState<Item | null>(null)
+  const [unpicturing, setUnpicturing] = React.useState<string | null>(null)
   const [announcing, setAnnouncing] = React.useState(false)
   const saveAnnouncement = { create: announce, update: changeAnnouncement }
   // Who read it opens beside the messages, like the members.
@@ -331,6 +334,8 @@ export function Messages({
           const notice = m.deleted ? null : m.announcement
           // An announcement is changed as one, by its author or an admin.
           const own = notice ? announcer : mine(m) && !m.deleted
+          const hasPictures =
+            !m.deleted && !!m.attachments?.some((f) => f.kind === "image")
           return (
             <React.Fragment key={m.id}>
               {newDay && <DayDivider>{dayLabel(m.at)}</DayDivider>}
@@ -388,6 +393,16 @@ export function Messages({
                           icon: <PencilIcon />,
                           onSelect: () => setEditing(m),
                         },
+                        ...(hasPictures
+                          ? [
+                              {
+                                label: "移除圖片",
+                                icon: <ImageOffIcon />,
+                                onSelect: () => setUnpicturing(m.id),
+                                menuOnly: true,
+                              },
+                            ]
+                          : []),
                         {
                           label: "刪除",
                           icon: <Trash2Icon />,
@@ -448,6 +463,10 @@ export function Messages({
         })}
         <WaitingMessages channelId={channelId} />
       </MessageList>
+      <RemovePictures
+        files={items.find((m) => m.id === unpicturing)?.attachments ?? null}
+        onClose={() => setUnpicturing(null)}
+      />
       {older && (
         <Button
           variant="outline"
