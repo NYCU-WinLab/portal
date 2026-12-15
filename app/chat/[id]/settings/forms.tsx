@@ -219,3 +219,24 @@ export function LeaveChannel({ channelId }: { channelId: string }) {
     />
   )
 }
+
+/** In a dm: the member takes their own agent out of this conversation. */
+export function RemoveMyAgent({
+  channelId,
+  handle,
+  label,
+}: {
+  channelId: string
+  handle: string
+  label: string
+}) {
+  return (
+    <ConfirmDialog
+      trigger={<Button variant="outline">移出 {label}</Button>}
+      title={`把 ${label} 移出這個私訊？`}
+      confirmLabel="移出"
+      variant="destructive"
+      onConfirm={() => report(removeMember(channelId, `@${handle}`), "已移出")}
+    />
+  )
+}

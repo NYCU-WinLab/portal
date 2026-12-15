@@ -222,6 +222,9 @@ export function Messages({
             !newDay &&
             m.id !== firstNew &&
             prev.author?.id === m.author?.id &&
+            // What an agent sent for a member never joins their own words.
+            prev.origin === m.origin &&
+            prev.client === m.client &&
             !m.thread_title &&
             !m.announcement &&
             new Date(m.at).getTime() - new Date(prev.at).getTime() < 5 * 6e4
@@ -252,7 +255,7 @@ export function Messages({
                       : undefined,
                   via:
                     m.origin === "agent" && m.author?.kind !== "agent"
-                      ? (m.client ?? "agent")
+                      ? `${m.client?.split("/")[0] ?? "agent"} 代發`
                       : undefined,
                 }}
                 time={clock(m.at)}

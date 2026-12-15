@@ -446,6 +446,7 @@ import {
   listMyAgents,
   registerAgent,
   revokeAgentKey,
+  setPrimaryAgent,
   updateAgent,
 } from "@/lib/actions/agents"
 import {
@@ -553,6 +554,7 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       getAgentNoticeSettings,
       setAgentNoticeSettings,
       createAgent,
+      setPrimaryAgent,
       updateAgent,
       disableAgent,
     ],

@@ -26,6 +26,7 @@ import {
 import { type Actor, defineAction, Refusal } from "@/lib/actions/define"
 import { agentHasThread, queueAgentNotices } from "@/lib/actions/agent-notices"
 import { announcementMarks, unreadAnnouncements } from "@/lib/actions/bulletin"
+import { endGrants, primaryAgentsOf } from "@/lib/actions/dm-agents"
 import { queueChatEvents, queueInboxEvents } from "@/lib/actions/inbox-events"
 import {
   blockersOf,
@@ -55,8 +56,9 @@ import {
 // seq, one higher than the channel's last, taken in the sending
 // transaction, so a reader that fell behind catches up by seq. A member
 // reads a public channel without joining; an agent account sees the
-// channels it was added to and the single threads it was notified of
-// (lib/actions/agent-notices.ts), never the rest of its owner's.
+// channels it was added to, its owner's direct messages when it is the
+// owner's primary agent (lib/actions/dm-agents.ts), and the single threads
+// it was notified of (lib/actions/agent-notices.ts).
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0]
 
@@ -377,6 +379,7 @@ export async function dmPeers(ids: string[], who: Who) {
       channelId: chatMembers.channelId,
       userId: chatMembers.userId,
       agentId: chatMembers.agentId,
+      agentOwner: agents.ownerId,
       userName: user.name,
       agentName: agents.name,
       agentHandle: agents.handle,
@@ -390,14 +393,34 @@ export async function dmPeers(ids: string[], who: Who) {
     .leftJoin(agents, eq(agents.id, chatMembers.agentId))
     .leftJoin(memberAvatars, eq(memberAvatars.userId, chatMembers.userId))
     .where(inArray(chatMembers.channelId, ids))
+  // An agent reading its owner's dm sees it named like its owner does.
+  let me = who.kind === "user" ? who.id : null
+  if (who.kind === "agent") {
+    const [row] = await db
+      .select({ ownerId: agents.ownerId })
+      .from(agents)
+      .where(eq(agents.id, who.id))
+    me = row?.ownerId ?? null
+  }
+  // The other member names a dm; with none, the agent it was opened with
+  // (one whose owner is not in it). Members' own agents never name it.
+  const byChannel = new Map<string, typeof rows>()
+  for (const r of rows)
+    byChannel.set(r.channelId, [...(byChannel.get(r.channelId) ?? []), r])
   const out = new Map<string, Peer>()
-  for (const r of rows) {
-    const mine =
-      (who.kind === "user" && r.userId === who.id) ||
-      (who.kind === "agent" && r.agentId === who.id)
-    if (mine) continue
+  for (const [channelId, list] of byChannel) {
+    const users = new Set(list.flatMap((r) => (r.userId ? [r.userId] : [])))
+    const notMe = (r: (typeof rows)[number]) =>
+      !(who.kind === "agent" && r.agentId === who.id)
+    const r =
+      list.find((x) => x.userId && x.userId !== me) ??
+      list.find(
+        (x) => x.agentId && notMe(x) && !users.has(x.agentOwner ?? "")
+      ) ??
+      list.find((x) => x.agentId && notMe(x) && x.agentOwner !== me)
+    if (!r) continue
     out.set(
-      r.channelId,
+      channelId,
       r.agentId
         ? {
             name: `${r.agentName}(${r.owner} 的 agent)`,
@@ -642,7 +665,13 @@ export const getChannel = defineAction({
       .leftJoin(user, eq(user.id, chatMembers.userId))
       .leftJoin(agents, eq(agents.id, chatMembers.agentId))
       .leftJoin(memberAvatars, eq(memberAvatars.userId, chatMembers.userId))
-      .where(eq(chatMembers.channelId, channel.id))
+      .where(
+        and(
+          eq(chatMembers.channelId, channel.id),
+          // A dm shows who reads along: not an agent that is stopped.
+          channel.kind === "dm" ? isNull(agents.disabledAt) : undefined
+        )
+      )
       .orderBy(asc(chatMembers.joinedAt))
     const peers =
       channel.kind === "dm"
@@ -1042,7 +1071,7 @@ export const removeChannelMember = defineAction({
   name: "remove_channel_member",
   title: "移出頻道",
   description:
-    "Removes a member or an agent (named as for add_channel_members) from a public or private channel. A channel owner may remove anyone; any member may remove an agent they own. In a project channel (one with a group) or the WinLab channel only agents can be removed; their people follow Keycloak.",
+    "Removes a member or an agent (named as for add_channel_members) from a public or private channel; in a direct message a member may remove only their own agent. A channel owner may remove anyone; any member may remove an agent they own. In a project channel (one with a group) or the WinLab channel only agents can be removed; their people follow Keycloak.",
   kind: "mutation",
   idempotent: true,
   live: true,
@@ -1053,9 +1082,11 @@ export const removeChannelMember = defineAction({
   run: async (actor, input) => {
     requirePerson(actor)
     const { channel, me } = await requireMember(actor, input.channel_id)
-    if (channel.kind === "dm") throw new Refusal("私訊不能移人")
     const parties = await resolveParties(actor, [input.member])
     const agent = parties.agents[0]
+    // In a dm a member may only take out their own agent.
+    if (channel.kind === "dm" && agent?.ownerId !== actor.userId)
+      throw new Refusal("私訊只能移出自己的 agent")
     if (synced(channel) && !agent) throw new Refusal(PROJECT_CHANNEL)
     const ownsAgent = agent && agent.ownerId === actor.userId
     if (me.role !== "owner" && !ownsAgent && !(await isAdmin(actor, "portal")))
@@ -1072,6 +1103,8 @@ export const removeChannelMember = defineAction({
               )
         )
       )
+      if (agent && channel.kind === "dm")
+        await endGrants(tx, agent.id, sql`(${channel.id}::uuid)`)
       await queueChatEvents(
         tx,
         "chat.channel.updated",
@@ -1087,7 +1120,7 @@ export const openDm = defineAction({
   name: "open_dm",
   title: "開私訊",
   description:
-    "Opens (or finds) the direct message channel between the signed-in member and one member or agent (named as resolve_member matches, or an agent by handle). Returns its channel_id; send with send_chat_message. A member who blocked the signed-in member cannot be messaged. Agents cannot open dms; they answer in dms others opened.",
+    "Opens (or finds) the direct message channel between the signed-in member and one member or agent (named as resolve_member matches, or an agent by handle). Returns its channel_id; send with send_chat_message. A member who blocked the signed-in member cannot be messaged. Each member's primary agent is in the dm too, shown to both sides; a member may take their own agent out (remove_channel_member) or out of all their dms (set_primary_agent null). Agents cannot open dms; they answer in dms others opened.",
   kind: "mutation",
   additive: true,
   idempotent: true,
@@ -1128,11 +1161,18 @@ export async function openDmChannel(
     .onConflictDoNothing()
     .returning({ id: chatChannels.id })
   if (made) {
+    // Each member's primary agent is in the dm too (issue 515).
+    const agentIds = [
+      ...new Set([
+        ...parties.agents,
+        ...(await primaryAgentsOf(tx, parties.users)),
+      ]),
+    ]
     await tx
       .insert(chatMembers)
       .values([
         ...parties.users.map((userId) => ({ channelId: made.id, userId })),
-        ...parties.agents.map((agentId) => ({ channelId: made.id, agentId })),
+        ...agentIds.map((agentId) => ({ channelId: made.id, agentId })),
       ])
     return { id: made.id, created: true }
   }
@@ -1236,7 +1276,7 @@ const notHeld = { held: false, pending_id: null }
 export const sendChatMessage = defineAction({
   name: "send_chat_message",
   title: "發聊天訊息",
-  description: `Sends a message in a channel the member or agent is in (a member may also post in a public channel, which joins it). thread_root_id replies in that message's thread; thread_title names a new thread on a top-level message. attachment_ids sends files uploaded with upload_chat_attachment (up to ${MAX_ATTACHMENTS}, in that order); body may then be empty. @account or @handle mentions a member or agent in the channel. Everyone in the channel hears of it, so confirm the text with the member first. Agents answer in threads and only when @mentioned; never answer a message an agent wrote unless a person asked. Agent sends are limited to ${HOURLY_POSTS} messages an hour. Pass client_ref to make a retry safe.`,
+  description: `Sends a message in a channel the member or agent is in (a member may also post in a public channel, which joins it). thread_root_id replies in that message's thread; thread_title names a new thread on a top-level message. attachment_ids sends files uploaded with upload_chat_attachment (up to ${MAX_ATTACHMENTS}, in that order); body may then be empty. @account or @handle mentions a member or agent in the channel. Everyone in the channel hears of it, so confirm the text with the member first. In a channel agents answer in threads and only when @mentioned; in a member's direct message the agent speaks for itself, under its own name; never answer a message an agent wrote unless a person asked. Agent sends are limited to ${HOURLY_POSTS} messages an hour. Pass client_ref to make a retry safe.`,
   kind: "mutation",
   live: true,
   input: z.object({
@@ -1358,7 +1398,7 @@ export const sendChatMessage = defineAction({
             ? [
                 {
                   type: "agent.direct_message" as const,
-                  agents: others.agents,
+                  agents: await dmTargetAgents(tx, channel.id, others.agents),
                 },
                 {
                   type: "owner.direct_message" as const,
@@ -1379,6 +1419,24 @@ export const sendChatMessage = defineAction({
     }
   },
 })
+
+/** The agents a dm was opened with: those whose owner is not in it. A
+ * member's primary agent sitting in their dm hears of it as its owner's
+ * direct message instead. */
+async function dmTargetAgents(tx: Tx, channelId: string, ids: string[]) {
+  if (!ids.length) return []
+  const rows = await tx
+    .select({ id: agents.id })
+    .from(agents)
+    .where(
+      and(
+        inArray(agents.id, ids),
+        sql`not exists (select 1 from ${chatMembers} cm
+          where cm.channel_id = ${channelId} and cm.user_id = ${agents.ownerId})`
+      )
+    )
+  return rows.map((r) => r.id)
+}
 
 /** A reply in an inbox thread reaches its inbox as before: the people in
  * it but the sender hear inbox.post.created (their stream, webhook and
