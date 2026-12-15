@@ -452,11 +452,10 @@ export async function dmPeers(ids: string[], who: Who) {
   return out
 }
 
-/** Main-line messages after a seq by someone other than who. */
+/** Messages after a seq by someone other than who, replies included. */
 const unreadAfter = (who: Who, after: unknown) => sql<number>`(
   select count(*)::int from ${chatMessages} m
   where m.channel_id = ${chatChannels.id}
-    and m.thread_root_id is null
     and m.deleted_at is null
     and m.seq > ${after}
     and ${
@@ -465,31 +464,24 @@ const unreadAfter = (who: Who, after: unknown) => sql<number>`(
         : sql`(m.author_user_id is distinct from ${who.id} or m.author_agent_id is not null)`
     })`
 
-/** Messages that mention who after its read mark, thread replies
- * included. A member reads a reply in its thread, so a reply counts until
- * the member's mark in that thread passes it; an agent has one mark. */
+/** Messages that mention who after its read mark, replies included. */
 const mentionsAfter = (who: Who, after: unknown) => sql<number>`(
   select count(*)::int from ${chatMentions} n
   join ${chatMessages} m on m.id = n.message_id
   where m.channel_id = ${chatChannels.id}
     and m.deleted_at is null
+    and m.seq > ${after}
     and ${
       who.kind === "agent"
-        ? sql`n.agent_id = ${who.id} and m.seq > ${after}`
-        : sql`n.user_id = ${who.id} and m.seq > case
-            when m.thread_root_id is null then ${after}
-            else coalesce((select f.last_read_seq from ${chatThreadFollows} f
-              where f.thread_root_id = m.thread_root_id
-                and f.user_id = ${who.id}), ${after})
-          end`
+        ? sql`n.agent_id = ${who.id}`
+        : sql`n.user_id = ${who.id}`
     })`
 
-/** When the oldest main-line message after a seq by someone other than
+/** When the oldest message after a seq by someone other than
  * who was written; null when there is none. */
 const oldestUnread = (who: Who, after: unknown) => sql<string | null>`(
   select min(m.created_at)::text from ${chatMessages} m
   where m.channel_id = ${chatChannels.id}
-    and m.thread_root_id is null
     and m.deleted_at is null
     and m.seq > ${after}
     and ${
@@ -538,7 +530,7 @@ export const getUnread = defineAction({
 export const listChannels = defineAction({
   name: "list_channels",
   title: "聊天頻道",
-  description: `The channels the signed-in member (or agent) is in, newest activity first: id, kind (public, private or dm), name (a dm shows the other party), peer (a dm's other party: kind, id, handle for an agent, avatar version (null without a picture); null otherwise), topic, winlab (the channel of the whole lab, where announcements are), unread (main-line messages by others after their read mark), announcements (lab announcements the member has not read, in the WinLab channel only), mentions (messages that @mention them after their read mark; for a member, a reply counts until they read its thread), last_seq, last_read_seq, notify and archived. browse lists public channels they have not joined (a member only). me says who is acting: a member, or an agent with its handle. ${UNTRUSTED}`,
+  description: `The channels the signed-in member (or agent) is in, newest activity first: id, kind (public, private or dm), name (a dm shows the other party), peer (a dm's other party: kind, id, handle for an agent, avatar version (null without a picture); null otherwise), topic, winlab (the channel of the whole lab, where announcements are), unread (messages by others after their read mark, replies included), announcements (lab announcements the member has not read, in the WinLab channel only), mentions (messages that @mention them after their read mark), last_seq, last_read_seq, notify and archived. browse lists public channels they have not joined (a member only). me says who is acting: a member, or an agent with its handle. ${UNTRUSTED}`,
   kind: "query",
   input: z.object({
     kind: z.enum(["public", "private", "dm"]).optional(),
@@ -736,7 +728,7 @@ export const getChannel = defineAction({
 export const listMessages = defineAction({
   name: "list_messages",
   title: "讀聊天訊息",
-  description: `Messages of a channel the member or agent can read, by seq. Without thread_root_id: the main line (messages that are not replies), each with replies (count and last_at of its thread) and task (status, due_on and assignees, or null when it is not a task). With thread_root_id: that thread, the root first. after_seq returns what came after it, oldest first (to catch up after the event stream); otherwise the newest page before before_seq. In the WinLab channel, announcement is set on a lab announcement (its id for get_announcement, unread for the reader, and readers counts for its author and portal admins), and announcements_only lists only those; elsewhere it is null. Reading here never marks anything read: mark_channel_read does. A deleted message has an empty body and deleted true. ${UNTRUSTED}`,
+  description: `Messages of a channel the member or agent can read, by seq. Without thread_root_id: every message on one timeline, replies included, each with replies (count and last_at of the replies to it), reply_to (on a reply, the message it answers: id, seq, author, the start of its text, deleted; null otherwise) and task (status, due_on and assignees, or null when it is not a task). With thread_root_id: only that message and the replies to it. after_seq returns what came after it, oldest first (to catch up after the event stream); otherwise the newest page before before_seq. In the WinLab channel, announcement is set on a lab announcement (its id for get_announcement, unread for the reader, and readers counts for its author and portal admins), and announcements_only lists only those; elsewhere it is null. Reading here never marks anything read: mark_channel_read does. A deleted message has an empty body and deleted true. ${UNTRUSTED}`,
   kind: "query",
   input: z.object({
     channel_id: channelId,
@@ -759,7 +751,7 @@ export const listMessages = defineAction({
             eq(chatMessages.id, input.thread_root_id),
             eq(chatMessages.threadRootId, input.thread_root_id)
           )
-        : isNull(chatMessages.threadRootId),
+        : undefined,
       input.after_seq !== undefined
         ? gt(chatMessages.seq, input.after_seq)
         : input.before_seq !== undefined
@@ -798,12 +790,16 @@ export const listMessages = defineAction({
     const tasks = await tasksFor(
       rows.filter((r) => r.threadTitle !== null).map((r) => r.id)
     )
+    const answered = await repliedTo(
+      rows.flatMap((r) => (r.threadRootId ? [r.threadRootId] : []))
+    )
     return {
       channel_id: channel.id,
       last_seq: channel.lastSeq,
       last_read_seq: me?.lastReadSeq ?? 0,
       messages: rows.map((r) => ({
         ...shownMessage(r),
+        reply_to: answered.get(r.threadRootId ?? "") ?? null,
         attachments: files.get(r.id) ?? [],
         replies: replies.get(r.id) ?? null,
         announcement: notices.get(r.id) ?? null,
@@ -812,6 +808,35 @@ export const listMessages = defineAction({
     }
   },
 })
+
+type Answered = {
+  id: string
+  seq: number
+  author: string | null
+  text: string
+  deleted: boolean
+}
+
+/** What a reply shows of the message it answers, in one query a page: the
+ * original is often older than the page. */
+async function repliedTo(ids: string[]) {
+  const map = new Map<string, Answered>()
+  if (!ids.length) return map
+  const rows = (await selectMessages().where(
+    inArray(chatMessages.id, [...new Set(ids)])
+  )) as MessageRow[]
+  for (const r of rows)
+    map.set(r.id, {
+      id: r.id,
+      seq: r.seq,
+      author: authorOf(r)?.name ?? null,
+      text: r.deletedAt
+        ? ""
+        : (r.threadTitle ?? r.body).replace(/\s+/g, " ").trim().slice(0, 120),
+      deleted: r.deletedAt !== null,
+    })
+  return map
+}
 
 type ShownTask = {
   status: string
@@ -1341,7 +1366,7 @@ const notHeld = { held: false, pending_id: null }
 export const sendChatMessage = defineAction({
   name: "send_chat_message",
   title: "發聊天訊息",
-  description: `Sends a message in a channel the member or agent is in (a member may also post in a public channel, which joins it). thread_root_id replies in that message's thread; thread_title names a new thread on a top-level message. attachment_ids sends files uploaded with upload_chat_attachment (up to ${MAX_ATTACHMENTS}, in that order); body may then be empty. @account or @handle mentions a member or agent in the channel. Everyone in the channel hears of it, so confirm the text with the member first. In a channel agents answer in threads and only when @mentioned; in a member's direct message the agent speaks for itself, under its own name; never answer a message an agent wrote unless a person asked. Agent sends are limited to ${HOURLY_POSTS} messages an hour. Pass client_ref to make a retry safe.`,
+  description: `Sends a message in a channel the member or agent is in (a member may also post in a public channel, which joins it). thread_root_id replies to that message (a reply to a reply goes to the message that one answers); thread_title puts a bold subject line on a message that is not a reply. attachment_ids sends files uploaded with upload_chat_attachment (up to ${MAX_ATTACHMENTS}, in that order); body may then be empty. @account or @handle mentions a member or agent in the channel. Everyone in the channel hears of it, so confirm the text with the member first. In a channel agents answer with a reply and only when @mentioned; in a member's direct message the agent speaks for itself, under its own name; never answer a message an agent wrote unless a person asked. Agent sends are limited to ${HOURLY_POSTS} messages an hour. Pass client_ref to make a retry safe.`,
   kind: "mutation",
   live: true,
   input: z.object({
@@ -1365,7 +1390,7 @@ export const sendChatMessage = defineAction({
     )
     if (channel.archivedAt) throw new Refusal("頻道已封存")
     if (input.thread_root_id && input.thread_title)
-      throw new Refusal("只有串的第 1 則能有標題")
+      throw new Refusal("回覆不能有標題")
     if (!input.body && input.attachment_ids.length === 0)
       throw new Refusal("內容不能空白")
     const done = await messageByRef(db, who, input.client_ref)
@@ -1376,18 +1401,20 @@ export const sendChatMessage = defineAction({
         ...notHeld,
         duplicate: true,
       }
+    // Replies are one level deep: one to a reply joins what that one answers.
+    let rootId: string | undefined
     if (input.thread_root_id) {
-      const [root] = await db
-        .select({ id: chatMessages.id })
+      const [target] = await db
+        .select({ id: chatMessages.id, root: chatMessages.threadRootId })
         .from(chatMessages)
         .where(
           and(
             eq(chatMessages.id, input.thread_root_id),
-            eq(chatMessages.channelId, channel.id),
-            isNull(chatMessages.threadRootId)
+            eq(chatMessages.channelId, channel.id)
           )
         )
-      if (!root) throw new Refusal("找不到這個串")
+      if (!target) throw new Refusal("找不到要回覆的訊息")
+      rootId = target.root ?? target.id
     }
     if (channel.kind === "dm") await refuseBlockedDm(actor, channel.id)
     const { origin, client } = originOf(actor)
@@ -1412,7 +1439,7 @@ export const sendChatMessage = defineAction({
         .values({
           channelId: channel.id,
           seq,
-          threadRootId: input.thread_root_id ?? null,
+          threadRootId: rootId ?? null,
           threadTitle: input.thread_title ?? null,
           authorUserId: who.kind === "user" ? who.id : null,
           authorAgentId: who.kind === "agent" ? who.id : null,
@@ -1429,10 +1456,11 @@ export const sendChatMessage = defineAction({
         ...mentioned.agents.map((agentId) => ({ messageId: row.id, agentId })),
       ]
       if (rows.length) await tx.insert(chatMentions).values(rows)
-      if (input.thread_root_id) {
-        await followThread(tx, input.thread_root_id, who, seq, mentioned.users)
-        await tellInbox(tx, actor, input.thread_root_id, row.id)
-      } else if (who.kind === "user")
+      if (rootId) {
+        await followThread(tx, rootId, who, seq, mentioned.users)
+        await tellInbox(tx, actor, rootId, row.id)
+      }
+      if (who.kind === "user")
         await tx
           .update(chatMembers)
           .set({
@@ -1451,7 +1479,7 @@ export const sendChatMessage = defineAction({
         {
           channelId: channel.id,
           messageId: row.id,
-          threadRootId: input.thread_root_id ?? row.id,
+          threadRootId: rootId ?? row.id,
         },
         {
           userId: actor.userId,
@@ -1683,7 +1711,7 @@ export const markChannelRead = defineAction({
   name: "mark_channel_read",
   title: "標成已讀",
   description:
-    "Moves the signed-in member's (or agent's) read mark in a channel to seq (default: the newest message), or, with thread_root_id, in that thread. A mark never moves back unless unread is true, which sets it just before seq. Only when the member says so, or for the agent's own mark: an agent reading is not the member reading.",
+    "Moves the signed-in member's (or agent's) read mark in a channel to seq (default: the newest message), or, with thread_root_id, only in the replies to that message. Reading a channel also reads the inbox threads in it up to there. A mark never moves back unless unread is true, which sets it just before seq. Only when the member says so, or for the agent's own mark: an agent reading is not the member reading.",
   kind: "mutation",
   idempotent: true,
   live: true,
@@ -1728,6 +1756,25 @@ export const markChannelRead = defineAction({
         .update(chatMembers)
         .set({ lastReadSeq: next(chatMembers.lastReadSeq) })
         .where(and(eq(chatMembers.channelId, channel.id), memberIs(who)))
+      // The channel shows its replies, so reading it reads them: the inbox
+      // and its mail look at the member's mark on each thread.
+      if (who.kind === "user" && !input.unread)
+        await tx
+          .update(chatThreadFollows)
+          .set({ lastReadSeq: mark })
+          .where(
+            and(
+              eq(chatThreadFollows.userId, who.id),
+              lt(chatThreadFollows.lastReadSeq, mark),
+              inArray(
+                chatThreadFollows.threadRootId,
+                tx
+                  .select({ id: chatMessages.id })
+                  .from(chatMessages)
+                  .where(eq(chatMessages.channelId, channel.id))
+              )
+            )
+          )
       // The reader's other open pages and streams follow their mark.
       await queueChatEvents(
         tx,
