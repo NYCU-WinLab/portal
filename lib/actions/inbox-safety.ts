@@ -4,7 +4,7 @@
 // - client_ref: the same ref from the same author returns the first post.
 // - Blocks: a member who blocked someone gets no new thread or task from
 //   them, and their replies in shared threads stay quiet.
-// Holding agent sends for the member's leave was retired (ui#121): a
+// Holding agent sends for the member's leave was retired (ui issue 121): a
 // member's agent is theirs to trust, and the limits above still apply.
 import { and, count, eq, gt, inArray, isNull, sql } from "drizzle-orm"
 import { z } from "zod"

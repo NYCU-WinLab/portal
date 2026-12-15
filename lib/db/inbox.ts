@@ -196,7 +196,7 @@ export const inboxWebhooks = pgTable(
 )
 
 /** A member's inbox settings. hold_agent_sends is no longer read (holding
- * agent sends was retired, ui#121); a later migration drops it. */
+ * agent sends was retired, ui issue 121); a later migration drops it. */
 export const inboxSettings = pgTable(
   "inbox_settings",
   {
@@ -235,7 +235,7 @@ export const inboxBlocks = pgTable(
 )
 
 /** Sends held for a member's leave, from before holding was retired
- * (ui#121). Nothing writes or reads it; a later migration drops it. */
+ * (ui issue 121). Nothing writes or reads it; a later migration drops it. */
 export const inboxHeldSends = pgTable(
   "inbox_held_sends",
   {

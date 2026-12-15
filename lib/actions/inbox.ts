@@ -232,7 +232,7 @@ async function nextSeq(tx: Tx, channelId: string) {
   return seq
 }
 
-// Sends are never held any more (ui#121); the fields stay for clients
+// Sends are never held any more (ui issue 121); the fields stay for clients
 // built against them.
 const notHeld = { held: false, pending_id: null }
 
