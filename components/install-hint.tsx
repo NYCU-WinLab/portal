@@ -26,7 +26,7 @@ export function InstallHint() {
     if (ios) {
       shown()
       toast("加到主畫面", {
-        description: "點分享，再點「加入主畫面」。",
+        description: "分享 → 加入主畫面",
         duration: 15000,
       })
       return

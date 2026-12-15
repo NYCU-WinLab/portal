@@ -93,7 +93,8 @@ export async function PortalShell({
     >
       <LiveRefresh />
       {session && <SearchPalette />}
-      {session && <InstallHint />}
+      {/* Not under the release dialog, where it would expire unseen. */}
+      {session && unseen.notes.length === 0 && <InstallHint />}
       {unseen.notes.length > 0 && <ReleaseDialog notes={unseen.notes} />}
       {children}
     </AppShell>
