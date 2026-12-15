@@ -124,14 +124,12 @@ export default async function ChannelPage({
       )
     : undefined
   const title = channel.kind === "dm" ? channel.name : `# ${channel.name}`
-  // A dm shows the agents reading along (each member's primary agent).
+  // The agents reading along in a dm (each member's primary agent) show only
+  // in the members pane: beside the other's name they read as a note on it.
   const dmAgents =
     channel.kind === "dm"
       ? channel.members.filter((m) => m.kind === "agent")
       : []
-  const detail = dmAgents.length
-    ? dmAgents.map((m) => m.name).join("、")
-    : (channel.topic ?? undefined)
   const lastSeq = main.messages.at(-1)?.seq ?? 0
   const meRow = channel.members.find(
     (m) => m.kind === "member" && m.id === actor.userId
@@ -265,7 +263,7 @@ export default async function ChannelPage({
     >
       <ChatPane
         title={title}
-        detail={detail}
+        detail={channel.topic ?? undefined}
         actions={
           <>
             {canCall && <CallButton channelId={id} />}
