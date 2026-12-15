@@ -21,31 +21,24 @@ import { FormDialog, FormField } from "@/components/form-dialog"
 import { type Member, MemberCombobox } from "@/components/member-combobox"
 import {
   DayDivider,
-  Mention,
   Message,
   MessageList,
   NewDivider,
   ReplyQuote,
 } from "@/components/message-list"
 import { Button } from "@/components/ui/button"
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import type { ShownCall } from "@/lib/actions/call-cards"
 import { report } from "@/lib/report"
 import { avatarSrc } from "@/lib/avatar-src"
+import { keepChannel, unreachable, wait } from "@/lib/offline"
 
 import { PostForm } from "../../bulletin/post-forms"
 import { assign } from "../../inbox/actions"
 import { MarkNoticeRead } from "../../inbox/forms"
 import {
   announce,
-  announcementReaders,
   changeAnnouncement,
   edit,
   remove,
@@ -62,6 +55,8 @@ import {
   useUploads,
 } from "./files"
 import { type MessageTask, TaskLine } from "./task-line"
+import { Body, clock, day, dayLabel, stamp } from "./text"
+import { WaitingMessages } from "./waiting"
 
 export type Item = {
   id: string
@@ -100,53 +95,12 @@ export type Item = {
   task?: MessageTask | null
 }
 
-const tz = "Asia/Taipei"
-const day = (at: string) =>
-  new Date(at).toLocaleDateString("zh-TW", { timeZone: tz })
-const clock = (at: string) =>
-  new Date(at).toLocaleTimeString("zh-TW", {
-    timeZone: tz,
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  })
-/** The time today; with the date on any other day, and the year in another. */
-const stamp = (at: string) => {
-  const now = new Date().toISOString()
-  if (day(at) === day(now)) return clock(at)
-  const year = (d: string) =>
-    new Date(d).toLocaleDateString("zh-TW", { timeZone: tz, year: "numeric" })
-  return `${year(at) === year(now) ? day(at).replace(/^\d+\//, "") : day(at)} ${clock(at)}`
-}
-const dayLabel = (at: string) => {
-  const d = new Date(at)
-  if (day(at) === day(new Date().toISOString())) return "今天"
-  if (day(at) === day(new Date(Date.now() - 864e5).toISOString())) return "昨天"
-  return d.toLocaleDateString("zh-TW", {
-    timeZone: tz,
-    month: "numeric",
-    day: "numeric",
-    weekday: "short",
-  })
-}
 /** The owner's name, from the parentheses that end an agent's label. */
 const ownerOf = (label: string) => /\((.*) 的 agent\)$/.exec(label)?.[1] ?? ""
 
 /** How a message reads in a quote: its start, or what it is without text. */
 const quoted = (text: string, deleted: boolean) =>
   deleted ? "訊息已刪除" : text || "圖片或檔案"
-
-/** @account and @handle in a body, marked. */
-function Body({ text }: { text: string }) {
-  const parts = text.split(/(@[\p{L}\p{N}_.-]+)/gu)
-  return (
-    <>
-      {parts.map((p, i) =>
-        p.startsWith("@") && i % 2 ? <Mention key={i}>{p}</Mention> : p
-      )}
-    </>
-  )
-}
 
 // The messages of a channel, replies among them, with the composer under
 // them. The "new messages" line stays where the member's read mark was when the page opened.
@@ -161,7 +115,9 @@ export function Messages({
   highlight,
   older = false,
   announcer = false,
+  filtered = false,
   assignable = [],
+  keep,
 }: {
   channelId: string
   items: Item[]
@@ -176,8 +132,13 @@ export function Messages({
   older?: boolean
   /** May post and change announcements here (WinLab, portal admins). */
   announcer?: boolean
+  /** Only the announcements are listed (?f=announcements). */
+  filtered?: boolean
   /** Who a task here can go to: the channel's members, without the reader. */
   assignable?: Member[]
+  /** The channel's name when these are its newest messages, which the
+   * device keeps for reading without a network. */
+  keep?: string
 }) {
   const router = useRouter()
   const [firstRead] = React.useState(readSeq)
@@ -191,13 +152,13 @@ export function Messages({
   const [editing, setEditing] = React.useState<Item | null>(null)
   const [deleting, setDeleting] = React.useState<Item | null>(null)
   const [announcing, setAnnouncing] = React.useState(false)
-  const [unreadBy, setUnreadBy] = React.useState<string[] | null>(null)
   const saveAnnouncement = { create: announce, update: changeAnnouncement }
-  const showUnread = async (id: string) => {
-    const { result, error } = await announcementReaders(id)
-    if (error) toast.error(error)
-    else setUnreadBy(result?.readers?.unread.map((p) => p.name) ?? [])
-  }
+  // Who read it opens beside the messages, like the members.
+  const showReaders = (id: string) =>
+    router.push(
+      `/chat/${channelId}?readers=${id}${filtered ? "&f=announcements" : ""}`,
+      { scroll: false }
+    )
   const [tasking, setTasking] = React.useState(false)
   const firstNew = items.find(
     (m) => m.seq > firstRead && m.author?.id !== me.id
@@ -259,12 +220,27 @@ export function Messages({
 
   async function post(body: string) {
     const files = uploads.ids
-    const { error } = await send({
+    const ref = crypto.randomUUID()
+    const answer = await send({
       channel_id: channelId,
       body,
+      client_ref: ref,
       ...(files.length && { attachment_ids: files }),
       ...(replying && { thread_root_id: replying.id }),
+    }).catch(async (error: unknown) => {
+      // No network: text waits on this device and goes out once there is
+      // one (components/offline-sync.tsx). Files cannot wait.
+      if (!unreachable(error) || files.length) return { error: "沒有送出" }
+      await wait(me.id, {
+        ref,
+        channelId,
+        body,
+        at: new Date().toISOString(),
+        ...(replying && { thread: replying.id }),
+      })
+      return { error: undefined }
     })
+    const error = answer?.error
     if (error) {
       toast.error(error)
       return false
@@ -274,6 +250,36 @@ export function Messages({
     if (older) router.push(`/chat/${channelId}`, { scroll: false })
     return true
   }
+
+  const { id: myId } = me
+  React.useEffect(() => {
+    if (!keep) return
+    void keepChannel(myId, {
+      id: channelId,
+      title: keep,
+      placeholder,
+      canSend,
+      messages: items
+        .filter((m) => !m.deleted && m.body)
+        .map((m) => ({
+          id: m.id,
+          author: {
+            name: m.author?.name || "已離開的成員",
+            image:
+              m.author?.kind === "member"
+                ? avatarSrc(m.author.id, m.author.avatar)
+                : null,
+            agent:
+              m.author?.kind === "agent"
+                ? { owner: ownerOf(m.author.label) }
+                : undefined,
+          },
+          title: m.thread_title,
+          body: m.body,
+          at: m.at,
+        })),
+    }).catch(() => {})
+  }, [keep, myId, channelId, placeholder, canSend, items])
 
   return (
     <>
@@ -379,7 +385,7 @@ export function Messages({
                     title={m.thread_title}
                     unread={notice.unread || keptUnread.includes(m.id)}
                     readers={notice.readers ?? undefined}
-                    onReaders={() => void showUnread(notice.id)}
+                    onReaders={() => showReaders(notice.id)}
                   >
                     <Body text={m.body} />
                     {notice.unread && <MarkNoticeRead id={notice.id} />}
@@ -411,6 +417,7 @@ export function Messages({
             </React.Fragment>
           )
         })}
+        <WaitingMessages channelId={channelId} />
       </MessageList>
       {older && (
         <Button
@@ -495,19 +502,6 @@ export function Messages({
           save={saveAnnouncement}
         />
       )}
-      <Dialog
-        open={unreadBy !== null}
-        onOpenChange={(open) => !open && setUnreadBy(null)}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>還沒讀的人</DialogTitle>
-          </DialogHeader>
-          <p className="wrap-anywhere">
-            {unreadBy?.length ? unreadBy.join("、") : "大家都讀了"}
-          </p>
-        </DialogContent>
-      </Dialog>
       <NewTask
         open={tasking}
         onOpenChange={setTasking}

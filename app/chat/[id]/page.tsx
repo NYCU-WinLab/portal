@@ -7,7 +7,7 @@ import { ChatPane } from "@/components/chat-layout"
 import { MemberList } from "@/components/member-list"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { isRecentAnnouncement } from "@/lib/actions/bulletin"
+import { getAnnouncement, isRecentAnnouncement } from "@/lib/actions/bulletin"
 import { isAdmin } from "@/lib/actions/authz"
 import { listCalls, RING_SECONDS } from "@/lib/actions/calls"
 import { getChannel, listMessages } from "@/lib/actions/chat"
@@ -21,6 +21,7 @@ import { MarkRead } from "../live"
 import { ChatScreen } from "../screen"
 import { CallButton } from "./calls"
 import { Messages } from "./messages"
+import { Readers } from "./readers"
 import { RemoveMyAgent } from "./settings/forms"
 
 export const dynamic = "force-dynamic"
@@ -46,13 +47,21 @@ export default async function ChannelPage({
   searchParams: Promise<{
     thread?: string
     members?: string
+    readers?: string
     m?: string
     f?: string
     call?: string
   }>
 }) {
   const { id } = await params
-  const { thread, members: showMembers, m, f, call } = await searchParams
+  const {
+    thread,
+    members: showMembers,
+    readers: readersId,
+    m,
+    f,
+    call,
+  } = await searchParams
   // ?m=<seq>: a search hit, shown in place and lit once.
   const hit = /^\d{1,15}$/.test(m ?? "") ? Number(m) : undefined
   const onlyAnnouncements = f === "announcements"
@@ -73,7 +82,7 @@ export default async function ChannelPage({
     }).catch(refuse)
     redirect(`/chat/${id}?m=${hit ?? messages[0]?.seq ?? ""}`)
   }
-  const [channel, newest, admin, calls] = await Promise.all([
+  const [channel, newest, admin, calls, post] = await Promise.all([
     runAction(getChannel, actor, { channel_id: id }).catch(refuse),
     runAction(listMessages, actor, {
       channel_id: id,
@@ -84,6 +93,10 @@ export default async function ChannelPage({
     // ?call=<id>: the call open in the side pane.
     call
       ? runAction(listCalls, actor, { channel_id: id }).catch(() => null)
+      : null,
+    // ?readers=<id>: who has read that announcement, for those who may see.
+    readersId
+      ? runAction(getAnnouncement, actor, { id: readersId }).catch(() => null)
       : null,
   ])
   const open = calls?.calls.find(
@@ -118,14 +131,12 @@ export default async function ChannelPage({
       )
     : undefined
   const title = channel.kind === "dm" ? channel.name : `# ${channel.name}`
-  // A dm shows the agents reading along (each member's primary agent).
+  // The agents reading along in a dm (each member's primary agent) show only
+  // in the members pane: beside the other's name they read as a note on it.
   const dmAgents =
     channel.kind === "dm"
       ? channel.members.filter((m) => m.kind === "agent")
       : []
-  const detail = dmAgents.length
-    ? dmAgents.map((m) => m.name).join("、")
-    : (channel.topic ?? undefined)
   const lastSeq = main.messages.at(-1)?.seq ?? 0
   const opened = main.messages.find((m) => m.seq === hit)
   const meRow = channel.members.find(
@@ -167,6 +178,21 @@ export default async function ChannelPage({
         callId={open.id}
         channelId={id}
         ringSeconds={ringing ? RING_SECONDS : undefined}
+      />
+    </ChatPane>
+  ) : post?.readers && post.channel_id === id ? (
+    <ChatPane
+      title={post.title}
+      actions={icon(
+        onlyAnnouncements ? `${here}?f=announcements` : here,
+        "關閉",
+        <XIcon />
+      )}
+    >
+      <Readers
+        key={post.id}
+        unread={post.readers.unread}
+        read={post.readers.read_by}
       />
     </ChatPane>
   ) : showMembers ? (
@@ -224,7 +250,7 @@ export default async function ChannelPage({
     >
       <ChatPane
         title={title}
-        detail={detail}
+        detail={channel.topic ?? undefined}
         actions={
           <>
             {canCall && <CallButton channelId={id} />}
@@ -269,6 +295,7 @@ export default async function ChannelPage({
           items={main.messages}
           me={me}
           announcer={channel.winlab && admin}
+          filtered={onlyAnnouncements}
           readSeq={channel.last_read_seq}
           mentions={mentions}
           placeholder={
@@ -278,6 +305,7 @@ export default async function ChannelPage({
           }
           canSend={canSend}
           older={older}
+          keep={older || onlyAnnouncements ? undefined : title}
           highlight={hit}
           assignable={channel.members.flatMap((m) =>
             m.kind === "member" && m.id !== actor.userId

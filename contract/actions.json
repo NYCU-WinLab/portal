@@ -3815,10 +3815,10 @@
   {
     "name": "get_announcement",
     "title": "看公告",
-    "description": "One lab announcement by id (from list_announcements or list_my_inbox): title, full content, author, created_at, whether the member has read it on the web, and message_id and channel_id (its message in the WinLab channel, null before it moved there). For its author and portal admins, readers says how many people in the WinLab channel read it and lists those who have not; for anyone else readers is null. Reading it here does not mark it read.",
+    "description": "One lab announcement by id (from list_announcements or list_my_inbox): title, full content, author, created_at, whether the member has read it on the web, and message_id and channel_id (its message in the WinLab channel, null before it moved there). For its author and portal admins, readers says how many people in the WinLab channel read it, lists those who have not (unread) and those who have with when (read_by, latest first); avatar is the version of a picture, shown from /avatars/<id>?v=<avatar>; for anyone else readers is null. Reading it here does not mark it read.",
     "kind": "query",
     "app": "bulletin",
-    "hash": "b4fcd3a3d798e056",
+    "hash": "72fd30ae7c091cd2",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -3889,10 +3889,54 @@
                 "read": {
                   "type": "number"
                 },
+                "read_by": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "avatar": {
+                        "anyOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "type": "string"
+                          }
+                        ]
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "read_at": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "read_at",
+                      "id",
+                      "name",
+                      "avatar"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
                 "unread": {
                   "items": {
                     "additionalProperties": false,
                     "properties": {
+                      "avatar": {
+                        "anyOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "type": "string"
+                          }
+                        ]
+                      },
                       "id": {
                         "type": "string"
                       },
@@ -3902,7 +3946,8 @@
                     },
                     "required": [
                       "id",
-                      "name"
+                      "name",
+                      "avatar"
                     ],
                     "type": "object"
                   },
@@ -3912,7 +3957,8 @@
               "required": [
                 "read",
                 "members",
-                "unread"
+                "unread",
+                "read_by"
               ],
               "type": "object"
             },

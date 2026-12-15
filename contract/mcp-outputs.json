@@ -1722,10 +1722,54 @@
               "read": {
                 "type": "number"
               },
+              "read_by": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "avatar": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "read_at": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "read_at",
+                    "id",
+                    "name",
+                    "avatar"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
               "unread": {
                 "items": {
                   "additionalProperties": false,
                   "properties": {
+                    "avatar": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "string"
+                        }
+                      ]
+                    },
                     "id": {
                       "type": "string"
                     },
@@ -1735,7 +1779,8 @@
                   },
                   "required": [
                     "id",
-                    "name"
+                    "name",
+                    "avatar"
                   ],
                   "type": "object"
                 },
@@ -1745,7 +1790,8 @@
             "required": [
               "read",
               "members",
-              "unread"
+              "unread",
+              "read_by"
             ],
             "type": "object"
           },

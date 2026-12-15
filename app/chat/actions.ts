@@ -7,7 +7,6 @@ import { setAgentNoticeSettings } from "@/lib/actions/agent-notices"
 import {
   createAnnouncement,
   deleteAnnouncement,
-  getAnnouncement,
   updateAnnouncement,
 } from "@/lib/actions/bulletin"
 import {
@@ -56,6 +55,7 @@ export const send = async (input: {
   attachment_ids?: string[]
   thread_root_id?: string
   thread_title?: string
+  client_ref?: string
 }) => call<{ message_id: string | null }>(sendChatMessage, input)
 export const removeFile = async (attachment_id: string) =>
   call(removeChatAttachment, { attachment_id })
@@ -127,10 +127,6 @@ export const changeAnnouncement = async (input: {
 }) => call(updateAnnouncement, input)
 export const removeAnnouncement = async (id: string) =>
   call(deleteAnnouncement, { id })
-export const announcementReaders = async (id: string) =>
-  call<Awaited<ReturnType<typeof getAnnouncement.run>>>(getAnnouncement, {
-    id,
-  })
 
 // ---- Calls (issue 526) ----
 
