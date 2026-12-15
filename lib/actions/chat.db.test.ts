@@ -574,3 +574,83 @@ test.skipIf(!url)(
     )
   }
 )
+
+test.skipIf(!url)(
+  "a member's dm with themselves: given before it exists, made on first open (issue 635)",
+  async () => {
+    type Peer = { kind: string; id: string; self: boolean; note: string | null }
+    type Row = Listed["channels"][number] & { peer: Peer | null }
+    type Listing = Omit<Listed, "channels"> & {
+      channels: Row[]
+      self_dm: { id: string | null; name: string; peer: Peer } | null
+    }
+    const listing = (actor: Actor, input = {}) =>
+      run<Listing>(ch.listChannels, actor, input)
+    const own = async (actor: Actor) =>
+      (await listing(actor)).channels.filter((c) => c.peer?.self)
+    // dave has never opened it: self_dm with no id, nothing in channels.
+    const before = await listing(web.dave)
+    expect(before.self_dm?.id).toBeNull()
+    expect(before.self_dm?.peer.id).toBe(web.dave.userId)
+    expect(before.self_dm?.peer.note).toBe("自己")
+    expect(before.channels.some((c) => c.peer?.self)).toBe(false)
+    // Given whatever kind is asked for.
+    expect((await listing(web.dave, { kind: "public" })).self_dm?.id).toBeNull()
+
+    // alice opens hers: only she and her primary agent are in it.
+    const opened = await run<{ channel_id: string; created: boolean }>(
+      ch.openDm,
+      web.alice,
+      { with: web.alice.userId }
+    )
+    expect(opened.created).toBe(true)
+    const again = await run<{ channel_id: string; created: boolean }>(
+      ch.openDm,
+      web.alice,
+      { with: u("alice") }
+    )
+    expect(again).toEqual({ channel_id: opened.channel_id, created: false })
+    const parties = await ch.partiesOf(db, opened.channel_id)
+    expect(parties.users).toEqual([web.alice.userId])
+    expect(parties.agents).toEqual([agentActor.agentId!])
+    // Not the same dm as the one with her own agent.
+    const withBot = await run<{ channel_id: string }>(ch.openDm, web.alice, {
+      with: `@${agentHandle}`,
+    })
+    expect(withBot.channel_id).not.toBe(opened.channel_id)
+
+    // Listed once, by its id, named by her, for her and for her agent.
+    const mine = await own(web.alice)
+    expect(mine.map((c) => c.id)).toEqual([opened.channel_id])
+    expect((await listing(web.alice)).self_dm?.id).toBe(opened.channel_id)
+    expect((await listing(agentActor)).self_dm).toBeNull()
+    const bots = await own(agentActor)
+    expect(bots.map((c) => [c.id, c.peer?.id] as unknown[])).toEqual([
+      [opened.channel_id, web.alice.userId],
+    ])
+    const got = await run<{ peer: Peer | null; name: string }>(
+      ch.getChannel,
+      web.alice,
+      { channel_id: opened.channel_id }
+    )
+    expect(got.peer?.self).toBe(true)
+    expect(got.name).toBe(`${TAG}alice`)
+
+    // Her own notes are never unread, never pushed, never told to her agent.
+    const bot = await ev.latestEventId({ agentId: agentActor.agentId! })
+    const sent = await send(web.alice, opened.channel_id, "note to self")
+    expect((await unreadOf(web.alice, opened.channel_id))?.unread).toBe(0)
+    const pushed = await db
+      .select()
+      .from(schema.pushQueue)
+      .where(inArray(schema.pushQueue.refId, [sent.message_id!]))
+    expect(pushed).toEqual([])
+    const heard = await ev.eventsAfter({ agentId: agentActor.agentId! }, bot)
+    expect(heard.filter((e) => e.type.startsWith("agent."))).toEqual([])
+    // Nobody else reads it.
+    await refused(
+      run(ch.listMessages, web.bob, { channel_id: opened.channel_id }),
+      "找不到"
+    )
+  }
+)

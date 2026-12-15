@@ -3875,6 +3875,9 @@
                     "type": "string"
                   }
                 ]
+              },
+              "self": {
+                "type": "boolean"
               }
             },
             "required": [
@@ -3887,7 +3890,8 @@
               "kind",
               "id",
               "handle",
-              "avatar"
+              "avatar",
+              "self"
             ],
             "type": "object"
           },
@@ -9039,6 +9043,9 @@
                           "type": "string"
                         }
                       ]
+                    },
+                    "self": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -9051,7 +9058,8 @@
                     "kind",
                     "id",
                     "handle",
-                    "avatar"
+                    "avatar",
+                    "self"
                   ],
                   "type": "object"
                 },
@@ -9158,11 +9166,235 @@
             "type": "object"
           }
         ]
+      },
+      "self_dm": {
+        "anyOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "null"
+              },
+              "name": {
+                "type": "string"
+              },
+              "peer": {
+                "additionalProperties": false,
+                "properties": {
+                  "avatar": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "display_name": {
+                    "type": "string"
+                  },
+                  "handle": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "enum": [
+                      "agent",
+                      "member"
+                    ],
+                    "type": "string"
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "nickname": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "note": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "owner": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "self": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "name",
+                  "display_name",
+                  "note",
+                  "owner",
+                  "nickname",
+                  "label",
+                  "kind",
+                  "id",
+                  "handle",
+                  "avatar",
+                  "self"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "peer"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "peer": {
+                "additionalProperties": false,
+                "properties": {
+                  "avatar": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "display_name": {
+                    "type": "string"
+                  },
+                  "handle": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "enum": [
+                      "agent",
+                      "member"
+                    ],
+                    "type": "string"
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "nickname": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "note": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "owner": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "self": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "name",
+                  "display_name",
+                  "note",
+                  "owner",
+                  "nickname",
+                  "label",
+                  "kind",
+                  "id",
+                  "handle",
+                  "avatar",
+                  "self"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "peer"
+            ],
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ]
       }
     },
     "required": [
       "me",
       "channels",
+      "self_dm",
       "browse"
     ],
     "type": "object"

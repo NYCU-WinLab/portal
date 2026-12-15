@@ -19,7 +19,7 @@ import { Badge } from "@/components/ui/badge"
 import { listMembers } from "@/lib/actions/admins"
 import { listAgents } from "@/lib/actions/agents"
 import { listCalls } from "@/lib/actions/calls"
-import { listChannels } from "@/lib/actions/chat"
+import { listChannels, SELF_NOTE } from "@/lib/actions/chat"
 import { type Actor, runAction } from "@/lib/actions/define"
 import { listMyInbox } from "@/lib/actions/inbox"
 import { type TaskStatus, taskStatusLabel } from "@/lib/inbox-labels"
@@ -90,14 +90,15 @@ export async function ChatScreen({
   aside?: React.ReactNode
   children: React.ReactNode
 }) {
-  const [{ channels, browse }, tasks, picks, { calls }] = await Promise.all([
-    runAction(listChannels, actor, {}),
-    show === "tasks"
-      ? runAction(listMyInbox, actor, { kind: "task", limit: 100 })
-      : null,
-    people(actor),
-    runAction(listCalls, actor, {}).catch(() => ({ calls: [] })),
-  ])
+  const [{ channels, browse, self_dm }, tasks, picks, { calls }] =
+    await Promise.all([
+      runAction(listChannels, actor, {}),
+      show === "tasks"
+        ? runAction(listMyInbox, actor, { kind: "task", limit: 100 })
+        : null,
+      people(actor),
+      runAction(listCalls, actor, {}).catch(() => ({ calls: [] })),
+    ])
   // A call going on: a green dot and how many are in it.
   const inCall = new Map(calls.map((c) => [c.channel_id, c.in_call.length]))
   const callMark = (id: string) => {
@@ -237,6 +238,7 @@ export async function ChatScreen({
                             name={c.peer.display_name}
                             original={c.peer.nickname && c.peer.name}
                             owner={c.peer.owner}
+                            note={c.peer.self ? SELF_NOTE : null}
                           />
                         ) : (
                           c.name
@@ -248,6 +250,37 @@ export async function ChatScreen({
                       end={callMark(c.id)}
                     />
                   ))}
+                  {self_dm && self_dm.id === null && (
+                    // One's own dm before it exists (issue 635): the first
+                    // visit opens it, through a route handler, so never
+                    // prefetched.
+                    <ChannelItem
+                      href="/chat/self"
+                      prefetch={false}
+                      icon={
+                        <Avatar aria-hidden className="-my-1">
+                          {self_dm.peer.avatar && (
+                            <AvatarImage
+                              src={avatarSrc(
+                                self_dm.peer.id,
+                                self_dm.peer.avatar
+                              )!}
+                              alt=""
+                            />
+                          )}
+                          <AvatarFallback>
+                            {Array.from(self_dm.name.trim())[0] ?? "?"}
+                          </AvatarFallback>
+                        </Avatar>
+                      }
+                      label={
+                        <NameLine
+                          name={self_dm.peer.display_name}
+                          note={SELF_NOTE}
+                        />
+                      }
+                    />
+                  )}
                 </ChannelSection>
                 {browse.length > 0 && (
                   <ChannelSection title="其他公開頻道">
