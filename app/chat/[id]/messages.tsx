@@ -148,6 +148,13 @@ export function Messages({
 }) {
   const router = useRouter()
   const [firstRead] = React.useState(readSeq)
+  // Seeing an announcement marks it read and the page refreshes live; keep
+  // the unread look until the member leaves, like the new-messages line.
+  const [keptUnread, setKeptUnread] = React.useState<string[]>([])
+  const freshUnread = items
+    .filter((m) => m.announcement?.unread && !keptUnread.includes(m.id))
+    .map((m) => m.id)
+  if (freshUnread.length) setKeptUnread([...keptUnread, ...freshUnread])
   const [editing, setEditing] = React.useState<Item | null>(null)
   const [deleting, setDeleting] = React.useState<Item | null>(null)
   const [announcing, setAnnouncing] = React.useState(false)
@@ -299,7 +306,7 @@ export function Messages({
                 {notice ? (
                   <Announcement
                     title={m.thread_title}
-                    unread={notice.unread}
+                    unread={notice.unread || keptUnread.includes(m.id)}
                     readers={notice.readers ?? undefined}
                     onReaders={() => void showUnread(notice.id)}
                   >
