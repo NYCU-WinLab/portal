@@ -1,7 +1,6 @@
 "use client"
 
 import * as React from "react"
-import Link from "next/link"
 import { CopyIcon, EllipsisIcon, ReplyIcon } from "lucide-react"
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
@@ -50,7 +49,23 @@ function MessageList({
       if (atBottom.current) list.scrollTop = list.scrollHeight
     })
     grew.observe(list, { childList: true, subtree: true })
-    return () => grew.disconnect()
+    // The box under the list grows (a reply, files, more lines, a keyboard):
+    // the newest message stays in sight. Whether the list was at the bottom
+    // is worked out from the height before the change, not from atBottom: a
+    // jump to a message in the same frame has not sent its scroll event yet.
+    let height = list.clientHeight
+    const shrank = new ResizeObserver(() => {
+      const was = height
+      height = list.clientHeight
+      if (height === was) return
+      if (list.scrollHeight - list.scrollTop - was < 64)
+        list.scrollTop = list.scrollHeight
+    })
+    shrank.observe(list)
+    return () => {
+      grew.disconnect()
+      shrank.disconnect()
+    }
   }, [])
 
   return (
@@ -64,7 +79,7 @@ function MessageList({
           list.scrollHeight - list.scrollTop - list.clientHeight < 64
       }}
       className={cn(
-        "flex min-h-0 flex-1 flex-col overflow-y-auto pt-4 pb-2",
+        "flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto pt-4 pb-2",
         className
       )}
       {...props}
@@ -150,7 +165,7 @@ function Message({
   edited = false,
   deleted = false,
   actions = [],
-  thread,
+  quote,
   className,
   children,
 }: {
@@ -160,15 +175,15 @@ function Message({
   /** The moment, for the time element and screen readers. */
   dateTime: string
   grouped?: boolean
-  /** The title of a thread that starts here. */
+  /** A bold first line: the subject of a task or an old titled message. */
   title?: React.ReactNode
   /** The message mentions the reader: a primary tint and a bar at the left. */
   mentioned?: boolean
   edited?: boolean
   deleted?: boolean
   actions?: MessageAction[]
-  /** The thread under it (MessageThread). */
-  thread?: React.ReactNode
+  /** What it answers, above the text (ReplyQuote). */
+  quote?: React.ReactNode
   className?: string
   children?: React.ReactNode
 }) {
@@ -236,7 +251,7 @@ function Message({
         drag.current = null
       }}
       className={cn(
-        "group/message relative flex shrink-0 gap-4 overflow-hidden rounded-control border-l-2 border-transparent px-2 py-1 transition-colors duration-state data-popup-open:bg-muted pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none] pointer-fine:focus-within:bg-muted pointer-fine:hover:bg-muted",
+        "group/message relative flex shrink-0 gap-4 rounded-control border-l-2 border-transparent px-2 py-1 transition-colors duration-state focus-within:z-10 hover:z-10 data-popup-open:bg-muted pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none] pointer-fine:focus-within:bg-muted pointer-fine:hover:bg-muted",
         head && "mt-3",
         mentioned && "border-primary bg-primary/10 hover:bg-primary/10",
         className
@@ -280,7 +295,7 @@ function Message({
               {author.agent && (
                 <>
                   <span className="truncate text-muted-foreground">
-                    {author.agent.owner} 的 agent
+                    {author.agent.owner}
                   </span>
                   <Badge variant="outline">agent</Badge>
                 </>
@@ -298,6 +313,7 @@ function Message({
               </time>
             </header>
           )}
+          {live && quote}
           {title && (
             <p className="leading-read font-semibold wrap-anywhere">{title}</p>
           )}
@@ -313,7 +329,6 @@ function Message({
               <span className="text-muted-foreground">（已編輯）</span>
             )}
           </div>
-          {thread}
         </div>
       </div>
       {live && actions.length > 0 && <MessageActions actions={actions} />}
@@ -355,64 +370,83 @@ function MenuItems({ actions }: { actions: MessageAction[] }) {
   )
 }
 
+// The bar sits half above its row. In the row under the pane's head there is
+// no room above, so it slides down (sticky) inside a box that starts above
+// the row and ends just below it: it is never cut. The row clips nothing (Safari
+// would cut the bar at the row's corners); the list stops a swipe at its
+// own edge. The row is above its neighbours while the bar shows, and a hidden
+// bar takes no pointer, since it lies over the row before.
 function MessageActions({ actions }: { actions: MessageAction[] }) {
+  // For a mouse or a keyboard only: a touch screen never draws this bar
+  // (pointer-coarse:hidden), a long press opens the same menu there.
   const quick = actions.filter((a) => !a.destructive).slice(0, 2)
+  // The menu holds what the bar does not; with nothing left there is none.
+  const rest = actions.filter((a) => !quick.includes(a))
   const button =
     "flex size-8 items-center justify-center rounded-control text-muted-foreground transition-colors duration-state outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 [&_svg]:size-4"
   return (
-    <div className="absolute -top-4 right-2 flex items-center gap-1 rounded-menu border border-border bg-overlay p-1 opacity-0 shadow-lg backdrop-blur-md transition-opacity duration-state group-focus-within/message:opacity-100 group-hover/message:opacity-100 has-data-popup-open:opacity-100 pointer-coarse:hidden">
-      {quick.map((action) => (
-        <Tooltip key={action.label}>
-          <TooltipTrigger
-            render={
-              <button
-                type="button"
-                aria-label={action.label}
-                onClick={action.onSelect}
-                className={button}
-              />
-            }
-          >
-            {action.icon}
-          </TooltipTrigger>
-          <TooltipContent>{action.label}</TooltipContent>
-        </Tooltip>
-      ))}
-      <DropdownMenu>
-        <DropdownMenuTrigger aria-label="更多動作" className={button}>
-          <EllipsisIcon />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          <MenuItems actions={actions} />
-        </DropdownMenuContent>
-      </DropdownMenu>
+    <div className="pointer-events-none absolute -top-4 right-2 -bottom-2 pointer-coarse:hidden">
+      <div
+        data-slot="message-actions"
+        className="sticky top-0 flex items-center gap-1 rounded-menu border border-border bg-overlay p-1 opacity-0 shadow-lg backdrop-blur-md transition-opacity duration-state group-focus-within/message:pointer-events-auto group-focus-within/message:opacity-100 group-hover/message:pointer-events-auto group-hover/message:opacity-100 has-data-popup-open:pointer-events-auto has-data-popup-open:opacity-100"
+      >
+        {quick.map((action) => (
+          <Tooltip key={action.label}>
+            <TooltipTrigger
+              render={
+                <button
+                  type="button"
+                  aria-label={action.label}
+                  onClick={action.onSelect}
+                  className={button}
+                />
+              }
+            >
+              {action.icon}
+            </TooltipTrigger>
+            <TooltipContent>{action.label}</TooltipContent>
+          </Tooltip>
+        ))}
+        {rest.length > 0 && (
+          <DropdownMenu>
+            <DropdownMenuTrigger aria-label="更多動作" className={button}>
+              <EllipsisIcon />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <MenuItems actions={rest} />
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
+      </div>
     </div>
   )
 }
 
-/** Under a message that has a thread: how many replies and when the last
- * came; it opens the thread. */
-function MessageThread({
-  href,
-  count,
-  last,
+/** Above the text of a reply: whose message it answers and how it starts.
+ * Pressing it goes to that message. Two lines, cut at the pane's edge, on
+ * the text's line height with no gap above: the avatar spans the name line
+ * and the first line under it. */
+function ReplyQuote({
+  name,
+  onSelect,
+  children,
 }: {
-  href: string
-  count: number
-  /** When the last reply came, as shown. */
-  last?: string
+  /** Who wrote the original. */
+  name: string
+  onSelect?: () => void
+  /** The start of the original, as plain text. */
+  children: React.ReactNode
 }) {
   return (
-    <Link
-      href={href}
-      scroll={false}
-      className="-mx-1 inline-flex items-center gap-2 rounded-control px-1 py-1 font-medium text-primary outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-10"
+    <button
+      type="button"
+      data-slot="reply-quote"
+      onClick={onSelect}
+      className="mb-1 flex max-w-full min-w-0 flex-col self-start border-l-2 border-input px-2 text-left leading-read text-muted-foreground transition-colors duration-state outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-10"
     >
-      {count} 則回覆
-      {last && (
-        <span className="font-normal text-muted-foreground">最後 {last}</span>
-      )}
-    </Link>
+      <span className="max-w-full truncate font-medium">{name}</span>
+      <span className="max-w-full truncate">{children}</span>
+    </button>
   )
 }
 
@@ -426,8 +460,8 @@ export {
   Mention,
   Message,
   MessageList,
-  MessageThread,
   NewDivider,
+  ReplyQuote,
   type Author,
   type MessageAction,
 }

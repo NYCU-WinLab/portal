@@ -26,7 +26,6 @@ import { avatarSrc } from "@/lib/avatar-src"
 import { type PickerMember } from "@/components/member-picker"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 
-import { NewMessage } from "../inbox/forms"
 import { ChannelFilter, NewChannel, NewDm } from "./forms"
 import { ChatLive } from "./live"
 import { chatNav, chatPage } from "./nav"
@@ -122,7 +121,6 @@ export async function ChatScreen({
     .filter((c) => c.kind !== "dm")
     .sort((a, b) => Number(b.winlab) - Number(a.winlab))
   const dms = channels.filter((c) => c.kind === "dm")
-  const members = picks.filter((p) => !p.agent)
 
   return (
     <PortalShell page={chatPage} trail={trail} nav={chatNav} layout="fill">
@@ -134,10 +132,7 @@ export async function ChatScreen({
           <ChannelList>
             <ChannelFilter show={show} />
             {show === "tasks" ? (
-              <ChannelSection
-                title="工作"
-                action={<NewMessage members={members} taskOnly icon />}
-              >
+              <ChannelSection title="工作">
                 {tasks!.threads.length === 0 && (
                   <li className="px-3 py-2 text-muted-foreground">
                     還沒有工作

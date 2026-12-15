@@ -8,14 +8,8 @@ import { type Waiting, WAITING_CHANGED, waiting } from "@/lib/offline"
 import { Body } from "./text"
 
 /** The member's messages that have not left this device yet, under the
- * list they belong to. */
-export function WaitingMessages({
-  channelId,
-  thread,
-}: {
-  channelId: string
-  thread?: string
-}) {
+ * channel's, replies among them. */
+export function WaitingMessages({ channelId }: { channelId: string }) {
   const [items, setItems] = React.useState<Waiting[]>([])
   React.useEffect(() => {
     let live = true
@@ -31,7 +25,7 @@ export function WaitingMessages({
     }
   }, [])
   return items
-    .filter((m) => m.channelId === channelId && m.thread === thread)
+    .filter((m) => m.channelId === channelId)
     .map((m) => (
       <Message
         key={m.ref}

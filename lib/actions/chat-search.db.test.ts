@@ -182,9 +182,7 @@ test.skipIf(!url)(
     const hits = await find(bot, word("fig"))
     expect(hits).toHaveLength(2)
     const reply = hits.find((h) => h.thread_root_id)!
-    expect(reply.href).toBe(
-      `/chat/${room.id}?thread=${root.message_id}&m=${reply.seq}`
-    )
+    expect(reply.href).toBe(`/chat/${room.id}?m=${reply.seq}`)
 
     // The general search stays a member's tool.
     const error = await run(sr.search, bot, { query: word("fig") }).then(
