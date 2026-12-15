@@ -3,6 +3,7 @@
 import {
   LiveKitRoom,
   RoomAudioRenderer,
+  useAudioPlayback,
   useConnectionQualityIndicator,
   useConnectionState,
   useIsMuted,
@@ -71,6 +72,35 @@ type Call = {
   /** Set for the one calling in a direct message: nobody in after this long
    * ends the call as missed, whatever chat page they are on by then. */
   ringSeconds?: number
+  devices: Devices
+}
+
+type Devices = { mic: boolean; camera: boolean }
+
+// A page in a call can be loaded again without the member asking: after a
+// deploy, or when the network changed, Next.js answers the next refresh with
+// a full page load. The call is written down as the page goes, and the page
+// that comes back within a minute goes back in with the same microphone and
+// camera. Per tab, and read once.
+const KEPT = "chat-call"
+const KEPT_MS = 60_000
+type Kept = { id: string; channelId: string; devices: Devices; at: number }
+
+const keepCall = (kept: Kept) => {
+  try {
+    sessionStorage.setItem(KEPT, JSON.stringify(kept))
+  } catch {
+    // Storage is off: the page comes back with the join button.
+  }
+}
+const takeKept = (): Kept | null => {
+  try {
+    const kept = JSON.parse(sessionStorage.getItem(KEPT) ?? "null") as Kept
+    sessionStorage.removeItem(KEPT)
+    return kept && Date.now() - kept.at < KEPT_MS ? kept : null
+  } catch {
+    return null
+  }
 }
 
 /** Where the open page shows the call. */
@@ -98,7 +128,12 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
   const [slot, setSlot] = React.useState<Slot | null>(null)
 
   const join = React.useCallback(
-    async (callId: string, channelId: string, ringSeconds?: number) => {
+    async (
+      callId: string,
+      channelId: string,
+      ringSeconds?: number,
+      devices: Devices = { mic: true, camera: false }
+    ) => {
       const { result, error } = await callTokenAction(callId)
       if (!result) return error ?? "加入不了通話"
       setCurrent({
@@ -108,18 +143,65 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
         token: result.token,
         maxCameras: result.max_cameras,
         ringSeconds,
+        devices,
       })
       return null
     },
     []
   )
 
+  const devices = React.useRef<Devices>({ mic: true, camera: false })
+  const onDevices = React.useCallback((now: Devices) => {
+    devices.current = now
+  }, [])
+  const resume = React.useCallback(() => {
+    const kept = takeKept()
+    // An error means the call ended meanwhile: nothing to go back to.
+    if (kept) void join(kept.id, kept.channelId, undefined, kept.devices)
+  }, [join])
+  React.useEffect(() => {
+    const timer = setTimeout(resume, 0)
+    return () => clearTimeout(timer)
+  }, [resume])
+
+  const going = React.useRef(false)
+  React.useEffect(() => {
+    if (!current) return
+    const onGo = () => {
+      if (going.current) return
+      going.current = true
+      keepCall({
+        id: current.id,
+        channelId: current.channelId,
+        devices: devices.current,
+        at: Date.now(),
+      })
+    }
+    // Before LiveKit's own listeners, which hang up.
+    window.addEventListener("beforeunload", onGo, { capture: true })
+    window.addEventListener("pagehide", onGo, { capture: true })
+    return () => {
+      window.removeEventListener("beforeunload", onGo, { capture: true })
+      window.removeEventListener("pagehide", onGo, { capture: true })
+    }
+  }, [current])
+
   const left = React.useCallback(() => {
+    // The page is going, not the member. One that stays after all (the
+    // address was a download) goes back in.
+    if (going.current) {
+      setTimeout(() => {
+        going.current = false
+        setCurrent(null)
+        resume()
+      }, 2000)
+      return
+    }
     const at = new URL(window.location.href)
     if (at.searchParams.has("call"))
       router.replace(at.pathname, { scroll: false })
     setCurrent(null)
-  }, [router])
+  }, [router, resume])
 
   const value = React.useMemo(
     () => ({ current, join, setSlot }),
@@ -136,8 +218,8 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
           serverUrl={current.url}
           token={current.token}
           connect
-          audio
-          video={false}
+          audio={current.devices.mic}
+          video={current.devices.camera}
           options={OPTIONS}
           onDisconnected={left}
           onError={(e) => toast.error(e.message)}
@@ -147,11 +229,12 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
           className="contents"
         >
           <RoomAudioRenderer />
+          <DeviceWatch onChange={onDevices} />
           {here ? (
             createPortal(
               <>
                 <Stage />
-                <Bar maxCameras={current.maxCameras} />
+                <Bar call={current} />
               </>,
               here.element
             )
@@ -167,10 +250,21 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
   )
 }
 
+/** Tells what is on now, to go back in the same way. */
+function DeviceWatch({ onChange }: { onChange: (now: Devices) => void }) {
+  const connected = useConnectionState() === ConnectionState.Connected
+  const { isMicrophoneEnabled, isCameraEnabled } = useLocalParticipant()
+  React.useEffect(() => {
+    if (connected)
+      onChange({ mic: isMicrophoneEnabled, camera: isCameraEnabled })
+  }, [connected, isMicrophoneEnabled, isCameraEnabled, onChange])
+  return null
+}
+
 /** The call while another chat page is open. */
 function Elsewhere({ call }: { call: Call }) {
   const router = useRouter()
-  const room = useRoomContext()
+  const hangUp = useHangUp(call)
   return (
     <TooltipProvider>
       <div className="fixed bottom-20 left-1/2 z-50 flex -translate-x-1/2 items-center gap-1 rounded-menu bg-overlay p-1 backdrop-blur-md">
@@ -184,7 +278,7 @@ function Elsewhere({ call }: { call: Call }) {
         >
           回到通話
         </Button>
-        <CallLeave onClick={() => void room.disconnect()} />
+        <CallLeave onClick={hangUp} />
       </div>
     </TooltipProvider>
   )
@@ -237,6 +331,18 @@ export function CallSlot({
       )}
     </div>
   )
+}
+
+/** Leaves the call. The caller of a direct message with nobody else in it
+ * ends it as well: the other person's devices stop ringing now, whether or
+ * not LiveKit's webhook reaches portal. */
+function useHangUp(call: Call) {
+  const room = useRoomContext()
+  return () => {
+    if (call.ringSeconds && room.remoteParticipants.size === 0)
+      void endCallAction(call.id)
+    void room.disconnect()
+  }
 }
 
 /** Ends an unanswered direct-message call once it has rung long enough. */
@@ -342,8 +448,10 @@ function Tile({
   )
 }
 
-function Bar({ maxCameras }: { maxCameras: number }) {
+function Bar({ call }: { call: Call }) {
+  const { maxCameras } = call
   const room = useRoomContext()
+  const hangUp = useHangUp(call)
   const {
     isMicrophoneEnabled,
     isCameraEnabled,
@@ -377,6 +485,8 @@ function Bar({ maxCameras }: { maxCameras: number }) {
     })
   // Said above the controls: a toast would cover them.
   const [limited, setLimited] = React.useState(0)
+  // A page that came back by itself may not play sound before a press.
+  const { canPlayAudio, startAudio } = useAudioPlayback(room)
   React.useEffect(() => {
     if (!limited) return
     const timer = setTimeout(() => setLimited(0), 5000)
@@ -409,6 +519,11 @@ function Bar({ maxCameras }: { maxCameras: number }) {
         <p role="status" className="text-center text-muted-foreground">
           同時最多 {maxCameras} 個鏡頭，等有人關掉再開
         </p>
+      )}
+      {!canPlayAudio && (
+        <Button className="self-center" onClick={() => void startAudio()}>
+          開啟聲音
+        </Button>
       )}
       <CallControls className="shrink-0 pb-2 md:justify-center">
         <span className="relative">
@@ -451,7 +566,7 @@ function Bar({ maxCameras }: { maxCameras: number }) {
             <MonitorUpIcon />
           </CallControl>
         </span>
-        <CallLeave onClick={() => void room.disconnect()} />
+        <CallLeave onClick={hangUp} />
       </CallControls>
     </TooltipProvider>
   )

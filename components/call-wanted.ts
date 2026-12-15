@@ -1,7 +1,7 @@
 // The call the member just asked to join (they pressed the call, join or
 // answer button).
 // Only then does opening ?call= connect at once and turn the microphone on;
-// the same address from a link or a reload shows a join button first.
+// the same address from a link shows a join button first.
 // Its own module so the ringing toast on every page does not load LiveKit.
 let wanted: string | null = null
 
