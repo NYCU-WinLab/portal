@@ -20,7 +20,17 @@ export default async function InboxSettingsPage() {
     runAction(listMembers, actor, {}),
   ])
   return (
-    <PortalShell page={chatPage} nav={chatNav}>
+    <PortalShell
+      page={chatPage}
+      trail={[
+        {
+          label: "設定",
+          href: "/inbox/settings",
+          tip: "寄信通知、封鎖與 Webhook",
+        },
+      ]}
+      nav={chatNav}
+    >
       <div className="flex flex-col gap-8">
         <SafetyForm
           mail={{
