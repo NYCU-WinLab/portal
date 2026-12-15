@@ -164,7 +164,7 @@ export default async function ChannelPage({
       {channel.group && (
         <Badge variant="outline">跟著專案群組 {channel.group}</Badge>
       )}
-      {channel.winlab && <Badge variant="outline">跟著實驗室成員名單</Badge>}
+      {channel.winlab && <Badge variant="outline">實驗室成員</Badge>}
       <MemberList
         groups={[
           {
