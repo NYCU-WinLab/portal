@@ -40,6 +40,6 @@ export const config = {
   // certificate setup script (public/ssh-ca/setup.sh) and the S/MIME script (public/ca/smime.sh),
   // and LiveKit's webhooks about chat calls (signed with the LiveKit key).
   matcher: [
-    "/((?!(?:sign-in|consent|privacy|about|offline|api/auth|api/gallery/upload|api/keycloak/backchannel-logout|api/door/(?:events|greetings|meeting|sounds|voice|open)|api/version|api/rooms|api/chat/calls/webhook|api/agents/claim|api/actions|api/ssh-keys|api/ssh-ca|api/calendar/feed|api/music/player|api/developers|rooms/join|mcp|oauth|\\.well-known|_next/static|_next/image)(?:/|$)|icon\\.png$|apple-icon\\.png$|ssh-ca/setup\\.sh$|ca/smime\\.sh$|manifest\\.webmanifest$|sw\\.js$|icon-[\\w-]+\\.png$|splash/[\\w-]+\\.png$|door/(?:manifest\\.webmanifest|[\\w-]+\\.png)$).*)",
+    "/((?!(?:sign-in|consent|privacy|about|offline|api/auth|api/gallery/upload|api/keycloak/backchannel-logout|api/door/(?:events|greetings|meeting|sounds|voice|open)|api/version|api/rooms|api/chat/calls/webhook|api/agents/claim|api/actions|api/ssh-keys|api/ssh-ca|api/calendar/feed|api/music/player|api/stanny/worker|api/developers|rooms/join|mcp|oauth|\\.well-known|_next/static|_next/image)(?:/|$)|icon\\.png$|apple-icon\\.png$|ssh-ca/setup\\.sh$|ca/smime\\.sh$|manifest\\.webmanifest$|sw\\.js$|icon-[\\w-]+\\.png$|splash/[\\w-]+\\.png$|door/(?:manifest\\.webmanifest|[\\w-]+\\.png)$).*)",
   ],
 }

@@ -6,7 +6,10 @@ import {
   latestEventId,
 } from "@/lib/actions/inbox-events"
 import { onChange } from "@/lib/actions/changes"
-import { isStannyWorker } from "@/lib/actions/stanny-chat"
+import {
+  eventForStannyWorker,
+  isStannyWorker,
+} from "@/lib/actions/stanny-chat"
 import { stannyAgentId } from "@/lib/actions/stanny-open"
 import { getSession } from "@/lib/auth/session"
 
@@ -28,7 +31,8 @@ export async function GET(request: Request) {
   let chat = new URL(request.url).searchParams.get("chat") === "1"
   let recheck: (() => Promise<boolean>) | null = null
   const session = await getSession()
-  const stanny = isStannyWorker(request) ? await stannyAgentId() : null
+  const stanny =
+    !session && isStannyWorker(request) ? await stannyAgentId() : null
   if (session) reader = session.user.id
   else if (stanny) {
     // The text Stanny's worker (issue 596): the Stanny agent's own events,
@@ -108,7 +112,7 @@ export async function GET(request: Request) {
             for (const event of events) {
               last = event.id
               send(
-                `id: ${event.id}\nevent: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`
+                `id: ${event.id}\nevent: ${event.type}\ndata: ${JSON.stringify(stanny ? eventForStannyWorker(event) : event)}\n\n`
               )
             }
             if (events.length < 100) return

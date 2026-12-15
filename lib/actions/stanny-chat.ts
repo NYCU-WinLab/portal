@@ -6,6 +6,7 @@ import { z } from "zod"
 import { sendChatMessage } from "@/lib/actions/chat"
 import { type Actor, defineAction, Refusal } from "@/lib/actions/define"
 import { clientRef } from "@/lib/actions/inbox-safety"
+import type { InboxEvent } from "@/lib/actions/inbox-events"
 import { chatOpenTo, stannyAgentId } from "@/lib/actions/stanny-open"
 import { isLabMemberNow } from "@/lib/auth/member"
 import { db } from "@/lib/db"
@@ -26,6 +27,9 @@ import {
 
 /** A dm session lives this long; the worker asks again after. */
 export const DM_SESSION_MINUTES = 30
+/** A session is made only while the member's last message is this new:
+ * the worker acts because the member just wrote, never on its own. */
+export const ANSWER_WITHIN_MINUTES = 10
 /** Messages the worker reads back, newest last. */
 const HISTORY = 40
 
@@ -41,6 +45,28 @@ export function isStannyWorker(request: Request) {
   const a = Buffer.from(hash(want))
   const b = Buffer.from(hash(got))
   return timingSafeEqual(a, b)
+}
+
+/** What the worker's stream carries: ids and kinds, never the text, so
+ * its token reads no member's words; the session for one dm does. */
+export function eventForStannyWorker(event: InboxEvent) {
+  return {
+    id: event.id,
+    type: event.type,
+    at: event.at,
+    from: event.from ? { id: event.from.id } : null,
+    agent: event.agent,
+    chat: event.chat && {
+      channel_id: event.chat.channel_id,
+      channel_kind: event.chat.channel_kind,
+      message_id: event.chat.message_id,
+      seq: event.chat.seq,
+    },
+    notice: event.notice && {
+      about: event.notice.about,
+      kind: event.notice.kind,
+    },
+  }
 }
 
 /** The member in a dm with Stanny, or a refusal saying why there is none. */
@@ -83,6 +109,24 @@ export async function startStannyDmSession(channelId: string) {
   if (!chatOpenTo(member.username))
     throw new Refusal("小昱宏還沒開放給這位成員")
   if (!(await isLabMemberNow(member.id))) throw new Refusal("不是實驗室成員")
+  // Only right after the member wrote: the newest message is theirs.
+  const [last] = await db
+    .select({
+      authorUserId: chatMessages.authorUserId,
+      fresh: sql<boolean>`${chatMessages.createdAt} > now() - make_interval(mins => ${ANSWER_WITHIN_MINUTES})`,
+    })
+    .from(chatMessages)
+    .where(
+      and(
+        eq(chatMessages.channelId, channelId),
+        isNull(chatMessages.system),
+        isNull(chatMessages.deletedAt)
+      )
+    )
+    .orderBy(desc(chatMessages.seq))
+    .limit(1)
+  if (last?.authorUserId !== member.id || !last.fresh)
+    throw new Refusal("成員沒有剛傳的訊息要回")
   const token = "wst_" + randomBytes(32).toString("base64url")
   const [row] = await db.transaction(async (tx) => {
     await tx
@@ -194,7 +238,10 @@ export const postStannyReply = defineAction({
   live: true,
   input: z.object({
     body: z.string().trim().min(1).max(5000),
-    client_ref: clientRef,
+    // The dm's id goes in front, so one ref in two dms is two replies.
+    client_ref: clientRef.refine((ref) => !ref || ref.length <= 60, {
+      message: "client_ref 最多 60 字",
+    }),
   }),
   run: async (actor, input) => {
     const channelId = await boundDm(actor)
@@ -212,7 +259,7 @@ export const postStannyReply = defineAction({
       sendChatMessage.input.parse({
         channel_id: channelId,
         body: input.body,
-        client_ref: input.client_ref,
+        client_ref: input.client_ref && `${channelId}:${input.client_ref}`,
       })
     )
     return { message_id: sent.message_id, duplicate: sent.duplicate }
