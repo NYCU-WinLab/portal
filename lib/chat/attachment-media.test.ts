@@ -13,7 +13,12 @@ import {
 // A made-up photo with a GPS position and a rotation in its EXIF.
 async function photoWithGps() {
   return sharp({
-    create: { width: 60, height: 40, channels: 3, background: "#cc6633" },
+    create: {
+      width: 60,
+      height: 40,
+      channels: 3,
+      background: { r: 204, g: 102, b: 51 },
+    },
   })
     .jpeg()
     .withMetadata({ orientation: 6 })
@@ -61,7 +66,12 @@ test("a type is known by the bytes, not the name", async () => {
     contentType: "application/octet-stream",
   })
   const png = await sharp({
-    create: { width: 4, height: 4, channels: 4, background: "#0000" },
+    create: {
+      width: 4,
+      height: 4,
+      channels: 4,
+      background: { r: 0, g: 0, b: 0, alpha: 0 },
+    },
   })
     .png()
     .toBuffer()

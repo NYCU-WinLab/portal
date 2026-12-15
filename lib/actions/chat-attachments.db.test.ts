@@ -100,7 +100,12 @@ beforeAll(async () => {
   if (!url) return
   png = (
     await sharp({
-      create: { width: 40, height: 30, channels: 3, background: "#3366cc" },
+      create: {
+        width: 40,
+        height: 30,
+        channels: 3,
+        background: { r: 51, g: 102, b: 204 },
+      },
     })
       .png()
       .toBuffer()

@@ -2,10 +2,8 @@
 
 import {
   MessageSquareIcon,
-  PaperclipIcon,
   PencilIcon,
   PlusIcon,
-  SquarePenIcon,
   Trash2Icon,
 } from "lucide-react"
 import { useRouter } from "next/navigation"
@@ -24,12 +22,6 @@ import {
   NewDivider,
 } from "@/components/message-list"
 import { Button } from "@/components/ui/button"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { report } from "@/lib/report"
@@ -132,11 +124,11 @@ export function Messages({
     (m) => m.seq > firstRead && m.author?.id !== me.id
   )?.id
   const mine = (m: Item) => m.author?.kind === "member" && m.author.id === me.id
+
+  // Files picked (later, from the composer's + menu), pasted or dropped
+  // upload at once and go with the next message. Only the main line takes
+  // dropped files, so an open reply pane beside it never uploads them twice.
   const uploads = useUploads(channelId)
-  const picker = React.useRef<HTMLInputElement>(null)
-  const [newThread, setNewThread] = React.useState(false)
-  // Only the main line takes dropped files, so an open reply pane beside it
-  // never uploads them twice.
   const dropping = useDroppedFiles(canSend && !thread, uploads.add)
 
   async function post(body: string, title?: string) {
@@ -152,18 +144,6 @@ export function Messages({
     else if (files.length) uploads.clear()
     return !error
   }
-
-  const attach = (
-    <Button
-      variant="ghost"
-      size="icon"
-      aria-label="傳照片或檔案"
-      className="size-10 rounded-control"
-      onClick={() => picker.current?.click()}
-    >
-      <PaperclipIcon />
-    </Button>
-  )
 
   return (
     <>
@@ -274,52 +254,10 @@ export function Messages({
           ready={uploads.ready}
           busy={uploads.busy}
           onFiles={uploads.add}
-          before={
-            thread ? (
-              attach
-            ) : (
-              <DropdownMenu>
-                <DropdownMenuTrigger
-                  render={
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label="更多"
-                      className="size-10 rounded-control"
-                    />
-                  }
-                >
-                  <PlusIcon />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start" side="top">
-                  <DropdownMenuItem onClick={() => picker.current?.click()}>
-                    <PaperclipIcon />
-                    照片或檔案
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => setNewThread(true)}>
-                    <SquarePenIcon />
-                    開新串
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            )
-          }
+          before={!thread && <NewThread onSend={post} />}
         />
       )}
-      <input
-        ref={picker}
-        type="file"
-        multiple
-        hidden
-        onChange={(event) => {
-          uploads.add(Array.from(event.target.files ?? []))
-          event.target.value = ""
-        }}
-      />
       <DropOverlay show={dropping} />
-      {!thread && (
-        <NewThread open={newThread} onOpenChange={setNewThread} onSend={post} />
-      )}
       <FormDialog
         open={!!editing}
         onOpenChange={(open) => !open && setEditing(null)}
@@ -350,20 +288,24 @@ export function Messages({
   )
 }
 
-/** From the composer's +: a message that starts a named thread. */
+/** + in the composer: a message that starts a named thread. */
 function NewThread({
-  open,
-  onOpenChange,
   onSend,
 }: {
-  open: boolean
-  onOpenChange: (open: boolean) => void
   onSend: (body: string, title: string) => Promise<boolean>
 }) {
   return (
     <FormDialog
-      open={open}
-      onOpenChange={onOpenChange}
+      trigger={
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="開新串"
+          className="size-10 rounded-control"
+        >
+          <PlusIcon />
+        </Button>
+      }
       title="開新串"
       submitLabel="送出"
       onSubmit={async (data) => {

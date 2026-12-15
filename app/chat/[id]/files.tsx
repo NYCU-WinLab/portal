@@ -52,6 +52,15 @@ const MAX_FILES = 10
 const url = (id: string, variant: "thumb" | "large" | "full") =>
   `/chat/files/${id}/${variant}`
 
+/** A lone image's box: at most 320px either way, its own shape. With
+ * these as width and height the browser keeps its room before it loads. */
+function single(f: SentFile) {
+  const w = f.width ?? 320
+  const h = f.height ?? 240
+  const width = Math.round(Math.min(w, 320, (320 * w) / h))
+  return { width, height: Math.round((width * h) / w) }
+}
+
 export function size(bytes: number) {
   if (bytes < 1024) return `${bytes} B`
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`
@@ -308,12 +317,16 @@ export function MessageFiles({
                 }
                 alt={f.name}
                 loading="lazy"
-                width={f.width ?? undefined}
-                height={f.height ?? undefined}
+                {...(images.length === 1
+                  ? single(f)
+                  : {
+                      width: f.width ?? undefined,
+                      height: f.height ?? undefined,
+                    })}
                 className={cn(
                   "block",
                   images.length === 1
-                    ? "max-h-80 w-auto max-w-full object-contain"
+                    ? "h-auto max-w-full"
                     : "aspect-square size-full object-cover"
                 )}
               />

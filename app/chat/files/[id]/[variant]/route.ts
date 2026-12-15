@@ -6,8 +6,8 @@ import { getSession } from "@/lib/auth/session"
 // channel, are checked on every request. The browser may keep a copy but
 // must ask again each time (no-cache), so a member who left the channel or
 // a deleted file gets nothing; an unchanged file answers 304. Anything that
-// is not an image is a download only, in a sandbox, so a file never runs
-// as a page on this site.
+// is not an image is a download only, and next.config.ts puts every
+// file in a CSP sandbox, so a file never runs as a page on this site.
 const variants = new Set(["thumb", "large", "full"])
 
 export async function GET(
@@ -33,7 +33,6 @@ export async function GET(
     "cache-control": "private, no-cache",
     etag,
     "x-content-type-options": "nosniff",
-    "content-security-policy": "sandbox; default-src 'none'",
   }
   if (request.headers.get("if-none-match") === etag) {
     await file.body.cancel()
