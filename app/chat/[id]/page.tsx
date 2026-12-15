@@ -232,12 +232,9 @@ export default async function ChannelPage({
       {dmAgents
         .filter((m) => m.owner_id === actor.userId && m.handle)
         .map((m) => (
-          <RemoveMyAgent
-            key={m.id}
-            channelId={id}
-            handle={m.handle!}
-            label={m.name}
-          />
+          <div key={m.id} className="flex flex-col pb-edge">
+            <RemoveMyAgent channelId={id} handle={m.handle!} label={m.name} />
+          </div>
         ))}
     </ChatPane>
   ) : undefined

@@ -33,7 +33,10 @@ function MemberList({
   return (
     <div
       data-slot="member-list"
-      className={cn("flex flex-col gap-4 overflow-y-auto pb-4", className)}
+      className={cn(
+        "flex scroll-pb-edge flex-col gap-4 overflow-y-auto pb-edge",
+        className
+      )}
     >
       {groups
         .filter((group) => group.people.length > 0)

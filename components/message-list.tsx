@@ -20,6 +20,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
+import { floatingClassName } from "@/lib/floating"
 import { cn } from "@/lib/utils"
 
 // Messages read top to bottom, newest last. The list opens at the "new messages"
@@ -146,6 +147,8 @@ type MessageAction = {
   destructive?: boolean
   /** On a touch screen, swiping the message left runs it: the reply. */
   swipe?: boolean
+  /** Never an icon beside the message: only in its menu. */
+  menuOnly?: boolean
 }
 
 // One message. The first of a run by the same author shows the avatar, the
@@ -379,16 +382,23 @@ function MenuItems({ actions }: { actions: MessageAction[] }) {
 function MessageActions({ actions }: { actions: MessageAction[] }) {
   // For a mouse or a keyboard only: a touch screen never draws this bar
   // (pointer-coarse:hidden), a long press opens the same menu there.
-  const quick = actions.filter((a) => !a.destructive).slice(0, 2)
+  const quick = actions.filter((a) => !a.destructive && !a.menuOnly).slice(0, 2)
   // The menu holds what the bar does not; with nothing left there is none.
   const rest = actions.filter((a) => !quick.includes(a))
+  // The menu hangs from the bar, not from its last button: the same right
+  // edge and a gap below it.
+  const bar = React.useRef<HTMLDivElement>(null)
   const button =
-    "flex size-8 items-center justify-center rounded-control text-muted-foreground transition-colors duration-state outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 [&_svg]:size-4"
+    "flex size-10 items-center justify-center rounded-control text-muted-foreground transition-colors duration-state outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 [&_svg]:size-4"
   return (
     <div className="pointer-events-none absolute -top-4 right-2 -bottom-2 pointer-coarse:hidden">
       <div
         data-slot="message-actions"
-        className="sticky top-0 flex items-center gap-1 rounded-menu border border-border bg-overlay p-1 opacity-0 shadow-lg backdrop-blur-md transition-opacity duration-state group-focus-within/message:pointer-events-auto group-focus-within/message:opacity-100 group-hover/message:pointer-events-auto group-hover/message:opacity-100 has-data-popup-open:pointer-events-auto has-data-popup-open:opacity-100"
+        ref={bar}
+        className={cn(
+          floatingClassName,
+          "sticky top-0 flex items-center opacity-0 transition-opacity duration-state group-focus-within/message:pointer-events-auto group-focus-within/message:opacity-100 group-hover/message:pointer-events-auto group-hover/message:opacity-100 has-data-popup-open:pointer-events-auto has-data-popup-open:opacity-100"
+        )}
       >
         {quick.map((action) => (
           <Tooltip key={action.label}>
@@ -412,7 +422,7 @@ function MessageActions({ actions }: { actions: MessageAction[] }) {
             <DropdownMenuTrigger aria-label="更多動作" className={button}>
               <EllipsisIcon />
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
+            <DropdownMenuContent anchor={bar} align="end">
               <MenuItems actions={rest} />
             </DropdownMenuContent>
           </DropdownMenu>

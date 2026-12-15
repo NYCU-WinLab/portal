@@ -46,6 +46,7 @@ import { takeWanted } from "@/components/call-wanted"
 import { Button } from "@/components/ui/button"
 import { TooltipProvider } from "@/components/ui/tooltip"
 
+import { floatingClassName } from "@/lib/floating"
 import { cn } from "@/lib/utils"
 
 import { callTokenAction, endCallAction } from "./actions"
@@ -173,7 +174,12 @@ function Elsewhere({ call }: { call: Call }) {
   const room = useRoomContext()
   return (
     <TooltipProvider>
-      <div className="fixed bottom-20 left-1/2 z-50 flex -translate-x-1/2 items-center gap-1 rounded-menu bg-overlay p-1 backdrop-blur-md">
+      <div
+        className={cn(
+          floatingClassName,
+          "fixed bottom-20 left-1/2 z-50 flex -translate-x-1/2 items-center gap-1"
+        )}
+      >
         <Button
           variant="ghost"
           onClick={() =>
@@ -226,7 +232,10 @@ export function CallSlot({
   }, [callId, enter])
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4" ref={setElement}>
+    <div
+      className="flex min-h-0 flex-1 flex-col gap-4 pb-edge"
+      ref={setElement}
+    >
       {!inIt && (
         <div className="flex flex-1 flex-col items-center justify-center gap-4">
           {error && <p className="text-muted-foreground">{error}</p>}
