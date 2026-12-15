@@ -39,6 +39,7 @@ const ch = await import("@/lib/actions/chat")
 const ag = await import("@/lib/actions/agents")
 const bl = await import("@/lib/actions/bulletin")
 const pc = await import("@/lib/actions/project-channels")
+const ev = await import("@/lib/actions/inbox-events")
 
 type Actor = {
   userId: string
@@ -419,7 +420,22 @@ test.skipIf(!url)(
     expect(
       listed.channels.find((c) => c.id === winlabId)!.announcements
     ).toBeGreaterThanOrEqual(1)
+    // The pages that show the count hear of the read, and nobody else; a
+    // second read changes nothing.
+    const before = {
+      admin: await ev.latestEventId(web.admin.userId),
+      bob: await ev.latestEventId(web.bob.userId),
+      alice: await ev.latestEventId(web.alice.userId),
+    }
     await run(bl.markAnnouncementRead, web.bob, { id: created.id })
+    await run(bl.markAnnouncementRead, web.bob, { id: created.id })
+    const heard = async (who: "admin" | "bob" | "alice") =>
+      (
+        await ev.eventsAfter(web[who].userId, before[who], 100, { chat: true })
+      ).map((e) => e.type)
+    expect(await heard("admin")).toEqual(["chat.read"])
+    expect(await heard("bob")).toEqual(["chat.read"])
+    expect(await heard("alice")).toEqual([])
     const after = await run<Page>(ch.listMessages, web.bob, {
       channel_id: winlabId,
     })
