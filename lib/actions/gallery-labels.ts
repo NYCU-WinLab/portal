@@ -189,37 +189,6 @@ export const updatePhotoLabels = defineAction({
   },
 })
 
-export const addPhotoTag = defineAction({
-  name: "add_photo_tag",
-  title: "幫多張照片加標籤",
-  description:
-    "Adds one tag to several photos at once, e.g. every photo of one event. Photos that already have it are left as they are. Any member; each changed photo keeps its previous version.",
-  kind: "mutation",
-  idempotent: true,
-  input: z.object({ ids: z.array(z.uuid()).min(1).max(200), tag }),
-  run: async (actor, { ids, tag: name }) => {
-    const unique = [...new Set(ids)]
-    await requirePhotos(unique)
-    const changed = await db.transaction(async (tx) => {
-      let n = 0
-      for (const id of unique) {
-        const [row] = await tx
-          .select({ tags: labels.tags })
-          .from(labels)
-          .where(eq(labels.photoId, id))
-        const current = row?.tags ?? []
-        if (current.includes(name)) continue
-        if (
-          await writeLabels(tx, id, actor.userId, { tags: [...current, name] })
-        )
-          n++
-      }
-      return n
-    })
-    return { tag: name, changed }
-  },
-})
-
 export const listPhotoLabelRevisions = defineAction({
   name: "list_photo_label_revisions",
   title: "照片描述的修改紀錄",

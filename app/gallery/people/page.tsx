@@ -31,7 +31,7 @@ export default async function PeoplePage() {
     : [null, []]
 
   return (
-    <PortalShell page={galleryPage} nav={galleryNav}>
+    <PortalShell page={galleryPage} nav={galleryNav} footer={false}>
       <div className="flex flex-col gap-12">
         <PageHeader title="人物" />
         {people.length === 0 && <EmptyState noun="人物" />}

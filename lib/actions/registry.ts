@@ -375,7 +375,6 @@ import {
   listPhotoPeople,
 } from "@/lib/actions/gallery-faces"
 import {
-  addPhotoTag,
   listPhotoLabelRevisions,
   restorePhotoLabels,
   updatePhotoLabels,
@@ -987,7 +986,6 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       deletePhoto,
       setPhotoReaction,
       updatePhotoLabels,
-      addPhotoTag,
       listPhotoLabelRevisions,
       restorePhotoLabels,
       listPhotoPeople,
