@@ -44,20 +44,31 @@ function DialogOverlay({
 // the page the dialog is fixed to, and the browser scrolls to the focused
 // field, so a dialog centered on the page slides off the top. This keeps
 // it centered in what can be seen and no taller than it; without a
-// keyboard that is the same as the page's center.
-function followVisualViewport(element: HTMLElement | null) {
+// keyboard that is the same as the page's center. A sheet on a narrow
+// screen fills what can be seen from 48px below its top instead.
+function followVisualViewport(element: HTMLElement | null, sheet = false) {
   const view = typeof window === "undefined" ? null : window.visualViewport
   if (!element || !view) return
+  const narrow = window.matchMedia("(width < 48rem)")
   const place = () => {
+    if (sheet && narrow.matches) {
+      element.style.setProperty("top", `${view.offsetTop + 48}px`)
+      element.style.setProperty("height", `${view.height - 48}px`)
+      element.style.setProperty("max-height", `${view.height - 48}px`)
+      return
+    }
+    element.style.removeProperty("height")
     element.style.setProperty("top", `${view.offsetTop + view.height / 2}px`)
     element.style.setProperty("max-height", `${view.height - 32}px`)
   }
   place()
   view.addEventListener("resize", place)
   view.addEventListener("scroll", place)
+  narrow.addEventListener("change", place)
   return () => {
     view.removeEventListener("resize", place)
     view.removeEventListener("scroll", place)
+    narrow.removeEventListener("change", place)
   }
 }
 
@@ -70,9 +81,16 @@ const dialogContentVariants = cva(
         default: "max-w-lg",
         wide: "max-w-2xl",
       },
+      // A list to pick from: a sheet from the bottom on a phone, full
+      // height (placed by followVisualViewport), centered elsewhere.
+      sheet: {
+        true: "max-md:inset-x-0 max-md:max-w-none max-md:translate-y-0 max-md:data-open:zoom-in-100 max-md:data-open:slide-in-from-bottom-8",
+        false: "",
+      },
     },
     defaultVariants: {
       size: "default",
+      sheet: false,
     },
   }
 )
@@ -81,6 +99,7 @@ function DialogContent({
   className,
   children,
   size,
+  sheet,
   showCloseButton = true,
   ref,
   ...props
@@ -93,11 +112,11 @@ function DialogContent({
       <DialogOverlay />
       <DialogPrimitive.Popup
         data-slot="dialog-content"
-        className={cn(dialogContentVariants({ size }), className)}
+        className={cn(dialogContentVariants({ size, sheet }), className)}
         ref={(element: HTMLDivElement | null) => {
           if (typeof ref === "function") ref(element)
           else if (ref) ref.current = element
-          return followVisualViewport(element)
+          return followVisualViewport(element, !!sheet)
         }}
         {...props}
       >
