@@ -140,6 +140,15 @@ import {
 import { createApiKey, listApiKeys, revokeApiKey } from "@/lib/actions/api-keys"
 import { startStannySession } from "@/lib/actions/stanny"
 import {
+  addStannyEpisode,
+  forgetStannyMemory,
+  getStannyBudget,
+  getStannyMemory,
+  recordStannyUsage,
+  rememberStannyFact,
+  saveStannyProfile,
+} from "@/lib/actions/stanny-memory"
+import {
   createServiceKey,
   listServiceKeys,
   revokeServiceKey,
@@ -849,6 +858,18 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
   {
     app: "games",
     actions: [listGameLeaderboard, recordGameScore],
+  },
+  {
+    app: "stanny",
+    actions: [
+      getStannyMemory,
+      rememberStannyFact,
+      forgetStannyMemory,
+      addStannyEpisode,
+      saveStannyProfile,
+      recordStannyUsage,
+      getStannyBudget,
+    ],
   },
   {
     app: null,
