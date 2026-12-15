@@ -100,6 +100,8 @@ export const AGENT_ACTIONS: ReadonlySet<string> = new Set<string>([
   "upload_chat_attachment",
   "get_chat_attachment",
   "remove_chat_attachment",
+  "set_agent_avatar",
+  "remove_agent_avatar",
 ])
 
 /** Refused before any action an agent account may not run. */

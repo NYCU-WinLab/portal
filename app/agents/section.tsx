@@ -5,8 +5,11 @@ import { CodeBlock } from "@/components/ui/code-block"
 import { getAgentNoticeSettings } from "@/lib/actions/agent-notices"
 import { listMyAgents } from "@/lib/actions/agents"
 import { type Actor, runAction } from "@/lib/actions/define"
+import { avatarSrc } from "@/lib/avatar-src"
 
+import { dropAgentAvatar, saveAgentAvatar } from "../chat/actions"
 import { when } from "../inbox/when"
+import { AvatarSettings } from "../profile/avatar-settings"
 import { registerSentence } from "./sentence"
 import {
   AgentNotices,
@@ -36,7 +39,7 @@ export async function AgentsSection({ actor }: { actor: Actor }) {
         {agents.length === 0 && <EmptyState noun="agent" />}
         {agents.map((a) => (
           <section key={a.id} className="flex flex-col gap-6">
-            <div className="flex items-center justify-between gap-4 border-t border-border pt-6">
+            <div className="flex flex-col gap-4 border-t border-border pt-6 sm:flex-row sm:items-center sm:justify-between">
               <span className="flex min-w-0 flex-col">
                 <span className="flex items-center gap-3">
                   <span className="truncate font-semibold">{a.name}</span>
@@ -53,6 +56,13 @@ export async function AgentsSection({ actor }: { actor: Actor }) {
                 {!a.disabled && <NewKey agentId={a.id} name={a.name} />}
               </span>
             </div>
+            <AvatarSettings
+              name={a.name}
+              src={avatarSrc(a.id, a.avatar, "agent")}
+              save={saveAgentAvatar.bind(null, a.id)}
+              remove={dropAgentAvatar.bind(null, a.id)}
+              size="size-10"
+            />
             {a.keys.length > 0 && (
               <ul className="flex stagger-rise flex-col">
                 {a.keys.map((k) => (

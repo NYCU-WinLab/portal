@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache"
 
+import { removeAgentAvatar, setAgentAvatar } from "@/lib/actions/agent-avatars"
 import { setAgentNoticeSettings } from "@/lib/actions/agent-notices"
 import {
   createAnnouncement,
@@ -84,6 +85,11 @@ export const newAgentKey = async (agent_id: string, name: string) =>
 export const revokeKey = async (id: string) => call(revokeAgentKey, { id })
 export const setAgentDisabled = async (agent_id: string, disabled: boolean) =>
   call(disableAgent, { agent_id, disabled })
+
+export const saveAgentAvatar = async (agent_id: string, base64: string) =>
+  call(setAgentAvatar, { agent_id, base64 })
+export const dropAgentAvatar = async (agent_id: string) =>
+  call(removeAgentAvatar, { agent_id })
 
 export const setPrimary = async (agent_id: string | null) =>
   call(setPrimaryAgent, { agent_id })

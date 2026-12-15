@@ -787,6 +787,16 @@
   "create_agent": {
     "additionalProperties": false,
     "properties": {
+      "avatar": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      },
       "created_at": {
         "type": "string"
       },
@@ -833,6 +843,7 @@
       "label",
       "disabled",
       "primary",
+      "avatar",
       "created_at"
     ],
     "type": "object"
@@ -1471,6 +1482,16 @@
   "disable_agent": {
     "additionalProperties": false,
     "properties": {
+      "avatar": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      },
       "created_at": {
         "type": "string"
       },
@@ -1517,6 +1538,7 @@
       "label",
       "disabled",
       "primary",
+      "avatar",
       "created_at"
     ],
     "type": "object"
@@ -1584,6 +1606,33 @@
       "skipped"
     ],
     "type": "object"
+  },
+  "get_agent_avatar": {
+    "anyOf": [
+      {
+        "additionalProperties": false,
+        "properties": {
+          "base64": {
+            "type": "string"
+          },
+          "contentType": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "contentType",
+          "version",
+          "base64"
+        ],
+        "type": "object"
+      },
+      {
+        "type": "null"
+      }
+    ]
   },
   "get_agent_notice_settings": {
     "additionalProperties": false,
@@ -3282,7 +3331,7 @@
                   "type": "string"
                 },
                 "kind": {
-                  "const": "member",
+                  "const": "agent",
                   "type": "string"
                 },
                 "label": {
@@ -3292,7 +3341,14 @@
                   "type": "string"
                 },
                 "owner_id": {
-                  "type": "null"
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
                 },
                 "role": {
                   "enum": [
@@ -3318,7 +3374,14 @@
               "additionalProperties": false,
               "properties": {
                 "avatar": {
-                  "type": "null"
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
                 },
                 "handle": {
                   "anyOf": [
@@ -3334,7 +3397,7 @@
                   "type": "string"
                 },
                 "kind": {
-                  "const": "agent",
+                  "const": "member",
                   "type": "string"
                 },
                 "label": {
@@ -3344,14 +3407,7 @@
                   "type": "string"
                 },
                 "owner_id": {
-                  "anyOf": [
-                    {
-                      "type": "null"
-                    },
-                    {
-                      "type": "string"
-                    }
-                  ]
+                  "type": "null"
                 },
                 "role": {
                   "enum": [
@@ -7148,6 +7204,16 @@
         "items": {
           "additionalProperties": false,
           "properties": {
+            "avatar": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
             "handle": {
               "type": "string"
             },
@@ -7182,7 +7248,8 @@
             "handle",
             "name",
             "owner",
-            "label"
+            "label",
+            "avatar"
           ],
           "type": "object"
         },
@@ -11850,13 +11917,20 @@
                       ]
                     },
                     "handle": {
-                      "type": "null"
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "string"
+                        }
+                      ]
                     },
                     "id": {
                       "type": "string"
                     },
                     "kind": {
-                      "const": "member",
+                      "const": "agent",
                       "type": "string"
                     },
                     "label": {
@@ -11880,9 +11954,6 @@
                   "additionalProperties": false,
                   "properties": {
                     "avatar": {
-                      "type": "null"
-                    },
-                    "handle": {
                       "anyOf": [
                         {
                           "type": "null"
@@ -11892,11 +11963,14 @@
                         }
                       ]
                     },
+                    "handle": {
+                      "type": "null"
+                    },
                     "id": {
                       "type": "string"
                     },
                     "kind": {
-                      "const": "agent",
+                      "const": "member",
                       "type": "string"
                     },
                     "label": {
@@ -12047,6 +12121,16 @@
         "items": {
           "additionalProperties": false,
           "properties": {
+            "avatar": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
             "created_at": {
               "type": "string"
             },
@@ -12163,6 +12247,7 @@
             "label",
             "disabled",
             "primary",
+            "avatar",
             "created_at"
           ],
           "type": "object"
@@ -15742,6 +15827,16 @@
       "agent": {
         "additionalProperties": false,
         "properties": {
+          "avatar": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
           "created_at": {
             "type": "string"
           },
@@ -15788,6 +15883,7 @@
           "label",
           "disabled",
           "primary",
+          "avatar",
           "created_at"
         ],
         "type": "object"
@@ -15880,6 +15976,18 @@
     "required": [
       "tripId",
       "userId"
+    ],
+    "type": "object"
+  },
+  "remove_agent_avatar": {
+    "additionalProperties": false,
+    "properties": {
+      "removed": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "removed"
     ],
     "type": "object"
   },
@@ -17267,6 +17375,22 @@
     ],
     "type": "object"
   },
+  "set_agent_avatar": {
+    "additionalProperties": false,
+    "properties": {
+      "agent_id": {
+        "type": "string"
+      },
+      "version": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "agent_id",
+      "version"
+    ],
+    "type": "object"
+  },
   "set_agent_notice_settings": {
     "additionalProperties": false,
     "properties": {
@@ -17985,6 +18109,16 @@
   "update_agent": {
     "additionalProperties": false,
     "properties": {
+      "avatar": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      },
       "created_at": {
         "type": "string"
       },
@@ -18031,6 +18165,7 @@
       "label",
       "disabled",
       "primary",
+      "avatar",
       "created_at"
     ],
     "type": "object"

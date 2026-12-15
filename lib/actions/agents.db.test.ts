@@ -36,6 +36,8 @@ const schema = await import("@/lib/db/schema")
 const { AGENT_ACTIONS, Refusal, runAction } =
   await import("@/lib/actions/define")
 const ag = await import("@/lib/actions/agents")
+const av = await import("@/lib/actions/agent-avatars")
+const { default: sharp } = await import("sharp")
 const { checkApiKey } = await import("@/lib/actions/api-keys")
 const { isAdmin, adminAppsOf } = await import("@/lib/actions/authz")
 const { actions } = await import("@/lib/actions/registry")
@@ -474,5 +476,76 @@ test.skipIf(!url)(
     } finally {
       left.delete(web.erin.userId)
     }
+  }
+)
+
+test.skipIf(!url)(
+  "an agent's picture: its owner or the agent itself sets it, nobody else",
+  async () => {
+    const { agent, actor } = await makeAgent("alice", "pic")
+    const other = await makeAgent("alice", "pic2")
+    const base64 = (
+      await sharp({
+        create: {
+          width: 64,
+          height: 64,
+          channels: 3,
+          background: { r: 20, g: 50, b: 90 },
+        },
+      })
+        .png()
+        .toBuffer()
+    ).toString("base64")
+    const pictureOf = async (id: string) =>
+      (
+        await run<{ agents: { id: string; avatar: string | null }[] }>(
+          ag.listAgents,
+          web.bob,
+          {}
+        )
+      ).agents.find((a) => a.id === id)?.avatar
+    expect(await pictureOf(agent.id)).toBeNull()
+
+    const set = await run<{ version: string }>(av.setAgentAvatar, web.alice, {
+      agent_id: agent.id,
+      base64,
+    })
+    expect(await pictureOf(agent.id)).toBe(set.version)
+    const image = await run<{ version: string; contentType: string }>(
+      av.getAgentAvatar,
+      web.bob,
+      { agent_id: agent.id }
+    )
+    expect(image.version).toBe(set.version)
+    expect(image.contentType).toBe("image/webp")
+
+    // Its own key changes its own only, not its owner's other agent.
+    const own = await run<{ agent_id: string; version: string }>(
+      av.setAgentAvatar,
+      actor,
+      { base64 }
+    )
+    expect(own.agent_id).toBe(agent.id)
+    expect(own.version).not.toBe(set.version)
+    await refused(
+      run(av.setAgentAvatar, actor, { agent_id: other.agent.id, base64 }),
+      "只能改自己的頭像"
+    )
+    await refused(
+      run(av.removeAgentAvatar, actor, { agent_id: other.agent.id }),
+      "只能改自己的頭像"
+    )
+    await refused(
+      run(av.setAgentAvatar, web.bob, { agent_id: agent.id, base64 }),
+      "找不到這個 agent"
+    )
+    await refused(
+      run(av.removeAgentAvatar, web.bob, { agent_id: agent.id }),
+      "找不到這個 agent"
+    )
+    await refused(run(av.setAgentAvatar, web.alice, { base64 }), "agent_id")
+
+    await run(av.removeAgentAvatar, actor, {})
+    expect(await pictureOf(agent.id)).toBeNull()
   }
 )

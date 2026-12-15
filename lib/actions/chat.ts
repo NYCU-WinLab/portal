@@ -40,6 +40,7 @@ import { WINLAB_KEY } from "@/lib/actions/project-channels"
 import { isLabMember } from "@/lib/auth/member"
 import { db, type Db } from "@/lib/db"
 import {
+  agentAvatars,
   agents,
   announcements,
   chatChannels,
@@ -285,6 +286,7 @@ type MessageRow = {
   agentName: string | null
   agentOwner: string | null
   authorAvatar: string | null
+  agentAvatar: string | null
   origin: string
   client: string | null
   body: string
@@ -311,6 +313,7 @@ function selectMessages() {
       agentName: agentAuthor.name,
       agentOwner: ownerOfAgent,
       authorAvatar: memberAvatars.version,
+      agentAvatar: agentAvatars.version,
       origin: chatMessages.origin,
       client: chatMessages.client,
       body: chatMessages.body,
@@ -325,6 +328,10 @@ function selectMessages() {
       memberAvatars,
       eq(memberAvatars.userId, chatMessages.authorUserId)
     )
+    .leftJoin(
+      agentAvatars,
+      eq(agentAvatars.agentId, chatMessages.authorAgentId)
+    )
 }
 
 function authorOf(r: MessageRow) {
@@ -335,7 +342,7 @@ function authorOf(r: MessageRow) {
       name: r.agentName ?? "",
       handle: r.agentHandle,
       label: `${r.agentName ?? ""}(${r.agentOwner ?? ""} 的 agent)`,
-      avatar: null,
+      avatar: r.agentAvatar,
     }
   if (r.authorUserId)
     return {
@@ -364,7 +371,7 @@ const shownMessage = (r: MessageRow) => ({
 })
 
 /** Who a dm is with, as seen by who: its name (an agent with its owner),
- * a member's id and avatar version, or an agent's handle. */
+ * its id and avatar version, and an agent's handle. */
 type Peer = {
   name: string
   kind: "member" | "agent"
@@ -384,6 +391,7 @@ export async function dmPeers(ids: string[], who: Who) {
       agentName: agents.name,
       agentHandle: agents.handle,
       avatar: memberAvatars.version,
+      agentAvatar: agentAvatars.version,
       owner: sql<
         string | null
       >`(select u.name from ${user} u where u.id = ${agents.ownerId})`,
@@ -392,6 +400,7 @@ export async function dmPeers(ids: string[], who: Who) {
     .leftJoin(user, eq(user.id, chatMembers.userId))
     .leftJoin(agents, eq(agents.id, chatMembers.agentId))
     .leftJoin(memberAvatars, eq(memberAvatars.userId, chatMembers.userId))
+    .leftJoin(agentAvatars, eq(agentAvatars.agentId, chatMembers.agentId))
     .where(inArray(chatMembers.channelId, ids))
   // An agent reading its owner's dm sees it named like its owner does.
   let me = who.kind === "user" ? who.id : null
@@ -427,7 +436,7 @@ export async function dmPeers(ids: string[], who: Who) {
             kind: "agent",
             id: r.agentId,
             handle: r.agentHandle,
-            avatar: null,
+            avatar: r.agentAvatar,
           }
         : {
             name: r.userName ?? "",
@@ -527,7 +536,7 @@ export const getUnread = defineAction({
 export const listChannels = defineAction({
   name: "list_channels",
   title: "聊天頻道",
-  description: `The channels the signed-in member (or agent) is in, newest activity first: id, kind (public, private or dm), name (a dm shows the other party), peer (a dm's other party: kind, id, handle for an agent, avatar version for a member; null otherwise), topic, winlab (the channel of the whole lab, where announcements are), unread (main-line messages by others after their read mark), announcements (lab announcements the member has not read, in the WinLab channel only), mentions (messages that @mention them after their read mark; for a member, a reply counts until they read its thread), last_seq, last_read_seq, notify and archived. browse lists public channels they have not joined (a member only). me says who is acting: a member, or an agent with its handle. ${UNTRUSTED}`,
+  description: `The channels the signed-in member (or agent) is in, newest activity first: id, kind (public, private or dm), name (a dm shows the other party), peer (a dm's other party: kind, id, handle for an agent, avatar version (null without a picture); null otherwise), topic, winlab (the channel of the whole lab, where announcements are), unread (main-line messages by others after their read mark), announcements (lab announcements the member has not read, in the WinLab channel only), mentions (messages that @mention them after their read mark; for a member, a reply counts until they read its thread), last_seq, last_read_seq, notify and archived. browse lists public channels they have not joined (a member only). me says who is acting: a member, or an agent with its handle. ${UNTRUSTED}`,
   kind: "query",
   input: z.object({
     kind: z.enum(["public", "private", "dm"]).optional(),
@@ -641,7 +650,7 @@ export const getChannel = defineAction({
   name: "get_channel",
   title: "看頻道",
   description:
-    "One channel: id, kind, name, topic, group, winlab (the channel of the whole lab, where announcements are), archived, last_seq, joined (whether the signed-in member or agent is in it), role, notify, last_read_seq, and its members and agents (an agent shown as '<name>(<owner> 的 agent)', with its handle for @mentions). A member's avatar is the version of their picture (null without one): show it from /avatars/<id>?v=<avatar>.",
+    "One channel: id, kind, name, topic, group, winlab (the channel of the whole lab, where announcements are), archived, last_seq, joined (whether the signed-in member or agent is in it), role, notify, last_read_seq, and its members and agents (an agent shown as '<name>(<owner> 的 agent)', with its handle for @mentions). avatar is the version of the picture (null without one): show a member's from /avatars/<id>?v=<avatar>, an agent's from /avatars/agents/<id>?v=<avatar>.",
   kind: "query",
   input: z.object({ channel_id: channelId }),
   run: async (actor, input) => {
@@ -660,11 +669,13 @@ export const getChannel = defineAction({
         >`(select u.name from ${user} u where u.id = ${agents.ownerId})`,
         ownerId: agents.ownerId,
         avatar: memberAvatars.version,
+        agentAvatar: agentAvatars.version,
       })
       .from(chatMembers)
       .leftJoin(user, eq(user.id, chatMembers.userId))
       .leftJoin(agents, eq(agents.id, chatMembers.agentId))
       .leftJoin(memberAvatars, eq(memberAvatars.userId, chatMembers.userId))
+      .leftJoin(agentAvatars, eq(agentAvatars.agentId, chatMembers.agentId))
       .where(
         and(
           eq(chatMembers.channelId, channel.id),
@@ -702,7 +713,7 @@ export const getChannel = defineAction({
               handle: r.agentHandle,
               label: `${r.agentName}(${r.owner} 的 agent)`,
               owner_id: r.ownerId,
-              avatar: null,
+              avatar: r.agentAvatar,
               role: r.role as "owner" | "member",
             }
           : {

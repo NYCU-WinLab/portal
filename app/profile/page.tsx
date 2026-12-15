@@ -25,6 +25,7 @@ import { ntd } from "@/lib/money"
 import { accountConsoleUrl } from "@/lib/keycloak"
 
 import { AliasSettings } from "./alias-settings"
+import { loadGravatar, removeAvatar, saveAvatar } from "./actions"
 import { AvatarSettings } from "./avatar-settings"
 import { DoorGreetingSettings } from "./door-greeting-settings"
 import { SignatureSettings } from "./signature-settings"
@@ -162,9 +163,14 @@ export default async function ProfilePage() {
         <section className="flex flex-col gap-6">
           <SectionHeader title="頭像" />
           <AvatarSettings
-            userId={actor.userId}
             name={"error" in profile ? "" : (profile.chineseName ?? "")}
-            version={avatar?.version ?? null}
+            src={
+              avatar &&
+              `/avatars/${actor.userId}?size=large&v=${avatar.version}`
+            }
+            save={saveAvatar}
+            remove={removeAvatar}
+            gravatar={loadGravatar}
           />
         </section>
         <section className="flex flex-col gap-6">
