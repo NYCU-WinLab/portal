@@ -288,11 +288,23 @@ export const openChatAttachment = defineAction({
   kind: "query",
   mcpExcludedBecause:
     "It returns a byte stream for the browser; agents read files with get_chat_attachment.",
-  input: z.object({ attachment_id: attachmentId, variant }),
+  input: z.object({
+    attachment_id: attachmentId,
+    variant,
+    known: z
+      .boolean()
+      .default(false)
+      .describe("The browser has the bytes: only check access, body is null"),
+  }),
   run: async (actor, input) => {
     const row = await readable(actor, input.attachment_id)
     const kind = row.kind as "image" | "file"
     const v = kind === "image" ? input.variant : "full"
+    const contentType = v === "full" ? row.contentType : "image/webp"
+    // Storage is not asked: opening the file and then cancelling its stream
+    // never came back, and the image stayed blank.
+    if (input.known)
+      return { name: row.name, kind, contentType, body: null, size: 0 }
     const response = await chatFiles.get(
       row.id,
       storedName(kind, row.contentType, v)
@@ -301,7 +313,7 @@ export const openChatAttachment = defineAction({
     return {
       name: row.name,
       kind,
-      contentType: v === "full" ? row.contentType : "image/webp",
+      contentType,
       body: response.body!,
       size: Number(response.headers.get("content-length") ?? 0),
     }
