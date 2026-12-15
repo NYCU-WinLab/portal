@@ -8831,6 +8831,55 @@
     }
   },
   {
+    "name": "get_unread",
+    "title": "未讀訊息",
+    "description": "How many chat messages the signed-in member (or agent) has not read, counted as list_channels counts unread, over the channels they are in that are not archived and not set to notify none. first is the channel holding the oldest unread message (its id, and the seq the read mark is at, so the next message is the first unread); null when everything is read. The web shows count beside the member's name and opens first.",
+    "kind": "query",
+    "app": "chat",
+    "hash": "db690b98477df85f",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {},
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "count": {
+          "type": "number"
+        },
+        "first": {
+          "anyOf": [
+            {
+              "additionalProperties": false,
+              "properties": {
+                "channel_id": {
+                  "type": "string"
+                },
+                "last_read_seq": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "channel_id",
+                "last_read_seq"
+              ],
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "count",
+        "first"
+      ],
+      "type": "object"
+    }
+  },
+  {
     "name": "get_unseen_release_notes",
     "title": "沒看過的更新",
     "description": "The release notes the signed-in member has not seen, newest first (at most the last 7 days), published after they last closed the release dialog.",

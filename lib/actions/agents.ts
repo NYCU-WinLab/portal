@@ -453,7 +453,7 @@ export async function claimAgentRegistration(
           throw new Claim({
             ok: false,
             status: 409,
-            error: `the agent already has ${MAX_KEYS} keys; revoke one on /agents`,
+            error: `the agent already has ${MAX_KEYS} keys; revoke one on /inbox/settings#agents`,
           })
         throw error
       })

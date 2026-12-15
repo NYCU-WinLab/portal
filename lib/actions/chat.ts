@@ -8,6 +8,7 @@ import {
   inArray,
   isNull,
   lt,
+  ne,
   or,
   sql,
 } from "drizzle-orm"
@@ -430,6 +431,57 @@ const mentionsAfter = (who: Who, after: unknown) => sql<number>`(
                 and f.user_id = ${who.id}), ${after})
           end`
     })`
+
+/** When the oldest main-line message after a seq by someone other than
+ * who was written; null when there is none. */
+const oldestUnread = (who: Who, after: unknown) => sql<string | null>`(
+  select min(m.created_at)::text from ${chatMessages} m
+  where m.channel_id = ${chatChannels.id}
+    and m.thread_root_id is null
+    and m.deleted_at is null
+    and m.seq > ${after}
+    and ${
+      who.kind === "agent"
+        ? sql`m.author_agent_id is distinct from ${who.id}`
+        : sql`(m.author_user_id is distinct from ${who.id} or m.author_agent_id is not null)`
+    })`
+
+export const getUnread = defineAction({
+  name: "get_unread",
+  title: "未讀訊息",
+  description:
+    "How many chat messages the signed-in member (or agent) has not read, counted as list_channels counts unread, over the channels they are in that are not archived and not set to notify none. first is the channel holding the oldest unread message (its id, and the seq the read mark is at, so the next message is the first unread); null when everything is read. The web shows count beside the member's name and opens first.",
+  kind: "query",
+  input: z.object({}),
+  run: async (actor) => {
+    const who = whoOf(actor)
+    const rows = await db
+      .select({
+        id: chatChannels.id,
+        lastReadSeq: chatMembers.lastReadSeq,
+        unread: unreadAfter(who, chatMembers.lastReadSeq),
+        oldest: oldestUnread(who, chatMembers.lastReadSeq),
+      })
+      .from(chatMembers)
+      .innerJoin(chatChannels, eq(chatChannels.id, chatMembers.channelId))
+      .where(
+        and(
+          memberIs(who),
+          isNull(chatChannels.archivedAt),
+          ne(chatMembers.notify, "none")
+        )
+      )
+    const waiting = rows.filter((r) => r.unread > 0 && r.oldest)
+    waiting.sort((a, b) => Date.parse(a.oldest!) - Date.parse(b.oldest!))
+    const first = waiting[0]
+    return {
+      count: waiting.reduce((sum, r) => sum + r.unread, 0),
+      first: first
+        ? { channel_id: first.id, last_read_seq: first.lastReadSeq }
+        : null,
+    }
+  },
+})
 
 export const listChannels = defineAction({
   name: "list_channels",

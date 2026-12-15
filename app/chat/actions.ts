@@ -33,7 +33,7 @@ async function call<T>(action: Action, input: unknown) {
   try {
     const result = (await runAction(action, actor, input)) as T
     revalidatePath("/chat", "layout")
-    revalidatePath("/agents")
+    revalidatePath("/inbox/settings")
     return { result }
   } catch (error) {
     return { error: errorMessage(error) }
