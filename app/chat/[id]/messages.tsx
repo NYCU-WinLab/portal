@@ -181,6 +181,7 @@ export function Messages({
                         {
                           label: "回覆",
                           icon: <MessageSquareIcon />,
+                          swipe: true,
                           onSelect: () =>
                             router.push(`/chat/${channelId}?thread=${m.id}`, {
                               scroll: false,

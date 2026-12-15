@@ -2,11 +2,14 @@
 
 import * as React from "react"
 import Link from "next/link"
-import { EllipsisIcon } from "lucide-react"
+import { CopyIcon, EllipsisIcon, ReplyIcon } from "lucide-react"
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuTrigger,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -126,15 +129,17 @@ type MessageAction = {
   onSelect: () => void
   /** Comes last in the menu, after a line. */
   destructive?: boolean
+  /** On a touch screen, swiping the message left runs it: the reply. */
+  swipe?: boolean
 }
 
 // One message. The first of a run by the same author shows the avatar, the
 // name and the time; the rest of the run (grouped) shows only the text, with
 // its time in the gutter on hover. Pointing at a message shows its first two
 // actions as icon buttons and a ⋯ menu with all of them. A touch screen
-// has no hover: tapping the message lists its actions under the text.
-// Long words, links and identifiers break anywhere, so nothing is wider
-// than the pane.
+// works like Telegram: a long press opens the menu (Copy first) and a swipe
+// to the left runs the swipe action; a tap does nothing. Long words, links
+// and identifiers break anywhere, so nothing is wider than the pane.
 function Message({
   author,
   time,
@@ -168,91 +173,190 @@ function Message({
   children?: React.ReactNode
 }) {
   const head = !grouped || !!title
-  // A touch screen has no hover: tapping a message opens its actions
-  // under the text, and tapping it again closes them.
-  const [open, setOpen] = React.useState(false)
-  const hasActions = actions.length > 0 && !deleted
-  return (
+  const live = !deleted
+  const text = React.useRef<HTMLDivElement>(null)
+  const menu: MessageAction[] = live
+    ? [
+        {
+          label: "複製",
+          icon: <CopyIcon />,
+          onSelect: () =>
+            void navigator.clipboard?.writeText(text.current?.innerText ?? ""),
+        },
+        ...actions,
+      ]
+    : []
+  const swipe = live ? actions.find((a) => a.swipe) : undefined
+  // A swipe moves the row with the finger, set straight on the element so
+  // a drag does not re-render the list.
+  const row = React.useRef<HTMLDivElement>(null)
+  const hint = React.useRef<HTMLSpanElement>(null)
+  const drag = React.useRef<{
+    x: number
+    y: number
+    shift: number
+    sideways?: boolean
+  }>(null)
+  const move = (shift: number) => {
+    if (drag.current) drag.current.shift = shift
+    row.current?.style.setProperty("translate", shift ? `${shift}px 0` : "")
+    hint.current?.style.setProperty("opacity", String(-shift / SWIPE))
+  }
+  const article = (
     <article
       data-slot="message"
-      data-open={open || undefined}
       aria-label={`${author.name}，${time}`}
-      onClick={(event) => {
-        if (!hasActions) return
-        if ((event.target as Element).closest("a, button, [role=menu]")) return
-        setOpen((now) => !now)
+      onTouchStart={(event) => {
+        if (!swipe) return
+        const t = event.touches[0]
+        drag.current = { x: t.clientX, y: t.clientY, shift: 0 }
+        row.current?.style.setProperty("transition", "none")
+      }}
+      onTouchMove={(event) => {
+        const d = drag.current
+        if (!d) return
+        const t = event.touches[0]
+        const x = t.clientX - d.x
+        const y = t.clientY - d.y
+        if (d.sideways === undefined) {
+          if (Math.abs(x) < 8 && Math.abs(y) < 8) return
+          d.sideways = x < 0 && Math.abs(x) > Math.abs(y)
+        }
+        if (d.sideways) move(Math.max(-SWIPE * 1.25, Math.min(0, x)))
+      }}
+      onTouchEnd={() => {
+        if ((drag.current?.shift ?? 0) <= -SWIPE) swipe?.onSelect()
+        row.current?.style.removeProperty("transition")
+        move(0)
+        drag.current = null
+      }}
+      onTouchCancel={() => {
+        row.current?.style.removeProperty("transition")
+        move(0)
+        drag.current = null
       }}
       className={cn(
-        "group/message relative flex gap-4 rounded-control border-l-2 border-transparent px-2 py-1 transition-colors duration-state focus-within:bg-muted hover:bg-muted data-open:bg-muted",
+        "group/message relative flex shrink-0 gap-4 overflow-hidden rounded-control border-l-2 border-transparent px-2 py-1 transition-colors duration-state data-popup-open:bg-muted pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none] pointer-fine:focus-within:bg-muted pointer-fine:hover:bg-muted",
         head && "mt-3",
         mentioned && "border-primary bg-primary/10 hover:bg-primary/10",
         className
       )}
     >
-      <div className="w-10 shrink-0">
-        {head ? (
-          <Avatar>
-            {author.image && <AvatarImage src={author.image} alt="" />}
-            <AvatarFallback>{author.name.slice(0, 1)}</AvatarFallback>
-          </Avatar>
-        ) : (
-          <time
-            dateTime={dateTime}
-            className="block text-right text-muted-foreground tabular-nums opacity-0 group-focus-within/message:opacity-100 group-hover/message:opacity-100 pointer-coarse:opacity-100"
-          >
-            {time}
-          </time>
-        )}
-      </div>
-      <div className="flex min-w-0 flex-1 flex-col">
-        {head && (
-          <header className="flex min-w-0 flex-wrap items-center gap-x-2">
-            <span className="truncate font-medium">{author.name}</span>
-            {author.agent && (
-              <>
-                <span className="truncate text-muted-foreground">
-                  {author.agent.owner} 的 agent
-                </span>
-                <Badge variant="outline">agent</Badge>
-              </>
-            )}
-            {author.via && (
-              <Badge variant="outline" className="max-w-full truncate">
-                {author.via}
-              </Badge>
-            )}
+      {swipe && (
+        <span
+          ref={hint}
+          aria-hidden
+          className="absolute inset-y-0 right-2 flex items-center text-muted-foreground opacity-0 [&_svg]:size-5"
+        >
+          <ReplyIcon />
+        </span>
+      )}
+      <div
+        ref={row}
+        className="flex min-w-0 flex-1 gap-4 transition-transform duration-state"
+      >
+        {/* The avatar spans the name line and the first line of text: its top
+          is the name's em-box top, its bottom the text's em-box bottom
+          (avatar-row and avatar-row-top derive from the type tokens). */}
+        <div className="w-avatar-row shrink-0">
+          {head ? (
+            <Avatar className="mt-avatar-row-top size-avatar-row">
+              {author.image && <AvatarImage src={author.image} alt="" />}
+              <AvatarFallback>{author.name.slice(0, 1)}</AvatarFallback>
+            </Avatar>
+          ) : (
             <time
               dateTime={dateTime}
-              className="text-muted-foreground tabular-nums"
+              className="block text-right text-muted-foreground tabular-nums opacity-0 group-focus-within/message:opacity-100 group-hover/message:opacity-100 pointer-coarse:opacity-100"
             >
               {time}
             </time>
-          </header>
-        )}
-        {title && <p className="font-semibold wrap-anywhere">{title}</p>}
-        <div
-          className={cn(
-            "max-w-prose wrap-anywhere whitespace-pre-wrap",
-            deleted && "text-muted-foreground"
-          )}
-        >
-          {deleted ? "訊息已刪除" : children}
-          {edited && !deleted && (
-            <span className="text-muted-foreground">（已編輯）</span>
           )}
         </div>
-        {thread}
-        {hasActions && open && <TouchActions actions={actions} />}
+        <div className="flex min-w-0 flex-1 flex-col">
+          {head && (
+            <header className="flex min-w-0 flex-wrap items-center gap-x-2">
+              <span className="truncate font-medium">{author.name}</span>
+              {author.agent && (
+                <>
+                  <span className="truncate text-muted-foreground">
+                    {author.agent.owner} 的 agent
+                  </span>
+                  <Badge variant="outline">agent</Badge>
+                </>
+              )}
+              {author.via && (
+                <span className="max-w-40 truncate text-muted-foreground">
+                  {author.via}
+                </span>
+              )}
+              <time
+                dateTime={dateTime}
+                className="text-muted-foreground tabular-nums"
+              >
+                {time}
+              </time>
+            </header>
+          )}
+          {title && (
+            <p className="leading-read font-semibold wrap-anywhere">{title}</p>
+          )}
+          <div
+            ref={text}
+            className={cn(
+              "max-w-prose leading-read wrap-anywhere whitespace-pre-wrap",
+              deleted && "text-muted-foreground"
+            )}
+          >
+            {deleted ? "訊息已刪除" : children}
+            {edited && !deleted && (
+              <span className="text-muted-foreground">（已編輯）</span>
+            )}
+          </div>
+          {thread}
+        </div>
       </div>
-      {hasActions && <MessageActions actions={actions} />}
+      {live && actions.length > 0 && <MessageActions actions={actions} />}
     </article>
+  )
+  if (!live) return article
+  return (
+    <ContextMenu>
+      <ContextMenuTrigger render={article} />
+      <ContextMenuContent>
+        <MenuItems actions={menu} />
+      </ContextMenuContent>
+    </ContextMenu>
+  )
+}
+
+/** How far a swipe goes before it counts, in px. */
+const SWIPE = 56
+
+function MenuItems({ actions }: { actions: MessageAction[] }) {
+  const plain = actions.filter((a) => !a.destructive)
+  const risky = actions.filter((a) => a.destructive)
+  return (
+    <>
+      {plain.map((action) => (
+        <DropdownMenuItem key={action.label} onClick={action.onSelect}>
+          {action.icon}
+          {action.label}
+        </DropdownMenuItem>
+      ))}
+      {risky.length > 0 && plain.length > 0 && <DropdownMenuSeparator />}
+      {risky.map((action) => (
+        <DropdownMenuItem key={action.label} onClick={action.onSelect}>
+          {action.icon}
+          {action.label}
+        </DropdownMenuItem>
+      ))}
+    </>
   )
 }
 
 function MessageActions({ actions }: { actions: MessageAction[] }) {
   const quick = actions.filter((a) => !a.destructive).slice(0, 2)
-  const plain = actions.filter((a) => !a.destructive)
-  const risky = actions.filter((a) => a.destructive)
   const button =
     "flex size-8 items-center justify-center rounded-control text-muted-foreground transition-colors duration-state outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 [&_svg]:size-4"
   return (
@@ -279,47 +383,9 @@ function MessageActions({ actions }: { actions: MessageAction[] }) {
           <EllipsisIcon />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          {plain.map((action) => (
-            <DropdownMenuItem key={action.label} onClick={action.onSelect}>
-              {action.icon}
-              {action.label}
-            </DropdownMenuItem>
-          ))}
-          {risky.length > 0 && plain.length > 0 && <DropdownMenuSeparator />}
-          {risky.map((action) => (
-            <DropdownMenuItem key={action.label} onClick={action.onSelect}>
-              {action.icon}
-              {action.label}
-            </DropdownMenuItem>
-          ))}
+          <MenuItems actions={actions} />
         </DropdownMenuContent>
       </DropdownMenu>
-    </div>
-  )
-}
-
-/** A row under a tapped message on a touch screen: every action as a
- * 40px button with its name, in the flow, so it never covers the text. */
-function TouchActions({ actions }: { actions: MessageAction[] }) {
-  return (
-    <div
-      data-slot="message-touch-actions"
-      className="hidden flex-wrap gap-2 pt-2 pointer-coarse:flex"
-    >
-      {actions.map((action) => (
-        <button
-          key={action.label}
-          type="button"
-          onClick={action.onSelect}
-          className={cn(
-            "flex h-10 items-center gap-2 rounded-control border border-input px-3 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 [&_svg]:size-4",
-            action.destructive && "text-destructive"
-          )}
-        >
-          {action.icon}
-          {action.label}
-        </button>
-      ))}
     </div>
   )
 }

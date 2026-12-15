@@ -154,7 +154,10 @@ function Composer({
           ))}
         </ul>
       )}
-      <div className="flex items-end gap-1 rounded-menu border border-input p-1 transition-colors duration-state focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 dark:bg-input/30">
+      {/* One rhythm on both sides: the box's edge to the + glyph equals the
+          glyph to the text. Focus only darkens the border: this box is large,
+          and a 3px ring around it outweighs every other field's focus. */}
+      <div className="flex items-end gap-1 rounded-menu border border-input p-1 transition-colors duration-state focus-within:border-ring dark:bg-input/30">
         {before}
         <Textarea
           ref={ref}
@@ -211,7 +214,10 @@ function Composer({
               }
             }
           }}
-          className="max-h-48 min-h-10 flex-1 resize-none border-0 bg-transparent focus-visible:ring-0 dark:bg-transparent"
+          className={cn(
+            "max-h-48 min-h-10 flex-1 resize-none border-0 bg-transparent focus-visible:ring-0 dark:bg-transparent",
+            before && "pl-0"
+          )}
         />
         {/* Quiet until this box has text: with a thread open beside the
             channel, only the composer being written in shows a primary
