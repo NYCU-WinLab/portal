@@ -81,6 +81,7 @@ type Messages = {
     body: string
     author: { kind: string; label: string } | null
     replies: { count: number } | null
+    reply_to: { id: string; text: string; deleted: boolean } | null
     deleted: boolean
   }[]
 }
@@ -223,7 +224,7 @@ test.skipIf(!url)(
 )
 
 test.skipIf(!url)(
-  "threads: replies follow their root, titles only on a root",
+  "replies: on the one timeline with what they answer, titles only on a message",
   async () => {
     const c = await channel("alice", "public", [u("bob")])
     const root = await send(web.alice, c.id, "topic", {
@@ -235,29 +236,42 @@ test.skipIf(!url)(
         thread_root_id: root.message_id,
         thread_title: "t",
       }),
-      "只有串的第 1 則"
+      "不能有標題"
     )
     const main = await run<Messages>(ch.listMessages, web.alice, {
       channel_id: c.id,
     })
-    expect(main.messages).toHaveLength(1)
+    expect(main.messages.map((m) => m.body)).toEqual(["topic", "reply"])
     expect(main.messages[0].replies).toMatchObject({ count: 1 })
+    expect(main.messages[0].reply_to).toBeNull()
+    expect(main.messages[1].reply_to).toMatchObject({
+      id: root.message_id,
+      text: "A task",
+      deleted: false,
+    })
     const thread = await run<Messages>(ch.listMessages, web.alice, {
       channel_id: c.id,
       thread_root_id: root.message_id,
     })
     expect(thread.messages.map((m) => m.body)).toEqual(["topic", "reply"])
-    // A mention in a reply is read in its thread, not on the main line.
+    // A reply to a reply joins the message that one answers.
     await send(web.alice, c.id, `@${u("bob")} look`, {
-      thread_root_id: root.message_id,
+      thread_root_id: main.messages[1].id,
+    })
+    const after = await run<Messages>(ch.listMessages, web.bob, {
+      channel_id: c.id,
+    })
+    expect(after.messages.at(-1)?.reply_to?.id).toBe(root.message_id!)
+    // A mention in a reply counts, and reading the channel reads it.
+    expect(await unreadOf(web.bob, c.id)).toMatchObject({
+      unread: 1,
+      mentions: 1,
     })
     await run(ch.markChannelRead, web.bob, { channel_id: c.id })
-    expect(await unreadOf(web.bob, c.id)).toMatchObject({ mentions: 1 })
-    await run(ch.markChannelRead, web.bob, {
-      channel_id: c.id,
-      thread_root_id: root.message_id,
+    expect(await unreadOf(web.bob, c.id)).toMatchObject({
+      unread: 0,
+      mentions: 0,
     })
-    expect(await unreadOf(web.bob, c.id)).toMatchObject({ mentions: 0 })
   }
 )
 
@@ -497,6 +511,23 @@ test.skipIf(!url)(
       sent.thread_id,
     ])
     expect(reply.message_id).toBeTruthy()
+    // Up to the message before the reply, the thread is still unread;
+    // reading the channel to the reply reads the thread in the inbox too.
+    const unreadInbox = async () =>
+      (
+        await run<{ threads: { id: string; unread: boolean }[] }>(
+          ib.listMyInbox,
+          web.alice,
+          {}
+        )
+      ).threads.find((t) => t.id === sent.thread_id)?.unread
+    await run(ch.markChannelRead, web.alice, {
+      channel_id: dm!.id,
+      seq: reply.seq! - 1,
+    })
+    expect(await unreadInbox()).toBe(true)
+    await run(ch.markChannelRead, web.alice, { channel_id: dm!.id })
+    expect(await unreadInbox()).toBe(false)
     // A chat thread is not an inbox thread.
     const c = await channel("alice", "public", [u("bob")])
     const root = await send(web.alice, c.id, "chat only", {
