@@ -72,17 +72,30 @@ export function MarkRead({
 }) {
   React.useEffect(() => {
     if (!seq) return
+    let done = false
+    // A failed request (offline, or a deploy moved the action) must not be an
+    // unhandled rejection: wait for the network or the tab, then try again.
     const read = () => {
-      if (document.visibilityState !== "visible") return false
-      void markRead(channelId, seq, threadRootId)
-      return true
+      if (done || document.visibilityState !== "visible") return
+      markRead(channelId, seq, threadRootId).then(
+        () => {
+          done = true
+          stop()
+        },
+        () => {}
+      )
     }
-    if (read()) return
-    const onVisible = () => {
-      if (read()) document.removeEventListener("visibilitychange", onVisible)
+    const stop = () => {
+      document.removeEventListener("visibilitychange", read)
+      window.removeEventListener("online", read)
     }
-    document.addEventListener("visibilitychange", onVisible)
-    return () => document.removeEventListener("visibilitychange", onVisible)
+    document.addEventListener("visibilitychange", read)
+    window.addEventListener("online", read)
+    read()
+    return () => {
+      done = true
+      stop()
+    }
   }, [channelId, seq, threadRootId])
   return null
 }
