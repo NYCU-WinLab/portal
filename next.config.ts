@@ -5,10 +5,12 @@ const nextConfig: NextConfig = {
   // prerenders, and the model would only ask for Suspense around each read.
   output: "standalone",
   // Trip files (up to 10 MB) and menu photos reach the server as base64 in
-  // a server action, a third larger than the file.
+  // a server action, a third larger than the file. The proxy has its own
+  // limit and cuts what is over it (issue 656), so it must not be lower.
   // authInterrupts: forbidden() renders app/forbidden.tsx with a 403.
   experimental: {
     serverActions: { bodySizeLimit: "15mb" },
+    proxyClientMaxBodySize: "15mb",
     authInterrupts: true,
   },
   // Rooms became part of Meetings; /rooms/join/<id> stays, it is in invites.
