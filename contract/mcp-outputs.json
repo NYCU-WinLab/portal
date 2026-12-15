@@ -7286,7 +7286,6 @@
                 "chat.channel.updated",
                 "chat.message.created",
                 "chat.message.updated",
-                "chat.reaction.updated",
                 "chat.read",
                 "chat.task.updated",
                 "inbox.post.created",
@@ -7302,17 +7301,17 @@
             }
           },
           "required": [
-            "id",
-            "type",
             "at",
-            "thread_id",
+            "id",
             "kind",
-            "subject",
-            "from",
             "agent",
+            "note",
+            "subject",
             "client",
+            "from",
+            "thread_id",
             "excerpt",
-            "note"
+            "type"
           ],
           "type": "object"
         },
