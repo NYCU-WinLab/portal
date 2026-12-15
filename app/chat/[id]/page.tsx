@@ -312,9 +312,11 @@ export default async function ChannelPage({
           readSeq={channel.last_read_seq}
           mentions={mentions}
           placeholder={
-            channel.kind === "dm"
-              ? `傳訊息給 ${channel.name}`
-              : `傳訊息到 # ${channel.name}`
+            channel.peer?.self
+              ? "傳訊息給自己"
+              : channel.kind === "dm"
+                ? `傳訊息給 ${channel.name}`
+                : `傳訊息到 # ${channel.name}`
           }
           canSend={canSend}
           called={called}
