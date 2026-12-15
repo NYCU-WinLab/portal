@@ -5,14 +5,20 @@
 // list_agent_notices), written in the sender's transaction, and grants the
 // agent that one thread (agent_threads) so it can read it and answer as
 // itself. It never sees the owner's other channels or inbox.
-import { and, desc, eq, inArray, isNull, or } from "drizzle-orm"
+import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm"
 import { z } from "zod"
 
 import { defineAction, Refusal } from "@/lib/actions/define"
 import { eventsAfter, type NoticeType } from "@/lib/actions/inbox-events"
 import { blockersOf } from "@/lib/actions/inbox-safety"
 import { db, type Db } from "@/lib/db"
-import { agentThreads, agents, chatMessages } from "@/lib/db/chat"
+import {
+  agentThreads,
+  agents,
+  chatChannels,
+  chatMembers,
+  chatMessages,
+} from "@/lib/db/chat"
 import { inboxEvents, inboxSettings } from "@/lib/db/inbox"
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0]
@@ -143,7 +149,11 @@ async function mentionedAgents(tx: Db | Tx, ids: string[], authorId: string) {
   return rows.filter((r) => !blockers.has(r.ownerId)).map((r) => r.id)
 }
 
-/** Whether an agent was granted this thread of this channel. */
+/** Whether an agent may reach this thread of this channel: it was granted
+ * the thread, and its owner may still read the channel (public, or the
+ * owner is in it). A grant ends when the owner leaves or is removed; it
+ * does not end when the owner switches a kind of notice off, which only
+ * stops new notices. */
 export async function agentHasThread(
   agentId: string,
   channelId: string,
@@ -152,11 +162,19 @@ export async function agentHasThread(
   const [row] = await db
     .select({ id: agentThreads.agentId })
     .from(agentThreads)
+    .innerJoin(agents, eq(agents.id, agentThreads.agentId))
+    .innerJoin(chatChannels, eq(chatChannels.id, agentThreads.channelId))
     .where(
       and(
         eq(agentThreads.agentId, agentId),
         eq(agentThreads.threadRootId, rootId),
-        eq(agentThreads.channelId, channelId)
+        eq(agentThreads.channelId, channelId),
+        or(
+          eq(chatChannels.kind, "public"),
+          sql`exists (select 1 from ${chatMembers} cm
+            where cm.channel_id = ${chatChannels.id}
+              and cm.user_id = ${agents.ownerId})`
+        )
       )
     )
   return Boolean(row)

@@ -444,12 +444,29 @@ export const replyInbox = defineAction({
         input.body,
         input.client_ref
       )
+      const others = await othersIn(tx, input.thread_id, actor.userId)
       await queueInboxEvents(
         tx,
         "inbox.post.created",
         { threadId: input.thread_id, postId: row.id },
-        await othersIn(tx, input.thread_id, actor.userId)
+        others
       )
+      // In a dm, a reply is a direct message to the other (issue 515).
+      const [channel] = await tx
+        .select({ kind: chatChannels.kind })
+        .from(chatChannels)
+        .where(eq(chatChannels.id, me.channelId))
+      if (channel?.kind === "dm")
+        await queueAgentNotices(
+          tx,
+          {
+            channelId: me.channelId,
+            messageId: row.id,
+            threadRootId: input.thread_id,
+          },
+          { userId: actor.userId, agentId: null },
+          [{ type: "owner.direct_message", owners: others }]
+        )
       return { ...row, duplicate: false }
     })
     return { post_id: post.id, ...notHeld, duplicate: post.duplicate }
