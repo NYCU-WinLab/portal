@@ -167,10 +167,7 @@ export function PushForm({
           checked={preview}
           aria-label="鎖定畫面顯示內容"
           onCheckedChange={(on) =>
-            report(
-              setPushPreview(on),
-              on ? "通知會顯示訊息內容" : "通知只顯示誰傳的"
-            ).catch(() => {})
+            report(setPushPreview(on), on ? "已開啟" : "已關閉").catch(() => {})
           }
         />
       </FieldRow>
