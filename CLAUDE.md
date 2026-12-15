@@ -34,4 +34,6 @@ The rewrite of portal.winlab.tw on plain Postgres. Apps move over one at a time;
 
 `bun run typecheck && bun run lint && bun run format:check && bun run tokens:check && bun run actions:check && bun run build`. Build and run on the sandbox, not the MacBook.
 
+**Test data on production lives only between test accounts.** They are the accounts in Keycloak's `/system` group (`test-master`, `winlab-test`, `test`), the one mark for accounts that are not people. `listMembers` filters on it: members never see them in a picker, search or by name, and a test account sees and reaches only other `/system` accounts. Never post, assign or open a direct message between a test account and a real member, not by SQL either; make a channel or a direct message between test accounts, and archive or delete it afterwards.
+
 `bun run test` runs every test file in its own global (`--isolate`), because Bun otherwise shares `mock.module` across files. The `*.db.test.ts` files skip unless their `*_TEST_DATABASE_URL` names a migrated Postgres; CI points them all at a throwaway one, and `MAIL_TEST_DATABASE_URL` at a second database because the mail tests need an empty outbox.

@@ -20,7 +20,7 @@ import { TaskControls } from "../../inbox/forms"
 import { JoinButton } from "../forms"
 import { CallSlot } from "../call-panel"
 import { MarkRead } from "../live"
-import { ChatScreen } from "../screen"
+import { ChatScreen, people } from "../screen"
 import { CallButton } from "./calls"
 import { Messages } from "./messages"
 import { Readers } from "./readers"
@@ -73,7 +73,7 @@ export default async function ChannelPage({
     if (error instanceof Refusal || error instanceof ZodError) notFound()
     throw error
   }
-  const [channel, newest, replies, inboxThread, admin, calls, post] =
+  const [channel, newest, replies, inboxThread, admin, calls, post, picks] =
     await Promise.all([
       runAction(getChannel, actor, { channel_id: id }).catch(refuse),
       runAction(listMessages, actor, {
@@ -103,7 +103,9 @@ export default async function ChannelPage({
       readersId
         ? runAction(getAnnouncement, actor, { id: readersId }).catch(() => null)
         : null,
+      people(actor),
     ])
+  const reachable = new Set(picks.map((p) => p.id))
   const open = calls?.calls.find(
     (c) => c.id === call && (c.state === "ringing" || c.state === "active")
   )
@@ -356,7 +358,7 @@ export default async function ChannelPage({
           keep={older || onlyAnnouncements ? undefined : title}
           highlight={thread ? undefined : hit}
           assignable={channel.members.flatMap((m) =>
-            m.kind === "member" && m.id !== actor.userId
+            m.kind === "member" && reachable.has(m.id)
               ? [{ id: m.id, name: m.name }]
               : []
           )}

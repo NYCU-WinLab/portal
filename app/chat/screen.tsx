@@ -5,6 +5,7 @@ import {
   MegaphoneIcon,
   UserIcon,
 } from "lucide-react"
+import { cache } from "react"
 
 import {
   ChannelItem,
@@ -42,15 +43,17 @@ export const taskBadge: Record<
 }
 
 /** Members and agents in one list, for the pickers: people by name, agents
- * as @handle (what open_dm and create_channel take). */
-export async function people(actor: Actor) {
+ * as @handle (what open_dm and create_channel take). Only people who can be
+ * written to: the server refuses the rest. Once per request: the page and
+ * the screen around it share it. */
+export const people = cache(async (actor: Actor) => {
   const [members, { agents }] = await Promise.all([
     runAction(listMembers, actor, {}),
     runAction(listAgents, actor, {}),
   ])
   const list: PickerMember[] = [
     ...members
-      .filter((m) => m.id !== actor.userId)
+      .filter((m) => m.active && m.id !== actor.userId)
       .map((m) => ({
         id: m.id,
         name: m.name,
@@ -65,7 +68,7 @@ export async function people(actor: Actor) {
     })),
   ]
   return list
-}
+})
 
 // Every chat page: the channel pane on the left (or the whole screen on a
 // phone at /chat), the page's own panes beside it. show=tasks turns the list

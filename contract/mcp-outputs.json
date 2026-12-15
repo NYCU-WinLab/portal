@@ -11972,6 +11972,9 @@
     "items": {
       "additionalProperties": false,
       "properties": {
+        "active": {
+          "type": "boolean"
+        },
         "avatar": {
           "anyOf": [
             {
@@ -12007,7 +12010,8 @@
         "name",
         "username",
         "email",
-        "avatar"
+        "avatar",
+        "active"
       ],
       "type": "object"
     },

@@ -1,6 +1,7 @@
 // Inbox safety (issue 459): one member's agent cannot flood, repeat or
 // speak for its member without leave.
-// - Limits: an agent may write 30 posts and reach 10 new people an hour.
+// - Limits: an agent may write 30 posts and reach 10 new people an hour;
+//   anyone, on the web too, may give 30 tasks an hour (issue 564).
 // - client_ref: the same ref from the same author returns the first post.
 // - Blocks: a member who blocked someone gets no new thread or task from
 //   them, and their replies in shared threads stay quiet.
@@ -14,13 +15,14 @@ import { type MailMode, mailModes } from "@/lib/actions/inbox-mail"
 import { resolveRecipients } from "@/lib/actions/member-aliases"
 import { db, type Db } from "@/lib/db"
 import { user } from "@/lib/db/auth-schema"
-import { chatMessages, chatThreadFollows } from "@/lib/db/chat"
+import { chatMessages, chatTasks, chatThreadFollows } from "@/lib/db/chat"
 import { inboxBlocks, inboxSettings } from "@/lib/db/inbox"
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0]
 
 export const HOURLY_POSTS = 30
 export const HOURLY_PEOPLE = 10
+export const HOURLY_TASKS = 30
 
 export const clientRef = z
   .string()
@@ -59,17 +61,32 @@ export async function postByRef(tx: Db | Tx, authorId: string, ref?: string) {
 
 /** Run first in a send's transaction: serialises the author's sends, so
  * two at once cannot both pass the limits, then checks them for an agent.
- * newPeople are the members this send adds to a thread. */
+ * newPeople are the members this send adds to a thread; task is set when it
+ * gives a new task, which is limited for everyone. */
 export async function guardSend(
   tx: Tx,
   actor: Actor,
-  { posts = 1, newPeople = [] as string[] } = {}
+  { posts = 1, newPeople = [] as string[], task = false } = {}
 ) {
   await tx.execute(
     sql`select pg_advisory_xact_lock(hashtext('inbox_send'), hashtext(${actor.userId}))`
   )
-  if (!isAgent(actor)) return
   const hour = sql`now() - interval '1 hour'`
+  if (task) {
+    const [{ given }] = await tx
+      .select({ given: count() })
+      .from(chatTasks)
+      .innerJoin(chatMessages, eq(chatMessages.id, chatTasks.threadRootId))
+      .where(
+        and(
+          eq(chatMessages.authorUserId, actor.userId),
+          gt(chatMessages.createdAt, hour)
+        )
+      )
+    if (given >= HOURLY_TASKS)
+      throw new Refusal(`1 小時最多派 ${HOURLY_TASKS} 個工作，請晚點再試`)
+  }
+  if (!isAgent(actor)) return
   const [{ n }] = await tx
     .select({ n: count() })
     .from(chatMessages)
