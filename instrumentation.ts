@@ -51,6 +51,9 @@ export async function register() {
     const { startProjectChannelSync } =
       await import("@/lib/actions/project-channels")
     startProjectChannelSync()
+    // Calls in chat follow LiveKit even when its webhooks were lost.
+    const { startCallReconcile } = await import("@/lib/actions/call-cards")
+    startCallReconcile()
   }
 
   const endpoint = process.env.OTEL_EXPORTER_OTLP_ENDPOINT?.replace(/\/+$/, "")

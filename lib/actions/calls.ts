@@ -5,6 +5,7 @@ import {
   cardChanged,
   dmChannels,
   markEnded,
+  markJoined,
   settle,
   shownCalls,
 } from "@/lib/actions/call-cards"
@@ -26,6 +27,7 @@ import {
   CALL_CAMERA_LIMIT,
   CALL_MAX_PEOPLE,
   callIdentity,
+  callPeople,
   callRoomName,
   callToken,
   closeCallRoom,
@@ -40,10 +42,6 @@ import {
 // and summaries and passes LiveKit's webhooks about it on to
 // /api/chat/calls/webhook, which calls applyCallEvent here. Calls are
 // never recorded.
-
-/** How long a direct-message call rings before the caller's page ends it
- * as missed. */
-export const RING_SECONDS = 45
 
 const callId = z.uuid("找不到這通通話")
 const channelId = z.uuid("找不到這個頻道")
@@ -71,7 +69,7 @@ export const listCalls = defineAction({
   name: "list_calls",
   title: "看通話",
   description:
-    "Calls going on now in the channels and direct messages the member is in (or in one channel with channel_id, the newest 20 there, ended ones too): id, channel_id, message_id (its card on the timeline), state (ringing: a direct-message call the other has not picked up; active; ended; missed; declined), started_by, started_at, ended_at, minutes (once ended), in_call (the members in it now) and rings (it is ringing for the signed-in member now). Also the limits: max_people in a call and max_cameras on at once.",
+    "Calls going on now in the channels and direct messages the member is in (or in one channel with channel_id, the newest 20 there, ended ones too): id, channel_id, message_id (its card on the timeline), state (ringing: a direct-message call the other has not picked up; active; ended; missed; declined; cancelled: the caller hung up before it had rung out), started_by, started_at, ended_at, minutes (once ended), in_call (the members in it now) and rings (it is ringing for the signed-in member now). Also the limits: max_people in a call and max_cameras on at once.",
   kind: "query",
   input: z.object({ channel_id: channelId.optional() }),
   run: async (actor, input) => {
@@ -158,11 +156,13 @@ export const startCall = defineAction({
       )
     if (open && !(await settle(open)).endedAt) {
       // Both hung up a direct-message call moments ago and its empty room
-      // is still there: calling again is a new call, so it rings.
+      // is still there: calling again is a new call, so it rings. LiveKit
+      // is asked too: someone on their way in is not in it yet.
       const over =
         channel.kind === "dm" &&
         open.inCall.length === 0 &&
-        open.joined.length > 0
+        open.joined.some((id) => id !== open.startedBy) &&
+        !(await callPeople(open.room).catch(() => ["unknown"]))?.length
       if (!over)
         return { call_id: open.id, channel_id: channel.id, existing: true }
       await markEnded(open)
@@ -209,8 +209,8 @@ export const getCallToken = defineAction({
   name: "get_call_token",
   title: "加入通話",
   description:
-    "The LiveKit server URL and a short token for the signed-in member's browser to join a call in a channel they are in.",
-  kind: "query",
+    "The LiveKit server URL and a short token for the signed-in member's browser to join a call in a channel they are in. Asking for it answers a direct-message call.",
+  kind: "mutation",
   input: z.object({ call_id: callId }),
   run: async (actor, input) => {
     requirePerson(actor)
@@ -221,6 +221,7 @@ export const getCallToken = defineAction({
       throw new Refusal("找不到這通通話")
     })
     if (call.endedAt) throw new Refusal("通話已結束")
+    await markJoined(call, actor.userId)
     const [me] = await db
       .select({ name: user.name })
       .from(user)
@@ -261,8 +262,9 @@ export const endCall = defineAction({
       channel.kind === "dm" &&
       call.startedBy !== actor.userId &&
       !call.joined.includes(actor.userId)
+    // First the card, so it never reads the room's end as people leaving.
+    await markEnded(call, { declinedBy: declining ? actor.userId : undefined })
     await closeCallRoom(call.room)
-    await markEnded(call, declining ? actor.userId : undefined)
     return { ended: true }
   },
 })

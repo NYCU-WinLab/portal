@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql } from "drizzle-orm"
+import { and, eq, inArray, isNull, sql } from "drizzle-orm"
 import { TrackSource, type WebhookEvent } from "livekit-server-sdk"
 
 import { announceChange } from "@/lib/actions/changes"
@@ -12,18 +12,27 @@ import {
   user,
 } from "@/lib/db/schema"
 import {
+  CALL_EMPTY_SECONDS,
+  callPeople,
   callRoomOpen,
   closeCallRoom,
   enforceCameraLimit,
   isCallRoom,
+  isPerson,
+  livekitConfigured,
   memberOfIdentity,
 } from "@/lib/livekit"
+import { emitErrorLog } from "@/lib/otel"
 
 // The state of chat calls (issue 526) and their cards on the timeline,
 // apart from the actions in calls.ts so list_messages (chat.ts) can show
 // a card without importing the actions that post one.
 
 export type CallRow = typeof chatCalls.$inferSelect
+
+/** How long a direct-message call rings before it is missed. The caller's
+ * page ends it then; reconcileCalls does when that page is gone. */
+export const RING_SECONDS = 45
 
 /** Members of a channel (people, not agents), for telling them a card
  * changed. */
@@ -48,12 +57,20 @@ export async function cardChanged(call: CallRow) {
   await announceChange("chat:call_card")
 }
 
-/** Closes a call in the database (once) and tells its channel. */
-export async function markEnded(call: CallRow, declinedBy?: string) {
+/** Closes a call in the database (once) and tells its channel. A room that
+ * closed by itself had been empty for a while: the call ended when the last
+ * person left, not now. */
+export async function markEnded(
+  call: CallRow,
+  { declinedBy, emptied }: { declinedBy?: string; emptied?: boolean } = {}
+) {
+  const end = emptied
+    ? sql`greatest(${chatCalls.startedAt}, now() - make_interval(secs => ${CALL_EMPTY_SECONDS}))`
+    : sql`now()`
   const [ended] = await db
     .update(chatCalls)
     .set({
-      endedAt: sql`coalesce(${chatCalls.endedAt}, now())`,
+      endedAt: sql`coalesce(${chatCalls.endedAt}, ${end})`,
       inCall: [],
       ...(declinedBy && { declinedBy }),
     })
@@ -70,10 +87,113 @@ export async function settle(call: CallRow) {
   if (call.endedAt || Date.now() - call.startedAt.getTime() < 60_000)
     return call
   if (await callRoomOpen(call.room).catch(() => true)) return call
-  return markEnded(call)
+  return markEnded(call, { emptied: true })
 }
 
-export type CallState = "ringing" | "active" | "ended" | "missed" | "declined"
+/**
+ * Writes down that a member is joining, at the moment they get their token:
+ * a direct-message call is answered when the other person presses, so every
+ * device they have stops ringing then, whether or not LiveKit's webhook
+ * about it gets here.
+ */
+export async function markJoined(call: CallRow, userId: string) {
+  const [row] = await db
+    .update(chatCalls)
+    .set({ joined: sql`array_append(${chatCalls.joined}, ${userId}::uuid)` })
+    .where(
+      and(
+        eq(chatCalls.id, call.id),
+        isNull(chatCalls.endedAt),
+        sql`not (${userId}::uuid = any(${chatCalls.joined}))`
+      )
+    )
+    .returning()
+  if (row) await cardChanged(row)
+}
+
+const unanswered = (call: CallRow) =>
+  call.joined.every((id) => id === call.startedBy)
+
+const RECONCILE_MS = 10_000
+
+/**
+ * Compares every open call with its room on LiveKit and puts right what a
+ * lost webhook left behind (portal restarts on every deploy, and LiveKit
+ * gives up after a few tries): who is in it, whether it was answered, and
+ * that it is over. Also ends a direct-message call nobody answered when the
+ * caller's page is not there to do it.
+ */
+export async function reconcileCalls() {
+  const open = await db
+    .select()
+    .from(chatCalls)
+    .where(isNull(chatCalls.endedAt))
+  if (!open.length) return
+  const dms = await dmChannels([...new Set(open.map((c) => c.channelId))])
+  for (const call of open) {
+    const age = Date.now() - call.startedAt.getTime()
+    const people = await callPeople(call.room)
+    if (!people) {
+      // A new room may not be on the server yet.
+      if (age > 60_000) await markEnded(call, { emptied: true })
+      continue
+    }
+    const joined = [
+      ...new Set([...call.joined, ...people.map(memberOfIdentity)]),
+    ]
+    if (dms.has(call.channelId) && unanswered({ ...call, joined })) {
+      const hungUp = joined.length > 0 && !people.length && age > 15_000
+      if (hungUp || age > (RING_SECONDS + 5) * 1000) {
+        await markEnded(call)
+        await closeCallRoom(call.room)
+        continue
+      }
+    }
+    const same =
+      joined.length === call.joined.length &&
+      people.length === call.inCall.length &&
+      people.every((id) => call.inCall.includes(id))
+    if (same) continue
+    const [row] = await db
+      .update(chatCalls)
+      .set({ inCall: people, joined })
+      .where(
+        and(
+          eq(chatCalls.id, call.id),
+          isNull(chatCalls.endedAt),
+          // A webhook got in since the read: it knows better.
+          eq(chatCalls.inCall, call.inCall),
+          eq(chatCalls.joined, call.joined)
+        )
+      )
+      .returning()
+    if (row) await cardChanged(row)
+  }
+}
+
+/** Reconciles at once (what was lost while portal restarted) and then every
+ * 10 seconds; LiveKit is asked only while a call is open. */
+export function startCallReconcile() {
+  if (!livekitConfigured()) return
+  let running = false
+  const run = async () => {
+    if (running) return
+    running = true
+    try {
+      await reconcileCalls()
+    } catch (error) {
+      emitErrorLog(error, { step: "reconcile calls" })
+    } finally {
+      running = false
+    }
+  }
+  setInterval(() => void run(), RECONCILE_MS).unref()
+  void run()
+}
+
+/** cancelled: the caller hung up before it had rung out. */
+export type CallState =
+  "ringing" | "active" | "ended" | "missed" | "declined" | "cancelled"
 
 /** How a call shows on its card and in lists. */
 export async function shownCalls(rows: CallRow[], dm: Set<string>) {
@@ -100,7 +220,10 @@ export async function shownCalls(rows: CallRow[], dm: Set<string>) {
       ? r.declinedBy
         ? "declined"
         : isDm && others.length === 0
-          ? "missed"
+          ? r.endedAt.getTime() - r.startedAt.getTime() <
+            (RING_SECONDS - 2) * 1000
+            ? "cancelled"
+            : "missed"
           : "ended"
       : isDm && others.length === 0
         ? "ringing"
@@ -174,11 +297,9 @@ export async function applyCallEvent(event: WebhookEvent) {
     .where(eq(chatCalls.room, room))
   if (!call) return
   const p = event.participant
-  // People only: not egress, agents or hidden services.
-  const person =
-    p && !p.kind && !p.permission?.hidden && p.identity.includes(".")
+  const person = p && isPerson(p)
   if (event.event === "room_finished") {
-    await markEnded(call)
+    await markEnded(call, { emptied: call.inCall.length === 0 })
     return
   }
   if (event.event === "participant_joined" && person && !call.endedAt) {
@@ -204,7 +325,7 @@ export async function applyCallEvent(event: WebhookEvent) {
     if (
       !row.endedAt &&
       row.inCall.length === 0 &&
-      row.joined.every((id) => id === row.startedBy) &&
+      unanswered(row) &&
       (await dmChannels([row.channelId])).size
     ) {
       await markEnded(row)

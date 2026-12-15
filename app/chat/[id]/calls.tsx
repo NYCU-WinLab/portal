@@ -45,13 +45,15 @@ export function CallButton({ channelId }: { channelId: string }) {
   )
 }
 
-const says = (call: ShownCall) =>
+/** The one who was called missed it however the ringing stopped. */
+const says = (call: ShownCall, mine: boolean) =>
   ({
     ringing: "等待接聽",
     active: "通話中",
     ended: `通話 ${call.minutes} 分鐘`,
     missed: "未接",
-    declined: "未接",
+    declined: "已拒接",
+    cancelled: mine ? "已取消" : "未接",
   })[call.state]
 
 /** A call on the timeline: its state, who is in it now and a way in; its
@@ -59,9 +61,12 @@ const says = (call: ShownCall) =>
 export function CallCard({
   call,
   canJoin,
+  mine,
 }: {
   call: ShownCall
   canJoin: boolean
+  /** The reader started it. */
+  mine: boolean
 }) {
   const router = useRouter()
   const open = call.state === "ringing" || call.state === "active"
@@ -69,7 +74,7 @@ export function CallCard({
     <div className="mt-1 flex min-h-12 w-fit max-w-full items-center gap-4 rounded-menu bg-muted p-1 px-4 has-[>button]:pr-1">
       <span className="flex items-center gap-2 font-medium">
         <PhoneIcon className="size-4 shrink-0" />
-        {says(call)}
+        {says(call, mine)}
       </span>
       {open && call.in_call.length > 0 && (
         <AvatarStack

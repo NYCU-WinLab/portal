@@ -399,6 +399,7 @@ export function Messages({
                 {m.call && !m.deleted && (
                   <CallCard
                     call={m.call}
+                    mine={m.call.started_by?.id === me.id}
                     canJoin={
                       canSend && !m.call.in_call.some((p) => p.id === me.id)
                     }
