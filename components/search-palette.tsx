@@ -15,14 +15,13 @@ import { Markdown } from "@/components/markdown"
 import { PhotoThumb, wikiHref } from "@/components/search-results"
 import { Badge } from "@/components/ui/badge"
 import {
-  Command,
+  CommandDialog,
   CommandEmpty,
   CommandGroup,
   CommandInput,
   CommandItem,
   CommandList,
 } from "@/components/ui/command"
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 
 const OPEN = "portal:search"
 
@@ -102,105 +101,103 @@ export function SearchPalette() {
 
   return (
     <>
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent showCloseButton={false} className="gap-4 p-4">
-          <DialogTitle className="sr-only">搜尋</DialogTitle>
-          <Command shouldFilter={false}>
-            <CommandInput
-              value={query}
-              onValueChange={setQuery}
-              placeholder="搜尋動作、Wiki、公告、論文"
-              onKeyDown={(event) => {
-                const composing =
-                  event.nativeEvent.isComposing || event.keyCode === 229
-                const q = query.trim()
-                if (event.key === "Enter" && !composing && event.metaKey && q)
-                  go(`/search?q=${encodeURIComponent(q)}`)
-              }}
-            />
-            <CommandList className="max-h-96">
-              {shown && (
-                <CommandEmpty>找不到符合「{query}」的結果</CommandEmpty>
-              )}
-              {shown && shown.actions.length > 0 && (
-                <CommandGroup heading="動作">
-                  {shown.actions.map((a) => (
-                    <CommandItem
-                      key={a.href + a.title}
-                      value={`action ${a.title}`}
-                      onSelect={() => (a.run ? setConfirm(a) : go(a.href))}
-                    >
-                      <span className="flex-1">{a.title}</span>
-                      {a.run && (
-                        <span className="text-muted-foreground">直接執行</span>
-                      )}
-                    </CommandItem>
-                  ))}
-                </CommandGroup>
-              )}
-              {shown && shown.wiki.length > 0 && (
-                <CommandGroup heading="Wiki">
-                  {shown.wiki.map((hit) => (
-                    <CommandItem
-                      key={hit.path}
-                      value={`wiki ${hit.path}`}
-                      onSelect={() => go(wikiHref(hit))}
-                      className="h-auto flex-col items-start gap-1 py-2"
-                    >
-                      <span className="flex flex-wrap items-center gap-2">
-                        <span className="font-medium">{hit.title}</span>
-                        {hit.section && (
-                          <span className="text-muted-foreground">
-                            › {hit.section.title}
-                          </span>
-                        )}
-                        {hit.stale && <Badge variant="warning">待驗證</Badge>}
+      <CommandDialog
+        title="搜尋"
+        open={open}
+        onOpenChange={setOpen}
+        shouldFilter={false}
+      >
+        <CommandInput
+          value={query}
+          onValueChange={setQuery}
+          placeholder="搜尋動作、Wiki、公告、論文"
+          onKeyDown={(event) => {
+            const composing =
+              event.nativeEvent.isComposing || event.keyCode === 229
+            const q = query.trim()
+            if (event.key === "Enter" && !composing && event.metaKey && q)
+              go(`/search?q=${encodeURIComponent(q)}`)
+          }}
+        />
+        <CommandList className="max-h-96">
+          {shown && <CommandEmpty>找不到符合「{query}」的結果</CommandEmpty>}
+          {shown && shown.actions.length > 0 && (
+            <CommandGroup heading="動作">
+              {shown.actions.map((a) => (
+                <CommandItem
+                  key={a.href + a.title}
+                  value={`action ${a.title}`}
+                  onSelect={() => (a.run ? setConfirm(a) : go(a.href))}
+                >
+                  <span className="flex-1">{a.title}</span>
+                  {a.run && (
+                    <span className="text-muted-foreground">直接執行</span>
+                  )}
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          )}
+          {shown && shown.wiki.length > 0 && (
+            <CommandGroup heading="Wiki">
+              {shown.wiki.map((hit) => (
+                <CommandItem
+                  key={hit.path}
+                  value={`wiki ${hit.path}`}
+                  onSelect={() => go(wikiHref(hit))}
+                  className="h-auto flex-col items-start gap-1 py-2"
+                >
+                  <span className="flex flex-wrap items-center gap-2">
+                    <span className="font-medium">{hit.title}</span>
+                    {hit.section && (
+                      <span className="text-muted-foreground">
+                        › {hit.section.title}
                       </span>
-                      <span className="line-clamp-2 text-muted-foreground">
-                        <Markdown inline>{hit.snippet}</Markdown>
-                      </span>
-                    </CommandItem>
-                  ))}
-                </CommandGroup>
-              )}
-              {shown && shown.photos.length > 0 && (
-                <CommandGroup heading="相簿">
-                  {shown.photos.map((p) => (
-                    <CommandItem
-                      key={p.href}
-                      value={`photo ${p.href}`}
-                      onSelect={() => go(p.href)}
-                      className="h-auto gap-3 py-2"
-                    >
-                      <PhotoThumb hit={p} />
-                      <span className="flex min-w-0 flex-col">
-                        <span className="truncate">{p.title}</span>
-                        <span className="truncate text-muted-foreground">
-                          {p.detail}
-                        </span>
-                      </span>
-                    </CommandItem>
-                  ))}
-                </CommandGroup>
-              )}
-              {shown && shown.pages.length > 0 && (
-                <CommandGroup heading="頁面">
-                  {shown.pages.map((p) => (
-                    <CommandItem
-                      key={p.kind + p.title}
-                      value={`page ${p.kind} ${p.title}`}
-                      onSelect={() => go(p.href)}
-                    >
-                      <Badge variant="outline">{p.kind}</Badge>
-                      <span className="truncate">{p.title}</span>
-                    </CommandItem>
-                  ))}
-                </CommandGroup>
-              )}
-            </CommandList>
-          </Command>
-        </DialogContent>
-      </Dialog>
+                    )}
+                    {hit.stale && <Badge variant="warning">待驗證</Badge>}
+                  </span>
+                  <span className="line-clamp-2 text-muted-foreground">
+                    <Markdown inline>{hit.snippet}</Markdown>
+                  </span>
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          )}
+          {shown && shown.photos.length > 0 && (
+            <CommandGroup heading="相簿">
+              {shown.photos.map((p) => (
+                <CommandItem
+                  key={p.href}
+                  value={`photo ${p.href}`}
+                  onSelect={() => go(p.href)}
+                  className="h-auto gap-3 py-2"
+                >
+                  <PhotoThumb hit={p} />
+                  <span className="flex min-w-0 flex-col">
+                    <span className="truncate">{p.title}</span>
+                    <span className="truncate text-muted-foreground">
+                      {p.detail}
+                    </span>
+                  </span>
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          )}
+          {shown && shown.pages.length > 0 && (
+            <CommandGroup heading="頁面">
+              {shown.pages.map((p) => (
+                <CommandItem
+                  key={p.kind + p.title}
+                  value={`page ${p.kind} ${p.title}`}
+                  onSelect={() => go(p.href)}
+                >
+                  <Badge variant="outline">{p.kind}</Badge>
+                  <span className="truncate">{p.title}</span>
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          )}
+        </CommandList>
+      </CommandDialog>
       <ConfirmDialog
         open={!!confirm}
         onOpenChange={(o) => !o && setConfirm(null)}

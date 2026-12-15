@@ -16,6 +16,7 @@ import { z } from "zod"
 
 import { isAdmin } from "@/lib/actions/authz"
 import { type Actor, defineAction, Refusal } from "@/lib/actions/define"
+import { agentHasThread, queueAgentNotices } from "@/lib/actions/agent-notices"
 import { queueChatEvents, queueInboxEvents } from "@/lib/actions/inbox-events"
 import {
   blockersOf,
@@ -40,8 +41,9 @@ import {
 // with threads, for members and their agent accounts. Every message has a
 // seq, one higher than the channel's last, taken in the sending
 // transaction, so a reader that fell behind catches up by seq. A member
-// reads a public channel without joining; an agent account only ever sees
-// the channels it was added to, never its owner's.
+// reads a public channel without joining; an agent account sees the
+// channels it was added to and the single threads it was notified of
+// (lib/actions/agent-notices.ts), never the rest of its owner's.
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0]
 
@@ -124,11 +126,14 @@ type Channel = typeof chatChannels.$inferSelect
 type Membership = typeof chatMembers.$inferSelect
 
 /** The channel and the actor's place in it. A member may read a public
- * channel without joining (me null); anything else outside it is "not
- * found", so a private channel's existence never leaks. */
+ * channel without joining (me null); an agent outside it may reach only a
+ * thread it was granted (agent_threads, issue 515), named by threadRootId;
+ * anything else outside it is "not found", so a private channel's
+ * existence never leaks. */
 async function channelFor(
   actor: Actor,
-  id: string
+  id: string,
+  threadRootId?: string
 ): Promise<{ channel: Channel; me: Membership | null }> {
   const who = whoOf(actor)
   const [channel] = await db
@@ -142,6 +147,12 @@ async function channelFor(
     .where(and(eq(chatMembers.channelId, id), memberIs(who)))
   if (me) return { channel, me }
   if (channel.kind === "public" && who.kind === "user")
+    return { channel, me: null }
+  if (
+    who.kind === "agent" &&
+    threadRootId &&
+    (await agentHasThread(who.id, id, threadRootId))
+  )
     return { channel, me: null }
   throw new Refusal("找不到這個頻道")
 }
@@ -182,6 +193,38 @@ async function resolveParties(actor: Actor, given: string[]) {
 async function requireLabMembers(ids: string[]) {
   for (const id of ids)
     if (!(await isLabMember(id))) throw new Refusal("只能加目前的實驗室成員")
+}
+
+/** A project group's channel (group_slug set) follows the group in
+ * Keycloak (lib/actions/project-channels.ts): people come and go with the
+ * group, never by hand. */
+const PROJECT_CHANNEL =
+  "專案頻道的成員跟著 Keycloak 專案群組，不能自己離開、加人或移人"
+
+/** An agent enters a project channel only when its owner is in it. */
+async function requireOwnersInChannel(
+  channelId: string,
+  wanted: { ownerId: string; handle: string }[]
+) {
+  if (!wanted.length) return
+  const rows = await db
+    .select({ userId: chatMembers.userId })
+    .from(chatMembers)
+    .where(
+      and(
+        eq(chatMembers.channelId, channelId),
+        inArray(
+          chatMembers.userId,
+          wanted.map((a) => a.ownerId)
+        )
+      )
+    )
+  const inIt = new Set(rows.map((r) => r.userId))
+  const outside = wanted.filter((a) => !inIt.has(a.ownerId))
+  if (outside.length)
+    throw new Refusal(
+      `${outside.map((a) => `@${a.handle}`).join("、")} 的主人不在這個專案群組，不能加進專案頻道`
+    )
 }
 
 /** Everyone in a channel: members and agents. */
@@ -542,7 +585,11 @@ export const listMessages = defineAction({
     limit: z.number().int().min(1).max(200).default(50),
   }),
   run: async (actor, input) => {
-    const { channel, me } = await channelFor(actor, input.channel_id)
+    const { channel, me } = await channelFor(
+      actor,
+      input.channel_id,
+      input.thread_root_id
+    )
     const where = and(
       eq(chatMessages.channelId, channel.id),
       input.thread_root_id
@@ -668,7 +715,7 @@ export const updateChannel = defineAction({
   name: "update_channel",
   title: "改頻道",
   description:
-    "Changes a channel's name, topic, or archives it (archived true; false brings it back). Only its owners or a portal admin. An archived channel takes no new messages.",
+    "Changes a channel's name, topic, or archives it (archived true; false brings it back). Only its owners or a portal admin. An archived channel takes no new messages. A project channel's name and archive follow its Keycloak group; only its topic can change here.",
   kind: "mutation",
   idempotent: true,
   live: true,
@@ -681,6 +728,11 @@ export const updateChannel = defineAction({
   run: async (actor, input) => {
     requirePerson(actor)
     const { channel } = await requireChannelOwner(actor, input.channel_id)
+    if (
+      channel.groupSlug &&
+      (input.name !== undefined || input.archived !== undefined)
+    )
+      throw new Refusal("專案頻道的名稱與封存跟著 Keycloak 群組，不能在這裡改")
     const set = {
       ...(input.name !== undefined && { name: input.name }),
       ...(input.topic !== undefined && { topic: input.topic || null }),
@@ -737,7 +789,7 @@ export const leaveChannel = defineAction({
   name: "leave_channel",
   title: "離開頻道",
   description:
-    "Leaves a public or private channel (not a dm). An agent may leave a channel it was added to. The last owner of a channel with other members cannot leave before making someone else owner.",
+    "Leaves a public or private channel (not a dm). An agent may leave a channel it was added to. The last owner of a channel with other members cannot leave before making someone else owner. A member cannot leave a project channel (one with a group): its members follow the Keycloak project group.",
   kind: "mutation",
   idempotent: true,
   live: true,
@@ -747,6 +799,8 @@ export const leaveChannel = defineAction({
     const { channel, me } = await channelFor(actor, input.channel_id)
     if (channel.kind === "dm") throw new Refusal("私訊不能離開")
     if (!me) return { channel_id: channel.id, left: false }
+    if (channel.groupSlug && who.kind === "user")
+      throw new Refusal(PROJECT_CHANNEL)
     if (me.role === "owner") {
       const [{ owners }] = await db
         .select({ owners: count() })
@@ -775,7 +829,7 @@ export const addChannelMembers = defineAction({
   name: "add_channel_members",
   title: "加人進頻道",
   description:
-    "Adds members (as resolve_member matches them) and agents (by handle, @kilo) to a public or private channel the signed-in member is in. Any member of the channel may. owner true makes the added members owners too (channel owners only). Agents cannot add anyone.",
+    "Adds members (as resolve_member matches them) and agents (by handle, @kilo) to a public or private channel the signed-in member is in. Any member of the channel may. owner true makes the added members owners too (channel owners only). Agents cannot add anyone. A project channel (one with a group) takes only agents, each owned by a member of the channel; its people follow the Keycloak project group.",
   kind: "mutation",
   idempotent: true,
   live: true,
@@ -793,6 +847,11 @@ export const addChannelMembers = defineAction({
     if (input.owner && me.role !== "owner")
       throw new Refusal("只有擁有者能指定擁有者")
     const parties = await resolveParties(actor, input.members)
+    if (channel.groupSlug) {
+      if (parties.users.length || input.owner)
+        throw new Refusal(PROJECT_CHANNEL)
+      await requireOwnersInChannel(channel.id, parties.agents)
+    }
     await requireLabMembers(parties.users.map((u) => u.id))
     const role = input.owner ? "owner" : "member"
     await db.transaction(async (tx) => {
@@ -842,7 +901,7 @@ export const removeChannelMember = defineAction({
   name: "remove_channel_member",
   title: "移出頻道",
   description:
-    "Removes a member or an agent (named as for add_channel_members) from a public or private channel. A channel owner may remove anyone; any member may remove an agent they own.",
+    "Removes a member or an agent (named as for add_channel_members) from a public or private channel. A channel owner may remove anyone; any member may remove an agent they own. In a project channel (one with a group) only agents can be removed; its people follow the Keycloak project group.",
   kind: "mutation",
   idempotent: true,
   live: true,
@@ -856,6 +915,7 @@ export const removeChannelMember = defineAction({
     if (channel.kind === "dm") throw new Refusal("私訊不能移人")
     const parties = await resolveParties(actor, [input.member])
     const agent = parties.agents[0]
+    if (channel.groupSlug && !agent) throw new Refusal(PROJECT_CHANNEL)
     const ownsAgent = agent && agent.ownerId === actor.userId
     if (me.role !== "owner" && !ownsAgent && !(await isAdmin(actor, "portal")))
       throw new Refusal("只有頻道擁有者能移人")
@@ -1003,9 +1063,28 @@ async function mentionedIn(tx: Db | Tx, id: string, text: string) {
         )
       )
     )
+  const inside = rows.flatMap((r) => (r.agentId ? [r.agentId] : []))
+  // An agent outside the channel is mentioned too (issue 515), but only
+  // where its owner may read: a public channel or one its owner is in, so a
+  // private channel never pushes its text to an outsider's agent.
+  const outside = await tx
+    .select({ id: agents.id })
+    .from(agents)
+    .innerJoin(chatChannels, eq(chatChannels.id, id))
+    .where(
+      and(
+        inArray(agents.handle, handles),
+        isNull(agents.disabledAt),
+        or(
+          eq(chatChannels.kind, "public"),
+          sql`exists (select 1 from ${chatMembers} cm
+            where cm.channel_id = ${id} and cm.user_id = ${agents.ownerId})`
+        )
+      )
+    )
   return {
     users: rows.flatMap((r) => (r.userId ? [r.userId] : [])),
-    agents: rows.flatMap((r) => (r.agentId ? [r.agentId] : [])),
+    agents: [...new Set([...inside, ...outside.map((r) => r.id)])],
   }
 }
 
@@ -1029,7 +1108,11 @@ export const sendChatMessage = defineAction({
   run: async (actor, input) => {
     const who = whoOf(actor)
     await requireActive(actor)
-    const { channel, me } = await channelFor(actor, input.channel_id)
+    const { channel, me } = await channelFor(
+      actor,
+      input.channel_id,
+      input.thread_root_id
+    )
     if (channel.archivedAt) throw new Refusal("頻道已封存")
     if (input.thread_root_id && input.thread_title)
       throw new Refusal("只有串的第 1 則能有標題")
@@ -1060,7 +1143,9 @@ export const sendChatMessage = defineAction({
       await guardChat(tx, actor, who)
       const dup = await messageByRef(tx, who, input.client_ref)
       if (dup) return { ...dup, duplicate: true }
-      if (!me)
+      // A member posting in a public channel joins it; an agent answering
+      // in a thread it was granted stays outside the channel.
+      if (!me && who.kind === "user")
         await tx
           .insert(chatMembers)
           .values({ channelId: channel.id, userId: actor.userId })
@@ -1101,11 +1186,40 @@ export const sendChatMessage = defineAction({
             lastReadSeq: sql`greatest(${chatMembers.lastReadSeq}, ${seq})`,
           })
           .where(and(eq(chatMembers.channelId, channel.id), memberIs(who)))
+      const others = await othersIn(tx, channel.id, who)
       await queueChatEvents(
         tx,
         "chat.message.created",
         { channelId: channel.id, messageId: row.id },
-        await othersIn(tx, channel.id, who)
+        others
+      )
+      await queueAgentNotices(
+        tx,
+        {
+          channelId: channel.id,
+          messageId: row.id,
+          threadRootId: input.thread_root_id ?? row.id,
+        },
+        {
+          userId: actor.userId,
+          agentId: who.kind === "agent" ? who.id : null,
+        },
+        [
+          { type: "agent.mentioned", agents: mentioned.agents },
+          ...(channel.kind === "dm"
+            ? [
+                {
+                  type: "agent.direct_message" as const,
+                  agents: others.agents,
+                },
+                {
+                  type: "owner.direct_message" as const,
+                  owners: others.users,
+                },
+              ]
+            : []),
+          { type: "owner.mentioned", owners: mentioned.users },
+        ]
       )
       return { ...row, duplicate: false }
     })

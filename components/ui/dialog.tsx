@@ -40,6 +40,27 @@ function DialogOverlay({
   )
 }
 
+// A phone's keyboard shrinks what can be seen (the visual viewport) but not
+// the page the dialog is fixed to, and the browser scrolls to the focused
+// field, so a dialog centered on the page slides off the top. This keeps
+// it centered in what can be seen and no taller than it; without a
+// keyboard that is the same as the page's center.
+function followVisualViewport(element: HTMLElement | null) {
+  const view = typeof window === "undefined" ? null : window.visualViewport
+  if (!element || !view) return
+  const place = () => {
+    element.style.setProperty("top", `${view.offsetTop + view.height / 2}px`)
+    element.style.setProperty("max-height", `${view.height - 32}px`)
+  }
+  place()
+  view.addEventListener("resize", place)
+  view.addEventListener("scroll", place)
+  return () => {
+    view.removeEventListener("resize", place)
+    view.removeEventListener("scroll", place)
+  }
+}
+
 // Two widths replace the per-page pixel width overrides apps used before.
 const dialogContentVariants = cva(
   "fixed inset-x-4 top-1/2 z-50 mx-auto flex max-h-11/12 -translate-y-1/2 flex-col gap-6 overflow-y-auto rounded-surface border border-border bg-overlay p-6 text-body text-foreground shadow-lg backdrop-blur-md duration-overlay outline-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
@@ -61,6 +82,7 @@ function DialogContent({
   children,
   size,
   showCloseButton = true,
+  ref,
   ...props
 }: DialogPrimitive.Popup.Props &
   VariantProps<typeof dialogContentVariants> & {
@@ -72,6 +94,11 @@ function DialogContent({
       <DialogPrimitive.Popup
         data-slot="dialog-content"
         className={cn(dialogContentVariants({ size }), className)}
+        ref={(element: HTMLDivElement | null) => {
+          if (typeof ref === "function") ref(element)
+          else if (ref) ref.current = element
+          return followVisualViewport(element)
+        }}
         {...props}
       >
         {children}

@@ -1577,6 +1577,26 @@
     ],
     "type": "object"
   },
+  "get_agent_notice_settings": {
+    "additionalProperties": false,
+    "properties": {
+      "direct_messages": {
+        "type": "boolean"
+      },
+      "mentions": {
+        "type": "boolean"
+      },
+      "tasks": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "tasks",
+      "mentions",
+      "direct_messages"
+    ],
+    "type": "object"
+  },
   "get_announcement": {
     "additionalProperties": false,
     "properties": {
@@ -6710,6 +6730,255 @@
     },
     "required": [
       "apps"
+    ],
+    "type": "object"
+  },
+  "list_agent_notices": {
+    "additionalProperties": false,
+    "properties": {
+      "notices": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "agent": {
+              "type": "boolean"
+            },
+            "at": {
+              "type": "string"
+            },
+            "chat": {
+              "additionalProperties": false,
+              "properties": {
+                "author_agent": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "handle": {
+                          "type": "string"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "handle",
+                        "name"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "channel_id": {
+                  "type": "string"
+                },
+                "channel_kind": {
+                  "type": "string"
+                },
+                "channel_name": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "message_id": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "seq": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "thread_root_id": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "channel_id",
+                "channel_kind",
+                "channel_name",
+                "message_id",
+                "seq",
+                "thread_root_id",
+                "author_agent"
+              ],
+              "type": "object"
+            },
+            "client": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "excerpt": {
+              "type": "string"
+            },
+            "from": {
+              "anyOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "id": {
+              "type": "number"
+            },
+            "kind": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "message",
+                    "task"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "note": {
+              "type": "string"
+            },
+            "notice": {
+              "additionalProperties": false,
+              "properties": {
+                "about": {
+                  "enum": [
+                    "agent",
+                    "owner"
+                  ],
+                  "type": "string"
+                },
+                "kind": {
+                  "enum": [
+                    "direct_message",
+                    "mention",
+                    "task"
+                  ],
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "about",
+                "kind",
+                "text"
+              ],
+              "type": "object"
+            },
+            "subject": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "thread_id": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "type": {
+              "enum": [
+                "agent.direct_message",
+                "agent.mentioned",
+                "chat.channel.updated",
+                "chat.message.created",
+                "chat.message.updated",
+                "chat.read",
+                "chat.task.updated",
+                "inbox.post.created",
+                "inbox.task.assigned",
+                "inbox.task.updated",
+                "inbox.test",
+                "owner.direct_message",
+                "owner.mentioned",
+                "owner.task.assigned"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "type",
+            "at",
+            "thread_id",
+            "kind",
+            "subject",
+            "from",
+            "agent",
+            "client",
+            "excerpt",
+            "note"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "notices"
     ],
     "type": "object"
   },
@@ -12988,9 +13257,9 @@
             }
           },
           "required": [
-            "gitlabLinked",
             "name",
             "label",
+            "gitlabLinked",
             "members",
             "unmailable"
           ],
@@ -16528,6 +16797,26 @@
       "pending_id",
       "thread_id",
       "recipients"
+    ],
+    "type": "object"
+  },
+  "set_agent_notice_settings": {
+    "additionalProperties": false,
+    "properties": {
+      "direct_messages": {
+        "type": "boolean"
+      },
+      "mentions": {
+        "type": "boolean"
+      },
+      "tasks": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "tasks",
+      "mentions",
+      "direct_messages"
     ],
     "type": "object"
   },

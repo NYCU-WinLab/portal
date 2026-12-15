@@ -99,8 +99,11 @@ export const chatChannels = pgTable(
     kind: text().notNull(),
     name: text(),
     topic: text(),
-    /** The project group whose members it follows. */
+    /** The project group whose members it follows: its slug (renamed with
+     * the group) and its Keycloak id (never changes), set by the sync in
+     * lib/actions/project-channels.ts. */
     groupSlug: text().unique(),
+    keycloakGroupId: text().unique(),
     /** The two members of a dm, sorted ("u:<id>" or "a:<id>"), so there
      * is one dm per pair. */
     dmKey: text().unique(),
@@ -223,6 +226,26 @@ export const chatMessages = pgTable(
 )
 
 /** A member or an agent @mentioned in a message. */
+/** A thread an agent may read and answer in without being in its channel
+ * (issue 515): granted by a notice about its owner, or by an @mention of
+ * the agent itself. Only that thread, never the rest of the channel. */
+export const agentThreads = pgTable(
+  "agent_threads",
+  {
+    agentId: uuid()
+      .notNull()
+      .references(() => agents.id, { onDelete: "cascade" }),
+    threadRootId: uuid()
+      .notNull()
+      .references(() => chatMessages.id, { onDelete: "cascade" }),
+    channelId: uuid()
+      .notNull()
+      .references(() => chatChannels.id, { onDelete: "cascade" }),
+    createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.agentId, table.threadRootId] })]
+)
+
 export const chatMentions = pgTable(
   "chat_mentions",
   {

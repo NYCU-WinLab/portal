@@ -439,6 +439,11 @@ import {
   revokeAgentKey,
   updateAgent,
 } from "@/lib/actions/agents"
+import {
+  getAgentNoticeSettings,
+  listAgentNotices,
+  setAgentNoticeSettings,
+} from "@/lib/actions/agent-notices"
 
 /** Every action, grouped by the app an API key must name to run it
  * (lib/api-apps.ts). app null: never through an API key, for actions
@@ -528,6 +533,9 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       removeChannelMember,
       listAgents,
       listMyAgents,
+      listAgentNotices,
+      getAgentNoticeSettings,
+      setAgentNoticeSettings,
       createAgent,
       updateAgent,
       disableAgent,
@@ -964,6 +972,8 @@ export const backgroundChanges: Record<string, ApiApp | null> = {
   room_meeting_callback: "meetings",
   meet_room: "meetings",
   store_door_voice_clip: "greetings",
+  // Project channels following Keycloak groups (lib/actions/project-channels.ts).
+  sync_project_channels: "chat",
 }
 
 /** The app a change on /api/events belongs to, or null. */

@@ -4,7 +4,20 @@
 // events after the last id it saw, and the webhook sender posts them in id
 // order, each webhook keeping the last id it delivered. Both carry the same
 // JSON, built from the post when it is sent, never stored twice.
-import { and, asc, eq, gt, isNull, like, lt, lte, max, sql } from "drizzle-orm"
+import {
+  and,
+  asc,
+  eq,
+  gt,
+  inArray,
+  isNull,
+  like,
+  lt,
+  lte,
+  max,
+  not,
+  sql,
+} from "drizzle-orm"
 import { alias } from "drizzle-orm/pg-core"
 import { z } from "zod"
 
@@ -14,7 +27,7 @@ import { defineAction, Refusal, type Actor } from "@/lib/actions/define"
 import { db, type Db } from "@/lib/db"
 import { user } from "@/lib/db/auth-schema"
 import { agents, chatChannels, chatMessages, chatTasks } from "@/lib/db/chat"
-import { inboxEvents, inboxWebhooks } from "@/lib/db/inbox"
+import { inboxEvents, inboxSettings, inboxWebhooks } from "@/lib/db/inbox"
 import {
   deliver,
   testInsecure,
@@ -42,6 +55,28 @@ export const chatEventTypes = [
   "chat.task.updated",
 ] as const
 export type ChatEventType = (typeof chatEventTypes)[number]
+/** Notices to an agent about its owner or itself (issue 515,
+ * lib/actions/agent-notices.ts): on agent rows only, read like chat events. */
+export const noticeTypes = [
+  "owner.task.assigned",
+  "owner.mentioned",
+  "owner.direct_message",
+  "agent.mentioned",
+  "agent.direct_message",
+] as const
+export type NoticeType = (typeof noticeTypes)[number]
+export const isNotice = (type: string): type is NoticeType =>
+  (noticeTypes as readonly string[]).includes(type)
+
+/** Owner notices whose switch is off, for the reader's agent: checked when
+ * read too, so notices queued before the owner turned it off stay quiet. */
+export const noticeSwitchedOff = sql`exists (
+  select 1 from ${inboxSettings} s join ${agents} a on a.owner_id = s.user_id
+  where a.id = ${inboxEvents.agentId} and (
+    (${inboxEvents.type} = 'owner.task.assigned' and not s.agent_tasks)
+    or (${inboxEvents.type} = 'owner.mentioned' and not s.agent_mentions)
+    or (${inboxEvents.type} = 'owner.direct_message' and not s.agent_messages)))`
+
 export type EventType = (typeof eventTypes)[number]
 
 /** Kept this long; a reader further behind misses what was deleted. */
@@ -81,7 +116,7 @@ export async function queueInboxEvents(
 
 export type InboxEvent = {
   id: number
-  type: EventType | ChatEventType
+  type: EventType | ChatEventType | NoticeType
   at: string
   thread_id: string | null
   kind: "message" | "task" | null
@@ -101,6 +136,13 @@ export type InboxEvent = {
     thread_root_id: string | null
     author_agent: { id: string; handle: string; name: string } | null
   }
+  /** Only on owner.* and agent.* notices: whom it is about, what kind, and
+   * the whole text of that one message. */
+  notice?: {
+    about: "owner" | "agent"
+    kind: "task" | "mention" | "direct_message"
+    text: string
+  }
 }
 
 /** Whose events: a member (a plain id) or an agent account. */
@@ -118,12 +160,14 @@ const eventPost = alias(chatMessages, "event_post")
 const postAgent = alias(agents, "event_post_agent")
 
 /** A reader's events after id `after`, oldest first. chat.* events only
- * with chat: true (an agent account always reads them). */
+ * with chat: true (an agent account always reads them); notices: true
+ * reads an agent's notices only. A notice its owner switched off is
+ * never read. */
 export async function eventsAfter(
   reader: EventReader,
   after: number,
   limit = 100,
-  { chat = false }: { chat?: boolean } = {}
+  { chat = false, notices = false }: { chat?: boolean; notices?: boolean } = {}
 ): Promise<InboxEvent[]> {
   const rows = await db
     .select({
@@ -172,17 +216,33 @@ export async function eventsAfter(
         gt(inboxEvents.id, after),
         chat || typeof reader !== "string"
           ? undefined
-          : like(inboxEvents.type, "inbox.%")
+          : like(inboxEvents.type, "inbox.%"),
+        notices ? inArray(inboxEvents.type, [...noticeTypes]) : undefined,
+        typeof reader === "string" ? undefined : not(noticeSwitchedOff)
       )
     )
     .orderBy(asc(inboxEvents.id))
     .limit(limit)
   return rows.map((r) => {
-    if (r.type.startsWith("chat.")) {
+    if (r.type.startsWith("chat.") || isNotice(r.type)) {
       const body = r.mDeleted ? "" : (r.mBody ?? "")
+      const notice = isNotice(r.type)
+        ? {
+            about: r.type.startsWith("owner.")
+              ? ("owner" as const)
+              : ("agent" as const),
+            kind: r.type.endsWith("task.assigned")
+              ? ("task" as const)
+              : r.type.endsWith("mentioned")
+                ? ("mention" as const)
+                : ("direct_message" as const),
+            text: body,
+          }
+        : undefined
       return {
         id: r.id,
-        type: r.type as ChatEventType,
+        type: r.type as ChatEventType | NoticeType,
+        ...(notice && { notice }),
         at: r.at.toISOString(),
         thread_id: r.messageId ? (r.rootId ?? r.messageId) : null,
         kind: null,

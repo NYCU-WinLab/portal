@@ -167,7 +167,7 @@ export const inboxEvents = pgTable(
     ),
     check(
       "inbox_events_type",
-      sql`${table.type} in ('inbox.post.created', 'inbox.task.assigned', 'inbox.task.updated', 'inbox.test', 'chat.message.created', 'chat.message.updated', 'chat.read', 'chat.channel.updated', 'chat.task.updated')`
+      sql`${table.type} in ('inbox.post.created', 'inbox.task.assigned', 'inbox.task.updated', 'inbox.test', 'chat.message.created', 'chat.message.updated', 'chat.read', 'chat.channel.updated', 'chat.task.updated', 'owner.task.assigned', 'owner.mentioned', 'owner.direct_message', 'agent.mentioned', 'agent.direct_message')`
     ),
   ]
 )
@@ -207,6 +207,12 @@ export const inboxSettings = pgTable(
     // How the member hears of new items by mail: immediate, daily or off.
     mailMessages: text().default("daily").notNull(),
     mailTasks: text().default("immediate").notNull(),
+    // Whether the member's agents hear of what concerns the member (issue
+    // 515): tasks assigned to them, @mentions, direct messages. On unless
+    // the member turned it off on /agents.
+    agentTasks: boolean().default(true).notNull(),
+    agentMentions: boolean().default(true).notNull(),
+    agentMessages: boolean().default(true).notNull(),
     // When the last daily digest was taken: one a day, whichever process.
     lastDigestAt: timestamp({ withTimezone: true }),
   },

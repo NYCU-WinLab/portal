@@ -5,8 +5,11 @@ import { Command as CommandPrimitive } from "cmdk"
 import { cn } from "@/lib/utils"
 import { CheckIcon, SearchIcon } from "lucide-react"
 
-// Searchable list for a popover (combobox). It has no surface of its own:
-// the popover provides the glass, border and p-1.
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
+
+// Searchable list for a popover (combobox) or a search dialog. It has no
+// surface of its own: the popover or dialog provides the glass and the one
+// border. The input has no border either, so frames never nest.
 function Command({
   className,
   ...props
@@ -30,7 +33,7 @@ function CommandInput({
   return (
     <div
       data-slot="command-input-wrapper"
-      className="flex h-10 items-center gap-2 rounded-control border border-input px-3 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground"
+      className="flex h-10 items-center gap-2 px-3 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground"
     >
       <SearchIcon />
       <CommandPrimitive.Input
@@ -53,7 +56,7 @@ function CommandList({
     <CommandPrimitive.List
       data-slot="command-list"
       className={cn(
-        "max-h-72 scroll-py-1 overflow-x-hidden overflow-y-auto outline-none",
+        "max-h-72 scroll-py-1 overflow-x-hidden overflow-y-auto border-t border-border pt-1 outline-none has-[[cmdk-list-sizer]:empty]:hidden",
         className
       )}
       {...props}
@@ -111,8 +114,32 @@ function CommandItem({
   )
 }
 
+// Site-wide search: one frame, the input on top, results growing below it
+// once there are any. The title is for screen readers only.
+function CommandDialog({
+  title,
+  open,
+  onOpenChange,
+  children,
+  ...props
+}: React.ComponentProps<typeof CommandPrimitive> & {
+  title: string
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent showCloseButton={false} className="gap-0">
+        <DialogTitle className="sr-only">{title}</DialogTitle>
+        <Command {...props}>{children}</Command>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 export {
   Command,
+  CommandDialog,
   CommandEmpty,
   CommandGroup,
   CommandInput,

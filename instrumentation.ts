@@ -44,6 +44,10 @@ export async function register() {
     startInboxDigest()
     const { startMemberSweep } = await import("@/lib/auth/member")
     startMemberSweep()
+    // Every Keycloak project group gets a chat channel that follows it.
+    const { startProjectChannelSync } =
+      await import("@/lib/actions/project-channels")
+    startProjectChannelSync()
   }
 
   const endpoint = process.env.OTEL_EXPORTER_OTLP_ENDPOINT?.replace(/\/+$/, "")
