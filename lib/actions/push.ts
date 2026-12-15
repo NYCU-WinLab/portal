@@ -212,7 +212,7 @@ async function compose(
   // A muted channel stays quiet, except for a task given to the member.
   if (m.notify === "none" && item.kind !== "task") return null
   // Already read on another device.
-  if (!m.rootId && m.lastRead !== null && m.lastRead >= m.seq) return null
+  if (m.lastRead !== null && m.lastRead >= m.seq) return null
   const who = m.agent ?? m.author ?? "已離開的成員"
   const url = `/chat/${m.channelId}` + (m.rootId ? `?thread=${m.rootId}` : "")
   const tag = `chat:${m.channelId}`
