@@ -2,6 +2,7 @@ import { Refusal } from "./define"
 import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm"
 
 import { queueAnnouncementNotices } from "@/lib/actions/agent-notices"
+import { clearReactions } from "@/lib/actions/message-reactions"
 import { queueChatEvents } from "@/lib/actions/inbox-events"
 import { WINLAB_KEY } from "@/lib/actions/project-channels"
 import { z } from "zod"
@@ -246,11 +247,13 @@ export const deleteAnnouncement = defineAction({
       if (!removed) throw new Refusal("找不到這則公告")
       // The message goes as any deleted message does: its place stays, its
       // text does not.
-      if (removed.messageId)
+      if (removed.messageId) {
         await tx
           .update(chatMessages)
           .set({ body: "", threadTitle: null, deletedAt: sql`now()` })
           .where(eq(chatMessages.id, removed.messageId))
+        await clearReactions(tx, removed.messageId)
+      }
       if (removed.mailId)
         await tx
           .delete(mailOutbox)

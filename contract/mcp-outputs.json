@@ -311,6 +311,85 @@
     ],
     "type": "object"
   },
+  "add_message_reaction": {
+    "additionalProperties": false,
+    "properties": {
+      "message_id": {
+        "type": "string"
+      },
+      "reactions": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "count": {
+              "type": "number"
+            },
+            "emoji": {
+              "type": "string"
+            },
+            "mine": {
+              "type": "boolean"
+            },
+            "people": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "avatar": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "enum": [
+                      "agent",
+                      "member"
+                    ],
+                    "type": "string"
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id",
+                  "name",
+                  "label",
+                  "avatar"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "emoji",
+            "count",
+            "mine",
+            "people"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "message_id",
+      "reactions"
+    ],
+    "type": "object"
+  },
   "add_paper": {
     "additionalProperties": false,
     "properties": {
@@ -7207,6 +7286,7 @@
                 "chat.channel.updated",
                 "chat.message.created",
                 "chat.message.updated",
+                "chat.reaction.updated",
                 "chat.read",
                 "chat.task.updated",
                 "inbox.post.created",
@@ -12017,6 +12097,85 @@
     },
     "type": "array"
   },
+  "list_message_reactions": {
+    "additionalProperties": false,
+    "properties": {
+      "message_id": {
+        "type": "string"
+      },
+      "reactions": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "count": {
+              "type": "number"
+            },
+            "emoji": {
+              "type": "string"
+            },
+            "mine": {
+              "type": "boolean"
+            },
+            "people": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "avatar": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "enum": [
+                      "agent",
+                      "member"
+                    ],
+                    "type": "string"
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id",
+                  "name",
+                  "label",
+                  "avatar"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "emoji",
+            "count",
+            "mine",
+            "people"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "message_id",
+      "reactions"
+    ],
+    "type": "object"
+  },
   "list_messages": {
     "additionalProperties": false,
     "properties": {
@@ -12349,6 +12508,72 @@
               ],
               "type": "string"
             },
+            "reactions": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "count": {
+                    "type": "number"
+                  },
+                  "emoji": {
+                    "type": "string"
+                  },
+                  "mine": {
+                    "type": "boolean"
+                  },
+                  "people": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "avatar": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "kind": {
+                          "enum": [
+                            "agent",
+                            "member"
+                          ],
+                          "type": "string"
+                        },
+                        "label": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "id",
+                        "name",
+                        "label",
+                        "avatar"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "emoji",
+                  "count",
+                  "mine",
+                  "people"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
             "replies": {
               "anyOf": [
                 {
@@ -12510,6 +12735,7 @@
             "reply_to",
             "attachments",
             "call",
+            "reactions",
             "replies",
             "announcement",
             "task",
@@ -16738,6 +16964,85 @@
     },
     "required": [
       "removed"
+    ],
+    "type": "object"
+  },
+  "remove_message_reaction": {
+    "additionalProperties": false,
+    "properties": {
+      "message_id": {
+        "type": "string"
+      },
+      "reactions": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "count": {
+              "type": "number"
+            },
+            "emoji": {
+              "type": "string"
+            },
+            "mine": {
+              "type": "boolean"
+            },
+            "people": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "avatar": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "enum": [
+                      "agent",
+                      "member"
+                    ],
+                    "type": "string"
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id",
+                  "name",
+                  "label",
+                  "avatar"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "emoji",
+            "count",
+            "mine",
+            "people"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "message_id",
+      "reactions"
     ],
     "type": "object"
   },
