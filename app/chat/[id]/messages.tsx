@@ -393,7 +393,11 @@ export function Messages({
                 time={grouped ? clock(m.at) : stamp(m.at)}
                 dateTime={m.at}
                 grouped={grouped}
-                title={notice ? undefined : (m.thread_title ?? undefined)}
+                title={
+                  notice || (m.task && !m.deleted)
+                    ? undefined
+                    : (m.thread_title ?? undefined)
+                }
                 mentioned={
                   !!me.username &&
                   !mine(m) &&
@@ -476,6 +480,19 @@ export function Messages({
                     <Body text={m.body} called={called} />
                     {notice.unread && <MarkNoticeRead id={notice.id} />}
                   </Announcement>
+                ) : m.task && !m.deleted ? (
+                  <TaskLine
+                    threadId={m.id}
+                    task={m.task}
+                    canChange={
+                      mine(m) || m.task.assignees.some((a) => a.id === me.id)
+                    }
+                    title={m.thread_title ?? quoted(m.body, false)}
+                  >
+                    {m.thread_title && m.body && (
+                      <Body text={m.body} called={called} />
+                    )}
+                  </TaskLine>
                 ) : (
                   m.body && <Body text={m.body} called={called} />
                 )}
@@ -490,15 +507,6 @@ export function Messages({
                 )}
                 {!!m.attachments?.length && (
                   <MessageFiles files={m.attachments} own={own} />
-                )}
-                {m.task && !m.deleted && (
-                  <TaskLine
-                    threadId={m.id}
-                    task={m.task}
-                    canChange={
-                      mine(m) || m.task.assignees.some((a) => a.id === me.id)
-                    }
-                  />
                 )}
               </Message>
             </React.Fragment>

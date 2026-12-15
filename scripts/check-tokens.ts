@@ -44,8 +44,10 @@ const patterns = [
   // there is no sidebar in the two-layer model.
   {
     name: "removed color token",
-    regex:
-      /\b[a-z]+-(?:secondary|accent|card|popover|sidebar|chart)(?![\w])(?:-[\w-]+)?/g,
+    regex: new RegExp(
+      `\\b(?:${colorUtilities}|color|border-[trblxyse])-(?:secondary|accent|card|popover|sidebar|chart)(?![\\w])(?:-[\\w-]+)?`,
+      "g"
+    ),
   },
   {
     name: "color literal",
