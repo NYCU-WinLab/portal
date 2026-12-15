@@ -23,6 +23,7 @@ import { z } from "zod"
 
 import { onChange } from "@/lib/actions/changes"
 import { queueImmediateMail } from "@/lib/actions/inbox-mail"
+import { queuePush } from "@/lib/actions/push"
 import { defineAction, Refusal, type Actor } from "@/lib/actions/define"
 import { bodyOrFiles } from "@/lib/actions/chat-body"
 import { db, type Db } from "@/lib/db"
@@ -126,6 +127,11 @@ export async function queueInboxEvents(
     .insert(inboxEvents)
     .values(userIds.map((userId) => ({ userId, type, ...at })))
   await queueImmediateMail(tx, type, at, userIds)
+  // A task given to them and a new inbox message reach their devices.
+  if (at.postId && type === "inbox.task.assigned")
+    await queuePush(tx, "task", at.postId, userIds)
+  else if (at.postId && type === "inbox.post.created")
+    await queuePush(tx, "dm", at.postId, userIds)
 }
 
 export type InboxEvent = {

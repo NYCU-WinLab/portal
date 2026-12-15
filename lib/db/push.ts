@@ -1,0 +1,67 @@
+import { sql } from "drizzle-orm"
+import {
+  bigserial,
+  check,
+  index,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core"
+
+import { user } from "@/lib/db/auth-schema"
+
+// Web push (issue 518): a member's devices and what waits to be pushed to
+// them. A browser's subscription belongs to the member who last signed in
+// on it; endpoint is unique, so a second member subscribing on the same
+// browser takes the row over.
+
+/** One browser that agreed to notifications: where to push and its keys. */
+export const pushSubscriptions = pgTable(
+  "push_subscriptions",
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    userId: uuid()
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    endpoint: text().notNull().unique(),
+    p256dh: text().notNull(),
+    auth: text().notNull(),
+    /** What the member sees in the list: "iPhone", "Chrome，macOS". */
+    device: text().notNull(),
+    createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+    lastSuccessAt: timestamp({ withTimezone: true }),
+  },
+  (table) => [
+    index().on(table.userId),
+    check(
+      "push_subscriptions_endpoint",
+      sql`${table.endpoint} like 'https://%'`
+    ),
+  ]
+)
+
+/** A push waiting to go out, queued in the transaction that caused it and
+ * deleted once tried. The text is read when it is sent, so a message
+ * deleted or read meanwhile is not pushed. */
+export const pushQueue = pgTable(
+  "push_queue",
+  {
+    id: bigserial({ mode: "number" }).primaryKey(),
+    userId: uuid()
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    kind: text().notNull(),
+    /** The chat message (dm, mention, task) or the announcement. */
+    refId: uuid().notNull(),
+    createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("push_queue_once").on(table.userId, table.refId),
+    check(
+      "push_queue_kind",
+      sql`${table.kind} in ('dm', 'mention', 'task', 'announcement')`
+    ),
+  ]
+)

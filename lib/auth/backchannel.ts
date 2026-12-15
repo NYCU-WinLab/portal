@@ -2,7 +2,7 @@ import { and, eq, lt } from "drizzle-orm"
 import { createRemoteJWKSet, jwtVerify } from "jose"
 
 import { db } from "@/lib/db"
-import { account, session } from "@/lib/db/schema"
+import { account, pushSubscriptions, session } from "@/lib/db/schema"
 
 // OIDC back-channel logout: when a Keycloak session ends (the member signs
 // out of Keycloak or another app on it, or an admin ends their sessions),
@@ -66,5 +66,10 @@ export async function backchannelLogout(token: string) {
       )
     )
     .returning({ id: session.id })
+  // Signed out everywhere: no device keeps showing their notifications.
+  if (ended.length)
+    await db
+      .delete(pushSubscriptions)
+      .where(eq(pushSubscriptions.userId, link.userId))
   return ended.length
 }

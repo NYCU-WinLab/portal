@@ -6,6 +6,7 @@ import {
   calendarLinks,
   calendarSources,
   oauthRefreshToken,
+  pushSubscriptions,
   session,
 } from "@/lib/db/schema"
 import { findKeycloakUser } from "@/lib/keycloak"
@@ -116,6 +117,10 @@ async function remember(userId: string, member: boolean) {
         .delete(oauthRefreshToken)
         .where(eq(oauthRefreshToken.userId, userId))
       await tx.delete(session).where(eq(session.userId, userId))
+      // Their devices stop getting the lab's notifications.
+      await tx
+        .delete(pushSubscriptions)
+        .where(eq(pushSubscriptions.userId, userId))
       // Their linked calendar stops showing to the lab with them.
       await tx.delete(calendarLinks).where(eq(calendarLinks.userId, userId))
       await tx.delete(calendarSources).where(eq(calendarSources.userId, userId))

@@ -40,6 +40,9 @@ export async function register() {
     const { startInboxWebhookSender } =
       await import("@/lib/actions/inbox-events")
     await startInboxWebhookSender()
+    // Pushes to members' devices, only when the VAPID key is set.
+    const { startPushSender } = await import("@/lib/actions/push")
+    await startPushSender()
     const { startInboxDigest } = await import("@/lib/actions/inbox-mail")
     startInboxDigest()
     const { startMemberSweep } = await import("@/lib/auth/member")

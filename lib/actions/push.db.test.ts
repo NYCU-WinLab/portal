@@ -1,0 +1,205 @@
+import { afterAll, beforeAll, expect, mock, test } from "bun:test"
+import { randomBytes } from "node:crypto"
+
+// Web push (issue 518) against a real, migrated Postgres named by
+// INBOX_TEST_DATABASE_URL; skipped without one. Keycloak and the push
+// services are stubbed: sent pushes land in `sent`.
+const url = process.env.INBOX_TEST_DATABASE_URL
+if (url) process.env.DATABASE_URL = url
+
+const TAG = `putest${randomBytes(3).toString("hex")}`
+const u = (key: string) => `${TAG}-${key}`
+const KEYS = ["alice", "bob", "carol"]
+
+type Payload = { title: string; body: string; url: string; tag: string }
+const sent: { endpoint: string; payload: Payload }[] = []
+
+if (url) {
+  const keycloak = await import("@/lib/keycloak")
+  mock.module("@/lib/keycloak", () => ({
+    ...keycloak,
+    realmAccounts: async () => [],
+    systemAccountIds: async () => new Set<string>(),
+    projectGroups: async () => [],
+  }))
+  const auth = await import("@/lib/auth/member")
+  mock.module("@/lib/auth/member", () => ({
+    ...auth,
+    isLabMember: async () => true,
+    isLabMemberNow: async () => true,
+  }))
+  const real = await import("@/lib/web-push")
+  mock.module("@/lib/web-push", () => ({
+    pushEndpointAllowed: real.pushEndpointAllowed,
+    pushConfigured: () => true,
+    pushPublicKey: () => "test-key",
+    sendPush: async (target: { endpoint: string }, payload: Payload) => {
+      sent.push({ endpoint: target.endpoint, payload })
+      return target.endpoint.endsWith("-gone") ? "gone" : "sent"
+    },
+  }))
+}
+
+const { db } = await import("@/lib/db")
+const { eq, inArray } = await import("drizzle-orm")
+const schema = await import("@/lib/db/schema")
+const { runAction } = await import("@/lib/actions/define")
+const ch = await import("@/lib/actions/chat")
+const sf = await import("@/lib/actions/inbox-safety")
+const pu = await import("@/lib/actions/push")
+
+type Actor = { userId: string; via: "web" | "mcp" }
+const web: Record<string, Actor> = {}
+const run = <O>(action: unknown, actor: Actor, input: unknown) =>
+  runAction(action as never, actor, input) as Promise<O>
+const endpoint = (key: string) =>
+  `https://fcm.googleapis.com/fcm/send/${TAG}-${key}`
+const addDevice = (key: string, at = endpoint(key)) =>
+  run<{ id: string }>(pu.addPushDevice, web[key], {
+    endpoint: at,
+    p256dh: "p",
+    auth: "a",
+    device: `Chrome，${key}`,
+  })
+const send = (actor: Actor, channel_id: string, body: string) =>
+  run<{ message_id: string }>(ch.sendChatMessage, actor, { channel_id, body })
+/** Sends what is queued and returns what reached this test's devices. */
+async function flush() {
+  sent.length = 0
+  await pu.sendQueued()
+  return sent.filter((s) => s.endpoint.includes(TAG))
+}
+
+beforeAll(async () => {
+  if (!url) return
+  for (const key of KEYS) {
+    const [row] = await db
+      .insert(schema.user)
+      .values({
+        name: `${TAG}${key}`,
+        username: u(key),
+        email: `${key}@${TAG}.test`,
+        emailVerified: true,
+      })
+      .returning({ id: schema.user.id })
+    web[key] = { userId: row.id, via: "web" }
+  }
+  for (const key of KEYS) await addDevice(key)
+  await pu.sendQueued()
+})
+
+afterAll(async () => {
+  if (!url) return
+  await db.delete(schema.user).where(
+    inArray(
+      schema.user.id,
+      Object.values(web).map((p) => p.userId)
+    )
+  )
+})
+
+test.skipIf(!url)(
+  "a dm reaches the other member, without its text by default",
+  async () => {
+    const dm = await run<{ channel_id: string }>(ch.openDm, web.alice, {
+      with: u("bob"),
+    })
+    await send(web.alice, dm.channel_id, `hi @${u("bob")} secret`)
+    const got = await flush()
+    expect(got.map((g) => g.endpoint)).toEqual([endpoint("bob")])
+    expect(got[0].payload).toMatchObject({
+      title: `${TAG}alice`,
+      body: "傳了訊息給你",
+      url: `/chat/${dm.channel_id}`,
+    })
+    expect(JSON.stringify(got[0].payload)).not.toContain("secret")
+
+    await run(sf.setInboxSettings, web.bob, { push_preview: true })
+    await send(web.alice, dm.channel_id, "second")
+    const shown = await flush()
+    expect(shown.map((g) => g.payload.body)).toEqual(["second"])
+  }
+)
+
+test.skipIf(!url)(
+  "a channel pushes only @mentions, and not to a muted member",
+  async () => {
+    const c = await run<{ id: string }>(ch.createChannel, web.alice, {
+      kind: "private",
+      name: `${TAG} room`,
+      members: [u("bob"), u("carol")],
+    })
+    await send(web.alice, c.id, "no mention")
+    expect(await flush()).toEqual([])
+
+    await send(web.alice, c.id, `@${u("bob")} @${u("carol")} look`)
+    const got = await flush()
+    expect(got.map((g) => g.endpoint).sort()).toEqual(
+      [endpoint("bob"), endpoint("carol")].sort()
+    )
+    expect(got[0].payload.title).toContain(`#${TAG} room`)
+
+    await run(ch.setChannelNotify, web.carol, {
+      channel_id: c.id,
+      notify: "none",
+    })
+    await send(web.alice, c.id, `@${u("carol")} again`)
+    expect(await flush()).toEqual([])
+  }
+)
+
+test.skipIf(!url)(
+  "a message read before it is sent is not pushed",
+  async () => {
+    const dm = await run<{ channel_id: string }>(ch.openDm, web.carol, {
+      with: u("alice"),
+    })
+    const m = await send(web.carol, dm.channel_id, "read already")
+    await run(ch.markChannelRead, web.alice, { channel_id: dm.channel_id })
+    expect(await flush()).toEqual([])
+    expect(m.message_id).toBeTruthy()
+  }
+)
+
+test.skipIf(!url)(
+  "a browser belongs to the member who last subscribed it",
+  async () => {
+    const shared = endpoint("shared")
+    await addDevice("bob", shared)
+    await addDevice("carol", shared)
+    type Devices = { devices: { id: string; endpoint?: string }[] }
+    const bob = await run<Devices>(pu.listPushDevices, web.bob, {})
+    const carol = await run<Devices>(pu.listPushDevices, web.carol, {})
+    expect(bob.devices.some((d) => d.endpoint === shared)).toBe(false)
+    const row = carol.devices.find((d) => d.endpoint === shared)!
+    // Someone else's device cannot be removed.
+    expect(
+      await run<{ removed: number }>(pu.removePushDevice, web.bob, {
+        id: row.id,
+      })
+    ).toEqual({ removed: 0 })
+    expect(
+      await run<{ removed: number }>(pu.removePushDevice, web.carol, {
+        endpoint: shared,
+      })
+    ).toEqual({ removed: 1 })
+  }
+)
+
+test.skipIf(!url)("a device the push service dropped is removed", async () => {
+  const gone = endpoint("gone")
+  await addDevice("alice", gone)
+  const dm = await run<{ channel_id: string }>(ch.openDm, web.bob, {
+    with: u("alice"),
+  })
+  await send(web.bob, dm.channel_id, "anyone there")
+  const got = await flush()
+  expect(got.map((g) => g.endpoint).sort()).toEqual(
+    [endpoint("alice"), gone].sort()
+  )
+  const left = await db
+    .select({ id: schema.pushSubscriptions.id })
+    .from(schema.pushSubscriptions)
+    .where(eq(schema.pushSubscriptions.endpoint, gone))
+  expect(left).toEqual([])
+})

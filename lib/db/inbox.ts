@@ -213,6 +213,9 @@ export const inboxSettings = pgTable(
     agentTasks: boolean().default(true).notNull(),
     agentMentions: boolean().default(true).notNull(),
     agentMessages: boolean().default(true).notNull(),
+    // Whether a push shows the text on the lock screen (issue 518). Off:
+    // the lock screen says who wrote, not what.
+    pushPreview: boolean().default(false).notNull(),
     // When the last daily digest was taken: one a day, whichever process.
     lastDigestAt: timestamp({ withTimezone: true }),
   },

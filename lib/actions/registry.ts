@@ -12,7 +12,6 @@ import {
   listWikiRevisions,
   saveWikiPage,
   uploadWikiFile,
-  verifyWikiPage,
 } from "@/lib/actions/wiki"
 import { listWikiTimeline, setMyWikiMention } from "@/lib/actions/wiki-links"
 import {
@@ -404,6 +403,11 @@ import {
   unblockInboxSender,
 } from "@/lib/actions/inbox-safety"
 import {
+  addPushDevice,
+  listPushDevices,
+  removePushDevice,
+} from "@/lib/actions/push"
+import {
   addMemberAlias,
   listMemberAliases,
   removeMemberAlias,
@@ -473,7 +477,6 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       listWikiRevisions,
       saveWikiPage,
       importWikiPage,
-      verifyWikiPage,
       uploadWikiFile,
       listWikiTimeline,
       setMyWikiMention,
@@ -526,6 +529,9 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       setInboxSettings,
       blockInboxSender,
       unblockInboxSender,
+      listPushDevices,
+      addPushDevice,
+      removePushDevice,
     ],
   },
   {

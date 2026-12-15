@@ -28,8 +28,8 @@ export const categoryLabel = (key: string) =>
   categories.find((c) => c.key === key)?.label ?? key
 
 /** The lab's own story: who, what happened, where, and its running jokes.
- * These pages link to one another, never go stale and skip the document
- * skeleton; they stay out of the topics MCP instructions list. */
+ * These pages link to one another and skip the document skeleton; they stay
+ * out of the topics MCP instructions list. */
 export const storyCategories: readonly string[] = [
   "people",
   "events",
@@ -37,16 +37,6 @@ export const storyCategories: readonly string[] = [
   "lore",
 ]
 export const isStory = (category: string) => storyCategories.includes(category)
-
-/** Whether a page should be checked again: a document past its verified
- * date; never a story page. */
-export const pageStale = (page: {
-  category: string
-  verifiedAt: string | null
-}) => !isStory(page.category) && isStale(page.verifiedAt)
-
-/** A page whose verified date is older than this is reported as stale. */
-export const STALE_AFTER_DAYS = 180
 
 /** A page path: segments of letters (any script), digits, dot, dash and
  * underscore, joined by slashes. */
@@ -133,13 +123,6 @@ export function section(body: string, name: string): string | null {
     .map((line) => line.text)
     .join("\n")
     .trim()
-}
-
-/** Whether a page is past its verified date, or was never verified. */
-export function isStale(verified: string | null, today = new Date()) {
-  if (!verified) return true
-  const age = (today.getTime() - new Date(verified).getTime()) / 86_400_000
-  return age > STALE_AFTER_DAYS
 }
 
 /** Search words: quoted phrases stay whole, the rest splits on spaces. */

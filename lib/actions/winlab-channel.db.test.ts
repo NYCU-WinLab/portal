@@ -39,6 +39,7 @@ const ch = await import("@/lib/actions/chat")
 const ag = await import("@/lib/actions/agents")
 const bl = await import("@/lib/actions/bulletin")
 const pc = await import("@/lib/actions/project-channels")
+const ev = await import("@/lib/actions/inbox-events")
 
 type Actor = {
   userId: string
@@ -388,6 +389,26 @@ test.skipIf(!url)(
       readers: { read: 1, members: 4 },
     })
 
+    // Still unread in the channel when old, so reading it late is recorded.
+    const posted = { createdAt: schema.announcements.createdAt }
+    const [{ createdAt }] = await db
+      .select(posted)
+      .from(schema.announcements)
+      .where(eq(schema.announcements.id, created.id))
+    const setPosted = (at: Date) =>
+      db
+        .update(schema.announcements)
+        .set({ createdAt: at })
+        .where(eq(schema.announcements.id, created.id))
+    await setPosted(new Date(Date.now() - 45 * 864e5))
+    const late = await run<Page>(ch.listMessages, web.bob, {
+      channel_id: winlabId,
+    })
+    expect(
+      late.messages.find((m) => m.id === row.messageId)!.announcement?.unread
+    ).toBe(true)
+    await setPosted(createdAt)
+
     // Unread shows even with the channel's notifications off.
     await run(ch.setChannelNotify, web.bob, {
       channel_id: winlabId,
@@ -399,7 +420,22 @@ test.skipIf(!url)(
     expect(
       listed.channels.find((c) => c.id === winlabId)!.announcements
     ).toBeGreaterThanOrEqual(1)
+    // The pages that show the count hear of the read, and nobody else; a
+    // second read changes nothing.
+    const before = {
+      admin: await ev.latestEventId(web.admin.userId),
+      bob: await ev.latestEventId(web.bob.userId),
+      alice: await ev.latestEventId(web.alice.userId),
+    }
     await run(bl.markAnnouncementRead, web.bob, { id: created.id })
+    await run(bl.markAnnouncementRead, web.bob, { id: created.id })
+    const heard = async (who: "admin" | "bob" | "alice") =>
+      (
+        await ev.eventsAfter(web[who].userId, before[who], 100, { chat: true })
+      ).map((e) => e.type)
+    expect(await heard("admin")).toEqual(["chat.read"])
+    expect(await heard("bob")).toEqual(["chat.read"])
+    expect(await heard("alice")).toEqual([])
     const after = await run<Page>(ch.listMessages, web.bob, {
       channel_id: winlabId,
     })
