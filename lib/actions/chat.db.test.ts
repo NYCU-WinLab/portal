@@ -328,7 +328,7 @@ test.skipIf(!url)(
 )
 
 test.skipIf(!url)(
-  "an agent cannot reach a channel it is not in, nor its owner's dms",
+  "an agent cannot reach a channel it is not in, nor a dm it was taken out of",
   async () => {
     const pub = await channel("bob", "public", [])
     await refused(
@@ -341,6 +341,13 @@ test.skipIf(!url)(
       with: u("bob"),
     })
     await send(web.bob, dm.channel_id, "private to alice")
+    // As alice's primary agent it is in her dms (issue 515), until she
+    // takes it out.
+    await run(ch.listMessages, agentActor, { channel_id: dm.channel_id })
+    await run(ch.removeChannelMember, web.alice, {
+      channel_id: dm.channel_id,
+      member: `@${agentHandle}`,
+    })
     await refused(
       run(ch.listMessages, agentActor, { channel_id: dm.channel_id }),
       "找不到"
@@ -502,9 +509,10 @@ test.skipIf(!url)(
       {}
     )
     expect(after.threads.some((t) => t.id === root.message_id)).toBe(false)
-    // Alice's agent hears of Bob's reply as a direct message to her (issue
-    // 515) and may read that one thread, but not list the dm, read its
-    // main line or get any inbox event.
+    // Alice took her agent out of this dm above. It still hears of Bob's
+    // reply as a direct message to her (issue 515) and may read that one
+    // thread, but not list the dm, read its main line or get any inbox
+    // event.
     expect(
       (await listed(agentActor)).channels.some((x) => x.id === dm!.id)
     ).toBe(false)

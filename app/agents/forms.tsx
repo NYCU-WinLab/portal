@@ -30,6 +30,7 @@ import {
   revokeKey,
   setAgentDisabled,
   setAgentNotice,
+  setPrimary,
 } from "../chat/actions"
 
 const text = (data: FormData, key: string) => String(data.get(key) ?? "").trim()
@@ -197,5 +198,30 @@ export function AgentNotices({
         </FieldRow>
       ))}
     </FieldList>
+  )
+}
+
+/** The primary agent sits in the member's direct messages; one at most. */
+export function PrimaryToggle({
+  agentId,
+  primary,
+}: {
+  agentId: string
+  primary: boolean
+}) {
+  return primary ? (
+    <ConfirmDialog
+      trigger={<Button variant="outline">移出私訊</Button>}
+      title="把這個 agent 移出你所有的私訊？"
+      confirmLabel="移出"
+      onConfirm={() => report(setPrimary(null), "已移出")}
+    />
+  ) : (
+    <Button
+      variant="outline"
+      onClick={() => report(setPrimary(agentId), "已設為主要").catch(() => {})}
+    >
+      設為主要
+    </Button>
   )
 }

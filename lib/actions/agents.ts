@@ -4,6 +4,7 @@ import { and, asc, count, eq, gt, isNull, sql } from "drizzle-orm"
 import { z } from "zod"
 
 import { isAdmin } from "@/lib/actions/authz"
+import { joinOwnerDms, leaveOwnerDms } from "@/lib/actions/dm-agents"
 import { type Actor, defineAction, Refusal } from "@/lib/actions/define"
 import { isLabMember } from "@/lib/auth/member"
 import { db } from "@/lib/db"
@@ -65,6 +66,7 @@ const shown = (row: typeof agents.$inferSelect, owner: string) => ({
   owner: { id: row.ownerId, name: owner },
   label: `${row.name}(${owner} 的 agent)`,
   disabled: row.disabledAt !== null,
+  primary: row.isPrimary,
   created_at: row.createdAt.toISOString(),
 })
 
@@ -79,7 +81,7 @@ async function ownerName(id: string) {
 export const createAgent = defineAction({
   name: "create_agent",
   title: "建立 agent",
-  description: `Makes an agent account for the signed-in member: a handle (unique, lowercase, others @mention it in chat) and a display name. It is shown as "<name>(<owner> 的 agent)". It acts only with an agent key (create_agent_key), only in the chat channels it is added to, never with the member's admin rights and never in the member's direct messages. At most ${MAX_AGENTS} per member.`,
+  description: `Makes an agent account for the signed-in member: a handle (unique, lowercase, others @mention it in chat) and a display name. It is shown as "<name>(<owner> 的 agent)". It acts only with an agent key (create_agent_key), in the chat channels it is added to and, as the member's primary agent, in the member's direct messages (the first agent made is primary; set_primary_agent changes it), never with the member's admin rights. At most ${MAX_AGENTS} per member.`,
   kind: "mutation",
   additive: true,
   input: z.object({ handle, name }),
@@ -112,19 +114,58 @@ async function makeAgent(
       .from(agents)
       .where(eq(agents.ownerId, actor.userId))
     if (n >= MAX_AGENTS) throw new Refusal(`每人最多 ${MAX_AGENTS} 個 agent`)
+    // The first agent is primary and joins the owner's direct messages.
+    const [primary] = await tx
+      .select({ id: agents.id })
+      .from(agents)
+      .where(and(eq(agents.ownerId, actor.userId), eq(agents.isPrimary, true)))
     const [row] = await tx
       .insert(agents)
       .values({
         ownerId: actor.userId,
         handle: input.handle,
         name: input.name,
+        isPrimary: !primary,
       })
       .onConflictDoNothing()
       .returning()
     if (!row) throw new Refusal(`@${input.handle} 已經有人用了`)
+    if (row.isPrimary) await joinOwnerDms(tx, row.id, actor.userId)
     return shown(row, await ownerName(actor.userId))
   })
 }
+
+export const setPrimaryAgent = defineAction({
+  name: "set_primary_agent",
+  title: "設定主要 agent",
+  description:
+    "Makes one of the signed-in member's agents (agent_id from list_my_agents) their primary agent: it joins every direct message the member is in (2 members and each one's primary agent) and reads what is said there; the previous primary leaves them. agent_id null removes the member's agents from all their direct messages. Nobody is notified.",
+  kind: "mutation",
+  idempotent: true,
+  input: z.object({ agent_id: agentId.nullable() }),
+  run: async (actor, input) => {
+    if (actor.agent) throw new Refusal("agent 不能做這件事")
+    const next = input.agent_id ? await manageable(actor, input.agent_id) : null
+    await db.transaction(async (tx) => {
+      const old = await tx
+        .update(agents)
+        .set({ isPrimary: false })
+        .where(
+          and(eq(agents.ownerId, actor.userId), eq(agents.isPrimary, true))
+        )
+        .returning({ id: agents.id })
+      for (const o of old) await leaveOwnerDms(tx, o.id, actor.userId)
+      if (next) {
+        await tx
+          .update(agents)
+          .set({ isPrimary: true })
+          .where(eq(agents.id, next.id))
+        await joinOwnerDms(tx, next.id, actor.userId)
+      }
+    })
+    return { primary: next?.id ?? null }
+  },
+})
 
 export const updateAgent = defineAction({
   name: "update_agent",

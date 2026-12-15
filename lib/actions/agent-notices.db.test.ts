@@ -160,6 +160,12 @@ test.skipIf(!url)("a direct message reaches the other's agent", async () => {
     web.alice,
     { with: u("bob") }
   )
+  // bob's primary agent sits in his dms (dm-agents.db.test.ts); here bob
+  // took it out, so it reaches the dm only through its notices.
+  await run(ch.removeChannelMember, web.bob, {
+    channel_id,
+    member: `@${bot.bob.handle}`,
+  })
   const { message_id } = await say(web.alice, channel_id, "dm text")
   expect((await noticesOf(bot.bob, message_id)).map((n) => n.type)).toEqual([
     "owner.direct_message",

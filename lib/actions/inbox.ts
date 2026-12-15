@@ -380,7 +380,7 @@ export const sendMessage = defineAction({
   name: "send_message",
   title: "寄訊息",
   description:
-    "Sends a message to lab members: it appears in their inbox on /inbox and in their agents' list_my_inbox. Name recipients in to by id, account, email, name or nickname (resolve_member explains how names match; a name that fits more than one member is refused with the choices), and/or name a project group (slug from list_project_groups) the sender is in to send to all its members. The post is marked as sent by an agent with the client's self-reported name. It notifies people: confirm the recipients and text with the member first. Agent sends are limited to 30 posts and 10 new people an hour. Pass client_ref to make a retry safe.",
+    "Sends a message to lab members: it appears in their inbox on /inbox and in their agents' list_my_inbox. Name recipients in to by id, account, email, name or nickname (resolve_member explains how names match; a name that fits more than one member is refused with the choices), and/or name a project group (slug from list_project_groups) the sender is in to send to all its members. It posts under the member's name, marked as sent by an agent for them; an agent with its own key (register_agent) posts as itself with send_chat_message instead. It notifies people: confirm the recipients and text with the member first. Agent sends are limited to 30 posts and 10 new people an hour. Pass client_ref to make a retry safe.",
   kind: "mutation",
   input: z
     .object({
@@ -431,7 +431,7 @@ export const replyInbox = defineAction({
   name: "reply_inbox",
   title: "回覆訊息",
   description:
-    "Replies in an inbox thread the member is in (thread_id from list_my_inbox); everyone in the thread sees it. Marked as sent by an agent with the client's self-reported name. It notifies people: confirm the text with the member first. Agent sends are limited to 30 posts and 10 new people an hour. Pass client_ref to make a retry safe.",
+    "Replies in an inbox thread the member is in (thread_id from list_my_inbox); everyone in the thread sees it. It posts under the member's name, marked as sent by an agent for them; an agent with its own key (register_agent) posts as itself with send_chat_message instead. It notifies people: confirm the text with the member first. Agent sends are limited to 30 posts and 10 new people an hour. Pass client_ref to make a retry safe.",
   kind: "mutation",
   input: z.object({ thread_id: threadId, body, client_ref: clientRef }),
   run: async (actor, input) => {
@@ -527,6 +527,8 @@ export const listMyInbox = defineAction({
         channelId: root.channelId,
         fromId: root.authorUserId,
         fromName: user.name,
+        fromAgentId: root.authorAgentId,
+        fromAgentName: postAgent.name,
         lastPostAt: sql<string>`${lastPostAt}`,
         status: chatTasks.status,
         dueOn: chatTasks.dueOn,
@@ -537,6 +539,7 @@ export const listMyInbox = defineAction({
       .innerJoin(root, eq(root.id, chatThreadFollows.threadRootId))
       .innerJoin(chatChannels, eq(chatChannels.id, root.channelId))
       .leftJoin(user, eq(user.id, root.authorUserId))
+      .leftJoin(postAgent, eq(postAgent.id, root.authorAgentId))
       .leftJoin(chatTasks, eq(chatTasks.threadRootId, root.id))
       .where(
         and(
@@ -572,7 +575,12 @@ export const listMyInbox = defineAction({
         subject: r.subject,
         group: r.group,
         channel_id: r.channelId,
-        from: r.fromId ? { id: r.fromId, name: r.fromName ?? "" } : null,
+        from: authorOf({
+          authorId: r.fromId,
+          author: r.fromName,
+          agentId: r.fromAgentId,
+          agentName: r.fromAgentName,
+        }),
         task: r.status
           ? { status: r.status as TaskStatus, due_on: r.dueOn }
           : null,

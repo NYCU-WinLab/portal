@@ -14,6 +14,7 @@ import {
   createAgentKey,
   disableAgent,
   revokeAgentKey,
+  setPrimaryAgent,
 } from "@/lib/actions/agents"
 import {
   addChannelMembers,
@@ -83,6 +84,9 @@ export const newAgentKey = async (agent_id: string, name: string) =>
 export const revokeKey = async (id: string) => call(revokeAgentKey, { id })
 export const setAgentDisabled = async (agent_id: string, disabled: boolean) =>
   call(disableAgent, { agent_id, disabled })
+
+export const setPrimary = async (agent_id: string | null) =>
+  call(setPrimaryAgent, { agent_id })
 
 export const setAgentNotice = async (
   kind: "tasks" | "mentions" | "direct_messages",
