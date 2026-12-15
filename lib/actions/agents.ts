@@ -6,6 +6,7 @@ import { z } from "zod"
 import { listMembers } from "@/lib/actions/admins"
 import { isAdmin } from "@/lib/actions/authz"
 import { joinOwnerDms, leaveOwnerDms } from "@/lib/actions/dm-agents"
+import { stannyChatOpen } from "@/lib/actions/stanny-open"
 import { ownerNote } from "@/lib/actions/chat-names"
 import { type Actor, defineAction, Refusal } from "@/lib/actions/define"
 import { isLabMember } from "@/lib/auth/member"
@@ -326,6 +327,7 @@ export const listAgents = defineAction({
     const owners = new Set(
       (await listMembers.run(actor, {})).map((member) => member.id)
     )
+    const stannyOpen = await stannyChatOpen(actor)
     const rows = await db
       .select({
         id: agents.id,
@@ -343,7 +345,9 @@ export const listAgents = defineAction({
       .orderBy(asc(agents.name))
     return {
       agents: rows
-        .filter((r) => r.ownerId === null || owners.has(r.ownerId))
+        .filter((r) =>
+          r.ownerId === null ? stannyOpen : owners.has(r.ownerId)
+        )
         .map((r) => ({
           id: r.id,
           handle: r.handle,

@@ -16750,6 +16750,55 @@
     ],
     "type": "object"
   },
+  "list_stanny_dm": {
+    "additionalProperties": false,
+    "properties": {
+      "channel_id": {
+        "type": "string"
+      },
+      "messages": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "body": {
+              "type": "string"
+            },
+            "from": {
+              "enum": [
+                "member",
+                "stanny"
+              ],
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            },
+            "seq": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "id",
+            "seq",
+            "from",
+            "body",
+            "at"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "channel_id",
+      "messages"
+    ],
+    "type": "object"
+  },
   "list_trips": {
     "additionalProperties": false,
     "properties": {
@@ -17776,6 +17825,21 @@
     },
     "required": [
       "ok"
+    ],
+    "type": "object"
+  },
+  "post_stanny_reply": {
+    "additionalProperties": false,
+    "properties": {
+      "duplicate": {
+        "type": "boolean"
+      },
+      "message_id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "duplicate"
     ],
     "type": "object"
   },
