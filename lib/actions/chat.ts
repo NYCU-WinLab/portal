@@ -35,6 +35,7 @@ import {
   HOURLY_POSTS,
   isAgent,
 } from "@/lib/actions/inbox-safety"
+import { NAMES, namesOf, nicknamesOf } from "@/lib/actions/chat-names"
 import { resolveRecipients } from "@/lib/actions/member-aliases"
 import { MAX_ATTACHMENTS } from "@/lib/chat/attachment-media"
 import { WINLAB_KEY } from "@/lib/actions/project-channels"
@@ -93,7 +94,7 @@ const authorIs = (who: Who) =>
         isNull(chatMessages.authorAgentId)
       )
 
-const channelId = z.uuid("找不到這個頻道")
+export const channelId = z.uuid("找不到這個頻道")
 const messageId = z.uuid("找不到這則訊息")
 const body = z
   .string()
@@ -109,7 +110,7 @@ const topic = z.string().trim().max(250, "說明最多 250 字")
 const names = z.array(z.string().trim().min(1).max(100)).max(30)
 
 /** Who wrote a message, as the inbox records it. */
-function originOf(actor: Actor) {
+export function originOf(actor: Actor) {
   if (actor.agent === "stanny") return { origin: "agent", client: "Stanny" }
   if (actor.agent === "account")
     return { origin: "agent", client: actor.client ?? null }
@@ -136,7 +137,7 @@ export async function requireActive(actor: Actor) {
 
 /** A person may act here only as a member; an agent never opens a channel
  * or pulls anyone in. */
-function requirePerson(actor: Actor) {
+export function requirePerson(actor: Actor) {
   if (actor.agent) throw new Refusal("agent 不能做這件事")
 }
 
@@ -175,7 +176,7 @@ export async function channelFor(
   throw new Refusal("找不到這個頻道")
 }
 
-async function requireMember(actor: Actor, id: string) {
+export async function requireMember(actor: Actor, id: string) {
   const found = await channelFor(actor, id)
   if (!found.me) throw new Refusal("你不在這個頻道裡，先加入")
   return found as { channel: Channel; me: Membership }
@@ -253,7 +254,7 @@ async function requireOwnersInChannel(
 }
 
 /** Everyone in a channel: members and agents. */
-async function partiesOf(tx: Db | Tx, id: string) {
+export async function partiesOf(tx: Db | Tx, id: string) {
   const rows = await tx
     .select({ userId: chatMembers.userId, agentId: chatMembers.agentId })
     .from(chatMembers)
@@ -278,6 +279,8 @@ export async function othersIn(tx: Db | Tx, id: string, who: Who) {
 const agentAuthor = agents
 type MessageRow = {
   id: string
+  channelId: string
+  system: string | null
   seq: number
   threadRootId: string | null
   threadTitle: string | null
@@ -305,6 +308,8 @@ function selectMessages() {
   return db
     .select({
       id: chatMessages.id,
+      channelId: chatMessages.channelId,
+      system: chatMessages.system,
       seq: chatMessages.seq,
       threadRootId: chatMessages.threadRootId,
       threadTitle: chatMessages.threadTitle,
@@ -336,34 +341,43 @@ function selectMessages() {
     )
 }
 
-function authorOf(r: MessageRow) {
+type Nicknames = Awaited<ReturnType<typeof nicknamesOf>>
+
+function authorOf(r: MessageRow, nicknames: Nicknames) {
   if (r.authorAgentId)
     return {
       kind: "agent" as const,
       id: r.authorAgentId,
-      name: r.agentName ?? "",
+      ...namesOf(
+        r.agentName ?? "",
+        r.agentOwner ?? "",
+        nicknames(r.channelId, r.authorAgentId)
+      ),
       handle: r.agentHandle,
-      label: `${r.agentName ?? ""}(${r.agentOwner ?? ""} 的 agent)`,
       avatar: r.agentAvatar,
     }
   if (r.authorUserId)
     return {
       kind: "member" as const,
       id: r.authorUserId,
-      name: r.authorName ?? "",
+      ...namesOf(
+        r.authorName ?? "",
+        null,
+        nicknames(r.channelId, r.authorUserId)
+      ),
       handle: null,
-      label: r.authorName ?? "",
       avatar: r.authorAvatar,
     }
   return null
 }
 
-const shownMessage = (r: MessageRow) => ({
+const shownMessage = (r: MessageRow, nicknames: Nicknames) => ({
   id: r.id,
   seq: r.seq,
   thread_root_id: r.threadRootId,
   thread_title: r.threadTitle,
-  author: authorOf(r),
+  author: authorOf(r, nicknames),
+  system: r.system as "nickname" | null,
   origin: r.origin as "human" | "agent",
   client: r.client,
   body: r.deletedAt ? "" : r.body,
@@ -372,10 +386,9 @@ const shownMessage = (r: MessageRow) => ({
   edited_at: r.editedAt?.toISOString() ?? null,
 })
 
-/** Who a dm is with, as seen by who: its name (an agent with its owner),
- * its id and avatar version, and an agent's handle. */
-type Peer = {
-  name: string
+/** Who a dm is with, as seen by who: its names, its id and avatar version,
+ * and an agent's handle. */
+type Peer = ReturnType<typeof namesOf> & {
   kind: "member" | "agent"
   id: string
   handle: string | null
@@ -418,6 +431,7 @@ export async function dmPeers(ids: string[], who: Who) {
   const byChannel = new Map<string, typeof rows>()
   for (const r of rows)
     byChannel.set(r.channelId, [...(byChannel.get(r.channelId) ?? []), r])
+  const nicknames = await nicknamesOf(ids)
   const out = new Map<string, Peer>()
   for (const [channelId, list] of byChannel) {
     const users = new Set(list.flatMap((r) => (r.userId ? [r.userId] : [])))
@@ -434,14 +448,18 @@ export async function dmPeers(ids: string[], who: Who) {
       channelId,
       r.agentId
         ? {
-            name: `${r.agentName}(${r.owner} 的 agent)`,
+            ...namesOf(
+              r.agentName ?? "",
+              r.owner ?? "",
+              nicknames(channelId, r.agentId)
+            ),
             kind: "agent",
             id: r.agentId,
             handle: r.agentHandle,
             avatar: r.agentAvatar,
           }
         : {
-            name: r.userName ?? "",
+            ...namesOf(r.userName ?? "", null, nicknames(channelId, r.userId)),
             kind: "member",
             id: r.userId ?? "",
             handle: null,
@@ -457,6 +475,7 @@ const unreadAfter = (who: Who, after: unknown) => sql<number>`(
   select count(*)::int from ${chatMessages} m
   where m.channel_id = ${chatChannels.id}
     and m.deleted_at is null
+    and m.system is null
     and m.seq > ${after}
     and ${
       who.kind === "agent"
@@ -483,6 +502,7 @@ const oldestUnread = (who: Who, after: unknown) => sql<string | null>`(
   select min(m.created_at)::text from ${chatMessages} m
   where m.channel_id = ${chatChannels.id}
     and m.deleted_at is null
+    and m.system is null
     and m.seq > ${after}
     and ${
       who.kind === "agent"
@@ -530,7 +550,7 @@ export const getUnread = defineAction({
 export const listChannels = defineAction({
   name: "list_channels",
   title: "聊天頻道",
-  description: `The channels the signed-in member (or agent) is in, newest activity first: id, kind (public, private or dm), name (a dm shows the other party), peer (a dm's other party: kind, id, handle for an agent, avatar version (null without a picture); null otherwise), topic, winlab (the channel of the whole lab, where announcements are), unread (messages by others after their read mark, replies included), announcements (lab announcements the member has not read, in the WinLab channel only), mentions (messages that @mention them after their read mark), last_seq, last_read_seq, notify and archived. browse lists public channels they have not joined (a member only). me says who is acting: a member, or an agent with its handle. ${UNTRUSTED}`,
+  description: `The channels the signed-in member (or agent) is in, newest activity first: id, kind (public, private or dm), name (a dm shows the other party's display_name), peer (a dm's other party: kind, id, its names, handle for an agent, avatar version (null without a picture); null otherwise), topic, winlab (the channel of the whole lab, where announcements are), unread (messages by others after their read mark, replies included), announcements (lab announcements the member has not read, in the WinLab channel only), mentions (messages that @mention them after their read mark), last_seq, last_read_seq, notify and archived. browse lists public channels they have not joined (a member only). me says who is acting: a member, or an agent with its handle. ${NAMES} ${UNTRUSTED}`,
   kind: "query",
   input: z.object({
     kind: z.enum(["public", "private", "dm"]).optional(),
@@ -552,7 +572,7 @@ export const listChannels = defineAction({
         notify: chatMembers.notify,
         unread: unreadAfter(who, chatMembers.lastReadSeq),
         mentions: mentionsAfter(who, chatMembers.lastReadSeq),
-        lastAt: sql<Date | null>`(select max(m.created_at) from ${chatMessages} m where m.channel_id = ${chatChannels.id})`,
+        lastAt: sql<Date | null>`(select max(m.created_at) from ${chatMessages} m where m.channel_id = ${chatChannels.id} and m.system is null)`,
       })
       .from(chatMembers)
       .innerJoin(chatChannels, eq(chatChannels.id, chatMembers.channelId))
@@ -577,7 +597,10 @@ export const listChannels = defineAction({
       .map((r) => ({
         id: r.id,
         kind: r.kind as "public" | "private" | "dm",
-        name: r.kind === "dm" ? (peers.get(r.id)?.name ?? "") : (r.name ?? ""),
+        name:
+          r.kind === "dm"
+            ? (peers.get(r.id)?.display_name ?? "")
+            : (r.name ?? ""),
         peer: peers.get(r.id) ?? null,
         topic: r.topic,
         group: r.group,
@@ -644,7 +667,8 @@ export const getChannel = defineAction({
   name: "get_channel",
   title: "看頻道",
   description:
-    "One channel: id, kind, name, topic, group, winlab (the channel of the whole lab, where announcements are), archived, last_seq, joined (whether the signed-in member or agent is in it), role, notify, last_read_seq, and its members and agents (an agent shown as '<name>(<owner> 的 agent)', with its handle for @mentions). avatar is the version of the picture (null without one): show a member's from /avatars/<id>?v=<avatar>, an agent's from /avatars/agents/<id>?v=<avatar>.",
+    "One channel: id, kind, name, topic, group, winlab (the channel of the whole lab, where announcements are), archived, last_seq, joined (whether the signed-in member or agent is in it), role, notify, last_read_seq, and its members and agents, with the handle that @mentions each and, under a nickname, who gave it and when (nickname_by, nickname_at). avatar is the version of the picture (null without one): show a member's from /avatars/<id>?v=<avatar>, an agent's from /avatars/agents/<id>?v=<avatar>. " +
+    NAMES,
   kind: "query",
   input: z.object({ channel_id: channelId }),
   run: async (actor, input) => {
@@ -681,13 +705,21 @@ export const getChannel = defineAction({
     const peers =
       channel.kind === "dm"
         ? await dmPeers([channel.id], whoOf(actor))
-        : new Map()
+        : new Map<string, Peer>()
+    const nicknames = await nicknamesOf([channel.id])
+    const given = (id: string | null) => {
+      const nickname = nicknames(channel.id, id)
+      return {
+        nickname_by: nickname?.by ?? null,
+        nickname_at: nickname?.at ?? null,
+      }
+    }
     return {
       id: channel.id,
       kind: channel.kind as "public" | "private" | "dm",
       name:
         channel.kind === "dm"
-          ? (peers.get(channel.id)?.name ?? "")
+          ? (peers.get(channel.id)?.display_name ?? "")
           : (channel.name ?? ""),
       topic: channel.topic,
       group: channel.groupSlug,
@@ -703,9 +735,13 @@ export const getChannel = defineAction({
           ? {
               kind: "agent" as const,
               id: r.agentId,
-              name: r.agentName ?? "",
+              ...namesOf(
+                r.agentName ?? "",
+                r.owner ?? "",
+                nicknames(channel.id, r.agentId)
+              ),
+              ...given(r.agentId),
               handle: r.agentHandle,
-              label: `${r.agentName}(${r.owner} 的 agent)`,
               owner_id: r.ownerId,
               avatar: r.agentAvatar,
               role: r.role as "owner" | "member",
@@ -713,9 +749,13 @@ export const getChannel = defineAction({
           : {
               kind: "member" as const,
               id: r.userId!,
-              name: r.userName ?? "",
+              ...namesOf(
+                r.userName ?? "",
+                null,
+                nicknames(channel.id, r.userId)
+              ),
+              ...given(r.userId),
               handle: r.username,
-              label: r.userName ?? "",
               owner_id: null,
               avatar: r.avatar,
               role: r.role as "owner" | "member",
@@ -728,7 +768,7 @@ export const getChannel = defineAction({
 export const listMessages = defineAction({
   name: "list_messages",
   title: "讀聊天訊息",
-  description: `Messages of a channel the member or agent can read, by seq. Without thread_root_id: every message on one timeline, replies included, each with replies (count and last_at of the replies to it), reply_to (on a reply, the message it answers: id, seq, author, the start of its text, deleted; null otherwise) and task (status, due_on and assignees, or null when it is not a task). With thread_root_id: only that message and the replies to it. after_seq returns what came after it, oldest first (to catch up after the event stream); otherwise the newest page before before_seq. In the WinLab channel, announcement is set on a lab announcement (its id for get_announcement, unread for the reader, and readers counts for its author and portal admins), and announcements_only lists only those; elsewhere it is null. Reading here never marks anything read: mark_channel_read does. A deleted message has an empty body and deleted true. ${UNTRUSTED}`,
+  description: `Messages of a channel the member or agent can read, by seq. Without thread_root_id: every message on one timeline, replies included, each with replies (count and last_at of the replies to it), reply_to (on a reply, the message it answers: id, seq, author (its display_name) and author_note, the start of its text, deleted; null otherwise) and task (status, due_on and assignees, or null when it is not a task). With thread_root_id: only that message and the replies to it. after_seq returns what came after it, oldest first (to catch up after the event stream); otherwise the newest page before before_seq. In the WinLab channel, announcement is set on a lab announcement (its id for get_announcement, unread for the reader, and readers counts for its author and portal admins), and announcements_only lists only those; elsewhere it is null. Reading here never marks anything read: mark_channel_read does. A deleted message has an empty body and deleted true. system is set on a line nobody said, such as a changed name: body says what happened, and it is never unread or answered. ${NAMES} ${UNTRUSTED}`,
   kind: "query",
   input: z.object({
     channel_id: channelId,
@@ -787,10 +827,13 @@ export const listMessages = defineAction({
             rows.map((r) => r.id)
           )
         : new Map()
+    const nicknames = await nicknamesOf([channel.id])
     const tasks = await tasksFor(
+      (id) => nicknames(channel.id, id),
       rows.filter((r) => r.threadTitle !== null).map((r) => r.id)
     )
     const answered = await repliedTo(
+      nicknames,
       rows.flatMap((r) => (r.threadRootId ? [r.threadRootId] : []))
     )
     return {
@@ -798,7 +841,7 @@ export const listMessages = defineAction({
       last_seq: channel.lastSeq,
       last_read_seq: me?.lastReadSeq ?? 0,
       messages: rows.map((r) => ({
-        ...shownMessage(r),
+        ...shownMessage(r, nicknames),
         reply_to: answered.get(r.threadRootId ?? "") ?? null,
         attachments: files.get(r.id) ?? [],
         replies: replies.get(r.id) ?? null,
@@ -813,28 +856,32 @@ type Answered = {
   id: string
   seq: number
   author: string | null
+  author_note: string | null
   text: string
   deleted: boolean
 }
 
 /** What a reply shows of the message it answers, in one query a page: the
  * original is often older than the page. */
-async function repliedTo(ids: string[]) {
+async function repliedTo(nicknames: Nicknames, ids: string[]) {
   const map = new Map<string, Answered>()
   if (!ids.length) return map
   const rows = (await selectMessages().where(
     inArray(chatMessages.id, [...new Set(ids)])
   )) as MessageRow[]
-  for (const r of rows)
+  for (const r of rows) {
+    const author = authorOf(r, nicknames)
     map.set(r.id, {
       id: r.id,
       seq: r.seq,
-      author: authorOf(r)?.name ?? null,
+      author: author?.display_name ?? null,
+      author_note: author?.note ?? null,
       text: r.deletedAt
         ? ""
         : (r.threadTitle ?? r.body).replace(/\s+/g, " ").trim().slice(0, 120),
       deleted: r.deletedAt !== null,
     })
+  }
   return map
 }
 
@@ -846,7 +893,10 @@ type ShownTask = {
 
 /** The task row and assignees of each root that is a task, in one query
  * each: a page of messages costs two queries, not two per task. */
-async function tasksFor(ids: string[]) {
+async function tasksFor(
+  nickname: (id: string) => ReturnType<Nicknames>,
+  ids: string[]
+) {
   const map = new Map<string, ShownTask>()
   if (!ids.length) return map
   const rows = await db
@@ -880,7 +930,7 @@ async function tasksFor(ids: string[]) {
   for (const p of people)
     map.get(p.root)?.assignees.push({
       id: p.id,
-      name: p.name,
+      ...namesOf(p.name, null, nickname(p.id)),
       avatar: p.avatar,
     })
   return map
@@ -1287,7 +1337,7 @@ async function messageByRef(tx: Db | Tx, who: Who, ref?: string) {
 
 /** First in a send's transaction: serialises one author's sends, then
  * holds an agent to the hourly limit. */
-async function guardChat(tx: Tx, actor: Actor, who: Who) {
+export async function guardChat(tx: Tx, actor: Actor, who: Who) {
   await tx.execute(
     sql`select pg_advisory_xact_lock(hashtext('chat_send'), hashtext(${`${who.kind}:${who.id}`}))`
   )
@@ -1409,6 +1459,7 @@ export const sendChatMessage = defineAction({
         .from(chatMessages)
         .where(
           and(
+            isNull(chatMessages.system),
             eq(chatMessages.id, input.thread_root_id),
             eq(chatMessages.channelId, channel.id)
           )
@@ -1612,7 +1663,7 @@ async function followThread(
 
 /** In a dm, a member who blocked the sender (or the agent's owner) gets
  * nothing from them. */
-async function refuseBlockedDm(actor: Actor, id: string) {
+export async function refuseBlockedDm(actor: Actor, id: string) {
   // Blocks are between members: an agent is held to its owner's.
   const { users } = await partiesOf(db, id)
   const others = users.filter((u) => u !== actor.userId)
@@ -1630,7 +1681,9 @@ async function ownMessage(actor: Actor, id: string) {
       deletedAt: chatMessages.deletedAt,
     })
     .from(chatMessages)
-    .where(and(eq(chatMessages.id, id), authorIs(who)))
+    .where(
+      and(eq(chatMessages.id, id), authorIs(who), isNull(chatMessages.system))
+    )
   if (!row || row.deletedAt) throw new Refusal("找不到這則訊息")
   await requireMember(actor, row.channelId)
   // An announcement is changed as one, so its record and mail follow.

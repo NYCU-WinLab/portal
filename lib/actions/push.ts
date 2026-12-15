@@ -10,6 +10,7 @@ import { z } from "zod"
 
 import { onChange } from "@/lib/actions/changes"
 import { getUnread } from "@/lib/actions/chat"
+import { namesOf, nicknamesOf } from "@/lib/actions/chat-names"
 import { defineAction, Refusal, runAction } from "@/lib/actions/define"
 import { db, type Db } from "@/lib/db"
 import { user } from "@/lib/db/auth-schema"
@@ -193,6 +194,12 @@ async function compose(
       channel: chatChannels.name,
       author: user.name,
       agent: agents.name,
+      authorId: sql<
+        string | null
+      >`coalesce(${chatMessages.authorAgentId}, ${chatMessages.authorUserId})`,
+      owner: sql<
+        string | null
+      >`(select u.name from users u where u.id = ${agents.ownerId})`,
       notify: chatMembers.notify,
       lastRead: chatMembers.lastReadSeq,
     })
@@ -213,26 +220,34 @@ async function compose(
   if (m.notify === "none" && item.kind !== "task") return null
   // Already read on another device.
   if (m.lastRead !== null && m.lastRead >= m.seq) return null
-  const who = m.agent ?? m.author ?? "已離開的成員"
+  const nicknames = await nicknamesOf([m.channelId])
+  const names = namesOf(
+    m.agent ?? m.author ?? "已離開的成員",
+    m.agent === null ? null : (m.owner ?? ""),
+    nicknames(m.channelId, m.authorId)
+  )
+  const who = names.display_name
+  // The note leads the text: a title has no second style.
+  const said = (text: string) => (names.note ? `${names.note}\n${text}` : text)
   const url = `/chat/${m.channelId}` + (m.rootId ? `?thread=${m.rootId}` : "")
   const tag = `chat:${m.channelId}`
   if (item.kind === "task")
     return {
       title: who,
-      body: showText ? preview(m.title ?? m.body) : "派了工作給你",
+      body: said(showText ? preview(m.title ?? m.body) : "派了工作給你"),
       url: `/chat/${m.channelId}?thread=${m.rootId ?? item.refId}`,
       tag,
     }
   if (item.kind === "mention" && m.kind !== "dm")
     return {
       title: m.channel ? `${who}，#${m.channel}` : who,
-      body: showText ? preview(m.body) : "在訊息裡提到你",
+      body: said(showText ? preview(m.body) : "在訊息裡提到你"),
       url,
       tag,
     }
   return {
     title: who,
-    body: showText ? preview(m.body) : "傳了訊息給你",
+    body: said(showText ? preview(m.body) : "傳了訊息給你"),
     url,
     tag,
   }

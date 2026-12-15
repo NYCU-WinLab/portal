@@ -434,6 +434,7 @@ import {
   setChannelNotify,
   updateChannel,
 } from "@/lib/actions/chat"
+import { setChannelNickname } from "@/lib/actions/chat-nicknames"
 import { searchMessages } from "@/lib/actions/chat-search"
 import {
   getChatAttachment,
@@ -552,6 +553,7 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       removeChatAttachment,
       markChannelRead,
       setChannelNotify,
+      setChannelNickname,
       openDm,
       createChannel,
       updateChannel,
