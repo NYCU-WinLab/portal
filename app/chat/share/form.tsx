@@ -13,9 +13,8 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
+import { sendMessage } from "@/lib/chat/send"
 import { report } from "@/lib/report"
-
-import { send } from "../actions"
 
 type Option = { value: string; label: string }
 
@@ -37,7 +36,14 @@ export function ShareForm({
         event.preventDefault()
         if (!to || !text.trim()) return
         setBusy(true)
-        report(send({ channel_id: to, body: text }), "已傳送")
+        report(
+          sendMessage({
+            channel_id: to,
+            body: text,
+            client_ref: crypto.randomUUID(),
+          }),
+          "已傳送"
+        )
           .then(() => router.push(`/chat/${to}`))
           .catch(() => setBusy(false))
       }}

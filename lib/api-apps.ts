@@ -30,6 +30,7 @@ export const apiApps = {
   wiki: "Wiki 與搜尋",
   gallery: "相簿",
   cloud: "雲端檔案",
+  stanny: "小昱宏",
 } as const
 
 export type ApiApp = keyof typeof apiApps
@@ -37,8 +38,9 @@ export const apiAppKeys = Object.keys(apiApps) as [ApiApp, ...ApiApp[]]
 
 // Apps a member's own key may name: applications is for the apply site's
 // service key only, so a member key never reaches the applicant actions.
+// stanny waits until the memory has moved from the Mac Studio (issue 596).
 export const memberApiAppKeys = apiAppKeys.filter(
-  (a) => a !== "applications"
+  (a) => a !== "applications" && a !== "stanny"
 ) as [ApiApp, ...ApiApp[]]
 
 // The apps a service key can be allowed into: their actions never act as a
