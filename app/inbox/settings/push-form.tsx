@@ -144,9 +144,7 @@ export function PushForm({
             </ul>
           )}
           {here === "unsupported" ? (
-            <span className="text-muted-foreground">
-              iPhone 請先加到主畫面
-            </span>
+            <span className="text-muted-foreground">iPhone 請先加到主畫面</span>
           ) : (
             here !== null &&
             !mine && (
