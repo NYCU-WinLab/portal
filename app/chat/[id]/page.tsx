@@ -118,7 +118,7 @@ export default async function ChannelPage({
       ? channel.members.filter((m) => m.kind === "agent")
       : []
   const detail = dmAgents.length
-    ? dmAgents.map((m) => m.display_name).join("、")
+    ? `${dmAgents.map((m) => m.display_name).join("、")} 也在`
     : (channel.topic ?? undefined)
   const lastSeq = main.messages.at(-1)?.seq ?? 0
   const opened = main.messages.find((m) => m.seq === hit)

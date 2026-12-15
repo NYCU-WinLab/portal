@@ -27,12 +27,12 @@ function NameLine({ name, original, owner, note, className }: NameLineProps) {
     >
       <span className="truncate">{name}</span>
       {more && (
-        // A note gives way before the name; the name behind a nickname does
-        // not, or a long nickname could hide who it is.
+        // A note gives way before the name. The name behind a nickname does
+        // not, up to 2/5 of the line, or a long nickname could hide who it is.
         <span
           className={cn(
             "truncate font-normal text-muted-foreground",
-            !original && "shrink-999"
+            original ? "max-w-2/5 shrink-0" : "shrink-999"
           )}
         >
           {more}

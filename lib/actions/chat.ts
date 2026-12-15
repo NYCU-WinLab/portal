@@ -442,7 +442,9 @@ export async function dmPeers(ids: string[], who: Who) {
       list.find(
         (x) => x.agentId && notMe(x) && !users.has(x.agentOwner ?? "")
       ) ??
-      list.find((x) => x.agentId && notMe(x) && x.agentOwner !== me)
+      list.find((x) => x.agentId && notMe(x) && x.agentOwner !== me) ??
+      // A dm with one's own agent has nobody else in it.
+      list.find((x) => x.agentId && notMe(x))
     if (!r) continue
     out.set(
       channelId,

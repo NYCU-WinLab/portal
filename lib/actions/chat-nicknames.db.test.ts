@@ -344,6 +344,18 @@ test.skipIf(!url)(
   }
 )
 
+test.skipIf(!url)("a dm with one's own agent is named by it", async () => {
+  const { channel_id: dm } = await run<{ channel_id: string }>(
+    ch.openDm,
+    web.alice,
+    { with: `@${TAG}bot` }
+  )
+  expect(await listed(web.alice, dm)).toMatchObject({
+    name: "Bot",
+    peer: { note: `${real("alice")} 的 agent` },
+  })
+})
+
 test.skipIf(!url)(
   "leaving keeps the nickname on old messages and frees it for someone here",
   async () => {
