@@ -181,6 +181,8 @@ async function routerFetch(
   const refresh = url.pathname === location.pathname
   // A refresh is read to its end first: one cut off halfway by the restart
   // would leave the page blank. The page shows nothing new until then anyway.
+  // Which build runs is asked alongside, at no extra wait.
+  const running = refresh ? ask() : Promise.resolve(null)
   const whole = async () => {
     const answer = await send()
     if (refresh) await answer.clone().arrayBuffer()
@@ -191,6 +193,14 @@ async function routerFetch(
     if (aborted || !refresh) throw error
     return null
   })
+  // Another build answered, after a send or an action that refreshes: Next
+  // would load the page again at once. Hold it, as for a restart below.
+  const by = await running
+  if (refresh && by && loaded && by !== loaded) {
+    void checkVersion()
+    stuck = true
+    return new Promise(() => {})
+  }
   if (answer && !AWAY.includes(answer.status)) return answer
   const back = await whenBack(refresh ? Infinity : TRIES)
   if (refresh && back === "new") {
