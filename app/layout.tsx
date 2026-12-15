@@ -1,4 +1,4 @@
-import type { Metadata } from "next"
+import type { Metadata, Viewport } from "next"
 import {
   Inter,
   JetBrains_Mono,
@@ -9,6 +9,7 @@ import {
 import "./globals.css"
 import { ThemeProvider } from "@/components/theme-provider"
 import { Toaster } from "@/components/ui/sonner"
+import { themeColor } from "@/lib/theme-color"
 import { cn } from "@/lib/utils"
 
 // The font variables the WinLab base expects; the stack order lives in
@@ -30,7 +31,11 @@ const jetbrainsMono = JetBrains_Mono({
 export const metadata: Metadata = {
   title: "WinLab Portal",
   description: "WinLab 的內部服務。",
+  // Added to a home screen, the portal opens as its own app.
+  appleWebApp: { capable: true, title: "WinLab", statusBarStyle: "default" },
 }
+
+export const viewport: Viewport = { themeColor }
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

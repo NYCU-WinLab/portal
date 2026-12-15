@@ -1,4 +1,5 @@
 import { AppShell } from "@/components/app-shell"
+import { InstallHint } from "@/components/install-hint"
 import { LiveRefresh } from "@/components/live-refresh"
 import { ReleaseDialog } from "@/components/release-dialog"
 import { SearchPalette } from "@/components/search-palette"
@@ -92,6 +93,8 @@ export async function PortalShell({
     >
       <LiveRefresh />
       {session && <SearchPalette />}
+      {/* Not under the release dialog, where it would expire unseen. */}
+      {session && unseen.notes.length === 0 && <InstallHint />}
       {unseen.notes.length > 0 && <ReleaseDialog notes={unseen.notes} />}
       {children}
     </AppShell>
