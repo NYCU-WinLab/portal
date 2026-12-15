@@ -11,7 +11,8 @@ type ChatView = "channels" | "conversation" | "aside"
 // app (list, conversation, members); the breadcrumb leads back. Between md
 // and lg an open aside takes the channel list's place.
 // Put it in app-shell's fill layout: it takes the height it is given and
-// each pane scrolls on its own.
+// each pane scrolls on its own, down to the window's edge, with the space
+// under the last row inside what scrolls (pb-edge).
 function ChatLayout({
   channels,
   aside,
@@ -37,7 +38,7 @@ function ChatLayout({
       <nav
         aria-label="對話"
         className={cn(
-          "min-h-0 w-full flex-col overflow-y-auto md:flex md:w-64 md:shrink-0 md:pr-4 lg:w-72",
+          "min-h-0 w-full scroll-pb-edge flex-col overflow-y-auto md:flex md:w-64 md:shrink-0 md:pr-4 lg:w-72",
           view === "channels" ? "flex" : "hidden",
           aside && "md:hidden lg:flex"
         )}
@@ -70,7 +71,10 @@ function ChatLayout({
 
 // One pane with a head row, a body that scrolls (a message-list) and a foot
 // that stays at the bottom (a composer). The conversation and the members
-// are both panes.
+// are both panes. What is at the bottom keeps clear of the window's edge: a
+// composer by space under it, a message-list without one, like a
+// member-list, by padding that scrolls with it. Anything else that can end a
+// pane takes pb-edge itself.
 function ChatPane({
   title,
   detail,
@@ -92,7 +96,10 @@ function ChatPane({
   return (
     <div
       data-slot="chat-pane"
-      className={cn("flex min-h-0 flex-1 flex-col", className)}
+      className={cn(
+        "flex min-h-0 flex-1 flex-col **:data-[slot=composer]:pb-edge",
+        className
+      )}
     >
       <header className="flex min-h-12 shrink-0 items-center gap-2">
         <div className="flex min-w-0 flex-1 items-baseline gap-2">
@@ -105,8 +112,20 @@ function ChatPane({
         </div>
         {actions && <div className="flex shrink-0 items-center">{actions}</div>}
       </header>
-      <div className="flex min-h-0 flex-1 flex-col">{children}</div>
-      {footer && <div className="shrink-0 pt-2">{footer}</div>}
+      <div
+        className={cn(
+          "flex min-h-0 flex-1 flex-col",
+          !footer &&
+            "not-has-data-[slot=composer]:**:data-[slot=message-list]:scroll-pb-edge not-has-data-[slot=composer]:**:data-[slot=message-list]:pb-edge"
+        )}
+      >
+        {children}
+      </div>
+      {footer && (
+        <div className="shrink-0 pt-2 not-has-data-[slot=composer]:pb-edge">
+          {footer}
+        </div>
+      )}
     </div>
   )
 }

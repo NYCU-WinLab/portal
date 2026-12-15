@@ -139,10 +139,13 @@ const quickButton =
 function ReactionButton({
   reactions = [],
   onReact,
+  anchor,
   className,
 }: {
   reactions?: Reaction[]
   onReact: OnReact
+  /** The bar the button sits in: the row opens under all of it. */
+  anchor?: React.ComponentProps<typeof PopoverContent>["anchor"]
   className?: string
 }) {
   const [open, setOpen] = React.useState(false)
@@ -167,7 +170,11 @@ function ReactionButton({
         </TooltipTrigger>
         <TooltipContent>加表情</TooltipContent>
       </Tooltip>
-      <PopoverContent align="end" className={all ? "w-88" : "w-fit"}>
+      <PopoverContent
+        anchor={anchor}
+        align="end"
+        className={all ? "w-88" : "w-fit"}
+      >
         {all ? (
           <EmojiPicker
             autoFocus

@@ -22,6 +22,9 @@
   --leading-read: 1.625;
   --spacing-avatar-row: calc((1.5rem + 1rem * 1.625) / 2 + 1rem);
   --spacing-avatar-row-top: calc((1.5rem - 1rem) / 2);
+  --spacing-edge: max(1rem, env(safe-area-inset-bottom));
+  --spacing-edge-top: max(1rem, env(safe-area-inset-top));
+  --spacing-edge-right: max(1rem, env(safe-area-inset-right));
   --font-heading:
     var(--font-inter), var(--font-noto-sans-jp), var(--font-noto-sans-tc),
     sans-serif;

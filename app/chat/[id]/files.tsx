@@ -22,7 +22,12 @@ import {
   AttachmentTitle,
   AttachmentTrigger,
 } from "@/components/ui/attachment"
-import { Button } from "@/components/ui/button"
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import { ImageViewer } from "@/components/image-viewer"
 import { cn } from "@/lib/utils"
 
@@ -266,8 +271,62 @@ export function DropOverlay({ show }: { show: boolean }) {
   )
 }
 
-/** A sent message's files: images as images (tap opens them), the rest as
- * rows to download. own lets the sender remove one. */
+/** The pictures of an own message, each with a button that removes it. */
+export function RemovePictures({
+  files,
+  onClose,
+}: {
+  files: SentFile[] | null
+  onClose: () => void
+}) {
+  const pictures = files?.filter((f) => f.kind === "image") ?? []
+  const [busy, setBusy] = React.useState(false)
+
+  async function remove(f: SentFile) {
+    setBusy(true)
+    const { error } = await removeFile(f.id)
+    setBusy(false)
+    if (error) toast.error(error)
+    else if (pictures.length < 2) onClose()
+  }
+
+  return (
+    <Dialog open={pictures.length > 0} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>移除圖片</DialogTitle>
+        </DialogHeader>
+        <AttachmentGroup>
+          {pictures.map((f) => (
+            <Attachment key={f.id}>
+              <AttachmentMedia>
+                {/* eslint-disable-next-line @next/next/no-img-element -- served by /chat/files behind the session */}
+                <img src={url(f.id, "thumb")} alt="" />
+              </AttachmentMedia>
+              <AttachmentContent>
+                <AttachmentTitle>{f.name}</AttachmentTitle>
+                <AttachmentDescription>{size(f.size)}</AttachmentDescription>
+              </AttachmentContent>
+              <AttachmentActions>
+                <AttachmentAction
+                  aria-label={`移除 ${f.name}`}
+                  disabled={busy}
+                  onClick={() => void remove(f)}
+                >
+                  <Trash2Icon />
+                </AttachmentAction>
+              </AttachmentActions>
+            </Attachment>
+          ))}
+        </AttachmentGroup>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+/** A sent message's files: images as images (tap opens them alone on the
+ * screen; removing is in the message's menu), the rest as rows
+ * to download. own lets the sender remove one. */
 export function MessageFiles({
   files,
   own,
@@ -275,14 +334,13 @@ export function MessageFiles({
   files: SentFile[]
   own: boolean
 }) {
-  const [open, setOpen] = React.useState<SentFile | null>(null)
+  const [open, setOpen] = React.useState<number | null>(null)
   const images = files.filter((f) => f.kind === "image")
   const others = files.filter((f) => f.kind === "file")
 
   async function drop(f: SentFile) {
     const { error } = await removeFile(f.id)
     if (error) toast.error(error)
-    else setOpen(null)
   }
 
   return (
@@ -298,12 +356,12 @@ export function MessageFiles({
                 : "w-full max-w-80 grid-cols-2"
           )}
         >
-          {images.map((f) => (
+          {images.map((f, index) => (
             <button
               key={f.id}
               type="button"
               aria-label={`看大圖 ${f.name}`}
-              onClick={() => setOpen(f)}
+              onClick={() => setOpen(index)}
               className="overflow-hidden rounded-control bg-muted outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
             >
               {/* eslint-disable-next-line @next/next/no-img-element -- served by /chat/files behind the session */}
@@ -364,29 +422,13 @@ export function MessageFiles({
         </AttachmentGroup>
       )}
       <ImageViewer
-        open={!!open}
-        onOpenChange={(o) => !o && setOpen(null)}
-        src={open ? url(open.id, "large") : undefined}
-        alt={open?.name ?? ""}
-        actions={
-          open && (
-            <>
-              {own && (
-                <Button variant="ghost" onClick={() => void drop(open)}>
-                  <Trash2Icon />
-                  移除
-                </Button>
-              )}
-              <Button
-                variant="outline"
-                render={<a href={`${url(open.id, "full")}?download`} />}
-              >
-                <DownloadIcon />
-                下載原圖
-              </Button>
-            </>
-          )
-        }
+        images={images.map((f) => ({
+          src: url(f.id, "large"),
+          alt: f.name,
+          download: `${url(f.id, "full")}?download`,
+        }))}
+        index={open}
+        onIndexChange={setOpen}
       />
     </div>
   )
