@@ -137,7 +137,7 @@ type MessageAction = {
 // name and the time; the rest of the run (grouped) shows only the text, with
 // its time in the gutter on hover. Pointing at a message shows its first two
 // actions as icon buttons and a ⋯ menu with all of them. A touch screen
-// works like Telegram: a long press opens the menu (with 複製) and a swipe
+// works like Telegram: a long press opens the menu (Copy first) and a swipe
 // to the left runs the swipe action; a tap does nothing. Long words, links
 // and identifiers break anywhere, so nothing is wider than the pane.
 function Message({
