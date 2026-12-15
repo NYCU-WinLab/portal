@@ -7,7 +7,7 @@ import { ChatPane } from "@/components/chat-layout"
 import { MemberList } from "@/components/member-list"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { isRecentAnnouncement } from "@/lib/actions/bulletin"
+import { getAnnouncement, isRecentAnnouncement } from "@/lib/actions/bulletin"
 import { isAdmin } from "@/lib/actions/authz"
 import { listCalls, RING_SECONDS } from "@/lib/actions/calls"
 import { getChannel, listMessages } from "@/lib/actions/chat"
@@ -23,6 +23,7 @@ import { MarkRead } from "../live"
 import { ChatScreen } from "../screen"
 import { CallButton } from "./calls"
 import { Messages } from "./messages"
+import { Readers } from "./readers"
 import { RemoveMyAgent } from "./settings/forms"
 
 export const dynamic = "force-dynamic"
@@ -48,13 +49,21 @@ export default async function ChannelPage({
   searchParams: Promise<{
     thread?: string
     members?: string
+    readers?: string
     m?: string
     f?: string
     call?: string
   }>
 }) {
   const { id } = await params
-  const { thread, members: showMembers, m, f, call } = await searchParams
+  const {
+    thread,
+    members: showMembers,
+    readers: readersId,
+    m,
+    f,
+    call,
+  } = await searchParams
   // ?m=<seq>: a search hit, shown in place and lit once.
   const hit = /^\d{1,15}$/.test(m ?? "") ? Number(m) : undefined
   const onlyAnnouncements = f === "announcements"
@@ -64,7 +73,7 @@ export default async function ChannelPage({
     if (error instanceof Refusal || error instanceof ZodError) notFound()
     throw error
   }
-  const [channel, newest, replies, inboxThread, admin, calls] =
+  const [channel, newest, replies, inboxThread, admin, calls, post] =
     await Promise.all([
       runAction(getChannel, actor, { channel_id: id }).catch(refuse),
       runAction(listMessages, actor, {
@@ -89,6 +98,10 @@ export default async function ChannelPage({
       // ?call=<id>: the call open in the side pane.
       call
         ? runAction(listCalls, actor, { channel_id: id }).catch(() => null)
+        : null,
+      // ?readers=<id>: who has read that announcement, for those who may see.
+      readersId
+        ? runAction(getAnnouncement, actor, { id: readersId }).catch(() => null)
         : null,
     ])
   const open = calls?.calls.find(
@@ -203,6 +216,21 @@ export default async function ChannelPage({
         />
       )}
     </ChatPane>
+  ) : post?.readers && post.channel_id === id ? (
+    <ChatPane
+      title={post.title}
+      actions={icon(
+        onlyAnnouncements ? `${here}?f=announcements` : here,
+        "關閉",
+        <XIcon />
+      )}
+    >
+      <Readers
+        key={post.id}
+        unread={post.readers.unread}
+        read={post.readers.read_by}
+      />
+    </ChatPane>
   ) : showMembers ? (
     <ChatPane title="成員" actions={icon(here, "關閉", <XIcon />)}>
       {channel.group && (
@@ -316,6 +344,7 @@ export default async function ChannelPage({
           items={main.messages}
           me={me}
           announcer={channel.winlab && admin}
+          filtered={onlyAnnouncements}
           readSeq={channel.last_read_seq}
           mentions={mentions}
           placeholder={

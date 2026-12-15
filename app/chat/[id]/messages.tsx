@@ -24,12 +24,6 @@ import {
   MessageThread,
   NewDivider,
 } from "@/components/message-list"
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import type { ShownCall } from "@/lib/actions/call-cards"
@@ -42,7 +36,6 @@ import { assign } from "../../inbox/actions"
 import { MarkNoticeRead } from "../../inbox/forms"
 import {
   announce,
-  announcementReaders,
   changeAnnouncement,
   edit,
   remove,
@@ -108,6 +101,7 @@ export function Messages({
   canSend,
   highlight,
   announcer = false,
+  filtered = false,
   assignable = [],
   keep,
 }: {
@@ -124,6 +118,8 @@ export function Messages({
   highlight?: number
   /** May post and change announcements here (WinLab, portal admins). */
   announcer?: boolean
+  /** Only the announcements are listed (?f=announcements). */
+  filtered?: boolean
   /** Who a task here can go to: the channel's members, without the reader. */
   assignable?: Member[]
   /** The channel's name when these are its newest messages, which the
@@ -142,13 +138,13 @@ export function Messages({
   const [editing, setEditing] = React.useState<Item | null>(null)
   const [deleting, setDeleting] = React.useState<Item | null>(null)
   const [announcing, setAnnouncing] = React.useState(false)
-  const [unreadBy, setUnreadBy] = React.useState<string[] | null>(null)
   const saveAnnouncement = { create: announce, update: changeAnnouncement }
-  const showUnread = async (id: string) => {
-    const { result, error } = await announcementReaders(id)
-    if (error) toast.error(error)
-    else setUnreadBy(result?.readers?.unread.map((p) => p.name) ?? [])
-  }
+  // Who read it opens beside the messages, like the members.
+  const showReaders = (id: string) =>
+    router.push(
+      `/chat/${channelId}?readers=${id}${filtered ? "&f=announcements" : ""}`,
+      { scroll: false }
+    )
   const [tasking, setTasking] = React.useState(false)
   const firstNew = items.find(
     (m) => m.seq > firstRead && m.author?.id !== me.id
@@ -343,7 +339,7 @@ export function Messages({
                     title={m.thread_title}
                     unread={notice.unread || keptUnread.includes(m.id)}
                     readers={notice.readers ?? undefined}
-                    onReaders={() => void showUnread(notice.id)}
+                    onReaders={() => showReaders(notice.id)}
                   >
                     <Body text={m.body} />
                     {notice.unread && <MarkNoticeRead id={notice.id} />}
@@ -445,19 +441,6 @@ export function Messages({
           save={saveAnnouncement}
         />
       )}
-      <Dialog
-        open={unreadBy !== null}
-        onOpenChange={(open) => !open && setUnreadBy(null)}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>還沒讀的人</DialogTitle>
-          </DialogHeader>
-          <p className="wrap-anywhere">
-            {unreadBy?.length ? unreadBy.join("、") : "大家都讀了"}
-          </p>
-        </DialogContent>
-      </Dialog>
       <NewTask
         open={tasking}
         onOpenChange={setTasking}
