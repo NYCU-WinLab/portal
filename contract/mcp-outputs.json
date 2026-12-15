@@ -1610,6 +1610,16 @@
           }
         ]
       },
+      "channel_id": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      },
       "content": {
         "type": "string"
       },
@@ -1619,8 +1629,61 @@
       "id": {
         "type": "string"
       },
+      "message_id": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      },
       "read": {
         "type": "boolean"
+      },
+      "readers": {
+        "anyOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "members": {
+                "type": "number"
+              },
+              "read": {
+                "type": "number"
+              },
+              "unread": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "read",
+              "members",
+              "unread"
+            ],
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ]
       },
       "title": {
         "type": "string"
@@ -1632,7 +1695,10 @@
       "content",
       "author",
       "created_at",
-      "read"
+      "read",
+      "message_id",
+      "channel_id",
+      "readers"
     ],
     "type": "object"
   },
@@ -3342,6 +3408,9 @@
             "type": "string"
           }
         ]
+      },
+      "winlab": {
+        "type": "boolean"
       }
     },
     "required": [
@@ -3350,6 +3419,7 @@
       "name",
       "topic",
       "group",
+      "winlab",
       "archived",
       "last_seq",
       "joined",
@@ -6981,6 +7051,7 @@
                 },
                 "kind": {
                   "enum": [
+                    "announcement",
                     "direct_message",
                     "mention",
                     "task"
@@ -7031,6 +7102,7 @@
                 "inbox.task.assigned",
                 "inbox.task.updated",
                 "inbox.test",
+                "owner.announcement",
                 "owner.direct_message",
                 "owner.mentioned",
                 "owner.task.assigned"
@@ -7821,6 +7893,9 @@
         "items": {
           "additionalProperties": false,
           "properties": {
+            "announcements": {
+              "type": "number"
+            },
             "archived": {
               "type": "boolean"
             },
@@ -7940,6 +8015,9 @@
             },
             "unread": {
               "type": "number"
+            },
+            "winlab": {
+              "type": "boolean"
             }
           },
           "required": [
@@ -7949,8 +8027,10 @@
             "peer",
             "topic",
             "group",
+            "winlab",
             "unread",
             "mentions",
+            "announcements",
             "last_seq",
             "last_read_seq",
             "notify",
@@ -11685,6 +11765,7 @@
         "items": {
           "additionalProperties": false,
           "properties": {
+            "announcement": {},
             "at": {
               "type": "string"
             },
@@ -11925,6 +12006,7 @@
           "required": [
             "attachments",
             "replies",
+            "announcement",
             "id",
             "seq",
             "thread_root_id",

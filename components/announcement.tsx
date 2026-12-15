@@ -53,7 +53,7 @@ function Announcement({
               onClick={onReaders}
               className="relative ml-auto font-medium text-primary after:absolute after:-inset-2.5"
             >
-              看誰還沒讀
+              看名單
             </button>
           )}
         </div>
