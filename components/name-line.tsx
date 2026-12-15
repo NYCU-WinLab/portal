@@ -15,7 +15,7 @@ type NameLineProps = {
   className?: string
 }
 
-// A name, then its note, muted: "Scout 助理 的 agent". The note is a field
+// A name, then its note, muted, such as an agent and its owner. The note is a field
 // of its own, never part of the name. The name takes the weight of the text
 // around it.
 function NameLine({ name, original, owner, note, className }: NameLineProps) {
