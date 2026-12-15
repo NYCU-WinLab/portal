@@ -1,5 +1,6 @@
 import {
   createMcpHandler,
+  type McpServerFactory,
   McpServer,
   type StandardSchemaWithJSON,
 } from "@modelcontextprotocol/server"
@@ -80,7 +81,7 @@ const agentInstructions =
 // X-Portal-Toolsets header; ?toolsets= works for plain requests, but keep it
 // out of the OAuth `resource`, which must be exactly /mcp. Serves both the 2026-07-28
 // protocol and 2025-era clients.
-export const mcpHandler = createMcpHandler(({ authInfo }) => {
+const buildServer: McpServerFactory = ({ authInfo }) => {
   const userId = authInfo?.extra?.userId
   const client = authInfo?.extra?.client as string | undefined
   const adminOf = new Set(
@@ -161,4 +162,11 @@ export const mcpHandler = createMcpHandler(({ authInfo }) => {
     )
   }
   return server
+}
+
+// Upload tools take files up to 10 MB as base64, a third larger; the SDK's
+// own limit is 4 MiB (issue 656). Room above 10 MB lets the tool itself
+// refuse a file that is slightly too big, in words the member understands.
+export const mcpHandler = createMcpHandler(buildServer, {
+  maxRequestBodySize: 16 * 1024 * 1024,
 })

@@ -169,3 +169,14 @@ describe("mcpHandler", () => {
     expect(served).toContain("Toolsets: ")
   })
 })
+
+test("a 10 MB file as base64 fits in one call", async () => {
+  const base64 = Buffer.alloc(10 * 1024 * 1024).toString("base64")
+  calls.length = 0
+  const { error } = await rpc("tools/call", {
+    name: "upload_music_clip",
+    arguments: { name: "a.mp3", base64 },
+  })
+  expect(error).toBeUndefined()
+  expect(calls).toEqual(["upload_music_clip"])
+})
