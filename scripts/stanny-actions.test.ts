@@ -6,6 +6,9 @@ import {
   START_LIMIT,
   STANNY_ACTIONS,
   STANNY_APPS,
+  STANNY_DM_ACTIONS,
+  STANNY_DM_APPS,
+  stannySessionAccess,
 } from "@/lib/actions/stanny"
 
 // A Stanny session acts as the member who is talking, for an hour. The
@@ -70,5 +73,38 @@ describe("Stanny start rate limit", () => {
     expect(mayStartStannySession(START_LIMIT - 1)).toBe(true)
     expect(mayStartStannySession(START_LIMIT)).toBe(false)
     expect(mayStartStannySession(START_LIMIT + 3)).toBe(false)
+  })
+})
+
+describe("Stanny sessions by surface (issue 596)", () => {
+  const byName = new Map(actions.map((a) => [a.name, a]))
+  const memory = [
+    "get_stanny_memory",
+    "forget_stanny_memory",
+    "save_stanny_profile",
+    "record_stanny_usage",
+  ]
+
+  test("voice keeps its list: its model's portal_action takes any name", () => {
+    expect(stannySessionAccess("voice").actions).toEqual([...STANNY_ACTIONS])
+    for (const name of memory)
+      expect(STANNY_ACTIONS as readonly string[]).not.toContain(name)
+  })
+
+  test("the dm adds memory and the ledger, nothing admin", () => {
+    const dm = stannySessionAccess("dm")
+    for (const name of memory) expect(dm.actions as string[]).toContain(name)
+    for (const name of STANNY_DM_ACTIONS) {
+      expect(byName.get(name), name).toBeDefined()
+      expect(byName.get(name)!.admin, name).toBeUndefined()
+      expect(byName.get(name)!.mcpExcludedBecause, name).toBeUndefined()
+    }
+    const apps = [...new Set(STANNY_DM_ACTIONS.map((n) => appOfAction.get(n)))]
+    expect(apps.sort()).toEqual([...STANNY_DM_APPS].sort())
+  })
+
+  test("channel, meeting and anything else get nothing yet", () => {
+    for (const surface of ["channel", "meeting", "other"])
+      expect(stannySessionAccess(surface)).toEqual({ apps: [], actions: [] })
   })
 })

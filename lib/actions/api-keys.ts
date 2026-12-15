@@ -12,8 +12,7 @@ import { checkServiceKey } from "@/lib/actions/service-keys"
 import {
   checkStannySession,
   revokeStannySession,
-  STANNY_ACTIONS,
-  STANNY_APPS,
+  stannySessionAccess,
 } from "@/lib/actions/stanny"
 import { isLabMember, isLabMemberNow } from "@/lib/auth/member"
 import { db } from "@/lib/db"
@@ -212,8 +211,7 @@ export async function checkApiKey(
       ok: true,
       userId: session.userId,
       keyId: session.id,
-      apps: [...STANNY_APPS],
-      actions: STANNY_ACTIONS,
+      ...stannySessionAccess(session.surface),
       agent: "stanny",
     }
   }

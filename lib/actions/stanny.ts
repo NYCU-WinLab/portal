@@ -101,6 +101,37 @@ export const STANNY_APPS = [
   "avatars",
 ] as const satisfies ApiApp[]
 
+// A dm session (issue 596) is the text Stanny in a member's direct message
+// with it: the same actions, plus its memory of the member and the cost
+// ledger. Its own code calls those, never the model's portal_action, so
+// only it can set closeness points or forget. A voice session gets them
+// once the voice agent keeps them out of portal_action too.
+export const STANNY_DM_ACTIONS = [
+  ...STANNY_ACTIONS,
+  "get_stanny_memory",
+  "remember_stanny_fact",
+  "forget_stanny_memory",
+  "add_stanny_episode",
+  "save_stanny_profile",
+  "record_stanny_usage",
+  "get_stanny_budget",
+] as const
+
+export const STANNY_DM_APPS = [
+  ...STANNY_APPS,
+  "stanny",
+] as const satisfies ApiApp[]
+
+/** What a session on this surface may call. A channel or meeting session
+ * gets nothing until one is built for it. */
+export function stannySessionAccess(surface: string) {
+  if (surface === "voice")
+    return { apps: [...STANNY_APPS], actions: [...STANNY_ACTIONS] }
+  if (surface === "dm")
+    return { apps: [...STANNY_DM_APPS], actions: [...STANNY_DM_ACTIONS] }
+  return { apps: [], actions: [] }
+}
+
 const PREFIX = "wst_"
 const TOKEN = /^wst_[A-Za-z0-9_-]{43}$/
 const LIFETIME_MINUTES = 60
@@ -167,6 +198,7 @@ export const startStannySession = defineAction({
         .where(
           and(
             eq(stannySessions.userId, actor.userId),
+            eq(stannySessions.surface, "voice"),
             gt(
               stannySessions.createdAt,
               sql`now() - make_interval(mins => ${START_WINDOW_MINUTES})`
@@ -211,6 +243,8 @@ export const startStannySession = defineAction({
       .where(
         and(
           eq(stannySessions.userId, actor.userId),
+          // Only voice: a dm session (issue 596) lives beside a call.
+          eq(stannySessions.surface, "voice"),
           lt(
             stannySessions.createdAt,
             sql`(select created_at from stanny_sessions where id = ${session.id})`
@@ -227,7 +261,11 @@ export const startStannySession = defineAction({
 export async function checkStannySession(token: string) {
   if (!TOKEN.test(token)) return null
   const [row] = await db
-    .select({ id: stannySessions.id, userId: stannySessions.userId })
+    .select({
+      id: stannySessions.id,
+      userId: stannySessions.userId,
+      surface: stannySessions.surface,
+    })
     .from(stannySessions)
     .where(
       and(
