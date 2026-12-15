@@ -17,7 +17,7 @@ type RowProps = {
    * row of a group or to none. */
   icon?: React.ReactNode
   label: string
-  /** A state that only some rows have, such as 停用: a Badge. */
+  /** A state that only some rows have, such as Disabled: a Badge. */
   badge?: React.ReactNode
   /** A fact about the thing: a handle, when it was last used. Never an
    * explanation of the setting; the label says what it does. */
@@ -84,7 +84,7 @@ function SettingsGroup({
   children,
 }: {
   title?: string
-  /** At the end of the title: one icon button, such as 封鎖成員. */
+  /** At the end of the title: one icon button, such as Block member. */
   action?: React.ReactNode
   /** Instead of a title, the thing the rows belong to: a SettingsHead. */
   head?: React.ReactNode

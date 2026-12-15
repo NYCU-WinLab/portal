@@ -13,7 +13,7 @@ import {
 // The actions of a row about something the member owns (a device, an agent,
 // a key), behind one button at the row's end. Children are
 // DropdownMenuItems; what removes or stops the thing comes last, after a
-// DropdownMenuSeparator, names the thing ("移除這台裝置的通知") and opens a
+// DropdownMenuSeparator, names the thing ("Remove this device's notifications") and opens a
 // confirm-dialog.
 function RowMenu({
   label,

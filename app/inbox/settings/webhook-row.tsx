@@ -152,7 +152,7 @@ export function WebhookRow({ webhook }: { webhook: Webhook | null }) {
       )}
       <ConfirmDialog
         {...only("rotate")}
-        title="換簽章密鑰？舊的會馬上失效"
+        title="換簽章密鑰？"
         confirmLabel="換"
         onConfirm={() => save(webhook?.url ?? "", true)}
       />
@@ -165,7 +165,7 @@ export function WebhookRow({ webhook }: { webhook: Webhook | null }) {
       <Dialog open={secret !== null} onOpenChange={() => setSecret(null)}>
         <DialogContent size="wide">
           <DialogHeader>
-            <DialogTitle>簽章密鑰，只顯示這一次</DialogTitle>
+            <DialogTitle>簽章密鑰</DialogTitle>
           </DialogHeader>
           <CodeBlock title="簽章密鑰" code={secret ?? ""} />
         </DialogContent>

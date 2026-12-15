@@ -113,7 +113,7 @@ export function AgentMenu({
       />
       <ConfirmDialog
         {...only("stop")}
-        title={`停用「${name}」？它的金鑰會先不能用`}
+        title={`停用「${name}」？`}
         confirmLabel="停用"
         onConfirm={() => report(setAgentDisabled(id, true), "已停用")}
       />
@@ -134,7 +134,7 @@ function NewKey({
     <Dialog open={token !== null} onOpenChange={(next) => !next && onClose()}>
       <DialogContent size="wide">
         <DialogHeader>
-          <DialogTitle>新金鑰，只顯示這一次</DialogTitle>
+          <DialogTitle>新金鑰</DialogTitle>
         </DialogHeader>
         {token && (
           <div className="flex min-w-0 flex-col gap-4">
