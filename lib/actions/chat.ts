@@ -184,6 +184,38 @@ async function requireLabMembers(ids: string[]) {
     if (!(await isLabMember(id))) throw new Refusal("只能加目前的實驗室成員")
 }
 
+/** A project group's channel (group_slug set) follows the group in
+ * Keycloak (lib/actions/project-channels.ts): people come and go with the
+ * group, never by hand. */
+const PROJECT_CHANNEL =
+  "專案頻道的成員跟著 Keycloak 專案群組，不能自己離開、加人或移人"
+
+/** An agent enters a project channel only when its owner is in it. */
+async function requireOwnersInChannel(
+  channelId: string,
+  wanted: { ownerId: string; handle: string }[]
+) {
+  if (!wanted.length) return
+  const rows = await db
+    .select({ userId: chatMembers.userId })
+    .from(chatMembers)
+    .where(
+      and(
+        eq(chatMembers.channelId, channelId),
+        inArray(
+          chatMembers.userId,
+          wanted.map((a) => a.ownerId)
+        )
+      )
+    )
+  const inIt = new Set(rows.map((r) => r.userId))
+  const outside = wanted.filter((a) => !inIt.has(a.ownerId))
+  if (outside.length)
+    throw new Refusal(
+      `${outside.map((a) => `@${a.handle}`).join("、")} 的主人不在這個專案群組，不能加進專案頻道`
+    )
+}
+
 /** Everyone in a channel: members and agents. */
 async function partiesOf(tx: Db | Tx, id: string) {
   const rows = await tx
@@ -668,7 +700,7 @@ export const updateChannel = defineAction({
   name: "update_channel",
   title: "改頻道",
   description:
-    "Changes a channel's name, topic, or archives it (archived true; false brings it back). Only its owners or a portal admin. An archived channel takes no new messages.",
+    "Changes a channel's name, topic, or archives it (archived true; false brings it back). Only its owners or a portal admin. An archived channel takes no new messages. A project channel's name and archive follow its Keycloak group; only its topic can change here.",
   kind: "mutation",
   idempotent: true,
   live: true,
@@ -681,6 +713,11 @@ export const updateChannel = defineAction({
   run: async (actor, input) => {
     requirePerson(actor)
     const { channel } = await requireChannelOwner(actor, input.channel_id)
+    if (
+      channel.groupSlug &&
+      (input.name !== undefined || input.archived !== undefined)
+    )
+      throw new Refusal("專案頻道的名稱與封存跟著 Keycloak 群組，不能在這裡改")
     const set = {
       ...(input.name !== undefined && { name: input.name }),
       ...(input.topic !== undefined && { topic: input.topic || null }),
@@ -737,7 +774,7 @@ export const leaveChannel = defineAction({
   name: "leave_channel",
   title: "離開頻道",
   description:
-    "Leaves a public or private channel (not a dm). An agent may leave a channel it was added to. The last owner of a channel with other members cannot leave before making someone else owner.",
+    "Leaves a public or private channel (not a dm). An agent may leave a channel it was added to. The last owner of a channel with other members cannot leave before making someone else owner. A member cannot leave a project channel (one with a group): its members follow the Keycloak project group.",
   kind: "mutation",
   idempotent: true,
   live: true,
@@ -747,6 +784,8 @@ export const leaveChannel = defineAction({
     const { channel, me } = await channelFor(actor, input.channel_id)
     if (channel.kind === "dm") throw new Refusal("私訊不能離開")
     if (!me) return { channel_id: channel.id, left: false }
+    if (channel.groupSlug && who.kind === "user")
+      throw new Refusal(PROJECT_CHANNEL)
     if (me.role === "owner") {
       const [{ owners }] = await db
         .select({ owners: count() })
@@ -775,7 +814,7 @@ export const addChannelMembers = defineAction({
   name: "add_channel_members",
   title: "加人進頻道",
   description:
-    "Adds members (as resolve_member matches them) and agents (by handle, @kilo) to a public or private channel the signed-in member is in. Any member of the channel may. owner true makes the added members owners too (channel owners only). Agents cannot add anyone.",
+    "Adds members (as resolve_member matches them) and agents (by handle, @kilo) to a public or private channel the signed-in member is in. Any member of the channel may. owner true makes the added members owners too (channel owners only). Agents cannot add anyone. A project channel (one with a group) takes only agents, each owned by a member of the channel; its people follow the Keycloak project group.",
   kind: "mutation",
   idempotent: true,
   live: true,
@@ -793,6 +832,11 @@ export const addChannelMembers = defineAction({
     if (input.owner && me.role !== "owner")
       throw new Refusal("只有擁有者能指定擁有者")
     const parties = await resolveParties(actor, input.members)
+    if (channel.groupSlug) {
+      if (parties.users.length || input.owner)
+        throw new Refusal(PROJECT_CHANNEL)
+      await requireOwnersInChannel(channel.id, parties.agents)
+    }
     await requireLabMembers(parties.users.map((u) => u.id))
     const role = input.owner ? "owner" : "member"
     await db.transaction(async (tx) => {
@@ -842,7 +886,7 @@ export const removeChannelMember = defineAction({
   name: "remove_channel_member",
   title: "移出頻道",
   description:
-    "Removes a member or an agent (named as for add_channel_members) from a public or private channel. A channel owner may remove anyone; any member may remove an agent they own.",
+    "Removes a member or an agent (named as for add_channel_members) from a public or private channel. A channel owner may remove anyone; any member may remove an agent they own. In a project channel (one with a group) only agents can be removed; its people follow the Keycloak project group.",
   kind: "mutation",
   idempotent: true,
   live: true,
@@ -856,6 +900,7 @@ export const removeChannelMember = defineAction({
     if (channel.kind === "dm") throw new Refusal("私訊不能移人")
     const parties = await resolveParties(actor, [input.member])
     const agent = parties.agents[0]
+    if (channel.groupSlug && !agent) throw new Refusal(PROJECT_CHANNEL)
     const ownsAgent = agent && agent.ownerId === actor.userId
     if (me.role !== "owner" && !ownsAgent && !(await isAdmin(actor, "portal")))
       throw new Refusal("只有頻道擁有者能移人")

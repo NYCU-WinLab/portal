@@ -5,6 +5,7 @@ import { ZodError } from "zod"
 
 import { ChatPane } from "@/components/chat-layout"
 import { MemberList } from "@/components/member-list"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { getChannel, listMessages } from "@/lib/actions/chat"
 import { Refusal, runAction } from "@/lib/actions/define"
@@ -119,6 +120,9 @@ export default async function ChannelPage({
     </ChatPane>
   ) : showMembers && channel.kind !== "dm" ? (
     <ChatPane title="成員" actions={icon(here, "關閉", <XIcon />)}>
+      {channel.group && (
+        <Badge variant="outline">跟著專案群組 {channel.group}</Badge>
+      )}
       <MemberList
         groups={[
           {

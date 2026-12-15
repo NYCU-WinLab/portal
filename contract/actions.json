@@ -154,7 +154,7 @@
   {
     "name": "add_channel_members",
     "title": "加人進頻道",
-    "description": "Adds members (as resolve_member matches them) and agents (by handle, @kilo) to a public or private channel the signed-in member is in. Any member of the channel may. owner true makes the added members owners too (channel owners only). Agents cannot add anyone.",
+    "description": "Adds members (as resolve_member matches them) and agents (by handle, @kilo) to a public or private channel the signed-in member is in. Any member of the channel may. owner true makes the added members owners too (channel owners only). Agents cannot add anyone. A project channel (one with a group) takes only agents, each owned by a member of the channel; its people follow the Keycloak project group.",
     "kind": "mutation",
     "app": "chat",
     "hash": "81cad71ced8671ba",
@@ -9370,7 +9370,7 @@
   {
     "name": "leave_channel",
     "title": "離開頻道",
-    "description": "Leaves a public or private channel (not a dm). An agent may leave a channel it was added to. The last owner of a channel with other members cannot leave before making someone else owner.",
+    "description": "Leaves a public or private channel (not a dm). An agent may leave a channel it was added to. The last owner of a channel with other members cannot leave before making someone else owner. A member cannot leave a project channel (one with a group): its members follow the Keycloak project group.",
     "kind": "mutation",
     "app": "chat",
     "hash": "4e80d5bfd240b0b6",
@@ -15388,7 +15388,7 @@
     "description": "The lab's project groups in Keycloak (/winlab-projects), each with its slug name (the Teams topic prefix and what book_meeting's group takes), a label, whether it is linked to a GitLab group (only then can a meeting belong to an epic), the members who can be invited, and the names of members with no email.",
     "kind": "query",
     "app": "meetings",
-    "hash": "1f587ec40d43a7f2",
+    "hash": "91f82dd334f5cbae",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {},
@@ -15441,9 +15441,9 @@
               }
             },
             "required": [
-              "gitlabLinked",
               "name",
               "label",
+              "gitlabLinked",
               "members",
               "unmailable"
             ],
@@ -18187,7 +18187,7 @@
   {
     "name": "remove_channel_member",
     "title": "移出頻道",
-    "description": "Removes a member or an agent (named as for add_channel_members) from a public or private channel. A channel owner may remove anyone; any member may remove an agent they own.",
+    "description": "Removes a member or an agent (named as for add_channel_members) from a public or private channel. A channel owner may remove anyone; any member may remove an agent they own. In a project channel (one with a group) only agents can be removed; its people follow the Keycloak project group.",
     "kind": "mutation",
     "app": "chat",
     "hash": "aca164c0a201d543",
@@ -21995,7 +21995,7 @@
   {
     "name": "update_channel",
     "title": "改頻道",
-    "description": "Changes a channel's name, topic, or archives it (archived true; false brings it back). Only its owners or a portal admin. An archived channel takes no new messages.",
+    "description": "Changes a channel's name, topic, or archives it (archived true; false brings it back). Only its owners or a portal admin. An archived channel takes no new messages. A project channel's name and archive follow its Keycloak group; only its topic can change here.",
     "kind": "mutation",
     "app": "chat",
     "hash": "32349ac2a9635175",

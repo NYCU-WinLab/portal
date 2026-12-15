@@ -964,6 +964,8 @@ export const backgroundChanges: Record<string, ApiApp | null> = {
   room_meeting_callback: "meetings",
   meet_room: "meetings",
   store_door_voice_clip: "greetings",
+  // Project channels following Keycloak groups (lib/actions/project-channels.ts).
+  sync_project_channels: "chat",
 }
 
 /** The app a change on /api/events belongs to, or null. */

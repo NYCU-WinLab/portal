@@ -235,9 +235,12 @@ export const listProjectGroups = defineAction({
   kind: "query",
   input: z.object({}),
   run: async () => ({
-    groups: (await projectGroups()).map(({ gitlabPath, ...group }) => ({
-      ...group,
-      gitlabLinked: gitlabPath !== null,
+    groups: (await projectGroups()).map((group) => ({
+      name: group.name,
+      label: group.label,
+      gitlabLinked: group.gitlabPath !== null,
+      members: group.members,
+      unmailable: group.unmailable,
     })),
   }),
 })

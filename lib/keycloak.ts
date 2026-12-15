@@ -223,6 +223,8 @@ export const labDirectory = memo(async (): Promise<Map<string, LabMember>> => {
 })
 
 export type ProjectGroup = {
+  /** The Keycloak group id: stays the same when the group is renamed. */
+  id: string
   /** The slug, e.g. "tasa-satsim": the Teams topic prefix. */
   name: string
   /** What people call it, when the group has a description. */
@@ -232,6 +234,8 @@ export type ProjectGroup = {
   members: { name: string; email: string; username: string }[]
   /** Members Keycloak has no email for, who cannot be invited. */
   unmailable: string[]
+  /** Every member's Keycloak id (the OIDC sub), mailable or not. */
+  memberIds: string[]
 }
 
 type RawGroup = {
@@ -275,6 +279,7 @@ export const projectGroups = memo(async (): Promise<ProjectGroup[]> => {
       // The full representation is what carries each member's email.
       const people = await adminGet<
         {
+          id: string
           username: string
           email?: string
           firstName?: string
@@ -291,6 +296,7 @@ export const projectGroups = memo(async (): Promise<ProjectGroup[]> => {
         else unmailable.push(name)
       }
       return {
+        id: group.id,
         name: group.name,
         label:
           group.description?.trim() ||
@@ -299,6 +305,7 @@ export const projectGroups = memo(async (): Promise<ProjectGroup[]> => {
         gitlabPath: group.attributes?.gitlab_path?.[0]?.trim() || null,
         members,
         unmailable,
+        memberIds: people.map((person) => person.id),
       }
     })
   )

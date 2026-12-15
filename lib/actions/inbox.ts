@@ -172,29 +172,37 @@ async function channelOthers(tx: Tx, channelId: string, sender: string) {
 }
 
 /** Where a new thread goes: the project group's channel, the dm of the two
- * people, or a private channel of its own named by the subject. */
+ * people, or a private channel of its own named by the subject. A project
+ * channel's members follow its group (lib/actions/project-channels.ts):
+ * only the group's own members are put in, and only when the sync has not
+ * opened the channel yet; others named in to read the thread in their
+ * inbox. */
 async function channelForThread(
   tx: Tx,
   sender: string,
   people: string[],
-  group: string | null,
+  group: { slug: string; members: string[] } | null,
   subject: string
 ) {
   if (group) {
-    await tx
+    const [created] = await tx
       .insert(chatChannels)
-      .values({ kind: "private", name: group, groupSlug: group })
+      .values({ kind: "private", name: group.slug, groupSlug: group.slug })
       .onConflictDoNothing()
+      .returning({ id: chatChannels.id })
+    if (created) {
+      await tx
+        .insert(chatMembers)
+        .values(
+          group.members.map((userId) => ({ channelId: created.id, userId }))
+        )
+        .onConflictDoNothing()
+      return created.id
+    }
     const [channel] = await tx
       .select({ id: chatChannels.id })
       .from(chatChannels)
-      .where(eq(chatChannels.groupSlug, group))
-    await tx
-      .insert(chatMembers)
-      .values(
-        [sender, ...people].map((userId) => ({ channelId: channel.id, userId }))
-      )
-      .onConflictDoNothing()
+      .where(eq(chatChannels.groupSlug, group.slug))
     return channel.id
   }
   if (people.length === 1) {
@@ -243,7 +251,7 @@ async function startThread(
   thread: {
     subject: string
     body: string
-    group: string | null
+    group: { slug: string; members: string[] } | null
     people: string[]
     role: "to" | "assignee"
     task?: { dueOn: string | null; gitlabUrl: string | null }
@@ -390,7 +398,9 @@ export const sendMessage = defineAction({
     const { id, duplicate } = await startThread(actor, {
       subject: input.subject,
       body: input.body,
-      group: input.group ?? null,
+      group: input.group
+        ? { slug: input.group, members: grouped.map((m) => m.id) }
+        : null,
       people: [...people.keys()],
       role: "to",
       clientRef: input.client_ref,
