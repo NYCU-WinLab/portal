@@ -48,7 +48,8 @@ function large(src: string | null) {
   return src?.replace(/=w\d+-h\d+(-[^/]*)?$/, "=w400-h400$1") ?? null
 }
 
-// The rows to browse, each scrolling sideways. 全部 opens a row in place.
+// The rows to browse, each scrolling sideways. The expand button opens
+// a row in place.
 export function Shelves({
   home,
   liked,
@@ -100,7 +101,12 @@ export function Shelves({
         side={
           <NewPlaylistDialog
             trigger={
-              <Button variant="ghost" size="icon" aria-label="新歌單">
+              <Button
+                variant="ghost"
+                size="icon"
+                className="size-10"
+                aria-label="新歌單"
+              >
                 <PlusIcon />
               </Button>
             }
@@ -170,7 +176,7 @@ function Shelf({
   opened = false,
   children,
 }: {
-  /** A row with an id has 全部, which opens it in place. */
+  /** A row with an id has an expand button, which opens it in place. */
   id?: Section
   title: string
   side?: React.ReactNode

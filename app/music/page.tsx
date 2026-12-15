@@ -21,7 +21,7 @@ export const dynamic = "force-dynamic"
 
 // The whole of music on one page: search and rows to browse, with the queue
 // in a column of its own that stays in view (on a phone it comes right after
-// the search). Each 全部 opens its list in place.
+// the search). Each expand button opens its list in place.
 export default async function MusicPage({
   searchParams,
 }: {

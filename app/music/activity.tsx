@@ -48,7 +48,7 @@ function sentence(entry: Entry) {
   }
 }
 
-/** Entries shown before 全部. */
+/** Entries shown before the expand button. */
 const FEW = 5
 
 // Who did what, newest first.

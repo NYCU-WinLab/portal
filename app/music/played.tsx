@@ -51,7 +51,14 @@ export function PlayedList({ items }: { items: Played[] }) {
               videoId={item.track.videoId}
               liked={item.liked}
               align="end"
-              trigger={<Button variant="ghost" size="icon" aria-label="更多" />}
+              trigger={
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="size-10"
+                  aria-label="更多"
+                />
+              }
             >
               <EllipsisIcon />
             </SongMenu>

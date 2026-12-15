@@ -24,7 +24,7 @@ import { addedAsLabel, addedLine, Cover, length } from "./song"
 
 type Item = Awaited<ReturnType<typeof listQueue.run>>["items"][number]
 
-/** Songs a narrow page shows before 全部. */
+/** Songs a narrow page shows before the expand button. */
 const FEW = 3
 
 // What plays next, in order, with who added each song. Beside the page it is
