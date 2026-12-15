@@ -30,6 +30,17 @@ const nextConfig: NextConfig = {
           { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
         ],
       },
+      // Chat files come from members and agents (issue 519): one that
+      // opens in a tab runs nothing and loads nothing.
+      {
+        source: "/chat/files/:path*",
+        headers: [
+          {
+            key: "Content-Security-Policy",
+            value: "sandbox; default-src 'none'; frame-ancestors 'none'",
+          },
+        ],
+      },
       // Stanny draws what a model wrote: whatever slips past the cleaning
       // still loads nothing from elsewhere.
       {

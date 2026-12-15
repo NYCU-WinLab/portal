@@ -1,12 +1,12 @@
-// Photo files live in Nextcloud (WebDAV), under one folder of one account:
-// <GALLERY_NEXTCLOUD_ROOT>/<photo id>/<file>. The account may hold other apps'
-// files, so nothing here ever reaches outside that folder.
+// Portal's own files live in Nextcloud (WebDAV), in one account the lab
+// set up for it, each app in its own folder: gallery/<photo id>/<file> and
+// chat/<attachment id>/<file>. The account may hold other apps' files, so
+// nothing here ever reaches outside the folder it was given.
 
-function config() {
+function config(root: string) {
   const url = process.env.GALLERY_NEXTCLOUD_URL
   const user = process.env.GALLERY_NEXTCLOUD_USER
   const password = process.env.GALLERY_NEXTCLOUD_APP_PASSWORD
-  const root = process.env.GALLERY_NEXTCLOUD_ROOT || "gallery"
   if (!url || !user || !password) throw new Error("Nextcloud 沒有設定")
   return {
     base: `${url.replace(/\/$/, "")}/remote.php/dav/files/${encodeURIComponent(user)}/${root}`,
@@ -16,63 +16,95 @@ function config() {
 
 const segment = /^[A-Za-z0-9._-]+$/
 
-/** The folder of one photo, or a file in it. Rejects anything that could
- * climb out of the gallery folder. */
-function path(photoId: string, file?: string) {
-  if (!segment.test(photoId) || (file !== undefined && !segment.test(file)))
-    throw new Error(`Bad Nextcloud path: ${photoId}/${file ?? ""}`)
-  const { base } = config()
-  return file ? `${base}/${photoId}/${file}` : `${base}/${photoId}/`
-}
-
-async function dav(method: string, url: string, init: RequestInit = {}) {
-  const response = await fetch(url, {
+async function dav(
+  root: string,
+  method: string,
+  url: string,
+  init: RequestInit = {}
+) {
+  return fetch(url, {
     ...init,
     method,
-    headers: { authorization: config().authorization, ...init.headers },
+    headers: { authorization: config(root).authorization, ...init.headers },
   })
-  return response
 }
 
 function fail(action: string, response: Response): never {
   throw new Error(`Nextcloud ${action} failed: ${response.status}`)
 }
 
-/** Stores the files of one photo, creating its folder first. */
-export async function putPhotoFiles(
-  photoId: string,
-  files: { name: string; body: Uint8Array | ReadableStream; type: string }[]
-) {
-  const folder = await dav("MKCOL", path(photoId))
-  // 405: the folder is already there.
-  if (!folder.ok && folder.status !== 405) fail("MKCOL", folder)
-  for (const file of files) {
-    const response = await dav("PUT", path(photoId, file.name), {
-      body: file.body as BodyInit,
-      headers: { "content-type": file.type },
-      // A stream body needs half duplex in Node's fetch.
-      ...(file.body instanceof ReadableStream ? { duplex: "half" } : {}),
-    } as RequestInit)
-    if (!response.ok) fail("PUT", response)
+/** The files of one folder (one record each: a photo, an attachment). */
+function folder(rootOf: () => string) {
+  /** The folder of one record, or a file in it. Rejects anything that
+   * could climb out of the app's folder. */
+  function path(id: string, file?: string) {
+    if (!segment.test(id) || (file !== undefined && !segment.test(file)))
+      throw new Error(`Bad Nextcloud path: ${id}/${file ?? ""}`)
+    const { base } = config(rootOf())
+    return file ? `${base}/${id}/${file}` : `${base}/${id}/`
   }
+
+  /** Stores the files of one record, creating its folder (and the app's
+   * folder, the first time) first. */
+  async function put(
+    id: string,
+    files: { name: string; body: Uint8Array | ReadableStream; type: string }[]
+  ) {
+    const root = rootOf()
+    let made = await dav(root, "MKCOL", path(id))
+    if (made.status === 409) {
+      // 409: the app's own folder is not there yet.
+      const top = await dav(root, "MKCOL", `${config(root).base}/`)
+      if (!top.ok && top.status !== 405) fail("MKCOL", top)
+      made = await dav(root, "MKCOL", path(id))
+    }
+    // 405: the folder is already there.
+    if (!made.ok && made.status !== 405) fail("MKCOL", made)
+    for (const file of files) {
+      const response = await dav(root, "PUT", path(id, file.name), {
+        body: file.body as BodyInit,
+        headers: { "content-type": file.type },
+        // A stream body needs half duplex in Node's fetch.
+        ...(file.body instanceof ReadableStream ? { duplex: "half" } : {}),
+      } as RequestInit)
+      if (!response.ok) fail("PUT", response)
+    }
+  }
+
+  /** Streams one file; passes Range through so videos can seek. */
+  async function get(id: string, file: string, range?: string | null) {
+    const response = await dav(rootOf(), "GET", path(id, file), {
+      headers: range ? { range } : {},
+    })
+    if (response.status === 404) return null
+    if (!response.ok && response.status !== 206) fail("GET", response)
+    return response
+  }
+
+  /** Whether the record's folder is there (tests and checks). */
+  async function exists(id: string) {
+    const response = await dav(rootOf(), "PROPFIND", path(id), {
+      headers: { depth: "0" },
+    })
+    if (response.status === 404) return false
+    if (!response.ok) fail("PROPFIND", response)
+    return true
+  }
+
+  /** Deletes the record's folder with every file in it. */
+  async function remove(id: string) {
+    const response = await dav(rootOf(), "DELETE", path(id))
+    if (!response.ok && response.status !== 404) fail("DELETE", response)
+  }
+
+  return { put, get, exists, remove }
 }
 
-/** Streams one file; passes Range through so videos can seek. */
-export async function getPhotoFile(
-  photoId: string,
-  file: string,
-  range?: string | null
-) {
-  const response = await dav("GET", path(photoId, file), {
-    headers: range ? { range } : {},
-  })
-  if (response.status === 404) return null
-  if (!response.ok && response.status !== 206) fail("GET", response)
-  return response
-}
+const photos = folder(() => process.env.GALLERY_NEXTCLOUD_ROOT || "gallery")
 
-/** Deletes the photo's folder with every file in it. */
-export async function deletePhotoFiles(photoId: string) {
-  const response = await dav("DELETE", path(photoId))
-  if (!response.ok && response.status !== 404) fail("DELETE", response)
-}
+export const putPhotoFiles = photos.put
+export const getPhotoFile = photos.get
+export const deletePhotoFiles = photos.remove
+
+/** Chat attachments (issue 519), apart from the gallery's folder. */
+export const chatFiles = folder(() => process.env.CHAT_NEXTCLOUD_ROOT || "chat")
