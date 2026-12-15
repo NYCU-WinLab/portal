@@ -125,6 +125,7 @@ export function IncomingCall({
       shown.current.set(r.id, null)
       toast(`${r.from} 來電`, {
         id: `call-${r.id}`,
+        description: r.note,
         duration: Infinity,
         action: {
           label: "接聽",
@@ -147,6 +148,7 @@ export function IncomingCall({
           // The same tag as the web push (lib/actions/push.ts), so a browser
           // that gets both shows one.
           tag: `chat:${r.channelId}`,
+          ...(r.note && { body: r.note }),
         })
         shown.current.set(r.id, note)
         note.onclick = () => {

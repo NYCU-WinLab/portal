@@ -813,6 +813,13 @@
       "when": 1797311725023,
       "tag": "0115_chat_reactions",
       "breakpoints": true
+    },
+    {
+      "idx": 116,
+      "version": "7",
+      "when": 1797313623864,
+      "tag": "0116_chat_nicknames",
+      "breakpoints": true
     }
   ]
 }

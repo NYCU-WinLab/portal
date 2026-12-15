@@ -344,6 +344,9 @@
                       }
                     ]
                   },
+                  "display_name": {
+                    "type": "string"
+                  },
                   "id": {
                     "type": "string"
                   },
@@ -359,13 +362,47 @@
                   },
                   "name": {
                     "type": "string"
+                  },
+                  "nickname": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "note": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "owner": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
                   }
                 },
                 "required": [
+                  "name",
+                  "display_name",
+                  "note",
+                  "owner",
+                  "nickname",
+                  "label",
                   "kind",
                   "id",
-                  "name",
-                  "label",
                   "avatar"
                 ],
                 "type": "object"
@@ -878,6 +915,9 @@
       "name": {
         "type": "string"
       },
+      "note": {
+        "type": "string"
+      },
       "owner": {
         "additionalProperties": false,
         "properties": {
@@ -903,6 +943,7 @@
       "handle",
       "name",
       "owner",
+      "note",
       "label",
       "disabled",
       "primary",
@@ -1573,6 +1614,9 @@
       "name": {
         "type": "string"
       },
+      "note": {
+        "type": "string"
+      },
       "owner": {
         "additionalProperties": false,
         "properties": {
@@ -1598,6 +1642,7 @@
       "handle",
       "name",
       "owner",
+      "note",
       "label",
       "disabled",
       "primary",
@@ -3438,6 +3483,9 @@
                     }
                   ]
                 },
+                "display_name": {
+                  "type": "string"
+                },
                 "handle": {
                   "anyOf": [
                     {
@@ -3461,6 +3509,69 @@
                 "name": {
                   "type": "string"
                 },
+                "nickname": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "nickname_at": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "nickname_by": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "note": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "owner": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
                 "owner_id": {
                   "anyOf": [
                     {
@@ -3480,14 +3591,20 @@
                 }
               },
               "required": [
-                "kind",
-                "id",
-                "name",
                 "handle",
-                "label",
                 "owner_id",
                 "avatar",
-                "role"
+                "role",
+                "nickname_by",
+                "nickname_at",
+                "name",
+                "display_name",
+                "note",
+                "owner",
+                "nickname",
+                "label",
+                "kind",
+                "id"
               ],
               "type": "object"
             },
@@ -3503,6 +3620,9 @@
                       "type": "string"
                     }
                   ]
+                },
+                "display_name": {
+                  "type": "string"
                 },
                 "handle": {
                   "anyOf": [
@@ -3527,6 +3647,69 @@
                 "name": {
                   "type": "string"
                 },
+                "nickname": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "nickname_at": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "nickname_by": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "note": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "owner": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
                 "owner_id": {
                   "type": "null"
                 },
@@ -3539,14 +3722,20 @@
                 }
               },
               "required": [
-                "kind",
-                "id",
-                "name",
                 "handle",
-                "label",
                 "owner_id",
                 "avatar",
-                "role"
+                "role",
+                "nickname_by",
+                "nickname_at",
+                "name",
+                "display_name",
+                "note",
+                "owner",
+                "nickname",
+                "label",
+                "kind",
+                "id"
               ],
               "type": "object"
             }
@@ -3554,7 +3743,9 @@
         },
         "type": "array"
       },
-      "name": {},
+      "name": {
+        "type": "string"
+      },
       "notify": {
         "anyOf": [
           {
@@ -3564,6 +3755,100 @@
               "none"
             ],
             "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "peer": {
+        "anyOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "avatar": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "display_name": {
+                "type": "string"
+              },
+              "handle": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "agent",
+                  "member"
+                ],
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "nickname": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "note": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "owner": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "name",
+              "display_name",
+              "note",
+              "owner",
+              "nickname",
+              "label",
+              "kind",
+              "id",
+              "handle",
+              "avatar"
+            ],
+            "type": "object"
           },
           {
             "type": "null"
@@ -3602,6 +3887,7 @@
       "id",
       "kind",
       "name",
+      "peer",
       "topic",
       "group",
       "winlab",
@@ -7336,6 +7622,9 @@
             "name": {
               "type": "string"
             },
+            "note": {
+              "type": "string"
+            },
             "owner": {
               "additionalProperties": false,
               "properties": {
@@ -7358,6 +7647,7 @@
             "handle",
             "name",
             "owner",
+            "note",
             "label",
             "avatar"
           ],
@@ -8078,16 +8368,57 @@
                       }
                     ]
                   },
+                  "display_name": {
+                    "type": "string"
+                  },
                   "id": {
+                    "type": "string"
+                  },
+                  "label": {
                     "type": "string"
                   },
                   "name": {
                     "type": "string"
+                  },
+                  "nickname": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "note": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "owner": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
                   }
                 },
                 "required": [
+                  "avatar",
                   "name",
-                  "avatar"
+                  "display_name",
+                  "note",
+                  "owner",
+                  "nickname",
+                  "label"
                 ],
                 "type": "object"
               },
@@ -8124,16 +8455,57 @@
                 {
                   "additionalProperties": false,
                   "properties": {
+                    "display_name": {
+                      "type": "string"
+                    },
                     "id": {
+                      "type": "string"
+                    },
+                    "label": {
                       "type": "string"
                     },
                     "name": {
                       "type": "string"
+                    },
+                    "nickname": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "note": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "owner": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "string"
+                        }
+                      ]
                     }
                   },
                   "required": [
-                    "id",
-                    "name"
+                    "name",
+                    "display_name",
+                    "note",
+                    "owner",
+                    "nickname",
+                    "label",
+                    "id"
                   ],
                   "type": "object"
                 },
@@ -8293,6 +8665,9 @@
                         }
                       ]
                     },
+                    "display_name": {
+                      "type": "string"
+                    },
                     "handle": {
                       "anyOf": [
                         {
@@ -8313,12 +8688,50 @@
                       ],
                       "type": "string"
                     },
+                    "label": {
+                      "type": "string"
+                    },
                     "name": {
                       "type": "string"
+                    },
+                    "nickname": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "note": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "owner": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "string"
+                        }
+                      ]
                     }
                   },
                   "required": [
                     "name",
+                    "display_name",
+                    "note",
+                    "owner",
+                    "nickname",
+                    "label",
                     "kind",
                     "id",
                     "handle",
@@ -12114,6 +12527,9 @@
                       }
                     ]
                   },
+                  "display_name": {
+                    "type": "string"
+                  },
                   "id": {
                     "type": "string"
                   },
@@ -12129,13 +12545,47 @@
                   },
                   "name": {
                     "type": "string"
+                  },
+                  "nickname": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "note": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "owner": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
                   }
                 },
                 "required": [
+                  "name",
+                  "display_name",
+                  "note",
+                  "owner",
+                  "nickname",
+                  "label",
                   "kind",
                   "id",
-                  "name",
-                  "label",
                   "avatar"
                 ],
                 "type": "object"
@@ -12252,6 +12702,9 @@
                         }
                       ]
                     },
+                    "display_name": {
+                      "type": "string"
+                    },
                     "handle": {
                       "anyOf": [
                         {
@@ -12274,15 +12727,49 @@
                     },
                     "name": {
                       "type": "string"
+                    },
+                    "nickname": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "note": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "owner": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "string"
+                        }
+                      ]
                     }
                   },
                   "required": [
-                    "kind",
-                    "id",
-                    "name",
                     "handle",
+                    "avatar",
+                    "name",
+                    "display_name",
+                    "note",
+                    "owner",
+                    "nickname",
                     "label",
-                    "avatar"
+                    "kind",
+                    "id"
                   ],
                   "type": "object"
                 },
@@ -12299,6 +12786,9 @@
                         }
                       ]
                     },
+                    "display_name": {
+                      "type": "string"
+                    },
                     "handle": {
                       "type": "null"
                     },
@@ -12314,15 +12804,49 @@
                     },
                     "name": {
                       "type": "string"
+                    },
+                    "nickname": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "note": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "owner": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "string"
+                        }
+                      ]
                     }
                   },
                   "required": [
-                    "kind",
-                    "id",
-                    "name",
                     "handle",
+                    "avatar",
+                    "name",
+                    "display_name",
+                    "note",
+                    "owner",
+                    "nickname",
                     "label",
-                    "avatar"
+                    "kind",
+                    "id"
                   ],
                   "type": "object"
                 },
@@ -12369,16 +12893,57 @@
                               }
                             ]
                           },
+                          "display_name": {
+                            "type": "string"
+                          },
                           "id": {
+                            "type": "string"
+                          },
+                          "label": {
                             "type": "string"
                           },
                           "name": {
                             "type": "string"
+                          },
+                          "nickname": {
+                            "anyOf": [
+                              {
+                                "type": "null"
+                              },
+                              {
+                                "type": "string"
+                              }
+                            ]
+                          },
+                          "note": {
+                            "anyOf": [
+                              {
+                                "type": "null"
+                              },
+                              {
+                                "type": "string"
+                              }
+                            ]
+                          },
+                          "owner": {
+                            "anyOf": [
+                              {
+                                "type": "null"
+                              },
+                              {
+                                "type": "string"
+                              }
+                            ]
                           }
                         },
                         "required": [
+                          "avatar",
                           "name",
-                          "avatar"
+                          "display_name",
+                          "note",
+                          "owner",
+                          "nickname",
+                          "label"
                         ],
                         "type": "object"
                       },
@@ -12412,16 +12977,57 @@
                         {
                           "additionalProperties": false,
                           "properties": {
+                            "display_name": {
+                              "type": "string"
+                            },
                             "id": {
+                              "type": "string"
+                            },
+                            "label": {
                               "type": "string"
                             },
                             "name": {
                               "type": "string"
+                            },
+                            "nickname": {
+                              "anyOf": [
+                                {
+                                  "type": "null"
+                                },
+                                {
+                                  "type": "string"
+                                }
+                              ]
+                            },
+                            "note": {
+                              "anyOf": [
+                                {
+                                  "type": "null"
+                                },
+                                {
+                                  "type": "string"
+                                }
+                              ]
+                            },
+                            "owner": {
+                              "anyOf": [
+                                {
+                                  "type": "null"
+                                },
+                                {
+                                  "type": "string"
+                                }
+                              ]
                             }
                           },
                           "required": [
-                            "id",
-                            "name"
+                            "name",
+                            "display_name",
+                            "note",
+                            "owner",
+                            "nickname",
+                            "label",
+                            "id"
                           ],
                           "type": "object"
                         },
@@ -12520,6 +13126,9 @@
                             }
                           ]
                         },
+                        "display_name": {
+                          "type": "string"
+                        },
                         "id": {
                           "type": "string"
                         },
@@ -12535,13 +13144,47 @@
                         },
                         "name": {
                           "type": "string"
+                        },
+                        "nickname": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        "note": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        "owner": {
+                          "anyOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ]
                         }
                       },
                       "required": [
+                        "name",
+                        "display_name",
+                        "note",
+                        "owner",
+                        "nickname",
+                        "label",
                         "kind",
                         "id",
-                        "name",
-                        "label",
                         "avatar"
                       ],
                       "type": "object"
@@ -12604,6 +13247,16 @@
                         }
                       ]
                     },
+                    "author_note": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "string"
+                        }
+                      ]
+                    },
                     "deleted": {
                       "type": "boolean"
                     },
@@ -12621,6 +13274,7 @@
                     "id",
                     "seq",
                     "author",
+                    "author_note",
                     "text",
                     "deleted"
                   ],
@@ -12633,6 +13287,19 @@
             },
             "seq": {
               "type": "number"
+            },
+            "system": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "nickname"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "task": {
               "anyOf": [
@@ -12653,16 +13320,57 @@
                               }
                             ]
                           },
+                          "display_name": {
+                            "type": "string"
+                          },
                           "id": {
+                            "type": "string"
+                          },
+                          "label": {
                             "type": "string"
                           },
                           "name": {
                             "type": "string"
+                          },
+                          "nickname": {
+                            "anyOf": [
+                              {
+                                "type": "null"
+                              },
+                              {
+                                "type": "string"
+                              }
+                            ]
+                          },
+                          "note": {
+                            "anyOf": [
+                              {
+                                "type": "null"
+                              },
+                              {
+                                "type": "string"
+                              }
+                            ]
+                          },
+                          "owner": {
+                            "anyOf": [
+                              {
+                                "type": "null"
+                              },
+                              {
+                                "type": "string"
+                              }
+                            ]
                           }
                         },
                         "required": [
-                          "id",
                           "name",
+                          "display_name",
+                          "note",
+                          "owner",
+                          "nickname",
+                          "label",
+                          "id",
                           "avatar"
                         ],
                         "type": "object"
@@ -12729,6 +13437,7 @@
             "thread_root_id",
             "thread_title",
             "author",
+            "system",
             "origin",
             "client",
             "body",
@@ -12853,6 +13562,9 @@
             "name": {
               "type": "string"
             },
+            "note": {
+              "type": "string"
+            },
             "owner": {
               "additionalProperties": false,
               "properties": {
@@ -12879,6 +13591,7 @@
             "handle",
             "name",
             "owner",
+            "note",
             "label",
             "disabled",
             "primary",
@@ -16536,6 +17249,9 @@
           "name": {
             "type": "string"
           },
+          "note": {
+            "type": "string"
+          },
           "owner": {
             "additionalProperties": false,
             "properties": {
@@ -16561,6 +17277,7 @@
           "handle",
           "name",
           "owner",
+          "note",
           "label",
           "disabled",
           "primary",
@@ -16985,6 +17702,9 @@
                       }
                     ]
                   },
+                  "display_name": {
+                    "type": "string"
+                  },
                   "id": {
                     "type": "string"
                   },
@@ -17000,13 +17720,47 @@
                   },
                   "name": {
                     "type": "string"
+                  },
+                  "nickname": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "note": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "owner": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
                   }
                 },
                 "required": [
+                  "name",
+                  "display_name",
+                  "note",
+                  "owner",
+                  "nickname",
+                  "label",
                   "kind",
                   "id",
-                  "name",
-                  "label",
                   "avatar"
                 ],
                 "type": "object"
@@ -17607,6 +18361,16 @@
             "author": {
               "type": "string"
             },
+            "author_note": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
             "channel": {
               "type": "string"
             },
@@ -17620,6 +18384,16 @@
                 "public"
               ],
               "type": "string"
+            },
+            "channel_note": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
             },
             "href": {
               "type": "string"
@@ -17650,9 +18424,11 @@
             "channel_id",
             "channel_kind",
             "channel",
+            "channel_note",
             "seq",
             "thread_root_id",
             "author",
+            "author_note",
             "at",
             "snippet"
           ],
@@ -17850,6 +18626,16 @@
             "author": {
               "type": "string"
             },
+            "author_note": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
             "channel": {
               "type": "string"
             },
@@ -17863,6 +18649,16 @@
                 "public"
               ],
               "type": "string"
+            },
+            "channel_note": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
             },
             "href": {
               "type": "string"
@@ -17893,9 +18689,11 @@
             "channel_id",
             "channel_kind",
             "channel",
+            "channel_note",
             "seq",
             "thread_root_id",
             "author",
+            "author_note",
             "at",
             "snippet"
           ],
@@ -18348,6 +19146,90 @@
       "enabled",
       "visibility",
       "label"
+    ],
+    "type": "object"
+  },
+  "set_channel_nickname": {
+    "additionalProperties": false,
+    "properties": {
+      "changed": {
+        "type": "boolean"
+      },
+      "channel_id": {
+        "type": "string"
+      },
+      "display_name": {
+        "type": "string"
+      },
+      "handle": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      },
+      "id": {
+        "type": "string"
+      },
+      "kind": {
+        "enum": [
+          "agent",
+          "member"
+        ],
+        "type": "string"
+      },
+      "label": {
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      },
+      "nickname": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      },
+      "note": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      },
+      "owner": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "required": [
+      "changed",
+      "name",
+      "display_name",
+      "note",
+      "owner",
+      "nickname",
+      "label",
+      "channel_id",
+      "kind",
+      "id",
+      "handle"
     ],
     "type": "object"
   },
@@ -18918,6 +19800,9 @@
       "name": {
         "type": "string"
       },
+      "note": {
+        "type": "string"
+      },
       "owner": {
         "additionalProperties": false,
         "properties": {
@@ -18943,6 +19828,7 @@
       "handle",
       "name",
       "owner",
+      "note",
       "label",
       "disabled",
       "primary",

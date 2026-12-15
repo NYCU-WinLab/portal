@@ -2,8 +2,8 @@
 
 import * as React from "react"
 
-import { Badge } from "@/components/ui/badge"
 import { ComboboxContent, ComboboxTrigger } from "@/components/ui/combobox"
+import { NameLine } from "@/components/name-line"
 import {
   Command,
   CommandEmpty,
@@ -19,8 +19,9 @@ type Member = {
   name: string
   /** Searchable and shown muted after the name. */
   email?: string
-  /** An agent: listed after the people, with whose it is and the agent
-   * badge. */
+  /** The name behind a nickname: shown muted after it. */
+  original?: string | null
+  /** An agent: listed after the people, with whose it is. */
   agent?: { owner: string }
 }
 
@@ -117,25 +118,17 @@ function MemberCombobox({
                         member.name,
                         member.email ?? "",
                         member.agent?.owner ?? "",
+                        member.original ?? "",
                       ]}
                       data-checked={chosen.includes(member.id)}
                       onSelect={() => pick(member.id)}
                     >
-                      <span className="shrink-0">{member.name}</span>
-                      {member.agent ? (
-                        <>
-                          <span className="truncate text-muted-foreground">
-                            {member.agent.owner} 的 agent
-                          </span>
-                          <Badge variant="outline">agent</Badge>
-                        </>
-                      ) : (
-                        member.email && (
-                          <span className="truncate text-muted-foreground">
-                            {member.email}
-                          </span>
-                        )
-                      )}
+                      <NameLine
+                        name={member.name}
+                        original={member.original}
+                        owner={member.agent?.owner}
+                        note={member.agent ? undefined : member.email}
+                      />
                     </CommandItem>
                   ))}
                 </CommandGroup>

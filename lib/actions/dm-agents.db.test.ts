@@ -80,7 +80,7 @@ const say = (actor: Actor, channel_id: string, body: string) =>
   run<{ message_id: string }>(ch.sendChatMessage, actor, { channel_id, body })
 type Channel = {
   name: string
-  members: { kind: string; id: string }[]
+  members: { kind: string; id: string; name: string; note: string | null }[]
 }
 const parties = async (channel_id: string, as: Actor) =>
   (await run<Channel>(ch.getChannel, as, { channel_id })).members
@@ -251,7 +251,9 @@ test.skipIf(!url)(
     expect(ids).toEqual([web.carol.userId, bots.alice.id, bots.carol.id].sort())
     expect(ids).not.toContain(web.alice.userId)
     const seen = await run<Channel>(ch.getChannel, web.carol, { channel_id: c })
-    expect(seen.name).toContain(`(${TAG}alice 的 agent)`)
+    const peer = seen.members.find((m) => m.id === bots.alice.id)!
+    expect(seen.name).toBe(peer.name)
+    expect(peer.note).toBe(`${TAG}alice 的 agent`)
     const m = await say(web.carol, c, "hello agent")
     const types = (await ev.eventsAfter({ agentId: bots.alice.id }, 0, 500))
       .filter((e) => e.chat?.message_id === m.message_id)

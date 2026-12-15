@@ -433,6 +433,7 @@ import {
   setChannelNotify,
   updateChannel,
 } from "@/lib/actions/chat"
+import { setChannelNickname } from "@/lib/actions/chat-nicknames"
 import {
   addMessageReaction,
   listMessageReactions,
@@ -569,6 +570,7 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       endCall,
       markChannelRead,
       setChannelNotify,
+      setChannelNickname,
       openDm,
       createChannel,
       updateChannel,

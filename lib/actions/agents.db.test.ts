@@ -116,7 +116,10 @@ test.skipIf(!url)(
   "a member makes an agent and a key that acts as the agent",
   async () => {
     const { agent, key } = await makeAgent("alice", "kilo")
-    expect(agent.label).toBe(`kilo(${TAG}alice 的 agent)`)
+    expect(agent).toMatchObject({
+      label: "kilo",
+      note: `${TAG}alice 的 agent`,
+    })
     expect(key.token).toMatch(/^wag_[A-Za-z0-9_-]{43}$/)
     const check = await checkApiKey(key.token)
     expect(check).toMatchObject({
@@ -338,7 +341,10 @@ test.skipIf(!url)(
       handle: `${TAG}self`,
       client: "Claude Code test",
     })
-    expect(r.agent.label).toBe(`${TAG}self(${TAG}carol 的 agent)`)
+    expect(r.agent).toMatchObject({
+      label: `${TAG}self`,
+      note: `${TAG}carol 的 agent`,
+    })
     expect(JSON.stringify(r)).not.toMatch(/wag_/)
     expect(r.commands.claude_code).toContain("claude mcp add")
     const got = await claim(codeOf(r))

@@ -4,7 +4,6 @@ import * as React from "react"
 import { ArrowUpIcon, PlusIcon, ReplyIcon, XIcon } from "lucide-react"
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { Badge } from "@/components/ui/badge"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -12,6 +11,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Textarea } from "@/components/ui/textarea"
+import { NameLine } from "@/components/name-line"
 import { floatingClassName } from "@/lib/floating"
 import { cn } from "@/lib/utils"
 
@@ -28,8 +28,29 @@ type Mentionable = {
   handle: string
   name: string
   image?: string | null
-  /** An agent shows whose it is and the agent badge. */
+  /** The name behind a nickname: shown muted after it. */
+  original?: string | null
+  /** An agent shows whose it is. */
   agent?: { owner: string }
+}
+
+const neverChanges = () => () => {}
+
+// Storage can be off or full: the text then lives as long as the page.
+function readDraft(key: string | undefined) {
+  try {
+    return (key && sessionStorage.getItem(key)) || ""
+  } catch {
+    return ""
+  }
+}
+
+function writeDraft(key: string | undefined, text: string) {
+  if (!key) return
+  try {
+    if (text) sessionStorage.setItem(key, text)
+    else sessionStorage.removeItem(key)
+  } catch {}
 }
 
 // The box at the bottom of a conversation, as compact as Telegram's: one
@@ -55,6 +76,7 @@ function Composer({
   ready = false,
   busy = false,
   onFiles,
+  draft,
   disabled = false,
   maxLength = 5000,
   className,
@@ -79,11 +101,27 @@ function Composer({
   busy?: boolean
   /** Files pasted into the box or dropped on it. */
   onFiles?: (files: File[]) => void
+  /** Names this conversation's unsent text. It is kept in this tab under the
+   * name, so it is back after a reload or a visit elsewhere. Put the member
+   * in the name, and use it as key too when one box serves several. */
+  draft?: string
   disabled?: boolean
   maxLength?: number
   className?: string
 }) {
-  const [body, setBody] = React.useState("")
+  // Text kept from before, until something is typed here.
+  const kept = draft && `composer:${draft}`
+  const draftText = React.useSyncExternalStore(
+    neverChanges,
+    () => readDraft(kept),
+    () => ""
+  )
+  const [text, setText] = React.useState<string | null>(null)
+  const body = text ?? draftText
+  function setBody(next: string) {
+    setText(next)
+    writeDraft(kept, next)
+  }
   const [pending, setPending] = React.useState(false)
   const [query, setQuery] = React.useState<string | null>(null)
   const [active, setActive] = React.useState(0)
@@ -109,7 +147,7 @@ function Composer({
       ? []
       : mentions
           .filter((m) =>
-            [m.handle, m.name].some((s) =>
+            [m.handle, m.name, m.original ?? ""].some((s) =>
               s.toLowerCase().includes(query.toLowerCase())
             )
           )
@@ -196,19 +234,13 @@ function Composer({
                 {m.image && <AvatarImage src={m.image} alt="" />}
                 <AvatarFallback>{m.name.slice(0, 1)}</AvatarFallback>
               </Avatar>
-              <span className="truncate font-medium">{m.name}</span>
-              {m.agent ? (
-                <>
-                  <span className="truncate text-muted-foreground">
-                    {m.agent.owner}
-                  </span>
-                  <Badge variant="outline">agent</Badge>
-                </>
-              ) : (
-                <span className="truncate text-muted-foreground">
-                  @{m.handle}
-                </span>
-              )}
+              <NameLine
+                name={m.name}
+                original={m.original}
+                owner={m.agent?.owner}
+                note={m.agent ? undefined : `@${m.handle}`}
+                className="font-medium"
+              />
             </li>
           ))}
         </ul>

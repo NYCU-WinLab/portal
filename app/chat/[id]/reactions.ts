@@ -5,7 +5,12 @@ export type ShownReaction = {
   emoji: string
   count: number
   mine: boolean
-  people: { kind: "member" | "agent"; id: string; label: string }[]
+  people: {
+    kind: "member" | "agent"
+    id: string
+    label: string
+    note: string | null
+  }[]
 }
 
 /** As the chips draw them: people by name, the reader as 你. */
@@ -16,7 +21,12 @@ export const shownReactions = (
   reactions.map((r) => ({
     ...r,
     people: r.people.map((p) =>
-      p.kind === "member" && p.id === me ? "你" : p.label
+      p.kind === "member" && p.id === me
+        ? "你"
+        : // One line of plain text: the note goes in brackets.
+          p.note
+          ? `${p.label}（${p.note}）`
+          : p.label
     ),
   }))
 
@@ -27,7 +37,7 @@ export function reacted(
   on: boolean,
   me: string
 ): ShownReaction[] {
-  const person = { kind: "member" as const, id: me, label: "" }
+  const person = { kind: "member" as const, id: me, label: "", note: null }
   const it = reactions.find((r) => r.emoji === emoji)
   if (!it)
     return on

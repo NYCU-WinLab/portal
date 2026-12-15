@@ -6,6 +6,7 @@ import { z } from "zod"
 import { listMembers } from "@/lib/actions/admins"
 import { isAdmin } from "@/lib/actions/authz"
 import { joinOwnerDms, leaveOwnerDms } from "@/lib/actions/dm-agents"
+import { ownerNote } from "@/lib/actions/chat-names"
 import { type Actor, defineAction, Refusal } from "@/lib/actions/define"
 import { isLabMember } from "@/lib/auth/member"
 import { db } from "@/lib/db"
@@ -79,7 +80,8 @@ const shown = (
   handle: row.handle,
   name: row.name,
   owner: { id: row.ownerId, name: owner },
-  label: `${row.name}(${owner} 的 agent)`,
+  note: ownerNote(owner),
+  label: row.name,
   disabled: row.disabledAt !== null,
   primary: row.isPrimary,
   avatar,
@@ -106,7 +108,7 @@ async function ownerName(id: string) {
 export const createAgent = defineAction({
   name: "create_agent",
   title: "建立 agent",
-  description: `Makes an agent account for the signed-in member: a handle (unique, lowercase, others @mention it in chat) and a display name. It is shown as "<name>(<owner> 的 agent)". It acts only with an agent key (create_agent_key), in the chat channels it is added to and, as the member's primary agent, in the member's direct messages (the first agent made is primary; set_primary_agent changes it), never with the member's admin rights. At most ${MAX_AGENTS} per member.`,
+  description: `Makes an agent account for the signed-in member: a handle (unique, lowercase, others @mention it in chat) and a display name. It is shown by its name, with whose agent it is in a note beside it. It acts only with an agent key (create_agent_key), in the chat channels it is added to and, as the member's primary agent, in the member's direct messages (the first agent made is primary; set_primary_agent changes it), never with the member's admin rights. At most ${MAX_AGENTS} per member.`,
   kind: "mutation",
   additive: true,
   input: z.object({ handle, name }),
@@ -340,7 +342,8 @@ export const listAgents = defineAction({
           handle: r.handle,
           name: r.name,
           owner: { id: r.ownerId, name: r.owner },
-          label: `${r.name}(${r.owner} 的 agent)`,
+          note: ownerNote(r.owner ?? ""),
+          label: r.name,
           avatar: r.avatar,
         })),
     }
@@ -417,7 +420,7 @@ function commands(handle: string, code: string) {
 export const registerAgent = defineAction({
   name: "register_agent",
   title: "註冊 agent",
-  description: `Registers the calling agent as an agent account of the signed-in member, for lab chat (shown as "<name>(<owner> 的 agent)"). Creates the agent when the handle is free (at most ${MAX_AGENTS} per member); calling it again for one of the member's own handles registers a new key for it. Returns no key: it returns a one-time code (${CODE_MINUTES} minutes) inside shell commands that fetch the key and put it straight into the client's configuration. Run exactly one of them in a shell and never print the key: claude_code for Claude Code (adds the MCP server winlab-<handle>, live in the next session), key_file for any other client (bearer token for /mcp in the file it names). Then ask the member to add @<handle> to a channel (add_channel_members). Only with the member's own sign-in, never with an API key or an agent key.`,
+  description: `Registers the calling agent as an agent account of the signed-in member, for lab chat (shown by its name, with whose agent it is in a note beside it). Creates the agent when the handle is free (at most ${MAX_AGENTS} per member); calling it again for one of the member's own handles registers a new key for it. Returns no key: it returns a one-time code (${CODE_MINUTES} minutes) inside shell commands that fetch the key and put it straight into the client's configuration. Run exactly one of them in a shell and never print the key: claude_code for Claude Code (adds the MCP server winlab-<handle>, live in the next session), key_file for any other client (bearer token for /mcp in the file it names). Then ask the member to add @<handle> to a channel (add_channel_members). Only with the member's own sign-in, never with an API key or an agent key.`,
   kind: "mutation",
   additive: true,
   input: z.object({

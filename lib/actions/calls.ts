@@ -21,6 +21,7 @@ import {
   Refusal,
   runAction,
 } from "@/lib/actions/define"
+import { NAMES, namesOf, nicknamesOf } from "@/lib/actions/chat-names"
 import { db } from "@/lib/db"
 import { chatCalls, chatMembers, user } from "@/lib/db/schema"
 import {
@@ -69,7 +70,8 @@ export const listCalls = defineAction({
   name: "list_calls",
   title: "看通話",
   description:
-    "Calls going on now in the channels and direct messages the member is in (or in one channel with channel_id, the newest 20 there, ended ones too): id, channel_id, message_id (its card on the timeline), state (ringing: a direct-message call the other has not picked up; active; ended; missed; declined; cancelled: the caller hung up before it had rung out), started_by, started_at, ended_at, minutes (once ended), in_call (the members in it now) and rings (it is ringing for the signed-in member now). Also the limits: max_people in a call and max_cameras on at once.",
+    "Calls going on now in the channels and direct messages the member is in (or in one channel with channel_id, the newest 20 there, ended ones too): id, channel_id, message_id (its card on the timeline), state (ringing: a direct-message call the other has not picked up; active; ended; missed; declined; cancelled: the caller hung up before it had rung out), started_by, started_at, ended_at, minutes (once ended), in_call (the members in it now) and rings (it is ringing for the signed-in member now). Also the limits: max_people in a call and max_cameras on at once. " +
+    NAMES,
   kind: "query",
   input: z.object({ channel_id: channelId.optional() }),
   run: async (actor, input) => {
@@ -226,10 +228,17 @@ export const getCallToken = defineAction({
       .select({ name: user.name })
       .from(user)
       .where(eq(user.id, actor.userId))
+    const nicknames = await nicknamesOf([call.channelId])
+    const names = namesOf(
+      me?.name ?? "",
+      null,
+      nicknames(call.channelId, actor.userId)
+    )
     const credentials = await callToken({
       room: call.room,
       identity: callIdentity(actor.userId),
-      name: me?.name ?? "",
+      // LiveKit has one name per person: the one shown here, then the note.
+      name: [names.display_name, names.note].filter(Boolean).join(" "),
     })
     return {
       call_id: call.id,

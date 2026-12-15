@@ -5,6 +5,7 @@ import { ZodError } from "zod"
 
 import { ChatPane } from "@/components/chat-layout"
 import { MemberList } from "@/components/member-list"
+import { NameLine } from "@/components/name-line"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { getAnnouncement, isRecentAnnouncement } from "@/lib/actions/bulletin"
@@ -15,15 +16,17 @@ import { getChannel, listMessages } from "@/lib/actions/chat"
 import { Refusal, runAction } from "@/lib/actions/define"
 import { requireActor } from "@/lib/auth/session"
 import { avatarSrc } from "@/lib/avatar-src"
+import { removable } from "@/lib/chat/removable"
+import { shownName } from "@/lib/chat/shown-name"
 
 import { JoinButton } from "../forms"
 import { CallSlot } from "../call-panel"
 import { MarkRead } from "../live"
 import { ChatScreen, people } from "../screen"
 import { CallButton } from "./calls"
+import { MemberActions } from "./member-actions"
 import { Messages } from "./messages"
 import { Readers } from "./readers"
-import { RemoveMyAgent } from "./settings/forms"
 
 export const dynamic = "force-dynamic"
 
@@ -134,12 +137,8 @@ export default async function ChannelPage({
       )
     : undefined
   const title = channel.kind === "dm" ? channel.name : `# ${channel.name}`
-  // The agents reading along in a dm (each member's primary agent) show only
-  // in the members pane: beside the other's name they read as a note on it.
-  const dmAgents =
-    channel.kind === "dm"
-      ? channel.members.filter((m) => m.kind === "agent")
-      : []
+  // Who a dm is with, by name and note, as its list row shows them.
+  const peer = channel.peer && shownName(channel.peer)
   const lastSeq = main.messages.at(-1)?.seq ?? 0
   const opened = main.messages.find((m) => m.seq === hit)
   const meRow = channel.members.find(
@@ -150,13 +149,37 @@ export default async function ChannelPage({
     .filter((m) => m.id !== actor.userId && m.handle)
     .map((m) => ({
       handle: m.handle!,
-      name: m.name,
+      ...shownName(m),
       image: avatarSrc(m.id, m.avatar, m.kind),
-      agent:
-        m.kind === "agent"
-          ? { owner: /\((.*) 的 agent\)$/.exec(m.label)?.[1] ?? "" }
-          : undefined,
     }))
+  const called = Object.fromEntries(
+    channel.members.flatMap((m) =>
+      m.handle ? [[m.handle.toLowerCase(), m.display_name]] : []
+    )
+  )
+  // Anyone in the channel may rename anyone in it.
+  const canRename = channel.joined && !channel.archived
+  const row = (m: (typeof channel.members)[number]) => ({
+    id: m.id,
+    ...shownName(m),
+    image: avatarSrc(m.id, m.avatar, m.kind),
+    action: canRename ? (
+      <MemberActions
+        channelId={id}
+        who={m}
+        remove={removable(channel, m, {
+          id: actor.userId,
+          owner: channel.role === "owner" || admin,
+        })}
+      />
+    ) : undefined,
+  })
+  // Who read an announcement, by the names of this channel.
+  const names = new Map(channel.members.map((m) => [m.id, shownName(m)]))
+  const asHere = <T extends { id: string; name: string }>(p: T) => ({
+    ...p,
+    ...names.get(p.id),
+  })
   const canSend =
     !channel.archived && (channel.joined || channel.kind === "public")
   const here = `/chat/${id}`
@@ -194,8 +217,8 @@ export default async function ChannelPage({
     >
       <Readers
         key={post.id}
-        unread={post.readers.unread}
-        read={post.readers.read_by}
+        unread={post.readers.unread.map(asHere)}
+        read={post.readers.read_by.map(asHere)}
       />
     </ChatPane>
   ) : showMembers ? (
@@ -208,35 +231,14 @@ export default async function ChannelPage({
         groups={[
           {
             title: "成員",
-            people: channel.members
-              .filter((m) => m.kind === "member")
-              .map((m) => ({
-                id: m.id,
-                name: m.name,
-                image: avatarSrc(m.id, m.avatar),
-                role: m.role === "owner" ? "擁有者" : undefined,
-              })),
+            people: channel.members.filter((m) => m.kind === "member").map(row),
           },
           {
             title: "Agent",
-            people: channel.members
-              .filter((m) => m.kind === "agent")
-              .map((m) => ({
-                id: m.id,
-                name: m.name,
-                image: avatarSrc(m.id, m.avatar, "agent"),
-                agent: { owner: /\((.*) 的 agent\)$/.exec(m.label)?.[1] ?? "" },
-              })),
+            people: channel.members.filter((m) => m.kind === "agent").map(row),
           },
         ].filter((g) => g.people.length)}
       />
-      {dmAgents
-        .filter((m) => m.owner_id === actor.userId && m.handle)
-        .map((m) => (
-          <div key={m.id} className="flex flex-col pb-edge">
-            <RemoveMyAgent channelId={id} handle={m.handle!} label={m.name} />
-          </div>
-        ))}
     </ChatPane>
   ) : undefined
 
@@ -249,7 +251,17 @@ export default async function ChannelPage({
       aside={aside}
     >
       <ChatPane
-        title={title}
+        title={
+          peer ? (
+            <NameLine
+              name={peer.name}
+              original={peer.original}
+              owner={peer.agent?.owner}
+            />
+          ) : (
+            title
+          )
+        }
         detail={channel.topic ?? undefined}
         actions={
           <>
@@ -304,13 +316,15 @@ export default async function ChannelPage({
               : `傳訊息到 # ${channel.name}`
           }
           canSend={canSend}
+          called={called}
+          renamable={canRename ? channel.members.map((m) => m.id) : []}
           older={older}
           keep={older || onlyAnnouncements ? undefined : title}
           highlight={hit}
           dm={channel.kind === "dm"}
           assignable={channel.members.flatMap((m) =>
             m.kind === "member" && reachable.has(m.id)
-              ? [{ id: m.id, name: m.name }]
+              ? [{ id: m.id, ...shownName(m) }]
               : []
           )}
         />
