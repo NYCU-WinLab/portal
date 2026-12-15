@@ -1,11 +1,9 @@
 "use client"
 
 import * as React from "react"
-import Link from "next/link"
 import { CopyIcon, EllipsisIcon, ReplyIcon } from "lucide-react"
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { Badge } from "@/components/ui/badge"
 import {
   ContextMenu,
   ContextMenuContent,
@@ -21,6 +19,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
+import { NameLine } from "@/components/name-line"
 import { cn } from "@/lib/utils"
 
 // Messages read top to bottom, newest last. The list opens at the "new messages"
@@ -50,7 +49,23 @@ function MessageList({
       if (atBottom.current) list.scrollTop = list.scrollHeight
     })
     grew.observe(list, { childList: true, subtree: true })
-    return () => grew.disconnect()
+    // The box under the list grows (a reply, files, more lines, a keyboard):
+    // the newest message stays in sight. Whether the list was at the bottom
+    // is worked out from the height before the change, not from atBottom: a
+    // jump to a message in the same frame has not sent its scroll event yet.
+    let height = list.clientHeight
+    const shrank = new ResizeObserver(() => {
+      const was = height
+      height = list.clientHeight
+      if (height === was) return
+      if (list.scrollHeight - list.scrollTop - was < 64)
+        list.scrollTop = list.scrollHeight
+    })
+    shrank.observe(list)
+    return () => {
+      grew.disconnect()
+      shrank.disconnect()
+    }
   }, [])
 
   return (
@@ -112,11 +127,26 @@ function NewDivider() {
   )
 }
 
+/** Something that happened in the conversation, not said by anyone: a
+ * changed name. One quiet line, with no avatar, time or actions. */
+function SystemLine({ children }: { children: React.ReactNode }) {
+  return (
+    <p
+      data-slot="system-line"
+      className="mt-3 shrink-0 px-2 py-1 text-center wrap-anywhere text-muted-foreground"
+    >
+      {children}
+    </p>
+  )
+}
+
 type Author = {
   name: string
   /** A picture; without one the avatar shows the first letter. */
   image?: string | null
-  /** An agent shows whose it is and the agent badge. */
+  /** The name behind a nickname: shown muted after it. */
+  original?: string | null
+  /** An agent shows whose it is. */
   agent?: { owner: string }
   /** A member's message sent through a program (an MCP client): its name,
    * as an outline badge. */
@@ -129,6 +159,8 @@ type MessageAction = {
   onSelect: () => void
   /** Comes last in the menu, after a line. */
   destructive?: boolean
+  /** Only in the menus, never as an icon beside them. */
+  menuOnly?: boolean
   /** On a touch screen, swiping the message left runs it: the reply. */
   swipe?: boolean
 }
@@ -150,7 +182,7 @@ function Message({
   edited = false,
   deleted = false,
   actions = [],
-  thread,
+  quote,
   className,
   children,
 }: {
@@ -160,15 +192,15 @@ function Message({
   /** The moment, for the time element and screen readers. */
   dateTime: string
   grouped?: boolean
-  /** The title of a thread that starts here. */
+  /** A bold first line: the subject of a task or an old titled message. */
   title?: React.ReactNode
   /** The message mentions the reader: a primary tint and a bar at the left. */
   mentioned?: boolean
   edited?: boolean
   deleted?: boolean
   actions?: MessageAction[]
-  /** The thread under it (MessageThread). */
-  thread?: React.ReactNode
+  /** What it answers, above the text (ReplyQuote). */
+  quote?: React.ReactNode
   className?: string
   children?: React.ReactNode
 }) {
@@ -276,15 +308,12 @@ function Message({
         <div className="flex min-w-0 flex-1 flex-col">
           {head && (
             <header className="flex min-w-0 flex-wrap items-center gap-x-2">
-              <span className="truncate font-medium">{author.name}</span>
-              {author.agent && (
-                <>
-                  <span className="truncate text-muted-foreground">
-                    {author.agent.owner} 的 agent
-                  </span>
-                  <Badge variant="outline">agent</Badge>
-                </>
-              )}
+              <NameLine
+                name={author.name}
+                original={author.original}
+                owner={author.agent?.owner}
+                className="font-medium"
+              />
               {author.via && (
                 <span className="max-w-40 truncate text-muted-foreground">
                   {author.via}
@@ -298,6 +327,7 @@ function Message({
               </time>
             </header>
           )}
+          {live && quote}
           {title && (
             <p className="leading-read font-semibold wrap-anywhere">{title}</p>
           )}
@@ -313,7 +343,6 @@ function Message({
               <span className="text-muted-foreground">（已編輯）</span>
             )}
           </div>
-          {thread}
         </div>
       </div>
       {live && actions.length > 0 && <MessageActions actions={actions} />}
@@ -356,7 +385,9 @@ function MenuItems({ actions }: { actions: MessageAction[] }) {
 }
 
 function MessageActions({ actions }: { actions: MessageAction[] }) {
-  const quick = actions.filter((a) => !a.destructive).slice(0, 2)
+  // For a mouse or a keyboard only: a touch screen never draws this bar
+  // (pointer-coarse:hidden), a long press opens the same menu there.
+  const quick = actions.filter((a) => !a.destructive && !a.menuOnly).slice(0, 2)
   const button =
     "flex size-8 items-center justify-center rounded-control text-muted-foreground transition-colors duration-state outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 [&_svg]:size-4"
   return (
@@ -390,29 +421,31 @@ function MessageActions({ actions }: { actions: MessageAction[] }) {
   )
 }
 
-/** Under a message that has a thread: how many replies and when the last
- * came; it opens the thread. */
-function MessageThread({
-  href,
-  count,
-  last,
+/** Above the text of a reply: whose message it answers and how it starts.
+ * Pressing it goes to that message. Two lines, cut at the pane's edge, on
+ * the text's line height with no gap above: the avatar spans the name line
+ * and the first line under it. */
+function ReplyQuote({
+  name,
+  onSelect,
+  children,
 }: {
-  href: string
-  count: number
-  /** When the last reply came, as shown. */
-  last?: string
+  /** Who wrote the original. */
+  name: string
+  onSelect?: () => void
+  /** The start of the original, as plain text. */
+  children: React.ReactNode
 }) {
   return (
-    <Link
-      href={href}
-      scroll={false}
-      className="-mx-1 inline-flex items-center gap-2 rounded-control px-1 py-1 font-medium text-primary outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-10"
+    <button
+      type="button"
+      data-slot="reply-quote"
+      onClick={onSelect}
+      className="mb-1 flex max-w-full min-w-0 flex-col self-start border-l-2 border-input px-2 text-left leading-read text-muted-foreground transition-colors duration-state outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
     >
-      {count} 則回覆
-      {last && (
-        <span className="font-normal text-muted-foreground">最後 {last}</span>
-      )}
-    </Link>
+      <span className="max-w-full truncate font-medium">{name}</span>
+      <span className="max-w-full truncate">{children}</span>
+    </button>
   )
 }
 
@@ -426,8 +459,9 @@ export {
   Mention,
   Message,
   MessageList,
-  MessageThread,
   NewDivider,
+  ReplyQuote,
+  SystemLine,
   type Author,
   type MessageAction,
 }

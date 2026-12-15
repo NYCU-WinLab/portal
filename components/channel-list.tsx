@@ -59,7 +59,8 @@ function ChannelItem({
   href: string
   /** A 20px icon (# or a lock) or an avatar. */
   icon?: React.ReactNode
-  label: string
+  /** The name; a person or an agent in a direct message as a NameLine. */
+  label: React.ReactNode
   /** A second muted line: a due date, the last message. */
   detail?: React.ReactNode
   unread?: boolean

@@ -3,7 +3,7 @@
 import * as React from "react"
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { Badge } from "@/components/ui/badge"
+import { NameLine } from "@/components/name-line"
 import { Button } from "@/components/ui/button"
 import {
   Command,
@@ -27,7 +27,9 @@ type PickerMember = {
   image?: string | null
   /** Searchable and shown muted after the name. */
   email?: string
-  /** An agent: listed after the people, with whose it is and the badge. */
+  /** The name behind a nickname: searchable and shown muted after it. */
+  original?: string | null
+  /** An agent: listed after the people, with whose it is. */
   agent?: { owner: string }
 }
 
@@ -112,7 +114,12 @@ function MemberPicker({
                   <CommandItem
                     key={m.id}
                     value={`${group.heading}:${m.id}`}
-                    keywords={[m.name, m.email ?? "", m.agent?.owner ?? ""]}
+                    keywords={[
+                      m.name,
+                      m.email ?? "",
+                      m.agent?.owner ?? "",
+                      m.original ?? "",
+                    ]}
                     data-checked={choice.multiple && chosen.includes(m.id)}
                     onSelect={() => pick(m.id)}
                     className="h-14 gap-3"
@@ -123,21 +130,13 @@ function MemberPicker({
                         {Array.from(m.name.trim())[0] ?? "?"}
                       </AvatarFallback>
                     </Avatar>
-                    <span className="shrink-0 font-medium">{m.name}</span>
-                    {m.agent ? (
-                      <>
-                        <span className="truncate text-muted-foreground">
-                          {m.agent.owner} 的 agent
-                        </span>
-                        <Badge variant="outline">agent</Badge>
-                      </>
-                    ) : (
-                      m.email && (
-                        <span className="truncate text-muted-foreground">
-                          {m.email}
-                        </span>
-                      )
-                    )}
+                    <NameLine
+                      name={m.name}
+                      original={m.original}
+                      owner={m.agent?.owner}
+                      note={m.agent ? undefined : m.email}
+                      className="font-medium"
+                    />
                   </CommandItem>
                 ))}
               </CommandGroup>

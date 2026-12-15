@@ -229,13 +229,14 @@ async function compose(
   const who = names.display_name
   // The note leads the text: a title has no second style.
   const said = (text: string) => (names.note ? `${names.note}\n${text}` : text)
-  const url = `/chat/${m.channelId}` + (m.rootId ? `?thread=${m.rootId}` : "")
+  // A reply opens at itself, its quote above it.
+  const url = `/chat/${m.channelId}` + (m.rootId ? `?m=${m.seq}` : "")
   const tag = `chat:${m.channelId}`
   if (item.kind === "task")
     return {
       title: who,
       body: said(showText ? preview(m.title ?? m.body) : "派了工作給你"),
-      url: `/chat/${m.channelId}?thread=${m.rootId ?? item.refId}`,
+      url: `/chat/${m.channelId}?m=${m.seq}`,
       tag,
     }
   if (item.kind === "mention" && m.kind !== "dm")
