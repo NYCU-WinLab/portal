@@ -750,6 +750,13 @@
       "when": 1797298149375,
       "tag": "0106_agent_notices",
       "breakpoints": true
+    },
+    {
+      "idx": 107,
+      "version": "7",
+      "when": 1797300093339,
+      "tag": "0107_chat_attachments",
+      "breakpoints": true
     }
   ]
 }

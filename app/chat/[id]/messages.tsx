@@ -2,8 +2,10 @@
 
 import {
   MessageSquareIcon,
+  PaperclipIcon,
   PencilIcon,
   PlusIcon,
+  SquarePenIcon,
   Trash2Icon,
 } from "lucide-react"
 import { useRouter } from "next/navigation"
@@ -22,12 +24,26 @@ import {
   NewDivider,
 } from "@/components/message-list"
 import { Button } from "@/components/ui/button"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { report } from "@/lib/report"
 import { avatarSrc } from "@/lib/avatar-src"
 
 import { edit, remove, send } from "../actions"
+import {
+  DropOverlay,
+  MessageFiles,
+  type SentFile,
+  UploadTray,
+  useDroppedFiles,
+  useUploads,
+} from "./files"
 
 export type Item = {
   id: string
@@ -46,6 +62,7 @@ export type Item = {
   deleted: boolean
   at: string
   edited_at: string | null
+  attachments?: SentFile[]
   replies?: { count: number; last_at: string | null } | null
 }
 
@@ -115,17 +132,38 @@ export function Messages({
     (m) => m.seq > firstRead && m.author?.id !== me.id
   )?.id
   const mine = (m: Item) => m.author?.kind === "member" && m.author.id === me.id
+  const uploads = useUploads(channelId)
+  const picker = React.useRef<HTMLInputElement>(null)
+  const [newThread, setNewThread] = React.useState(false)
+  // Only the main line takes dropped files, so an open reply pane beside it
+  // never uploads them twice.
+  const dropping = useDroppedFiles(canSend && !thread, uploads.add)
 
   async function post(body: string, title?: string) {
+    const files = title ? [] : uploads.ids
     const { error } = await send({
       channel_id: channelId,
       body,
+      ...(files.length && { attachment_ids: files }),
       ...(thread && { thread_root_id: thread }),
       ...(title && { thread_title: title }),
     })
     if (error) toast.error(error)
+    else if (files.length) uploads.clear()
     return !error
   }
+
+  const attach = (
+    <Button
+      variant="ghost"
+      size="icon"
+      aria-label="傳照片或檔案"
+      className="size-10 rounded-control"
+      onClick={() => picker.current?.click()}
+    >
+      <PaperclipIcon />
+    </Button>
+  )
 
   return (
     <>
@@ -218,7 +256,10 @@ export function Messages({
                   ) : undefined
                 }
               >
-                <Body text={m.body} />
+                {m.body && <Body text={m.body} />}
+                {!!m.attachments?.length && (
+                  <MessageFiles files={m.attachments} own={own} />
+                )}
               </Message>
             </React.Fragment>
           )
@@ -229,8 +270,55 @@ export function Messages({
           placeholder={placeholder}
           mentions={mentions}
           onSend={(body) => post(body)}
-          before={!thread && <NewThread onSend={post} />}
+          files={<UploadTray uploads={uploads} />}
+          ready={uploads.ready}
+          busy={uploads.busy}
+          onFiles={uploads.add}
+          before={
+            thread ? (
+              attach
+            ) : (
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label="更多"
+                      className="size-10 rounded-control"
+                    />
+                  }
+                >
+                  <PlusIcon />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" side="top">
+                  <DropdownMenuItem onClick={() => picker.current?.click()}>
+                    <PaperclipIcon />
+                    照片或檔案
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setNewThread(true)}>
+                    <SquarePenIcon />
+                    開新串
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )
+          }
         />
+      )}
+      <input
+        ref={picker}
+        type="file"
+        multiple
+        hidden
+        onChange={(event) => {
+          uploads.add(Array.from(event.target.files ?? []))
+          event.target.value = ""
+        }}
+      />
+      <DropOverlay show={dropping} />
+      {!thread && (
+        <NewThread open={newThread} onOpenChange={setNewThread} onSend={post} />
       )}
       <FormDialog
         open={!!editing}
@@ -262,24 +350,20 @@ export function Messages({
   )
 }
 
-/** + in the composer: a message that starts a named thread. */
+/** From the composer's +: a message that starts a named thread. */
 function NewThread({
+  open,
+  onOpenChange,
   onSend,
 }: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
   onSend: (body: string, title: string) => Promise<boolean>
 }) {
   return (
     <FormDialog
-      trigger={
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label="開新串"
-          className="size-10 rounded-control"
-        >
-          <PlusIcon />
-        </Button>
-      }
+      open={open}
+      onOpenChange={onOpenChange}
       title="開新串"
       submitLabel="送出"
       onSubmit={async (data) => {

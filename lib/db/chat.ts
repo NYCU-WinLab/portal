@@ -5,6 +5,7 @@ import {
   check,
   date,
   index,
+  integer,
   pgTable,
   primaryKey,
   text,
@@ -214,10 +215,7 @@ export const chatMessages = pgTable(
       sql`${table.authorUserId} is null or ${table.authorAgentId} is null`
     ),
     check("chat_messages_origin", sql`${table.origin} in ('human', 'agent')`),
-    check(
-      "chat_messages_body",
-      sql`char_length(${table.body}) <= 5000 and (${table.deletedAt} is not null or char_length(${table.body}) >= 1)`
-    ),
+    check("chat_messages_body", sql`char_length(${table.body}) <= 5000`),
     check(
       "chat_messages_title",
       sql`${table.threadTitle} is null or (${table.threadRootId} is null and char_length(${table.threadTitle}) between 1 and 200)`
@@ -321,6 +319,45 @@ export const chatThreadFollows = pgTable(
     check(
       "chat_thread_follows_role",
       sql`${table.role} in ('from', 'to', 'assignee', 'follower')`
+    ),
+  ]
+)
+
+/** A file sent in a message (issue 519). Its bytes live in the lab's
+ * Nextcloud under chat/<id>/ (lib/chat/files.ts), never in a member's own
+ * account, and every read is checked against the channel. message_id is
+ * null while it is uploaded but not sent yet; such rows go after a day. An
+ * image keeps width and height and has thumb and large variants. */
+export const chatAttachments = pgTable(
+  "chat_attachments",
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    channelId: uuid()
+      .notNull()
+      .references(() => chatChannels.id, { onDelete: "cascade" }),
+    messageId: uuid().references(() => chatMessages.id, {
+      onDelete: "cascade",
+    }),
+    position: integer().default(0).notNull(),
+    uploaderUserId: uuid().references(() => user.id, { onDelete: "set null" }),
+    uploaderAgentId: uuid().references(() => agents.id, {
+      onDelete: "set null",
+    }),
+    name: text().notNull(),
+    kind: text().notNull(),
+    contentType: text().notNull(),
+    bytes: bigint({ mode: "number" }).notNull(),
+    width: integer(),
+    height: integer(),
+    createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index().on(table.messageId),
+    index().on(table.channelId),
+    check("chat_attachments_kind", sql`${table.kind} in ('image', 'file')`),
+    check(
+      "chat_attachments_name",
+      sql`char_length(${table.name}) between 1 and 255`
     ),
   ]
 )

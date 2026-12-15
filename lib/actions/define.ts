@@ -96,6 +96,9 @@ export const AGENT_ACTIONS: ReadonlySet<string> = new Set<string>([
   "set_channel_notify",
   "leave_channel",
   "list_agent_notices",
+  "upload_chat_attachment",
+  "get_chat_attachment",
+  "remove_chat_attachment",
 ])
 
 /** Refused before any action an agent account may not run. */
