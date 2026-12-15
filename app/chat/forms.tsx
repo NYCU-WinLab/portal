@@ -6,6 +6,7 @@ import * as React from "react"
 
 import { FormDialog, FormField } from "@/components/form-dialog"
 import { type Member, MemberCombobox } from "@/components/member-combobox"
+import { MemberPicker, type PickerMember } from "@/components/member-picker"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -23,36 +24,29 @@ const plus = (label: string) => (
   </Button>
 )
 
-/** One searchable list of members and agents (agents as "@handle"). */
-export function NewDm({ members }: { members: Member[] }) {
+/** The dialog is the list of members and agents (agents as "@handle"),
+ * recent conversations first; a tap opens the dm. */
+export function NewDm({
+  members,
+  recent,
+}: {
+  members: PickerMember[]
+  recent: string[]
+}) {
   const router = useRouter()
-  const [who, setWho] = React.useState<string | null>(null)
-
-  async function submit() {
-    if (!who) throw new Error("請選對象")
-    const pending = dm(who)
-    await report(pending, "已開啟")
-    const { result } = await pending
-    setWho(null)
-    if (result) router.push(`/chat/${result.channel_id}`)
-  }
-
   return (
-    <FormDialog
-      trigger={plus("傳私訊")}
+    <MemberPicker
       title="傳私訊"
-      submitLabel="開啟"
-      onSubmit={submit}
-    >
-      <FormField label="對象">
-        <MemberCombobox
-          members={members}
-          value={who}
-          onValueChange={setWho}
-          placeholder="選擇對象"
-        />
-      </FormField>
-    </FormDialog>
+      members={members}
+      recent={recent}
+      trigger={plus("傳私訊")}
+      onPick={async (who) => {
+        const pending = dm(who)
+        await report(pending, "已開啟")
+        const { result } = await pending
+        if (result) router.push(`/chat/${result.channel_id}`)
+      }}
+    />
   )
 }
 

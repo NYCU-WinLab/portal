@@ -181,7 +181,7 @@ test.skipIf(!url)("a removed assignee loses the thread", async () => {
 test.skipIf(!url)(
   "with channel_id the task is posted in that channel, to its members only",
   async () => {
-    const { alice, bob } = people
+    const { alice } = people
     const ch = await import("@/lib/actions/chat")
     const room = await run<{ id: string }>(ch.createChannel, alice, {
       kind: "private",

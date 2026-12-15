@@ -12,7 +12,6 @@ import {
   ChannelSection,
 } from "@/components/channel-list"
 import { ChatLayout, type ChatView } from "@/components/chat-layout"
-import { type Member } from "@/components/member-combobox"
 import { PortalShell } from "@/components/portal-shell"
 import { Badge } from "@/components/ui/badge"
 import { listMembers } from "@/lib/actions/admins"
@@ -22,6 +21,7 @@ import { type Actor, runAction } from "@/lib/actions/define"
 import { listMyInbox } from "@/lib/actions/inbox"
 import { type TaskStatus, taskStatusLabel } from "@/lib/inbox-labels"
 import { avatarSrc } from "@/lib/avatar-src"
+import { type PickerMember } from "@/components/member-picker"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 
 import { NewMessage } from "../inbox/forms"
@@ -47,10 +47,15 @@ export async function people(actor: Actor) {
     runAction(listMembers, actor, {}),
     runAction(listAgents, actor, {}),
   ])
-  const list: Member[] = [
+  const list: PickerMember[] = [
     ...members
       .filter((m) => m.id !== actor.userId)
-      .map((m) => ({ id: m.id, name: m.name, email: m.email })),
+      .map((m) => ({
+        id: m.id,
+        name: m.name,
+        email: m.email,
+        image: avatarSrc(m.id, m.avatar),
+      })),
     ...agents.map((a) => ({
       id: `@${a.handle}`,
       name: a.name,
@@ -169,7 +174,21 @@ export async function ChatScreen({
                     />
                   ))}
                 </ChannelSection>
-                <ChannelSection title="私訊" action={<NewDm members={picks} />}>
+                <ChannelSection
+                  title="私訊"
+                  action={
+                    <NewDm
+                      members={picks}
+                      recent={dms.flatMap((c) =>
+                        c.peer?.kind === "member"
+                          ? [c.peer.id]
+                          : c.peer?.handle
+                            ? [`@${c.peer.handle}`]
+                            : []
+                      )}
+                    />
+                  }
+                >
                   {dms.map((c) => (
                     <ChannelItem
                       key={c.id}

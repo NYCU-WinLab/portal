@@ -83,3 +83,10 @@ export function setSpanAttributes(
 export function markSpanError(message: string) {
   trace.getActiveSpan()?.setStatus({ code: SpanStatusCode.ERROR, message })
 }
+
+/** One launch of the installed app, as its phone timed it. */
+export function recordLaunch(
+  attributes: Record<string, string | number | boolean>
+) {
+  tracer.startSpan("app launch", { attributes }).end()
+}
