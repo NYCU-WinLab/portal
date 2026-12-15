@@ -4,6 +4,7 @@ import { notFound } from "next/navigation"
 import { ExpandRow } from "@/components/expand-row"
 import { Markdown } from "@/components/markdown"
 import { MemberAvatar } from "@/components/member-avatar"
+import { CategoryName } from "@/components/category-name"
 import { PageHeader } from "@/components/page-header"
 import { PortalShell } from "@/components/portal-shell"
 import { Badge } from "@/components/ui/badge"
@@ -12,7 +13,7 @@ import { Refusal, runAction } from "@/lib/actions/define"
 import { getWikiPage, listWikiPages } from "@/lib/actions/wiki"
 import { requireActor } from "@/lib/auth/session"
 import { renderLinks } from "@/lib/wiki/links"
-import { categoryLabel, isStory } from "@/lib/wiki/pages"
+import { isStory } from "@/lib/wiki/pages"
 
 import { Editor } from "../editor"
 import { bindableMembers } from "../members"
@@ -104,7 +105,7 @@ export default async function WikiPage({
               </p>
             )}
             <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-muted-foreground">
-              <span>{categoryLabel(page.category)}</span>
+              <CategoryName category={page.category} />
               {page.happenedOn && <span>發生於 {day(page.happenedOn)}</span>}
               {page.sensitive && <Badge variant="outline">含帳密</Badge>}
               {!story && <span>負責人 {page.owner ?? "未指定"}</span>}

@@ -1,12 +1,12 @@
 import Link from "next/link"
 
+import { CategoryName } from "@/components/category-name"
 import { NameLine } from "@/components/name-line"
 
 import { SectionHeader } from "@/components/page-header"
 import { Badge } from "@/components/ui/badge"
 import { Markdown } from "@/components/markdown"
 import type { SearchResult } from "@/app/search/actions"
-import { categoryLabel } from "@/lib/wiki/pages"
 
 const row =
   "flex min-h-14 flex-col justify-center gap-1 border-b border-border py-3 transition-colors duration-state hover:text-muted-foreground"
@@ -103,7 +103,7 @@ export function SearchResults({ result }: { result: SearchResult }) {
                     <Markdown inline>{hit.snippet}</Markdown>
                   </span>
                   <span className="text-muted-foreground">
-                    {categoryLabel(hit.category)}
+                    <CategoryName category={hit.category} />
                   </span>
                 </Link>
               </li>

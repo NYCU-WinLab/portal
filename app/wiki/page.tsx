@@ -1,5 +1,6 @@
 import Link from "next/link"
 
+import { CategoryName } from "@/components/category-name"
 import { PageHeader, SectionHeader } from "@/components/page-header"
 import { PortalShell } from "@/components/portal-shell"
 import { SearchBox } from "@/components/search-palette"
@@ -74,7 +75,7 @@ export default async function WikiHome() {
         <div className="grid gap-x-8 gap-y-12 md:grid-cols-2">
           {groups.map((group) => (
             <section key={group.key} className="flex min-w-0 flex-col gap-2">
-              <SectionHeader title={group.label} />
+              <SectionHeader title={<CategoryName category={group.key} />} />
               <ul className="stagger-rise">
                 {group.pages.map((p) => (
                   <li key={p.path}>
