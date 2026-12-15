@@ -62,16 +62,14 @@ export const removeWebhook = async () => call(removeInboxWebhook, {})
 export const pingEvents = async () => call(pingInboxEvents, {})
 export const release = async (pending_id: string, approve: boolean) =>
   call(releaseInboxSend, { pending_id, approve })
-export const setHold = async (hold_agent_sends: boolean) =>
-  call(setInboxSettings, { hold_agent_sends })
 export const block = async (member: string) =>
   call(blockInboxSender, { member })
 export const unblock = async (member: string) =>
   call(unblockInboxSender, { member })
-export const setMail = async (
-  field: "mail_messages" | "mail_tasks",
-  mode: string
-) => call(setInboxSettings, { [field]: mode })
+// Messages and tasks are one kind of thing to a member: one setting
+// writes both.
+export const setMail = async (mode: string) =>
+  call(setInboxSettings, { mail_messages: mode, mail_tasks: mode })
 
 // An announcement on screen is read; like markRead, no revalidation.
 export async function markNoticeRead(id: string) {

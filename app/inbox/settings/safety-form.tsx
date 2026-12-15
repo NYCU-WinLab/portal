@@ -12,10 +12,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Switch } from "@/components/ui/switch"
 import { report } from "@/lib/report"
 
-import { block, setHold, setMail, unblock } from "../actions"
+import { block, setMail, unblock } from "../actions"
 
 const modes = [
   { value: "immediate", label: "立刻寄" },
@@ -23,24 +22,25 @@ const modes = [
   { value: "off", label: "不寄" },
 ]
 
-function MailMode({
-  field,
-  value,
-  label,
-}: {
-  field: "mail_messages" | "mail_tasks"
-  value: string
-  label: string
-}) {
+// The two stored modes show as the more frequent one until the member
+// picks, which sets both.
+const shown = (a: string, b: string) =>
+  [a, b].includes("immediate")
+    ? "immediate"
+    : [a, b].includes("daily")
+      ? "daily"
+      : "off"
+
+function MailMode({ value, label }: { value: string; label: string }) {
   return (
     <Select
       value={value}
       items={modes}
       onValueChange={(mode) =>
-        mode && report(setMail(field, mode), "已更新").catch(() => {})
+        mode && report(setMail(mode), "已更新").catch(() => {})
       }
     >
-      <SelectTrigger className="w-40" aria-label={label}>
+      <SelectTrigger className="md:w-40" aria-label={label}>
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
@@ -54,15 +54,13 @@ function MailMode({
   )
 }
 
-// Whether the member's agents wait for leave before sending, and whom the
-// member does not hear from.
+// How the member hears of new messages by mail, and whom the member does
+// not hear from.
 export function SafetyForm({
-  hold,
   mail,
   blocked,
   members,
 }: {
-  hold: boolean
   mail: { messages: string; tasks: string }
   blocked: { id: string; name: string }[]
   members: Member[]
@@ -70,24 +68,8 @@ export function SafetyForm({
   const [pick, setPick] = React.useState<string | null>(null)
   return (
     <FieldList>
-      <FieldRow label="訊息寄信">
-        <MailMode
-          field="mail_messages"
-          value={mail.messages}
-          label="訊息寄信"
-        />
-      </FieldRow>
-      <FieldRow label="工作寄信">
-        <MailMode field="mail_tasks" value={mail.tasks} label="工作寄信" />
-      </FieldRow>
-      <FieldRow label={<label htmlFor="inbox-hold">Agent 寄出前問我</label>}>
-        <Switch
-          id="inbox-hold"
-          checked={hold}
-          onCheckedChange={(on) =>
-            report(setHold(on), on ? "已開啟" : "已關閉").catch(() => {})
-          }
-        />
+      <FieldRow label="寄信通知">
+        <MailMode value={shown(mail.messages, mail.tasks)} label="寄信通知" />
       </FieldRow>
       <FieldRow label="封鎖">
         <div className="flex flex-col gap-2">
@@ -108,9 +90,9 @@ export function SafetyForm({
               ))}
             </ul>
           )}
-          <div className="flex flex-col gap-2 sm:flex-row">
+          <div className="flex flex-col gap-2 md:flex-row">
             <MemberCombobox
-              className="sm:w-64"
+              className="md:w-64"
               members={members.filter(
                 (m) => !blocked.some((b) => b.id === m.id)
               )}

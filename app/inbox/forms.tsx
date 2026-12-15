@@ -1,6 +1,7 @@
 "use client"
 
 import { useRouter } from "next/navigation"
+import { PlusIcon } from "lucide-react"
 import * as React from "react"
 
 import { FormDialog, FormField } from "@/components/form-dialog"
@@ -38,9 +39,12 @@ const text = (data: FormData, key: string) => String(data.get(key) ?? "")
 export function NewMessage({
   members,
   taskOnly = false,
+  icon = false,
 }: {
   members: Member[]
   taskOnly?: boolean
+  /** A + button, for the heading of a list. */
+  icon?: boolean
 }) {
   const router = useRouter()
   const [to, setTo] = React.useState<string[]>([])
@@ -65,7 +69,20 @@ export function NewMessage({
 
   return (
     <FormDialog
-      trigger={<Button>{taskOnly ? "派工作" : "寫訊息"}</Button>}
+      trigger={
+        icon ? (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-10"
+            aria-label={taskOnly ? "派工作" : "寫訊息"}
+          >
+            <PlusIcon />
+          </Button>
+        ) : (
+          <Button>{taskOnly ? "派工作" : "寫訊息"}</Button>
+        )
+      }
       size="wide"
       title={taskOnly ? "派工作" : "寫訊息"}
       submitLabel={task ? "派出" : "寄出"}
@@ -94,7 +111,7 @@ export function NewMessage({
       </FormField>
       {task && (
         <FormField label="期限">
-          <Input name="due_on" type="date" className="w-48" />
+          <Input name="due_on" type="date" className="md:w-48" />
         </FormField>
       )}
     </FormDialog>
@@ -217,7 +234,7 @@ export function TaskControls({
           ).catch(() => {})
         }
       >
-        <SelectTrigger className="w-32" aria-label="狀態">
+        <SelectTrigger className="md:w-32" aria-label="狀態">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -231,7 +248,7 @@ export function TaskControls({
       <Input
         type="date"
         aria-label="期限"
-        className="w-48"
+        className="md:w-48"
         defaultValue={dueOn ?? ""}
         onBlur={(event) => {
           const value = event.target.value || null

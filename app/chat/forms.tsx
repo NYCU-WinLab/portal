@@ -1,6 +1,7 @@
 "use client"
 
 import { useRouter } from "next/navigation"
+import { PlusIcon } from "lucide-react"
 import * as React from "react"
 
 import { FormDialog, FormField } from "@/components/form-dialog"
@@ -9,29 +10,27 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { report } from "@/lib/report"
 
 import { dm, join, newChannel } from "./actions"
 
 const text = (data: FormData, key: string) => String(data.get(key) ?? "").trim()
 
-/** Agent handles typed as "@kilo, @bot". */
-export const handles = (raw: string) =>
-  raw
-    .split(/[\s,，、]+/)
-    .map((h) => h.trim())
-    .filter(Boolean)
-    .map((h) => (h.startsWith("@") ? h : `@${h}`))
+const plus = (label: string) => (
+  <Button variant="ghost" size="icon" aria-label={label} className="size-10">
+    <PlusIcon />
+  </Button>
+)
 
+/** One searchable list of members and agents (agents as "@handle"). */
 export function NewDm({ members }: { members: Member[] }) {
   const router = useRouter()
   const [who, setWho] = React.useState<string | null>(null)
 
-  async function submit(data: FormData) {
-    const agent = text(data, "agent")
-    const target = agent ? handles(agent)[0] : who
-    if (!target) throw new Error("請選對象")
-    const pending = dm(target)
+  async function submit() {
+    if (!who) throw new Error("請選對象")
+    const pending = dm(who)
     await report(pending, "已開啟")
     const { result } = await pending
     setWho(null)
@@ -40,21 +39,18 @@ export function NewDm({ members }: { members: Member[] }) {
 
   return (
     <FormDialog
-      trigger={<Button>傳私訊</Button>}
+      trigger={plus("傳私訊")}
       title="傳私訊"
       submitLabel="開啟"
       onSubmit={submit}
     >
-      <FormField label="成員">
+      <FormField label="對象">
         <MemberCombobox
-          className="w-full"
           members={members}
           value={who}
           onValueChange={setWho}
+          placeholder="選擇對象"
         />
-      </FormField>
-      <FormField label="或 agent 的 handle">
-        <Input name="agent" placeholder="@kilo" autoComplete="off" />
       </FormField>
     </FormDialog>
   )
@@ -70,7 +66,7 @@ export function NewChannel({ members }: { members: Member[] }) {
       kind: open ? "public" : "private",
       name: text(data, "name"),
       topic: text(data, "topic") || undefined,
-      members: [...chosen, ...handles(text(data, "agents"))],
+      members: chosen,
     })
     await report(pending, "已開頻道")
     const { result } = await pending
@@ -80,7 +76,7 @@ export function NewChannel({ members }: { members: Member[] }) {
 
   return (
     <FormDialog
-      trigger={<Button variant="outline">開頻道</Button>}
+      trigger={plus("開頻道")}
       size="wide"
       title="開頻道"
       submitLabel="開"
@@ -99,16 +95,31 @@ export function NewChannel({ members }: { members: Member[] }) {
       <FormField label="成員">
         <MemberCombobox
           multiple
-          className="w-full"
           members={members}
           value={chosen}
           onValueChange={setChosen}
         />
       </FormField>
-      <FormField label="Agent">
-        <Input name="agents" placeholder="@kilo" autoComplete="off" />
-      </FormField>
     </FormDialog>
+  )
+}
+
+/** All or My tasks: tasks are threads with a status, a filter of the
+ * same list. */
+export function ChannelFilter({ show }: { show: "all" | "tasks" }) {
+  const router = useRouter()
+  return (
+    <Tabs
+      value={show}
+      onValueChange={(value) =>
+        router.push(value === "tasks" ? "/chat?show=tasks" : "/chat")
+      }
+    >
+      <TabsList className="w-full">
+        <TabsTrigger value="all">全部</TabsTrigger>
+        <TabsTrigger value="tasks">我的工作</TabsTrigger>
+      </TabsList>
+    </Tabs>
   )
 }
 
