@@ -215,3 +215,38 @@ test.skipIf(!url)("a push carries the header's unread count", async () => {
   expect(count).toBeGreaterThan(0)
   expect((carol.payload as { badge?: number }).badge).toBe(count)
 })
+
+test.skipIf(!url)(
+  "a direct-message call says it is a call and opens it, until it ended",
+  async () => {
+    await addDevice("bob")
+    const { channel_id } = await run<{ channel_id: string }>(
+      ch.openDm,
+      web.alice,
+      { with: u("bob") }
+    )
+    const values = {
+      channelId: channel_id,
+      room: `call_${TAG}`,
+      startedBy: web.alice.userId,
+    }
+    const [call] = await db
+      .insert(schema.chatCalls)
+      .values(values)
+      .returning({ id: schema.chatCalls.id })
+    // Sent before the call's row names its message.
+    await send(web.alice, channel_id, "x")
+    expect((await flush()).map((s) => s.payload)).toEqual([
+      expect.objectContaining({
+        body: "來電",
+        url: `/chat/${channel_id}?call=${call.id}`,
+      }),
+    ])
+    await db
+      .update(schema.chatCalls)
+      .set({ endedAt: new Date() })
+      .where(eq(schema.chatCalls.id, call.id))
+    await send(web.alice, channel_id, "y")
+    expect((await flush())[0].payload.body).not.toBe("來電")
+  }
+)

@@ -16,6 +16,7 @@ import { PortalShell } from "@/components/portal-shell"
 import { Badge } from "@/components/ui/badge"
 import { listMembers } from "@/lib/actions/admins"
 import { listAgents } from "@/lib/actions/agents"
+import { listCalls } from "@/lib/actions/calls"
 import { listChannels } from "@/lib/actions/chat"
 import { type Actor, runAction } from "@/lib/actions/define"
 import { listMyInbox } from "@/lib/actions/inbox"
@@ -86,13 +87,29 @@ export async function ChatScreen({
   aside?: React.ReactNode
   children: React.ReactNode
 }) {
-  const [{ channels, browse }, tasks, picks] = await Promise.all([
+  const [{ channels, browse }, tasks, picks, { calls }] = await Promise.all([
     runAction(listChannels, actor, {}),
     show === "tasks"
       ? runAction(listMyInbox, actor, { kind: "task", limit: 100 })
       : null,
     people(actor),
+    runAction(listCalls, actor, {}).catch(() => ({ calls: [] })),
   ])
+  // A call going on: a green dot and how many are in it.
+  const inCall = new Map(calls.map((c) => [c.channel_id, c.in_call.length]))
+  const callMark = (id: string) => {
+    const n = inCall.get(id)
+    if (n === undefined) return undefined
+    return (
+      <span
+        aria-label={n ? `通話中，${n} 人` : "通話中"}
+        className="flex shrink-0 items-center gap-1 text-success tabular-nums"
+      >
+        <span aria-hidden className="size-2 rounded-full bg-success" />
+        {n > 0 && n}
+      </span>
+    )
+  }
   const unread = (c: (typeof channels)[number]) =>
     c.announcements > 0 ||
     (c.notify === "all" ? c.unread : c.notify === "mentions" ? c.mentions : 0) >
@@ -172,6 +189,7 @@ export async function ChatScreen({
                         (c.notify === "none" ? 0 : c.mentions) + c.announcements
                       }
                       current={c.id === current}
+                      end={callMark(c.id)}
                     />
                   ))}
                 </ChannelSection>
@@ -219,6 +237,7 @@ export async function ChatScreen({
                       unread={unread(c)}
                       mentions={c.notify === "none" ? 0 : c.mentions}
                       current={c.id === current}
+                      end={callMark(c.id)}
                     />
                   ))}
                 </ChannelSection>

@@ -33,6 +33,7 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
+import type { ShownCall } from "@/lib/actions/call-cards"
 import { report } from "@/lib/report"
 import { avatarSrc } from "@/lib/avatar-src"
 
@@ -48,6 +49,7 @@ import {
   removeAnnouncement,
   send,
 } from "../actions"
+import { CallCard } from "./calls"
 import {
   DropOverlay,
   MessageFiles,
@@ -77,6 +79,8 @@ export type Item = {
   edited_at: string | null
   attachments?: SentFile[]
   replies?: { count: number; last_at: string | null } | null
+  /** Set on a call's card (issue 526). */
+  call?: ShownCall | null
   /** Set on a lab announcement in the WinLab channel. */
   announcement?: {
     id: string
@@ -335,6 +339,14 @@ export function Messages({
                   </Announcement>
                 ) : (
                   m.body && <Body text={m.body} />
+                )}
+                {m.call && !m.deleted && (
+                  <CallCard
+                    call={m.call}
+                    canJoin={
+                      canSend && !m.call.in_call.some((p) => p.id === me.id)
+                    }
+                  />
                 )}
                 {!!m.attachments?.length && (
                   <MessageFiles files={m.attachments} own={own} />

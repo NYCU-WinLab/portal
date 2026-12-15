@@ -31,6 +31,7 @@ import {
   setChannelNotify,
   updateChannel,
 } from "@/lib/actions/chat"
+import { endCall, getCallToken, startCall } from "@/lib/actions/calls"
 import { removeChatAttachment } from "@/lib/actions/chat-attachments"
 import { type Action, errorMessage, runAction } from "@/lib/actions/define"
 import { requireActor } from "@/lib/auth/session"
@@ -130,3 +131,17 @@ export const announcementReaders = async (id: string) =>
   call<Awaited<ReturnType<typeof getAnnouncement.run>>>(getAnnouncement, {
     id,
   })
+
+// ---- Calls (issue 526) ----
+
+export const startCallAction = async (channel_id: string) =>
+  call<{ call_id: string; channel_id: string; existing: boolean }>(startCall, {
+    channel_id,
+  })
+export const callTokenAction = async (call_id: string) =>
+  call<{ call_id: string; url: string; token: string; max_cameras: number }>(
+    getCallToken,
+    { call_id }
+  )
+export const endCallAction = async (call_id: string) =>
+  call(endCall, { call_id })

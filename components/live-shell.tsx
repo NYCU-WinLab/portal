@@ -4,6 +4,7 @@ import * as React from "react"
 
 import { AppBadge } from "@/components/app-badge"
 import { AppShell } from "@/components/app-shell"
+import { IncomingCall } from "@/components/incoming-call"
 import { readUnread } from "@/components/unread-action"
 
 type Notice = { count: number; href: string; label: string }
@@ -24,6 +25,8 @@ export function LiveShell({
     setNotice(unread)
   }
   const signedIn = unread !== null
+  // Calls ringing are read again on every message event (IncomingCall).
+  const [pulse, setPulse] = React.useState(0)
   React.useEffect(() => {
     if (!signedIn) return
     let timer: ReturnType<typeof setTimeout> | undefined
@@ -42,8 +45,14 @@ export function LiveShell({
       "chat.read",
     ])
       source.addEventListener(type, read)
+    const ring = () => setPulse((n) => n + 1)
+    for (const type of ["chat.message.created", "chat.message.updated"])
+      source.addEventListener(type, ring)
     source.onopen = () => {
-      if (opened) read()
+      if (opened) {
+        read()
+        ring()
+      }
       opened = true
     }
     return () => {
@@ -55,6 +64,7 @@ export function LiveShell({
     <>
       {/* The installed app's icon shows the same number (issue 518). */}
       {notice && <AppBadge count={notice.count} />}
+      <IncomingCall signedIn={signedIn} pulse={pulse} />
       <AppShell {...props} notice={notice ?? undefined} />
     </>
   )
