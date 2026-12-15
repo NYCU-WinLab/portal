@@ -401,3 +401,60 @@ test.skipIf(!url)("the stream carries a notice to the agent key", async () => {
   expect(text).toContain("event: owner.mentioned")
   expect(text).toContain(m.message_id)
 })
+
+test.skipIf(!url)(
+  "a grant ends when the owner can no longer read the channel",
+  async () => {
+    const c = await channel("alice", "private", [u("bob")])
+    const m = await say(web.alice, c.id, `@${u("bob")} before`)
+    const read = () =>
+      run(ch.listMessages, bot.bob.actor, {
+        channel_id: c.id,
+        thread_root_id: m.message_id,
+      })
+    await read()
+    await run(ch.removeChannelMember, web.alice, {
+      channel_id: c.id,
+      member: u("bob"),
+    })
+    await refused(read())
+    await refused(say(bot.bob.actor, c.id, "still here?", m.message_id))
+    // Switching notices off does not end a grant: only access does.
+    const d = await channel("alice", "private", [u("bob")])
+    const n = await say(web.alice, d.id, `@${u("bob")} hi`)
+    await run(nt.setAgentNoticeSettings, web.bob, { mentions: false })
+    await run(ch.listMessages, bot.bob.actor, {
+      channel_id: d.id,
+      thread_root_id: n.message_id,
+    })
+    await run(nt.setAgentNoticeSettings, web.bob, { mentions: true })
+    // Leaving ends it too.
+    await run(ch.leaveChannel, web.bob, { channel_id: d.id })
+    await refused(
+      run(ch.listMessages, bot.bob.actor, {
+        channel_id: d.id,
+        thread_root_id: n.message_id,
+      })
+    )
+  }
+)
+
+test.skipIf(!url)(
+  "a reply in an inbox thread in a dm is a direct message",
+  async () => {
+    const { thread_id } = await run<{ thread_id: string }>(
+      ib.sendMessage,
+      web.carol,
+      { to: [u("dave")], subject: "hello", body: "first" }
+    )
+    const reply = await run<{ post_id: string }>(ib.replyInbox, web.dave, {
+      thread_id,
+      body: "a reply",
+    })
+    const heard = (await notices(bot.carol)).filter(
+      (n) => n.chat?.message_id === reply.post_id
+    )
+    expect(heard.map((n) => n.type)).toEqual(["owner.direct_message"])
+    expect(heard[0].notice?.text).toBe("a reply")
+  }
+)
