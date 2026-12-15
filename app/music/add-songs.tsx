@@ -161,6 +161,7 @@ function Upload({
             <Button
               variant="outline"
               size="icon"
+              className="size-10"
               aria-label="上傳音檔"
               disabled={pending}
               onClick={() => input.current?.click()}
@@ -169,7 +170,7 @@ function Upload({
         >
           <UploadIcon />
         </TooltipTrigger>
-        <TooltipContent>上傳音檔或影片</TooltipContent>
+        <TooltipContent>上傳</TooltipContent>
       </Tooltip>
     </>
   )
