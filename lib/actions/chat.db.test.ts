@@ -580,7 +580,7 @@ test.skipIf(!url)(
   async () => {
     type Peer = { kind: string; id: string; self: boolean; note: string | null }
     type Row = Listed["channels"][number] & { peer: Peer | null }
-    type Listing = Listed & {
+    type Listing = Omit<Listed, "channels"> & {
       channels: Row[]
       self_dm: { id: string | null; name: string; peer: Peer } | null
     }

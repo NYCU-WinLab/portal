@@ -90,14 +90,15 @@ export async function ChatScreen({
   aside?: React.ReactNode
   children: React.ReactNode
 }) {
-  const [{ channels, browse, self_dm }, tasks, picks, { calls }] = await Promise.all([
-    runAction(listChannels, actor, {}),
-    show === "tasks"
-      ? runAction(listMyInbox, actor, { kind: "task", limit: 100 })
-      : null,
-    people(actor),
-    runAction(listCalls, actor, {}).catch(() => ({ calls: [] })),
-  ])
+  const [{ channels, browse, self_dm }, tasks, picks, { calls }] =
+    await Promise.all([
+      runAction(listChannels, actor, {}),
+      show === "tasks"
+        ? runAction(listMyInbox, actor, { kind: "task", limit: 100 })
+        : null,
+      people(actor),
+      runAction(listCalls, actor, {}).catch(() => ({ calls: [] })),
+    ])
   // A call going on: a green dot and how many are in it.
   const inCall = new Map(calls.map((c) => [c.channel_id, c.in_call.length]))
   const callMark = (id: string) => {
@@ -260,9 +261,10 @@ export async function ChatScreen({
                         <Avatar aria-hidden className="-my-1">
                           {self_dm.peer.avatar && (
                             <AvatarImage
-                              src={
-                                avatarSrc(self_dm.peer.id, self_dm.peer.avatar)!
-                              }
+                              src={avatarSrc(
+                                self_dm.peer.id,
+                                self_dm.peer.avatar
+                              )!}
                               alt=""
                             />
                           )}
