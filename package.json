@@ -22,6 +22,7 @@
     "@base-ui/react": "^1.9.0",
     "@better-auth/cimd": "^1.7.30",
     "@better-auth/mcp": "^1.7.30",
+    "@livekit/components-react": "^2",
     "@modelcontextprotocol/server": "^2.5.0",
     "@node-oauth/oauth2-server": "^5.3.1",
     "@opentelemetry/api": "^1.10.0",

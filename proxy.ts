@@ -37,8 +37,9 @@ export const config = {
   // keys read (a bearer key), calendar subscription links (a key in
   // the path), the about and privacy pages Google links to, discovery documents and static files,
   // including the portal's and the door's home-screen manifests, icons and launch screens, the service worker (a redirected one is refused and the old one stays), and the lab SSH
-  // certificate setup script (public/ssh-ca/setup.sh) and the S/MIME script (public/ca/smime.sh).
+  // certificate setup script (public/ssh-ca/setup.sh) and the S/MIME script (public/ca/smime.sh),
+  // and LiveKit's webhooks about chat calls (signed with the LiveKit key).
   matcher: [
-    "/((?!(?:sign-in|consent|privacy|about|api/auth|api/gallery/upload|api/keycloak/backchannel-logout|api/door/(?:events|greetings|meeting|sounds|voice|open)|api/rooms|api/agents/claim|api/actions|api/ssh-keys|api/ssh-ca|api/calendar/feed|api/music/player|api/developers|rooms/join|mcp|oauth|\\.well-known|_next/static|_next/image)(?:/|$)|icon\\.png$|apple-icon\\.png$|ssh-ca/setup\\.sh$|ca/smime\\.sh$|manifest\\.webmanifest$|sw\\.js$|icon-[\\w-]+\\.png$|splash/[\\w-]+\\.png$|door/(?:manifest\\.webmanifest|[\\w-]+\\.png)$).*)",
+    "/((?!(?:sign-in|consent|privacy|about|api/auth|api/gallery/upload|api/keycloak/backchannel-logout|api/door/(?:events|greetings|meeting|sounds|voice|open)|api/rooms|api/chat/calls/webhook|api/agents/claim|api/actions|api/ssh-keys|api/ssh-ca|api/calendar/feed|api/music/player|api/developers|rooms/join|mcp|oauth|\\.well-known|_next/static|_next/image)(?:/|$)|icon\\.png$|apple-icon\\.png$|ssh-ca/setup\\.sh$|ca/smime\\.sh$|manifest\\.webmanifest$|sw\\.js$|icon-[\\w-]+\\.png$|splash/[\\w-]+\\.png$|door/(?:manifest\\.webmanifest|[\\w-]+\\.png)$).*)",
   ],
 }

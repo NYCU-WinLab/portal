@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { isRecentAnnouncement } from "@/lib/actions/bulletin"
 import { isAdmin } from "@/lib/actions/authz"
+import { listCalls, RING_SECONDS } from "@/lib/actions/calls"
 import { getChannel, listMessages } from "@/lib/actions/chat"
 import { Refusal, runAction } from "@/lib/actions/define"
 import { getInboxThread } from "@/lib/actions/inbox"
@@ -17,8 +18,10 @@ import { avatarSrc } from "@/lib/avatar-src"
 
 import { TaskControls } from "../../inbox/forms"
 import { JoinButton } from "../forms"
+import { CallSlot } from "../call-panel"
 import { MarkRead } from "../live"
 import { ChatScreen } from "../screen"
+import { CallButton } from "./calls"
 import { Messages } from "./messages"
 import { RemoveMyAgent } from "./settings/forms"
 
@@ -47,10 +50,11 @@ export default async function ChannelPage({
     members?: string
     m?: string
     f?: string
+    call?: string
   }>
 }) {
   const { id } = await params
-  const { thread, members: showMembers, m, f } = await searchParams
+  const { thread, members: showMembers, m, f, call } = await searchParams
   // ?m=<seq>: a search hit, shown in place and lit once.
   const hit = /^\d{1,15}$/.test(m ?? "") ? Number(m) : undefined
   const onlyAnnouncements = f === "announcements"
@@ -60,28 +64,36 @@ export default async function ChannelPage({
     if (error instanceof Refusal || error instanceof ZodError) notFound()
     throw error
   }
-  const [channel, newest, replies, inboxThread, admin] = await Promise.all([
-    runAction(getChannel, actor, { channel_id: id }).catch(refuse),
-    runAction(listMessages, actor, {
-      channel_id: id,
-      limit: 100,
-      announcements_only: onlyAnnouncements,
-    }).catch(refuse),
-    thread
-      ? runAction(listMessages, actor, {
-          channel_id: id,
-          thread_root_id: thread,
-          limit: 200,
-        }).catch(() => null)
-      : null,
-    // A thread may be a task the member is in.
-    thread
-      ? runAction(getInboxThread, actor, { thread_id: thread }).catch(
-          () => null
-        )
-      : null,
-    isAdmin(actor, "portal"),
-  ])
+  const [channel, newest, replies, inboxThread, admin, calls] =
+    await Promise.all([
+      runAction(getChannel, actor, { channel_id: id }).catch(refuse),
+      runAction(listMessages, actor, {
+        channel_id: id,
+        limit: 100,
+        announcements_only: onlyAnnouncements,
+      }).catch(refuse),
+      thread
+        ? runAction(listMessages, actor, {
+            channel_id: id,
+            thread_root_id: thread,
+            limit: 200,
+          }).catch(() => null)
+        : null,
+      // A thread may be a task the member is in.
+      thread
+        ? runAction(getInboxThread, actor, { thread_id: thread }).catch(
+            () => null
+          )
+        : null,
+      isAdmin(actor, "portal"),
+      // ?call=<id>: the call open in the side pane.
+      call
+        ? runAction(listCalls, actor, { channel_id: id }).catch(() => null)
+        : null,
+    ])
+  const open = calls?.calls.find(
+    (c) => c.id === call && (c.state === "ringing" || c.state === "active")
+  )
   // A main-line hit older than the newest page: the page around it instead,
   // with a way back to the newest.
   const older =
@@ -139,8 +151,30 @@ export default async function ChannelPage({
   const canSend =
     !channel.archived && (channel.joined || channel.kind === "public")
   const here = `/chat/${id}`
+  // Members in person call; agents never do, so a direct message with only
+  // an agent has no call.
+  const canCall =
+    !channel.archived &&
+    channel.joined &&
+    (channel.kind !== "dm" ||
+      channel.members.some((m) => m.kind === "member" && m.id !== actor.userId))
 
-  const aside = replies ? (
+  // The caller of a direct-message call nobody picked up yet ends it after a
+  // while, from their page.
+  const ringing =
+    open?.state === "ringing" && open.started_by?.id === actor.userId
+  const aside = open ? (
+    <ChatPane
+      title={channel.kind === "dm" ? `和 ${channel.name} 通話` : "通話"}
+      actions={icon(here, "收起通話", <XIcon />)}
+    >
+      <CallSlot
+        callId={open.id}
+        channelId={id}
+        ringSeconds={ringing ? RING_SECONDS : undefined}
+      />
+    </ChatPane>
+  ) : replies ? (
     <ChatPane
       title={inboxThread?.subject || replies.messages[0]?.thread_title || "串"}
       actions={icon(here, "關閉", <XIcon />)}
@@ -234,6 +268,7 @@ export default async function ChannelPage({
         detail={detail}
         actions={
           <>
+            {canCall && <CallButton channelId={id} />}
             {channel.winlab &&
               icon(
                 onlyAnnouncements ? here : `${here}?f=announcements`,

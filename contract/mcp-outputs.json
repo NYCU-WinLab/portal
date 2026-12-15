@@ -1559,6 +1559,18 @@
     ],
     "type": "object"
   },
+  "end_call": {
+    "additionalProperties": false,
+    "properties": {
+      "ended": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "ended"
+    ],
+    "type": "object"
+  },
   "export_trip_files": {
     "additionalProperties": false,
     "properties": {
@@ -7920,6 +7932,148 @@
     ],
     "type": "object"
   },
+  "list_calls": {
+    "additionalProperties": false,
+    "properties": {
+      "calls": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "channel_id": {
+              "type": "string"
+            },
+            "ended_at": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "id": {
+              "type": "string"
+            },
+            "in_call": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "avatar": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name",
+                  "avatar"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "message_id": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "minutes": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "rings": {
+              "type": "boolean"
+            },
+            "started_at": {
+              "type": "string"
+            },
+            "started_by": {
+              "anyOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "state": {
+              "enum": [
+                "active",
+                "declined",
+                "ended",
+                "missed",
+                "ringing"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "rings",
+            "id",
+            "channel_id",
+            "message_id",
+            "state",
+            "started_by",
+            "started_at",
+            "ended_at",
+            "minutes",
+            "in_call"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "max_cameras": {
+        "type": "number"
+      },
+      "max_people": {
+        "type": "number"
+      }
+    },
+    "required": [
+      "calls",
+      "max_people",
+      "max_cameras"
+    ],
+    "type": "object"
+  },
   "list_channels": {
     "additionalProperties": false,
     "properties": {
@@ -11987,6 +12141,131 @@
             "body": {
               "type": "string"
             },
+            "call": {
+              "anyOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "channel_id": {
+                      "type": "string"
+                    },
+                    "ended_at": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "in_call": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "avatar": {
+                            "anyOf": [
+                              {
+                                "type": "null"
+                              },
+                              {
+                                "type": "string"
+                              }
+                            ]
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "avatar"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "message_id": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "minutes": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ]
+                    },
+                    "started_at": {
+                      "type": "string"
+                    },
+                    "started_by": {
+                      "anyOf": [
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "state": {
+                      "enum": [
+                        "active",
+                        "declined",
+                        "ended",
+                        "missed",
+                        "ringing"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "channel_id",
+                    "message_id",
+                    "state",
+                    "started_by",
+                    "started_at",
+                    "ended_at",
+                    "minutes",
+                    "in_call"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "client": {
               "anyOf": [
                 {
@@ -12180,6 +12459,7 @@
           "required": [
             "reply_to",
             "attachments",
+            "call",
             "replies",
             "announcement",
             "task",
@@ -18138,6 +18418,26 @@
     },
     "required": [
       "ok"
+    ],
+    "type": "object"
+  },
+  "start_call": {
+    "additionalProperties": false,
+    "properties": {
+      "call_id": {
+        "type": "string"
+      },
+      "channel_id": {
+        "type": "string"
+      },
+      "existing": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "call_id",
+      "channel_id",
+      "existing"
     ],
     "type": "object"
   },
