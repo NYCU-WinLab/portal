@@ -6,17 +6,21 @@ import { defineAction } from "@/lib/actions/define"
 import { adminAppKeys, adminApps, ownAdminsOnly } from "@/lib/apps"
 import { db } from "@/lib/db"
 import { account, admins, memberAvatars, user } from "@/lib/db/schema"
-import { systemAccountIds } from "@/lib/keycloak"
+import { enabledAccountIds, systemAccountIds } from "@/lib/keycloak"
 
 export const listMembers = defineAction({
   name: "list_members",
   title: "成員名單",
   description:
-    "Every lab member on the portal: id, name (Chinese), account name, email and avatar (the version of their picture, null without one; show it from /avatars/<id>?v=<avatar>), sorted by name. Accounts Keycloak marks as not people (the /system group: bots, shared and test accounts) are left out. Use it to find a member's id for other tools.",
+    "Every lab member on the portal: id, name (Chinese), account name, email and avatar (the version of their picture, null without one; show it from /avatars/<id>?v=<avatar>), sorted by name. active is false for someone whose account is disabled (they left): they cannot be sent messages or tasks. Accounts Keycloak marks as not people (the /system group: bots, shared and test accounts) are left out; signed in as one of those, the list holds only them. Use it to find a member's id for other tools.",
   kind: "query",
   input: z.object({}),
-  run: async () => {
-    const [rows, system] = await Promise.all([
+  // The one filter between people and /system accounts: pickers, name lookup
+  // and everything that takes a member by name go through this list, so
+  // members never meet a test account, and a test account reaches only its
+  // own kind.
+  run: async (actor) => {
+    const [rows, system, enabled] = await Promise.all([
       db
         .select({
           id: user.id,
@@ -35,15 +39,21 @@ export const listMembers = defineAction({
         .orderBy(asc(user.name)),
       // Keycloak being down shows everyone rather than no one.
       systemAccountIds().catch(() => new Set<string>()),
+      // Unknown while Keycloak is down: whoever acts on it asks again.
+      enabledAccountIds().catch(() => null),
     ])
+    const isSystem = (row: { sub: string | null }) =>
+      !!row.sub && system.has(row.sub)
+    const viewer = rows.some((r) => r.id === actor.userId && isSystem(r))
     return rows
-      .filter((row) => !row.sub || !system.has(row.sub))
-      .map(({ id, name, username, email, avatar }) => ({
+      .filter((row) => isSystem(row) === viewer)
+      .map(({ id, name, username, email, avatar, sub }) => ({
         id,
         name,
         username,
         email,
         avatar,
+        active: !sub || !enabled || enabled.has(sub),
       }))
   },
 })

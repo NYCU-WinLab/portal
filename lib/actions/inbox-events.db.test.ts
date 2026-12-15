@@ -116,11 +116,17 @@ test.skipIf(!url)(
   "a task: assigned, then updated, new assignee assigned",
   async () => {
     const { alice, bob } = people
+    const { createChannel } = await import("@/lib/actions/chat")
+    const room = await run<{ id: string }>(createChannel, alice, {
+      kind: "private",
+      name: `${TAG}-room`,
+      members: [u("bob"), u("carol")],
+    })
     const before = await ev.latestEventId(bob.userId)
     const { thread_id } = await run<{ thread_id: string }>(
       ib.createTask,
       alice,
-      { to: [u("bob")], subject: "do", body: "it" }
+      { to: [u("bob")], subject: "do", body: "it", channel_id: room.id }
     )
     expect(await types("bob", before)).toEqual(["inbox.task.assigned"])
     const aliceBefore = await ev.latestEventId(alice.userId)

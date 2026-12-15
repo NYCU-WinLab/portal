@@ -3,6 +3,7 @@ import { createHash, randomBytes } from "node:crypto"
 import { and, asc, count, eq, gt, isNull, sql } from "drizzle-orm"
 import { z } from "zod"
 
+import { listMembers } from "@/lib/actions/admins"
 import { isAdmin } from "@/lib/actions/authz"
 import { joinOwnerDms, leaveOwnerDms } from "@/lib/actions/dm-agents"
 import { type Actor, defineAction, Refusal } from "@/lib/actions/define"
@@ -312,7 +313,11 @@ export const listAgents = defineAction({
     "Every enabled agent account in the lab, by name: its handle (what @mentions it and what open_dm takes as @handle), its name, its owner and its avatar version (null without a picture; shown from /avatars/agents/<id>?v=<avatar>). For picking whom to message or add to a channel; to manage your own, use list_my_agents.",
   kind: "query",
   input: z.object({}),
-  run: async () => {
+  run: async (actor) => {
+    // A test account's agents are as hidden as the account.
+    const owners = new Set(
+      (await listMembers.run(actor, {})).map((member) => member.id)
+    )
     const rows = await db
       .select({
         id: agents.id,
@@ -328,14 +333,16 @@ export const listAgents = defineAction({
       .where(isNull(agents.disabledAt))
       .orderBy(asc(agents.name))
     return {
-      agents: rows.map((r) => ({
-        id: r.id,
-        handle: r.handle,
-        name: r.name,
-        owner: { id: r.ownerId, name: r.owner },
-        label: `${r.name}(${r.owner} 的 agent)`,
-        avatar: r.avatar,
-      })),
+      agents: rows
+        .filter((r) => owners.has(r.ownerId))
+        .map((r) => ({
+          id: r.id,
+          handle: r.handle,
+          name: r.name,
+          owner: { id: r.ownerId, name: r.owner },
+          label: `${r.name}(${r.owner} 的 agent)`,
+          avatar: r.avatar,
+        })),
     }
   },
 })

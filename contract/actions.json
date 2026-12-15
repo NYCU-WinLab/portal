@@ -2499,7 +2499,7 @@
   {
     "name": "create_task",
     "title": "派工作",
-    "description": "Asks members to do something: a thread of kind task, in their inbox, with status open. Name assignees in to as for send_message; each must share a project group with the member (list_project_groups), unless the member is a portal admin. due_on is a day (YYYY-MM-DD), gitlab_url an optional https link to the issue it is about. channel_id (optional) posts it in that channel, where the member and every assignee must already be; without it the task goes to the dm, the project group's channel or a private channel of its own. It notifies people: confirm the assignees, text and due day with the member first. Agent sends are limited to 30 posts and 10 new people an hour. Pass client_ref to make a retry safe.",
+    "description": "Asks members to do something: a thread of kind task, in their inbox, with status open. Name assignees in to as for send_message; any active lab member (list_members) may be one. due_on is a day (YYYY-MM-DD), gitlab_url an optional https link to the issue it is about. channel_id (optional) posts it in that channel, where the member and every assignee must already be; without it the task goes to the dm, the project group's channel or a private channel of its own. It notifies people: confirm the assignees, text and due day with the member first. A member gives at most 30 tasks an hour; agent sends are also limited to 30 posts and 10 new people an hour. Pass client_ref to make a retry safe.",
     "kind": "mutation",
     "app": "inbox",
     "hash": "668aa07aead9d8db",
@@ -25019,7 +25019,7 @@
   {
     "name": "update_task",
     "title": "更新工作",
-    "description": "Changes a task (thread_id from list_my_inbox, kind task): status (open, doing, blocked, done, cancelled), due_on (a day, or null to clear), gitlab_url (or null) and assignees (the full new list, named as for send_message; new ones must share a project group with the member). Only its creator or an assignee may. Each change is posted in the thread for everyone in it, so it notifies them. Agent sends are limited to 30 posts and 10 new people an hour. Pass client_ref to make a retry safe.",
+    "description": "Changes a task (thread_id from list_my_inbox, kind task): status (open, doing, blocked, done, cancelled), due_on (a day, or null to clear), gitlab_url (or null) and assignees (the full new list, named as for send_message; new ones must be in the conversation the task is in, channel_id). Only its creator or an assignee may. Each change is posted in the thread for everyone in it, so it notifies them. Agent sends are limited to 30 posts and 10 new people an hour. Pass client_ref to make a retry safe.",
     "kind": "mutation",
     "app": "inbox",
     "hash": "8ca696c3353cbe6c",

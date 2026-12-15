@@ -3,22 +3,30 @@ import { randomBytes } from "node:crypto"
 
 // Runs the task actions against a real, migrated Postgres named by
 // INBOX_TEST_DATABASE_URL and is skipped without one. Keycloak is stubbed:
-// alice, bob and dave share the project group "p1", carol is in "p2" only.
+// alice, bob and dave share the project group "p1", carol is in "p2" only,
+// which must make no difference (issue 564). gone has a disabled account;
+// test1 and test2 are /system accounts.
 //   INBOX_TEST_DATABASE_URL=… bun test lib/actions/inbox-tasks.db.test.ts
 const url = process.env.INBOX_TEST_DATABASE_URL
 if (url) process.env.DATABASE_URL = url
 
 const TAG = `tktest${randomBytes(3).toString("hex")}`
 const u = (key: string) => `${TAG}-${key}`
+const KEYS = ["alice", "bob", "carol", "dave", "gone", "test1", "test2"]
+
+const people: Record<string, Actor> = {}
 
 // Only when it runs: bun shares module mocks across test files.
 if (url) {
   const keycloak = await import("@/lib/keycloak")
+  const subs = (...keys: string[]) => new Set(keys.map((k) => `sub-${u(k)}`))
   const member = (key: string) => ({ name: key, email: "", username: u(key) })
   mock.module("@/lib/keycloak", () => ({
     ...keycloak,
     realmAccounts: async () => [],
-    systemAccountIds: async () => new Set<string>(),
+    systemAccountIds: async () => subs("test1", "test2"),
+    enabledAccountIds: async () =>
+      subs("alice", "bob", "carol", "dave", "test1", "test2"),
     projectGroups: async () => [
       {
         name: "p1",
@@ -30,18 +38,25 @@ if (url) {
   const auth = await import("@/lib/auth/member")
   mock.module("@/lib/auth/member", () => ({
     ...auth,
-    isLabMember: async () => true,
+    isLabMember: async (id: string) => id !== people.gone?.userId,
   }))
 }
 
 const { db } = await import("@/lib/db")
-const { inArray } = await import("drizzle-orm")
+const { and, eq, inArray } = await import("drizzle-orm")
 const schema = await import("@/lib/db/schema")
 const { Refusal, runAction } = await import("@/lib/actions/define")
 const ib = await import("@/lib/actions/inbox")
+const { HOURLY_TASKS } = await import("@/lib/actions/inbox-safety")
+const { listMembers } = await import("@/lib/actions/admins")
+const { listAgents } = await import("@/lib/actions/agents")
 
-type Actor = { userId: string; via: "web" | "mcp" }
-const people: Record<string, Actor> = {}
+type Actor = {
+  userId: string
+  via: "web" | "mcp" | "api"
+  agent?: "account"
+  agentId?: string
+}
 
 const run = <O>(action: unknown, actor: Actor, input: unknown) =>
   runAction(action as never, actor, input) as Promise<O>
@@ -62,7 +77,7 @@ type Thread = {
 
 beforeAll(async () => {
   if (!url) return
-  for (const key of ["alice", "bob", "carol", "dave"]) {
+  for (const key of KEYS) {
     const [row] = await db
       .insert(schema.user)
       .values({
@@ -72,6 +87,12 @@ beforeAll(async () => {
         emailVerified: true,
       })
       .returning({ id: schema.user.id })
+    await db.insert(schema.account).values({
+      userId: row.id,
+      accountId: `sub-${u(key)}`,
+      providerId: "keycloak",
+      updatedAt: new Date(),
+    })
     people[key] = { userId: row.id, via: "web" }
   }
 })
@@ -88,11 +109,111 @@ afterAll(async () => {
 
 let task = ""
 
-test.skipIf(!url)("a task goes only to members of a shared group", async () => {
-  const { alice } = people
-  await refused(
-    run(ib.createTask, alice, { to: [u("carol")], subject: "s", body: "b" })
+test.skipIf(!url)(
+  "members with no shared project group give each other tasks",
+  async () => {
+    const { alice, carol } = people
+    for (const [from, to, name] of [
+      [alice, carol, "carol"],
+      [carol, alice, "alice"],
+      [{ ...carol, via: "mcp" as const }, alice, "alice"],
+    ] as const) {
+      const { thread_id } = await run<{ thread_id: string }>(
+        ib.createTask,
+        from,
+        { to: [u(name)], subject: "s", body: "b" }
+      )
+      const { threads } = await run<{ threads: { id: string }[] }>(
+        ib.listMyInbox,
+        to,
+        { kind: "task" }
+      )
+      expect(threads.map((t) => t.id)).toContain(thread_id)
+      const events = await db
+        .select({ type: schema.inboxEvents.type })
+        .from(schema.inboxEvents)
+        .where(
+          and(
+            eq(schema.inboxEvents.threadId, thread_id),
+            eq(schema.inboxEvents.userId, to.userId)
+          )
+        )
+      expect(events.map((e) => e.type)).toContain("inbox.task.assigned")
+      // Nobody else reads it.
+      await refused(run(ib.getInboxThread, people.bob, { thread_id }))
+    }
+  }
+)
+
+test.skipIf(!url)("a disabled account neither gives nor gets one", async () => {
+  const { alice, gone } = people
+  const task = { subject: "s", body: "b" }
+  await refused(run(ib.createTask, alice, { ...task, to: [u("gone")] }))
+  await refused(run(ib.createTask, gone, { ...task, to: [u("alice")] }))
+  const members = await run<{ id: string; active: boolean }[]>(
+    listMembers,
+    alice,
+    {}
   )
+  expect(members.find((m) => m.id === gone.userId)?.active).toBe(false)
+  expect(members.find((m) => m.id === people.bob.userId)?.active).toBe(true)
+})
+
+test.skipIf(!url)("members and /system accounts never meet", async () => {
+  const { alice, test1, test2 } = people
+  const task = { subject: "s", body: "b" }
+  const seen = async (actor: Actor) =>
+    (await run<{ id: string }[]>(listMembers, actor, {})).map((m) => m.id)
+  const byMember = await seen(alice)
+  expect(byMember).toContain(people.bob.userId)
+  expect(byMember).not.toContain(test1.userId)
+  const byTest = await seen(test1)
+  expect(byTest).toContain(test2.userId)
+  expect(byTest).not.toContain(alice.userId)
+  for (const name of [u("test1"), test1.userId])
+    await refused(run(ib.createTask, alice, { ...task, to: [name] }))
+  for (const name of [u("alice"), alice.userId])
+    await refused(run(ib.createTask, test1, { ...task, to: [name] }))
+  await run(ib.createTask, test1, { ...task, to: [u("test2")] })
+  // Nor do their agents show.
+  const [agent] = await db
+    .insert(schema.agents)
+    .values({ ownerId: test1.userId, handle: TAG, name: TAG })
+    .returning({ id: schema.agents.id })
+  const agentsFor = async (actor: Actor) =>
+    (await run<{ agents: { id: string }[] }>(listAgents, actor, {})).agents.map(
+      (a) => a.id
+    )
+  expect(await agentsFor(alice)).not.toContain(agent.id)
+  expect(await agentsFor(test1)).toContain(agent.id)
+})
+
+test.skipIf(!url)(
+  "an agent signed in as the member may give one, an agent key may not",
+  async () => {
+    const { bob, carol } = people
+    const task = { to: [u("carol")], subject: "s", body: "b" }
+    await run(ib.createTask, { ...bob, via: "api" }, task)
+    await refused(
+      run(
+        ib.createTask,
+        { ...bob, via: "api", agent: "account", agentId: carol.userId },
+        task
+      )
+    )
+  }
+)
+
+test.skipIf(!url)("30 tasks an hour, on the web too", async () => {
+  const { dave } = people
+  const give = () =>
+    run(ib.createTask, dave, { to: [u("bob")], subject: "s", body: "b" })
+  for (let i = 0; i < HOURLY_TASKS; i++) await give()
+  await refused(give())
+})
+
+test.skipIf(!url)("a task reaches the assignee's inbox", async () => {
+  const { alice } = people
   ;({ thread_id: task } = await run<{ thread_id: string }>(
     ib.createTask,
     alice,
@@ -134,7 +255,7 @@ test.skipIf(!url)("the assignee moves it; each change is posted", async () => {
 test.skipIf(!url)("only the creator or an assignee changes it", async () => {
   const { carol, alice } = people
   await refused(run(ib.updateTask, carol, { thread_id: task, status: "open" }))
-  // A new assignee outside the shared groups is refused.
+  // Someone outside the conversation would become a new reader.
   await refused(
     run(ib.updateTask, alice, {
       thread_id: task,
@@ -154,10 +275,17 @@ test.skipIf(!url)("only the creator or an assignee changes it", async () => {
 
 test.skipIf(!url)("a removed assignee loses the thread", async () => {
   const { alice, bob } = people
+  const { createChannel } = await import("@/lib/actions/chat")
+  const room = await run<{ id: string }>(createChannel, alice, {
+    kind: "private",
+    name: `${TAG}-two`,
+    members: [u("bob"), u("dave")],
+  })
   const { thread_id } = await run<{ thread_id: string }>(ib.createTask, alice, {
     to: [u("bob")],
     subject: "two",
     body: "b",
+    channel_id: room.id,
   })
   // Leaving no one else is refused.
   await refused(
@@ -188,7 +316,7 @@ test.skipIf(!url)(
       name: `${TAG}-room`,
       members: [u("bob")],
     })
-    // dave shares the group but is not in the channel.
+    // dave is not in the channel.
     await refused(
       run(ib.createTask, alice, {
         to: [u("dave")],
