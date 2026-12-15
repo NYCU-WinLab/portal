@@ -373,3 +373,37 @@ export const chatAttachments = pgTable(
     ),
   ]
 )
+
+/** An emoji a member or an agent put on a message (issue 567): each emoji
+ * once per person. emoji is in the one spelling of lib/chat/emoji.ts. */
+export const chatReactions = pgTable(
+  "chat_reactions",
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    messageId: uuid()
+      .notNull()
+      .references(() => chatMessages.id, { onDelete: "cascade" }),
+    userId: uuid().references(() => user.id, { onDelete: "cascade" }),
+    agentId: uuid().references(() => agents.id, { onDelete: "cascade" }),
+    emoji: text().notNull(),
+    createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("chat_reactions_user")
+      .on(table.messageId, table.userId, table.emoji)
+      .where(sql`${table.userId} is not null`),
+    uniqueIndex("chat_reactions_agent")
+      .on(table.messageId, table.agentId, table.emoji)
+      .where(sql`${table.agentId} is not null`),
+    index().on(table.userId),
+    index().on(table.agentId),
+    check(
+      "chat_reactions_one",
+      sql`(${table.userId} is null) <> (${table.agentId} is null)`
+    ),
+    check(
+      "chat_reactions_emoji",
+      sql`char_length(${table.emoji}) between 1 and 20`
+    ),
+  ]
+)
