@@ -12,7 +12,6 @@ import {
   listWikiRevisions,
   saveWikiPage,
   uploadWikiFile,
-  verifyWikiPage,
 } from "@/lib/actions/wiki"
 import { listWikiTimeline, setMyWikiMention } from "@/lib/actions/wiki-links"
 import {
@@ -468,7 +467,6 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       listWikiRevisions,
       saveWikiPage,
       importWikiPage,
-      verifyWikiPage,
       uploadWikiFile,
       listWikiTimeline,
       setMyWikiMention,

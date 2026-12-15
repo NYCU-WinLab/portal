@@ -21,7 +21,6 @@ import { MentionButton } from "../mention-button"
 import { wikiPage } from "../nav"
 import { WikiSidebar } from "../sidebar"
 import { Toc } from "../toc"
-import { VerifyButton } from "../verify-button"
 
 export const dynamic = "force-dynamic"
 
@@ -33,7 +32,7 @@ const day = (date: Date | string) =>
     day: "numeric",
   })
 
-// One wiki page: who owns it, when it was last checked, where its facts
+// One wiki page: who owns it, when it last changed, where its facts
 // come from, then the text. Three columns on a wide screen, as on most
 // documentation sites: every page by category on the left, the text in the
 // middle, this page's sections on the right. On a phone both side columns
@@ -92,12 +91,6 @@ export default async function WikiPage({
             }
           />
           <div className="flex flex-col gap-3">
-            {page.stale && (
-              <div className="flex flex-wrap items-center gap-3">
-                <Badge variant="warning">待驗證</Badge>
-                <VerifyButton path={page.path} />
-              </div>
-            )}
             {page.member && (
               <p className="flex items-center gap-3">
                 <MemberAvatar id={page.member.id} name={page.member.name} />
@@ -115,9 +108,6 @@ export default async function WikiPage({
               {page.happenedOn && <span>發生於 {day(page.happenedOn)}</span>}
               {page.sensitive && <Badge variant="outline">含帳密</Badge>}
               {!story && <span>負責人 {page.owner ?? "未指定"}</span>}
-              {!page.stale && page.verifiedAt && !story && (
-                <span>驗證於 {day(page.verifiedAt)}</span>
-              )}
               <span>更新於 {day(page.updatedAt)}</span>
               <span>第 {page.revision} 版</span>
             </p>

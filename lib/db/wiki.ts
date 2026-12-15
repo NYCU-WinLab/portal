@@ -18,9 +18,8 @@ import { user } from "@/lib/db/auth-schema"
 const bytea = customType<{ data: Buffer }>({ dataType: () => "bytea" })
 
 // The lab wiki. A page is Markdown with a few fields agents keep up to
-// date: who owns it, when someone last checked it against reality, where
-// its facts come from. Every save adds a revision, so any change can be
-// undone. Search matches substrings (ILIKE), which finds two-character
+// date: who owns it and where its facts come from. Every save adds a
+// revision, so any change can be undone. Search matches substrings (ILIKE), which finds two-character
 // Chinese words; the trigram indexes speed up terms of three characters
 // or more.
 export const wikiPages = pgTable(
@@ -32,6 +31,7 @@ export const wikiPages = pgTable(
     title: text().notNull(),
     summary: text().notNull().default(""),
     ownerId: uuid().references(() => user.id, { onDelete: "set null" }),
+    /** Unused; dropped by the next release, once no running image reads it. */
     verifiedAt: date({ mode: "string" }),
     sources: jsonb().$type<string[]>().notNull().default([]),
     oldPaths: jsonb().$type<string[]>().notNull().default([]),

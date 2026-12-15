@@ -153,7 +153,6 @@ export function SearchPalette() {
                         › {hit.section.title}
                       </span>
                     )}
-                    {hit.stale && <Badge variant="warning">待驗證</Badge>}
                   </span>
                   <span className="line-clamp-2 text-muted-foreground">
                     <Markdown inline>{hit.snippet}</Markdown>

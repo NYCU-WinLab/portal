@@ -6510,9 +6510,6 @@
         },
         "type": "array"
       },
-      "stale": {
-        "type": "boolean"
-      },
       "summary": {
         "type": "string"
       },
@@ -6529,16 +6526,6 @@
       "updatedAt": {
         "format": "date-time",
         "type": "string"
-      },
-      "verifiedAt": {
-        "anyOf": [
-          {
-            "type": "null"
-          },
-          {
-            "type": "string"
-          }
-        ]
       }
     },
     "required": [
@@ -6549,7 +6536,6 @@
       "linkedFrom",
       "photos",
       "categoryLabel",
-      "stale",
       "outline",
       "body",
       "sources",
@@ -6563,7 +6549,6 @@
       "summary",
       "order",
       "sensitive",
-      "verifiedAt",
       "happenedOn",
       "updatedAt",
       "id"
@@ -14896,9 +14881,6 @@
         "sensitive": {
           "type": "boolean"
         },
-        "stale": {
-          "type": "boolean"
-        },
         "summary": {
           "type": "string"
         },
@@ -14908,27 +14890,15 @@
         "updatedAt": {
           "format": "date-time",
           "type": "string"
-        },
-        "verifiedAt": {
-          "anyOf": [
-            {
-              "type": "null"
-            },
-            {
-              "type": "string"
-            }
-          ]
         }
       },
       "required": [
-        "stale",
         "path",
         "category",
         "title",
         "summary",
         "order",
         "sensitive",
-        "verifiedAt",
         "happenedOn",
         "updatedAt"
       ],
@@ -16982,9 +16952,6 @@
             "snippet": {
               "type": "string"
             },
-            "stale": {
-              "type": "boolean"
-            },
             "summary": {
               "type": "string"
             },
@@ -16994,20 +16961,9 @@
             "updatedAt": {
               "format": "date-time",
               "type": "string"
-            },
-            "verifiedAt": {
-              "anyOf": [
-                {
-                  "type": "null"
-                },
-                {
-                  "type": "string"
-                }
-              ]
             }
           },
           "required": [
-            "stale",
             "section",
             "snippet",
             "path",
@@ -17016,7 +16972,6 @@
             "summary",
             "order",
             "sensitive",
-            "verifiedAt",
             "happenedOn",
             "updatedAt"
           ],
@@ -18728,25 +18683,6 @@
       "name",
       "url",
       "bytes"
-    ],
-    "type": "object"
-  },
-  "verify_wiki_page": {
-    "additionalProperties": false,
-    "properties": {
-      "verifiedAt": {
-        "anyOf": [
-          {
-            "type": "null"
-          },
-          {
-            "type": "string"
-          }
-        ]
-      }
-    },
-    "required": [
-      "verifiedAt"
     ],
     "type": "object"
   },

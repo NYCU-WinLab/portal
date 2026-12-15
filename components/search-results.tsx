@@ -92,7 +92,6 @@ export function SearchResults({ result }: { result: SearchResult }) {
                         › {hit.section.title}
                       </span>
                     )}
-                    {hit.stale && <Badge variant="warning">待驗證</Badge>}
                   </span>
                   <span className="text-muted-foreground">
                     <Markdown inline>{hit.snippet}</Markdown>

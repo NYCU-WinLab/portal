@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
 
 import { errorMessage, runAction } from "@/lib/actions/define"
-import { saveWikiPage, verifyWikiPage } from "@/lib/actions/wiki"
+import { saveWikiPage } from "@/lib/actions/wiki"
 import { setMyWikiMention } from "@/lib/actions/wiki-links"
 import { requireActor } from "@/lib/auth/session"
 
@@ -18,7 +18,6 @@ export async function savePageAction(input: {
   body: string
   reason: string
   baseRevision?: number
-  verified: boolean
   memberId?: string | null
   happenedOn?: string | null
 }): Promise<{ error?: string }> {
@@ -30,19 +29,6 @@ export async function savePageAction(input: {
   }
   revalidatePath("/wiki")
   redirect(`/wiki/${input.path}`)
-}
-
-export async function verifyPageAction(
-  path: string
-): Promise<{ error?: string }> {
-  const actor = await requireActor(`/wiki/${path}`)
-  try {
-    await runAction(verifyWikiPage, actor, { path })
-  } catch (error) {
-    return { error: errorMessage(error) }
-  }
-  revalidatePath(`/wiki/${path}`)
-  return {}
 }
 
 export async function setMentionAction(

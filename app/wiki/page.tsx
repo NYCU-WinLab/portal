@@ -3,7 +3,6 @@ import Link from "next/link"
 import { PageHeader, SectionHeader } from "@/components/page-header"
 import { PortalShell } from "@/components/portal-shell"
 import { SearchBox } from "@/components/search-palette"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { runAction } from "@/lib/actions/define"
 import { listWikiPages } from "@/lib/actions/wiki"
@@ -81,7 +80,6 @@ export default async function WikiHome() {
                   <li key={p.path}>
                     <Link prefetch href={`/wiki/${p.path}`} className={row}>
                       <span className="min-w-0 flex-1 truncate">{p.title}</span>
-                      {p.stale && <Badge variant="warning">待驗證</Badge>}
                     </Link>
                   </li>
                 ))}
