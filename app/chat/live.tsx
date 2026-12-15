@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation"
 import * as React from "react"
 
-import { afterLoad } from "@/components/after-load"
+import { liveEvents } from "@/lib/live-events"
 
 import { markRead } from "./actions"
 
@@ -27,9 +27,16 @@ export function ChatLive({ channelId }: { channelId?: string }) {
         router.refresh()
       }, delay)
     }
-    const stop = afterLoad(() => {
-      const source = new EventSource("/api/inbox/stream?chat=1")
-      const onEvent = (event: MessageEvent) => {
+    const stop = liveEvents(
+      "/api/inbox/stream?chat=1",
+      [
+        "chat.message.created",
+        "chat.message.updated",
+        "chat.reaction.updated",
+        "chat.channel.updated",
+        "chat.read",
+      ],
+      (event) => {
         try {
           const data = JSON.parse(String(event.data)) as {
             chat?: { channel_id: string }
@@ -44,21 +51,13 @@ export function ChatLive({ channelId }: { channelId?: string }) {
             refresh()
           else if (event.type !== "chat.reaction.updated") refresh(1000)
         } catch {}
-      }
-      for (const type of [
-        "chat.message.created",
-        "chat.message.updated",
-        "chat.reaction.updated",
-        "chat.channel.updated",
-        "chat.read",
-      ])
-        source.addEventListener(type, onEvent)
+      },
       // The stream opens after the load event, so events from before it (the
       // read mark this page just set, a message) were missed. Catch up once
       // when it opens, and again after sleep or a dropped network.
-      source.onopen = () => refresh()
-      return () => source.close()
-    })
+      () => refresh(),
+      { first: true }
+    )
     return () => {
       clearTimeout(timer)
       stop()

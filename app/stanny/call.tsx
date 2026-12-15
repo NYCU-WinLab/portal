@@ -12,6 +12,7 @@ import {
 import * as React from "react"
 
 import { Markdown } from "@/components/markdown"
+import { useHold } from "@/components/new-version"
 import { Button } from "@/components/ui/button"
 import { Orb, type OrbState } from "@/components/ui/orb"
 import { Progress } from "@/components/ui/progress"
@@ -73,6 +74,7 @@ function loudness(an: AnalyserNode | null) {
 }
 
 export function StannyCall() {
+  useHold(true, "call")
   const [orb, setOrb] = React.useState<OrbState>("thinking")
   const [label, setLabel] = React.useState("連線中")
   const [caption, setCaption] = React.useState("")

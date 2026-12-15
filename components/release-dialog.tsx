@@ -34,7 +34,12 @@ export function ReleaseDialog({ notes }: { notes: ReleaseNote[] }) {
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && close()}>
-      <DialogContent size="wide" className="max-h-160 overflow-y-auto">
+      <DialogContent
+        size="wide"
+        className="max-h-160 overflow-y-auto"
+        // A new build may load the page again under it: it comes back.
+        data-nothing-to-lose
+      >
         <DialogHeader>
           <DialogTitle>Portal 更新了</DialogTitle>
         </DialogHeader>
