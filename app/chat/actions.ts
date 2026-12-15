@@ -4,6 +4,12 @@ import { revalidatePath } from "next/cache"
 
 import { setAgentNoticeSettings } from "@/lib/actions/agent-notices"
 import {
+  createAnnouncement,
+  deleteAnnouncement,
+  getAnnouncement,
+  updateAnnouncement,
+} from "@/lib/actions/bulletin"
+import {
   createAgent,
   createAgentKey,
   disableAgent,
@@ -96,3 +102,21 @@ export async function markRead(
     ...(thread_root_id && { thread_root_id }),
   }).catch(() => {})
 }
+
+// Announcements in the WinLab channel (issue 517).
+export const announce = async (input: {
+  title: string
+  content: string
+  notify: boolean
+}) => call(createAnnouncement, input)
+export const changeAnnouncement = async (input: {
+  id: string
+  title: string
+  content: string
+}) => call(updateAnnouncement, input)
+export const removeAnnouncement = async (id: string) =>
+  call(deleteAnnouncement, { id })
+export const announcementReaders = async (id: string) =>
+  call<Awaited<ReturnType<typeof getAnnouncement.run>>>(getAnnouncement, {
+    id,
+  })

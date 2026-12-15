@@ -11,8 +11,10 @@ import { PageHeader, SectionHeader } from "@/components/page-header"
 import { PortalShell } from "@/components/portal-shell"
 import { isAdmin } from "@/lib/actions/authz"
 import { listAnnouncements } from "@/lib/actions/bulletin"
+import { listChannels } from "@/lib/actions/chat"
 import { runAction } from "@/lib/actions/define"
 import { requireActor } from "@/lib/auth/session"
+import { redirect } from "next/navigation"
 
 import { bulletinPage } from "./nav"
 import { NewPost, PostActions } from "./post-forms"
@@ -58,6 +60,11 @@ function Meta({ post }: { post: Post }) {
 
 export default async function BulletinPage() {
   const actor = await requireActor("/bulletin")
+  // Announcements live in the WinLab channel (issue 517); this board stays
+  // for whoever is not in it, and for the links in mail already sent.
+  const { channels } = await runAction(listChannels, actor, {})
+  const winlab = channels.find((c) => c.winlab)
+  if (winlab) redirect(`/chat/${winlab.id}?f=announcements`)
   const [{ announcements }, admin] = await Promise.all([
     runAction(listAnnouncements, actor, {}),
     isAdmin(actor, "portal"),

@@ -435,6 +435,7 @@ import {
   setChannelNotify,
   updateChannel,
 } from "@/lib/actions/chat"
+import { searchMessages } from "@/lib/actions/chat-search"
 import {
   getChatAttachment,
   openChatAttachment,
@@ -536,6 +537,7 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       getUnread,
       getChannel,
       listMessages,
+      searchMessages,
       sendChatMessage,
       editChatMessage,
       deleteChatMessage,

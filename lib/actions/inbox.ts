@@ -258,6 +258,9 @@ async function startThread(
     role: "to" | "assignee"
     task?: { dueOn: string | null; gitlabUrl: string | null }
     clientRef?: string
+    /** Post here instead of the channel the people imply (checked by the
+     * caller: everyone involved is in it). */
+    channelId?: string
   }
 ): Promise<{ id: string; duplicate: boolean }> {
   const now = new Date()
@@ -266,13 +269,15 @@ async function startThread(
     await guardSend(tx, actor, { newPeople: thread.people })
     const dup = await postByRef(tx, actor.userId, thread.clientRef)
     if (dup) return { id: dup.threadId, duplicate: true }
-    const channelId = await channelForThread(
-      tx,
-      actor.userId,
-      thread.people,
-      thread.group,
-      thread.subject
-    )
+    const channelId =
+      thread.channelId ??
+      (await channelForThread(
+        tx,
+        actor.userId,
+        thread.people,
+        thread.group,
+        thread.subject
+      ))
     const seq = await nextSeq(tx, channelId)
     const [root] = await tx
       .insert(chatMessages)
@@ -804,7 +809,7 @@ export const createTask = defineAction({
   name: "create_task",
   title: "派工作",
   description:
-    "Asks members to do something: a thread of kind task, in their inbox, with status open. Name assignees in to as for send_message; each must share a project group with the member (list_project_groups), unless the member is a portal admin. due_on is a day (YYYY-MM-DD), gitlab_url an optional https link to the issue it is about. It notifies people: confirm the assignees, text and due day with the member first. Agent sends are limited to 30 posts and 10 new people an hour. Pass client_ref to make a retry safe.",
+    "Asks members to do something: a thread of kind task, in their inbox, with status open. Name assignees in to as for send_message; each must share a project group with the member (list_project_groups), unless the member is a portal admin. due_on is a day (YYYY-MM-DD), gitlab_url an optional https link to the issue it is about. channel_id (optional) posts it in that channel, where the member and every assignee must already be; without it the task goes to the dm, the project group's channel or a private channel of its own. It notifies people: confirm the assignees, text and due day with the member first. Agent sends are limited to 30 posts and 10 new people an hour. Pass client_ref to make a retry safe.",
   kind: "mutation",
   input: z.object({
     to: z.array(z.string().trim().min(1).max(100)).min(1, "請選負責人").max(20),
@@ -812,6 +817,7 @@ export const createTask = defineAction({
     body,
     due_on: dueOn.optional(),
     gitlab_url: gitlabUrl.optional(),
+    channel_id: z.uuid("找不到這個頻道").optional(),
     client_ref: clientRef,
   }),
   run: async (actor, input) => {
@@ -823,6 +829,26 @@ export const createTask = defineAction({
     await requireLabMembers([actor.userId, ...ids])
     await requireSharedGroup(actor, ids)
     await refuseBlocked(actor.userId, ids)
+    if (input.channel_id) {
+      const inside = await db
+        .select({ userId: chatMembers.userId })
+        .from(chatMembers)
+        .innerJoin(chatChannels, eq(chatChannels.id, chatMembers.channelId))
+        .where(
+          and(
+            eq(chatMembers.channelId, input.channel_id),
+            isNull(chatChannels.archivedAt),
+            inArray(chatMembers.userId, [actor.userId, ...ids])
+          )
+        )
+      const there = new Set(inside.map((r) => r.userId))
+      if (!there.has(actor.userId)) throw new Refusal("你不在這個頻道")
+      const outside = people.filter((m) => !there.has(m.id))
+      if (outside.length)
+        throw new Refusal(
+          `${outside.map((m) => m.name).join("、")} 不在這個頻道`
+        )
+    }
     const assignees = people.map((m) => m.name)
     const done = await postByRef(db, actor.userId, input.client_ref)
     if (done)
@@ -843,6 +869,7 @@ export const createTask = defineAction({
         gitlabUrl: input.gitlab_url ?? null,
       },
       clientRef: input.client_ref,
+      channelId: input.channel_id,
     })
     return { thread_id: id, assignees, ...notHeld, duplicate }
   },

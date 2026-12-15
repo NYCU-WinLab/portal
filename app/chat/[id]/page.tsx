@@ -1,4 +1,4 @@
-import { SettingsIcon, UsersIcon, XIcon } from "lucide-react"
+import { MegaphoneIcon, SettingsIcon, UsersIcon, XIcon } from "lucide-react"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { ZodError } from "zod"
@@ -7,6 +7,7 @@ import { ChatPane } from "@/components/chat-layout"
 import { MemberList } from "@/components/member-list"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { isAdmin } from "@/lib/actions/authz"
 import { getChannel, listMessages } from "@/lib/actions/chat"
 import { Refusal, runAction } from "@/lib/actions/define"
 import { getInboxThread } from "@/lib/actions/inbox"
@@ -39,21 +40,31 @@ export default async function ChannelPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>
-  searchParams: Promise<{ thread?: string; members?: string }>
+  searchParams: Promise<{
+    thread?: string
+    members?: string
+    m?: string
+    f?: string
+  }>
 }) {
   const { id } = await params
-  const { thread, members: showMembers } = await searchParams
+  const { thread, members: showMembers, m, f } = await searchParams
+  // ?m=<seq>: a search hit, shown in place and lit once.
+  const hit = /^\d{1,15}$/.test(m ?? "") ? Number(m) : undefined
+  const onlyAnnouncements = f === "announcements"
   const actor = await requireActor(`/chat/${id}`)
   const refuse = (error: unknown): never => {
     // Not in it, or no such id: the same answer either way.
     if (error instanceof Refusal || error instanceof ZodError) notFound()
     throw error
   }
-  const [channel, main, replies, inboxThread] = await Promise.all([
+  const [channel, newest, replies, inboxThread, admin] = await Promise.all([
     runAction(getChannel, actor, { channel_id: id }).catch(refuse),
-    runAction(listMessages, actor, { channel_id: id, limit: 100 }).catch(
-      refuse
-    ),
+    runAction(listMessages, actor, {
+      channel_id: id,
+      limit: 100,
+      announcements_only: onlyAnnouncements,
+    }).catch(refuse),
     thread
       ? runAction(listMessages, actor, {
           channel_id: id,
@@ -67,7 +78,35 @@ export default async function ChannelPage({
           () => null
         )
       : null,
+    isAdmin(actor, "portal"),
   ])
+  // A main-line hit older than the newest page: the page around it instead,
+  // with a way back to the newest.
+  const older =
+    !thread && hit !== undefined && hit < (newest.messages[0]?.seq ?? 0)
+  const main = older
+    ? await Promise.all([
+        runAction(listMessages, actor, {
+          channel_id: id,
+          before_seq: hit + 1,
+          limit: 50,
+          announcements_only: onlyAnnouncements,
+        }),
+        runAction(listMessages, actor, {
+          channel_id: id,
+          after_seq: hit,
+          limit: 50,
+          announcements_only: onlyAnnouncements,
+        }),
+      ]).then(([before, after]) => ({
+        ...newest,
+        messages: [...before.messages, ...after.messages],
+      }))
+    : newest
+  // The newest announcement the member has not read stays on top.
+  const pinned = channel.winlab
+    ? main.messages.findLast((m) => m.announcement?.unread)
+    : undefined
   const title = channel.kind === "dm" ? channel.name : `# ${channel.name}`
   const lastSeq = main.messages.at(-1)?.seq ?? 0
   const meRow = channel.members.find(
@@ -110,6 +149,7 @@ export default async function ChannelPage({
         mentions={mentions}
         placeholder="回覆這個串"
         canSend={!channel.archived && channel.joined}
+        highlight={hit}
       />
       {channel.joined && (
         <MarkRead
@@ -124,6 +164,7 @@ export default async function ChannelPage({
       {channel.group && (
         <Badge variant="outline">跟著專案群組 {channel.group}</Badge>
       )}
+      {channel.winlab && <Badge variant="outline">實驗室成員</Badge>}
       <MemberList
         groups={[
           {
@@ -171,13 +212,29 @@ export default async function ChannelPage({
         actions={
           channel.kind !== "dm" && (
             <>
+              {channel.winlab &&
+                icon(
+                  onlyAnnouncements ? here : `${here}?f=announcements`,
+                  onlyAnnouncements ? "看全部訊息" : "只看公告",
+                  <MegaphoneIcon
+                    className={onlyAnnouncements ? "text-primary" : undefined}
+                  />
+                )}
               {icon(`${here}?members=1`, "成員", <UsersIcon />)}
               {icon(`${here}/settings`, "設定", <SettingsIcon />)}
             </>
           )
         }
         footer={
-          channel.archived ? (
+          older ? (
+            <Button
+              variant="outline"
+              render={<Link href={here} />}
+              nativeButton={false}
+            >
+              看最新訊息
+            </Button>
+          ) : channel.archived ? (
             <p className="text-muted-foreground">頻道已封存</p>
           ) : (
             !channel.joined &&
@@ -185,10 +242,25 @@ export default async function ChannelPage({
           )
         }
       >
+        {pinned && !onlyAnnouncements && (
+          <Link
+            href={`${here}?f=announcements`}
+            prefetch
+            scroll={false}
+            className="flex min-h-10 items-center gap-2 rounded-control bg-muted px-3 font-semibold"
+          >
+            <MegaphoneIcon aria-hidden className="size-4 shrink-0" />
+            <span className="min-w-0 truncate">{pinned.thread_title}</span>
+            <span className="ml-auto font-normal text-muted-foreground">
+              未讀
+            </span>
+          </Link>
+        )}
         <Messages
           channelId={id}
           items={main.messages}
           me={me}
+          announcer={channel.winlab && admin}
           readSeq={channel.last_read_seq}
           mentions={mentions}
           placeholder={
@@ -196,9 +268,10 @@ export default async function ChannelPage({
               ? `傳訊息給 ${channel.name}`
               : `傳訊息到 # ${channel.name}`
           }
-          canSend={canSend}
+          canSend={canSend && !older}
+          highlight={thread ? undefined : hit}
         />
-        {channel.joined && <MarkRead channelId={id} seq={lastSeq} />}
+        {channel.joined && !older && <MarkRead channelId={id} seq={lastSeq} />}
       </ChatPane>
     </ChatScreen>
   )
