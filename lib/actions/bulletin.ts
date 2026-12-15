@@ -257,7 +257,8 @@ export const deleteAnnouncement = defineAction({
   },
 })
 
-/** Announcements count as unread for this long, at most. */
+/** The inbox and the badges count an announcement as unread for this long, at
+ * most. In the channel it is unread until it is read, whatever its age. */
 const UNREAD_DAYS = 30
 
 /** A member's unread announcements of the last 30 days, newest first. */
@@ -347,9 +348,9 @@ export const getAnnouncement = defineAction({
 
 /**
  * The announcements among these WinLab messages, for one reader: the
- * announcement id, whether it is unread for them (the same 30-day rule as
- * the inbox) and, for its author or a portal admin, how many people in the
- * channel read it.
+ * announcement id, whether it is unread for them (at any age: the page marks
+ * only unread ones read, so an age limit here would lose their reads) and,
+ * for its author or a portal admin, how many people in the channel read it.
  */
 export async function announcementMarks(actor: Actor, messageIds: string[]) {
   const marks = new Map<
@@ -367,7 +368,6 @@ export async function announcementMarks(actor: Actor, messageIds: string[]) {
       messageId: announcements.messageId,
       authorId: announcements.authorId,
       channelId: chatMessages.channelId,
-      fresh: sql<boolean>`${announcements.createdAt} > now() - make_interval(days => ${UNREAD_DAYS})`,
       readAt: announcementReads.readAt,
     })
     .from(announcements)
@@ -419,7 +419,7 @@ export async function announcementMarks(actor: Actor, messageIds: string[]) {
     const c = countOf.get(r.id)
     marks.set(r.messageId!, {
       id: r.id,
-      unread: !r.readAt && r.fresh,
+      unread: !r.readAt,
       readers: c ? { read: c.read, members: c.members } : null,
     })
   }

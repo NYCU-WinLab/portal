@@ -388,6 +388,26 @@ test.skipIf(!url)(
       readers: { read: 1, members: 4 },
     })
 
+    // Still unread in the channel when old, so reading it late is recorded.
+    const posted = { createdAt: schema.announcements.createdAt }
+    const [{ createdAt }] = await db
+      .select(posted)
+      .from(schema.announcements)
+      .where(eq(schema.announcements.id, created.id))
+    const setPosted = (at: Date) =>
+      db
+        .update(schema.announcements)
+        .set({ createdAt: at })
+        .where(eq(schema.announcements.id, created.id))
+    await setPosted(new Date(Date.now() - 45 * 864e5))
+    const late = await run<Page>(ch.listMessages, web.bob, {
+      channel_id: winlabId,
+    })
+    expect(
+      late.messages.find((m) => m.id === row.messageId)!.announcement?.unread
+    ).toBe(true)
+    await setPosted(createdAt)
+
     // Unread shows even with the channel's notifications off.
     await run(ch.setChannelNotify, web.bob, {
       channel_id: winlabId,

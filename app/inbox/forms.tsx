@@ -263,20 +263,36 @@ export function TaskControls({
   )
 }
 
-/** Marks an announcement read once the member has it on screen. */
+/** Put next to an announcement's text: marks it read once the member has the
+ * text on screen, half of it or half a screen of it, in a visible page. */
 export function MarkNoticeRead({ id }: { id: string }) {
+  const mark = React.useRef<HTMLSpanElement>(null)
   React.useEffect(() => {
+    const text = mark.current?.parentElement
+    if (!text) return
+    let seen = false
     const read = () => {
-      if (document.visibilityState !== "visible") return false
+      if (!seen || document.visibilityState !== "visible") return
+      stop()
       void markNoticeRead(id)
-      return true
     }
-    if (read()) return
-    const onVisible = () => {
-      if (read()) document.removeEventListener("visibilitychange", onVisible)
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries.at(-1)!
+        seen =
+          entry.intersectionRatio >= 0.5 ||
+          entry.intersectionRect.height >= window.innerHeight / 2
+        read()
+      },
+      { threshold: Array.from({ length: 21 }, (_, i) => i / 20) }
+    )
+    const stop = () => {
+      observer.disconnect()
+      document.removeEventListener("visibilitychange", read)
     }
-    document.addEventListener("visibilitychange", onVisible)
-    return () => document.removeEventListener("visibilitychange", onVisible)
+    observer.observe(text)
+    document.addEventListener("visibilitychange", read)
+    return stop
   }, [id])
-  return null
+  return <span ref={mark} hidden />
 }

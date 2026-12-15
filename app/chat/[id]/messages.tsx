@@ -93,6 +93,14 @@ const clock = (at: string) =>
     minute: "2-digit",
     hour12: false,
   })
+/** The time today; with the date on any other day, and the year in another. */
+const stamp = (at: string) => {
+  const now = new Date().toISOString()
+  if (day(at) === day(now)) return clock(at)
+  const year = (d: string) =>
+    new Date(d).toLocaleDateString("zh-TW", { timeZone: tz, year: "numeric" })
+  return `${year(at) === year(now) ? day(at).replace(/^\d+\//, "") : day(at)} ${clock(at)}`
+}
 const dayLabel = (at: string) => {
   const d = new Date(at)
   if (day(at) === day(new Date().toISOString())) return "今天"
@@ -255,7 +263,8 @@ export function Messages({
                       ? (m.client ?? "agent")
                       : undefined,
                 }}
-                time={clock(m.at)}
+                // In a run the time sits in the narrow gutter, under a dated one.
+                time={grouped ? clock(m.at) : stamp(m.at)}
                 dateTime={m.at}
                 grouped={grouped}
                 title={notice ? undefined : (m.thread_title ?? undefined)}
@@ -302,7 +311,7 @@ export function Messages({
                       href={`/chat/${channelId}?thread=${m.id}`}
                       count={m.replies.count}
                       last={
-                        m.replies.last_at ? clock(m.replies.last_at) : undefined
+                        m.replies.last_at ? stamp(m.replies.last_at) : undefined
                       }
                     />
                   ) : undefined
