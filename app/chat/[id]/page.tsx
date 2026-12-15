@@ -9,6 +9,7 @@ import { NameLine } from "@/components/name-line"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { getAnnouncement, isRecentAnnouncement } from "@/lib/actions/bulletin"
+import { listAgents } from "@/lib/actions/agents"
 import { isAdmin } from "@/lib/actions/authz"
 import { RING_SECONDS } from "@/lib/actions/call-cards"
 import { listCalls } from "@/lib/actions/calls"
@@ -24,6 +25,7 @@ import { CallSlot } from "../call-panel"
 import { MarkRead } from "../live"
 import { ChatScreen, people } from "../screen"
 import { CallButton } from "./calls"
+import { AddMembers, ChannelSettings } from "./channel-settings"
 import { MemberActions } from "./member-actions"
 import { Messages } from "./messages"
 import { Readers } from "./readers"
@@ -51,6 +53,7 @@ export default async function ChannelPage({
   searchParams: Promise<{
     thread?: string
     members?: string
+    settings?: string
     readers?: string
     m?: string
     f?: string
@@ -61,6 +64,7 @@ export default async function ChannelPage({
   const {
     thread,
     members: showMembers,
+    settings: showSettings,
     readers: readersId,
     m,
     f,
@@ -105,6 +109,7 @@ export default async function ChannelPage({
     people(actor),
   ])
   const reachable = new Set(picks.map((p) => p.id))
+  const owner = channel.role === "owner" || admin
   const open = calls?.calls.find(
     (c) => c.id === call && (c.state === "ringing" || c.state === "active")
   )
@@ -169,11 +174,35 @@ export default async function ChannelPage({
         who={m}
         remove={removable(channel, m, {
           id: actor.userId,
-          owner: channel.role === "owner" || admin,
+          owner,
         })}
       />
     ) : undefined,
   })
+  // Who can be added from the members panel. A project channel follows its
+  // Keycloak group: only agents of people in it can be added by hand.
+  const addable =
+    showMembers && channel.joined && !channel.archived
+      ? await (async () => {
+          const inIt = new Set(
+            channel.members.map((m) =>
+              m.kind === "agent" ? `@${m.handle}` : m.id
+            )
+          )
+          if (channel.group === null)
+            return picks.filter((p) => !inIt.has(p.id))
+          const peopleIn = new Set(
+            channel.members.flatMap((m) => (m.kind === "member" ? [m.id] : []))
+          )
+          const { agents } = await runAction(listAgents, actor, {})
+          const ownersIn = new Set(
+            agents.flatMap((a) =>
+              peopleIn.has(a.owner.id) ? [`@${a.handle}`] : []
+            )
+          )
+          return picks.filter((p) => !inIt.has(p.id) && ownersIn.has(p.id))
+        })()
+      : []
   // Who read an announcement, by the names of this channel.
   const names = new Map(channel.members.map((m) => [m.id, shownName(m)]))
   const asHere = <T extends { id: string; name: string }>(p: T) => ({
@@ -221,8 +250,31 @@ export default async function ChannelPage({
         read={post.readers.read_by.map(asHere)}
       />
     </ChatPane>
+  ) : showSettings && channel.kind !== "dm" ? (
+    <ChatPane title="設定" actions={icon(here, "關閉", <XIcon />)}>
+      <ChannelSettings
+        channelId={id}
+        name={channel.name}
+        topic={channel.topic ?? ""}
+        notify={channel.joined ? (channel.notify ?? "all") : null}
+        group={channel.group}
+        joined={channel.joined}
+        owner={owner}
+        archived={channel.archived}
+      />
+    </ChatPane>
   ) : showMembers ? (
-    <ChatPane title="成員" actions={icon(here, "關閉", <XIcon />)}>
+    <ChatPane
+      title="成員"
+      actions={
+        <>
+          {addable.length > 0 && (
+            <AddMembers channelId={id} members={addable} />
+          )}
+          {icon(here, "關閉", <XIcon />)}
+        </>
+      }
+    >
       {channel.group && (
         <Badge variant="outline">跟著專案群組 {channel.group}</Badge>
       )}
@@ -277,7 +329,7 @@ export default async function ChannelPage({
               )}
             {icon(`${here}?members=1`, "成員", <UsersIcon />)}
             {channel.kind !== "dm" &&
-              icon(`${here}/settings`, "設定", <SettingsIcon />)}
+              icon(`${here}?settings=1`, "設定", <SettingsIcon />)}
           </>
         }
         footer={
