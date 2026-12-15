@@ -156,7 +156,7 @@ export function PushForm({
                 disabled={busy}
                 onClick={() => void turnOn()}
               >
-                在這台開啟通知
+                開啟
               </Button>
             )
           )}
