@@ -2,6 +2,7 @@ import { InstallHint } from "@/components/install-hint"
 import { LaunchTiming } from "@/components/launch-timing"
 import { LiveRefresh } from "@/components/live-refresh"
 import { LiveShell } from "@/components/live-shell"
+import { OfflineSync } from "@/components/offline-sync"
 import { ReleaseDialog } from "@/components/release-dialog"
 import { SearchPalette } from "@/components/search-palette"
 import { ServiceWorker } from "@/components/service-worker"
@@ -100,6 +101,7 @@ export async function PortalShell({
       <LiveRefresh />
       {session && <LaunchTiming />}
       {session && <SearchPalette />}
+      {session && <OfflineSync userId={session.user.id} />}
       {session && <ServiceWorker userId={session.user.id} />}
       {/* Not under the release dialog, where it would expire unseen. */}
       {session && unseen.notes.length === 0 && <InstallHint />}
