@@ -131,8 +131,10 @@ type MessageAction = {
 // One message. The first of a run by the same author shows the avatar, the
 // name and the time; the rest of the run (grouped) shows only the text, with
 // its time in the gutter on hover. Pointing at a message shows its first two
-// actions as icon buttons and a ⋯ menu with all of them; on a touch screen
-// the ⋯ stays visible, since nothing hovers there.
+// actions as icon buttons and a ⋯ menu with all of them. A touch screen
+// has no hover: tapping the message lists its actions under the text.
+// Long words, links and identifiers break anywhere, so nothing is wider
+// than the pane.
 function Message({
   author,
   time,
@@ -166,12 +168,22 @@ function Message({
   children?: React.ReactNode
 }) {
   const head = !grouped || !!title
+  // A touch screen has no hover: tapping a message opens its actions
+  // under the text, and tapping it again closes them.
+  const [open, setOpen] = React.useState(false)
+  const hasActions = actions.length > 0 && !deleted
   return (
     <article
       data-slot="message"
+      data-open={open || undefined}
       aria-label={`${author.name}，${time}`}
+      onClick={(event) => {
+        if (!hasActions) return
+        if ((event.target as Element).closest("a, button, [role=menu]")) return
+        setOpen((now) => !now)
+      }}
       className={cn(
-        "group/message relative -mx-2 flex gap-4 rounded-control border-l-2 border-transparent px-2 py-1 transition-colors duration-state focus-within:bg-muted hover:bg-muted",
+        "group/message relative flex gap-4 rounded-control border-l-2 border-transparent px-2 py-1 transition-colors duration-state focus-within:bg-muted hover:bg-muted data-open:bg-muted",
         head && "mt-3",
         mentioned && "border-primary bg-primary/10 hover:bg-primary/10",
         className
@@ -204,7 +216,11 @@ function Message({
                 <Badge variant="outline">agent</Badge>
               </>
             )}
-            {author.via && <Badge variant="outline">{author.via}</Badge>}
+            {author.via && (
+              <Badge variant="outline" className="max-w-full truncate">
+                {author.via}
+              </Badge>
+            )}
             <time
               dateTime={dateTime}
               className="text-muted-foreground tabular-nums"
@@ -213,10 +229,10 @@ function Message({
             </time>
           </header>
         )}
-        {title && <p className="font-semibold">{title}</p>}
+        {title && <p className="font-semibold wrap-anywhere">{title}</p>}
         <div
           className={cn(
-            "max-w-prose break-words whitespace-pre-wrap",
+            "max-w-prose wrap-anywhere whitespace-pre-wrap",
             deleted && "text-muted-foreground"
           )}
         >
@@ -226,8 +242,9 @@ function Message({
           )}
         </div>
         {thread}
+        {hasActions && open && <TouchActions actions={actions} />}
       </div>
-      {actions.length > 0 && !deleted && <MessageActions actions={actions} />}
+      {hasActions && <MessageActions actions={actions} />}
     </article>
   )
 }
@@ -239,7 +256,7 @@ function MessageActions({ actions }: { actions: MessageAction[] }) {
   const button =
     "flex size-8 items-center justify-center rounded-control text-muted-foreground transition-colors duration-state outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 [&_svg]:size-4"
   return (
-    <div className="absolute -top-4 right-2 flex items-center gap-1 rounded-menu border border-border bg-overlay p-1 opacity-0 shadow-lg backdrop-blur-md transition-opacity duration-state group-focus-within/message:opacity-100 group-hover/message:opacity-100 has-data-popup-open:opacity-100 pointer-coarse:top-1 pointer-coarse:border-transparent pointer-coarse:bg-transparent pointer-coarse:opacity-100 pointer-coarse:shadow-none pointer-coarse:backdrop-blur-none">
+    <div className="absolute -top-4 right-2 flex items-center gap-1 rounded-menu border border-border bg-overlay p-1 opacity-0 shadow-lg backdrop-blur-md transition-opacity duration-state group-focus-within/message:opacity-100 group-hover/message:opacity-100 has-data-popup-open:opacity-100 pointer-coarse:hidden">
       {quick.map((action) => (
         <Tooltip key={action.label}>
           <TooltipTrigger
@@ -248,7 +265,7 @@ function MessageActions({ actions }: { actions: MessageAction[] }) {
                 type="button"
                 aria-label={action.label}
                 onClick={action.onSelect}
-                className={cn(button, "pointer-coarse:hidden")}
+                className={button}
               />
             }
           >
@@ -258,10 +275,7 @@ function MessageActions({ actions }: { actions: MessageAction[] }) {
         </Tooltip>
       ))}
       <DropdownMenu>
-        <DropdownMenuTrigger
-          aria-label="更多動作"
-          className={cn(button, "pointer-coarse:size-10")}
-        >
+        <DropdownMenuTrigger aria-label="更多動作" className={button}>
           <EllipsisIcon />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
@@ -280,6 +294,32 @@ function MessageActions({ actions }: { actions: MessageAction[] }) {
           ))}
         </DropdownMenuContent>
       </DropdownMenu>
+    </div>
+  )
+}
+
+/** A row under a tapped message on a touch screen: every action as a
+ * 40px button with its name, in the flow, so it never covers the text. */
+function TouchActions({ actions }: { actions: MessageAction[] }) {
+  return (
+    <div
+      data-slot="message-touch-actions"
+      className="hidden flex-wrap gap-2 pt-2 pointer-coarse:flex"
+    >
+      {actions.map((action) => (
+        <button
+          key={action.label}
+          type="button"
+          onClick={action.onSelect}
+          className={cn(
+            "flex h-10 items-center gap-2 rounded-control border border-input px-3 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 [&_svg]:size-4",
+            action.destructive && "text-destructive"
+          )}
+        >
+          {action.icon}
+          {action.label}
+        </button>
+      ))}
     </div>
   )
 }
