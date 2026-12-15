@@ -46,4 +46,32 @@ function Badge({
   })
 }
 
-export { Badge, badgeVariants }
+// A number of things waiting, such as unread messages: round for one digit,
+// 99+ past two. The same one wherever the count shows, so the page's header
+// and a row in a list read alike. quiet is the plain number, for what waits
+// but does not ask for the reader.
+function CountBadge({
+  count,
+  quiet = false,
+  className,
+  ...props
+}: Omit<useRender.ComponentProps<"span">, "children"> & {
+  count: number
+  quiet?: boolean
+}) {
+  return (
+    <Badge
+      data-slot="count-badge"
+      className={cn(
+        "min-w-6 px-2 tabular-nums",
+        quiet && "bg-transparent text-muted-foreground",
+        className
+      )}
+      {...props}
+    >
+      {count > 99 ? "99+" : count}
+    </Badge>
+  )
+}
+
+export { Badge, badgeVariants, CountBadge }

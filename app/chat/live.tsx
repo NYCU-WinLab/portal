@@ -6,16 +6,25 @@ import * as React from "react"
 import { markRead } from "./actions"
 
 // Chat follows its own events (/api/inbox/stream?chat=1), not the lab-wide
-// change stream: a message refreshes only the pages showing that channel,
-// or the channel list. Bursts refresh once.
+// change stream. A message refreshes the pages showing that channel at once,
+// and the others a moment later, for the numbers in the list beside them: they
+// have to agree with the header's. Bursts refresh once.
 export function ChatLive({ channelId }: { channelId?: string }) {
   const router = useRouter()
   React.useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined
+    let due = 0
     let opened = false
-    const refresh = () => {
+    const refresh = (delay = 150) => {
+      const at = Date.now() + delay
+      // A refresh already coming sooner covers this one.
+      if (timer && due <= at) return
       clearTimeout(timer)
-      timer = setTimeout(() => router.refresh(), 150)
+      due = at
+      timer = setTimeout(() => {
+        timer = undefined
+        router.refresh()
+      }, delay)
     }
     const source = new EventSource("/api/inbox/stream?chat=1")
     const onEvent = (event: MessageEvent) => {
@@ -31,6 +40,7 @@ export function ChatLive({ channelId }: { channelId?: string }) {
           event.type === "chat.channel.updated"
         )
           refresh()
+        else if (event.type !== "chat.reaction.updated") refresh(1000)
       } catch {}
     }
     for (const type of [

@@ -3,6 +3,7 @@
 import * as React from "react"
 import Link from "next/link"
 
+import { CountBadge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
 
 // The left pane of chat: sections (channels, direct messages) of rows, as in Discord. A row
@@ -50,8 +51,8 @@ function ChannelItem({
   icon,
   label,
   detail,
-  unread = false,
-  mentions = 0,
+  unread = 0,
+  alert = false,
   current = false,
   end,
   className,
@@ -59,25 +60,23 @@ function ChannelItem({
   href: string
   /** A 20px icon (# or a lock) or an avatar. */
   icon?: React.ReactNode
-  label: string
+  /** The name; a person or an agent in a direct message as a NameLine. */
+  label: React.ReactNode
   /** A second muted line: a due date, the last message. */
   detail?: React.ReactNode
-  unread?: boolean
-  mentions?: number
+  /** Messages not read yet: the name in bold and the number at the end;
+   * true is bold alone. */
+  unread?: number | boolean
+  /** They ask for the reader (a direct message, a mention): a filled badge.
+   * Without it the number stays quiet. */
+  alert?: boolean
   current?: boolean
-  /** After the label, instead of the mention count: a status badge, a
-   * join button. */
+  /** After the label, before the number: a status badge, a join button. */
   end?: React.ReactNode
   className?: string
 }) {
   return (
-    <li className="relative">
-      {unread && !current && (
-        <span
-          aria-hidden
-          className="absolute top-1/2 left-0 h-2 w-1 -translate-y-1/2 rounded-full bg-foreground"
-        />
-      )}
+    <li>
       <Link
         href={href}
         prefetch
@@ -93,7 +92,7 @@ function ChannelItem({
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate">
             {label}
-            {unread && <span className="sr-only">，有新訊息</span>}
+            {unread === true && <span className="sr-only">，有新訊息</span>}
           </span>
           {detail && (
             <span className="truncate font-normal text-muted-foreground">
@@ -101,15 +100,15 @@ function ChannelItem({
             </span>
           )}
         </span>
-        {end ??
-          (mentions > 0 && (
-            <span
-              aria-label={`${mentions} 則提到你`}
-              className="flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-primary px-2 font-medium text-primary-foreground tabular-nums"
-            >
-              {mentions}
-            </span>
-          ))}
+        {end}
+        {typeof unread === "number" && unread > 0 && (
+          <CountBadge
+            count={unread}
+            quiet={!alert}
+            role="img"
+            aria-label={`${unread} 則未讀訊息`}
+          />
+        )}
       </Link>
     </li>
   )
