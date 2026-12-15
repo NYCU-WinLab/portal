@@ -4,6 +4,7 @@ import { ZodError } from "zod"
 import { PageHeader } from "@/components/page-header"
 import { PortalShell } from "@/components/portal-shell"
 import { Badge } from "@/components/ui/badge"
+import { listAgents } from "@/lib/actions/agents"
 import { isAdmin } from "@/lib/actions/authz"
 import { getChannel } from "@/lib/actions/chat"
 import { Refusal, runAction } from "@/lib/actions/define"
@@ -36,13 +37,26 @@ export default async function ChannelSettingsPage({
     }
   )
   if (channel.kind === "dm") notFound()
-  const [members, admin] = await Promise.all([
+  const [members, admin, { agents }] = await Promise.all([
     people(actor),
     isAdmin(actor, "portal"),
+    runAction(listAgents, actor, {}),
   ])
+  // A project channel follows its Keycloak group: nobody leaves, joins or
+  // is removed by hand, and only agents of people in it can be added.
+  const project = channel.group !== null
   const owner = channel.role === "owner" || admin
   const inIt = new Set(
     channel.members.map((m) => (m.kind === "agent" ? `@${m.handle}` : m.id))
+  )
+  const peopleIn = new Set(
+    channel.members.flatMap((m) => (m.kind === "member" ? [m.id] : []))
+  )
+  const ownersIn = new Set(
+    agents.flatMap((a) => (peopleIn.has(a.owner.id) ? [`@${a.handle}`] : []))
+  )
+  const addable = members.filter(
+    (m) => !inIt.has(m.id) && (!project || ownersIn.has(m.id))
   )
 
   return (
@@ -50,9 +64,18 @@ export default async function ChannelSettingsPage({
       <div className="flex flex-col gap-12">
         <PageHeader
           title={`# ${channel.name}`}
-          actions={channel.joined && <LeaveChannel channelId={id} />}
+          actions={
+            channel.joined && !project && <LeaveChannel channelId={id} />
+          }
         />
-        {owner && (
+        {project && (
+          <p className="text-muted-foreground">
+            專案頻道：成員跟著 Keycloak 專案群組「{channel.group}
+            」，加入或退出群組就會進出頻道，不能自己離開或移人。可以加自己的
+            agent。
+          </p>
+        )}
+        {owner && !project && (
           <ChannelDetails
             channelId={id}
             name={channel.name}
@@ -68,11 +91,8 @@ export default async function ChannelSettingsPage({
         <section className="flex flex-col gap-6">
           <div className="flex items-center justify-between gap-4">
             <h2 className="font-semibold">成員</h2>
-            {channel.joined && !channel.archived && (
-              <AddMembers
-                channelId={id}
-                members={members.filter((m) => !inIt.has(m.id))}
-              />
+            {channel.joined && !channel.archived && addable.length > 0 && (
+              <AddMembers channelId={id} members={addable} />
             )}
           </div>
           <ul className="flex stagger-rise flex-col">
@@ -90,7 +110,7 @@ export default async function ChannelSettingsPage({
                   )}
                 </span>
                 {m.role === "owner" && <Badge variant="outline">擁有者</Badge>}
-                {(owner ||
+                {((owner && (!project || m.kind === "agent")) ||
                   (m.kind === "agent" && m.owner_id === actor.userId)) &&
                   m.id !== actor.userId && (
                     <RemoveMember
@@ -103,7 +123,7 @@ export default async function ChannelSettingsPage({
             ))}
           </ul>
         </section>
-        {owner && (
+        {owner && !project && (
           <section className="flex flex-col gap-6">
             <h2 className="font-semibold">封存</h2>
             <ArchiveChannel channelId={id} archived={channel.archived} />

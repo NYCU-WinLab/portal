@@ -119,6 +119,11 @@ export default async function ChannelPage({
     </ChatPane>
   ) : showMembers && channel.kind !== "dm" ? (
     <ChatPane title="成員" actions={icon(here, "關閉", <XIcon />)}>
+      {channel.group && (
+        <p className="text-muted-foreground">
+          成員跟著 Keycloak 專案群組「{channel.group}」，不能自己離開或移人。
+        </p>
+      )}
       <MemberList
         groups={[
           {

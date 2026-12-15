@@ -99,8 +99,11 @@ export const chatChannels = pgTable(
     kind: text().notNull(),
     name: text(),
     topic: text(),
-    /** The project group whose members it follows. */
+    /** The project group whose members it follows: its slug (renamed with
+     * the group) and its Keycloak id (never changes), set by the sync in
+     * lib/actions/project-channels.ts. */
     groupSlug: text().unique(),
+    keycloakGroupId: text().unique(),
     /** The two members of a dm, sorted ("u:<id>" or "a:<id>"), so there
      * is one dm per pair. */
     dmKey: text().unique(),
