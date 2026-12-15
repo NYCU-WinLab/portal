@@ -14,10 +14,12 @@ export async function GET(
   request: Request,
   { params }: RouteContext<"/chat/files/[id]/[variant]">
 ) {
+  const start = performance.now()
   const { id, variant } = await params
   if (!variants.has(variant) || !/^[0-9a-f-]{36}$/.test(id))
     return new Response("Not found", { status: 404 })
   const session = await getSession()
+  const authDone = performance.now()
   if (!session) return new Response("Sign in first", { status: 401 })
 
   // The bytes under an id never change.
@@ -33,7 +35,10 @@ export async function GET(
   ).catch(() => null)
   if (!file) return new Response("Not found", { status: 404 })
 
+  // Durations only, so a measurement can split server time from network.
+  const actionDone = performance.now()
   const common = {
+    "server-timing": `auth;dur=${(authDone - start).toFixed(1)}, action;dur=${(actionDone - authDone).toFixed(1)}`,
     "cache-control": "private, no-cache",
     etag,
     "x-content-type-options": "nosniff",
