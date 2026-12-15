@@ -34,14 +34,21 @@ export default async function SharePage({
     >
       <ShareForm
         body={body}
-        channels={channels.map((c) => ({
-          value: c.id,
-          // The note too: a nickname alone may send it to the wrong person.
-          label:
-            c.kind === "dm"
-              ? [c.name, c.peer?.note].filter(Boolean).join(" ")
-              : `#${c.name}`,
-        }))}
+        // One's own dm not opened yet has no id: nothing to send it to.
+        channels={channels.flatMap((c) =>
+          c.id === null
+            ? []
+            : [
+                {
+                  value: c.id,
+                  // The note too: a nickname alone may send it to the wrong person.
+                  label:
+                    c.kind === "dm"
+                      ? [c.name, c.peer?.note].filter(Boolean).join(" ")
+                      : `#${c.name}`,
+                },
+              ]
+        )}
       />
     </PortalShell>
   )

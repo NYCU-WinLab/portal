@@ -19,7 +19,7 @@ import { Badge } from "@/components/ui/badge"
 import { listMembers } from "@/lib/actions/admins"
 import { listAgents } from "@/lib/actions/agents"
 import { listCalls } from "@/lib/actions/calls"
-import { listChannels } from "@/lib/actions/chat"
+import { listChannels, SELF_NOTE } from "@/lib/actions/chat"
 import { type Actor, runAction } from "@/lib/actions/define"
 import { listMyInbox } from "@/lib/actions/inbox"
 import { type TaskStatus, taskStatusLabel } from "@/lib/inbox-labels"
@@ -100,8 +100,8 @@ export async function ChatScreen({
   ])
   // A call going on: a green dot and how many are in it.
   const inCall = new Map(calls.map((c) => [c.channel_id, c.in_call.length]))
-  const callMark = (id: string) => {
-    const n = inCall.get(id)
+  const callMark = (id: string | null) => {
+    const n = id === null ? undefined : inCall.get(id)
     if (n === undefined) return undefined
     return (
       <span
@@ -208,8 +208,11 @@ export async function ChatScreen({
                 >
                   {dms.map((c) => (
                     <ChannelItem
-                      key={c.id}
-                      href={`/chat/${c.id}`}
+                      key={c.id ?? "self"}
+                      // One's own dm before it exists: the first visit
+                      // opens it (a route handler, so never prefetched).
+                      href={c.id ? `/chat/${c.id}` : "/chat/self"}
+                      prefetch={c.id !== null}
                       icon={
                         c.peer ? (
                           <Avatar aria-hidden className="-my-1">
@@ -237,6 +240,7 @@ export async function ChatScreen({
                             name={c.peer.display_name}
                             original={c.peer.nickname && c.peer.name}
                             owner={c.peer.owner}
+                            note={c.peer.self ? SELF_NOTE : null}
                           />
                         ) : (
                           c.name

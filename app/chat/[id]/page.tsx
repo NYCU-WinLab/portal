@@ -12,7 +12,7 @@ import { getAnnouncement, isRecentAnnouncement } from "@/lib/actions/bulletin"
 import { isAdmin } from "@/lib/actions/authz"
 import { RING_SECONDS } from "@/lib/actions/call-cards"
 import { listCalls } from "@/lib/actions/calls"
-import { getChannel, listMessages } from "@/lib/actions/chat"
+import { getChannel, listMessages, SELF_NOTE } from "@/lib/actions/chat"
 import { Refusal, runAction } from "@/lib/actions/define"
 import { requireActor } from "@/lib/auth/session"
 import { avatarSrc } from "@/lib/avatar-src"
@@ -257,6 +257,7 @@ export default async function ChannelPage({
               name={peer.name}
               original={peer.original}
               owner={peer.agent?.owner}
+              note={channel.peer?.self ? SELF_NOTE : null}
             />
           ) : (
             title

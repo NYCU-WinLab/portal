@@ -55,9 +55,12 @@ function ChannelItem({
   alert = false,
   current = false,
   end,
+  prefetch = true,
   className,
 }: {
   href: string
+  /** Off for a link to a route handler, which prefetching would run. */
+  prefetch?: boolean
   /** A 20px icon (# or a lock) or an avatar. */
   icon?: React.ReactNode
   /** The name; a person or an agent in a direct message as a NameLine. */
@@ -79,7 +82,7 @@ function ChannelItem({
     <li>
       <Link
         href={href}
-        prefetch
+        prefetch={prefetch}
         aria-current={current ? "page" : undefined}
         className={cn(
           "flex min-h-10 items-center gap-3 rounded-control px-3 py-2 text-muted-foreground transition-colors duration-state outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 [&_svg]:size-5 [&_svg]:shrink-0",
