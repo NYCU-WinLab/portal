@@ -9,6 +9,7 @@ import { eq, inArray, sql } from "drizzle-orm"
 import { alias } from "drizzle-orm/pg-core"
 
 import { queueMail } from "@/lib/actions/mail"
+import { bodyOrFiles } from "@/lib/actions/chat-body"
 import { db, type Db } from "@/lib/db"
 import { user } from "@/lib/db/auth-schema"
 import { chatMessages, chatTasks } from "@/lib/db/chat"
@@ -63,7 +64,7 @@ export async function queueImmediateMail(
     .select({
       isTask: sql<boolean>`${chatTasks.threadRootId} is not null`,
       subject: root.threadTitle,
-      body: chatMessages.body,
+      body: bodyOrFiles,
       origin: chatMessages.origin,
       client: chatMessages.client,
       author: user.name,

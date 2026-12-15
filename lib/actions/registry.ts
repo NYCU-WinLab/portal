@@ -423,6 +423,7 @@ import {
   deleteChatMessage,
   editChatMessage,
   getChannel,
+  getUnread,
   joinChannel,
   leaveChannel,
   listChannels,
@@ -434,6 +435,13 @@ import {
   setChannelNotify,
   updateChannel,
 } from "@/lib/actions/chat"
+import {
+  getChatAttachment,
+  openChatAttachment,
+  receiveChatUpload,
+  removeChatAttachment,
+  uploadChatAttachment,
+} from "@/lib/actions/chat-attachments"
 import {
   createAgent,
   createAgentKey,
@@ -525,11 +533,17 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
     app: "chat",
     actions: [
       listChannels,
+      getUnread,
       getChannel,
       listMessages,
       sendChatMessage,
       editChatMessage,
       deleteChatMessage,
+      uploadChatAttachment,
+      receiveChatUpload,
+      getChatAttachment,
+      openChatAttachment,
+      removeChatAttachment,
       markChannelRead,
       setChannelNotify,
       openDm,

@@ -115,7 +115,9 @@ function CommandItem({
 }
 
 // Site-wide search: one frame, the input on top, results growing below it
-// once there are any. The title is for screen readers only.
+// once there are any. It takes the menu shape (rounded-menu around p-1, like
+// the combobox popover), so the empty dialog is as tall as a field and the
+// input keeps the field's own px-3. The title is for screen readers only.
 function CommandDialog({
   title,
   open,
@@ -129,7 +131,7 @@ function CommandDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent showCloseButton={false} className="gap-0">
+      <DialogContent showCloseButton={false} className="gap-0 rounded-menu p-1">
         <DialogTitle className="sr-only">{title}</DialogTitle>
         <Command {...props}>{children}</Command>
       </DialogContent>

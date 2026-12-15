@@ -754,8 +754,15 @@
     {
       "idx": 107,
       "version": "7",
-      "when": 1797300459070,
-      "tag": "0107_web_push",
+      "when": 1797300093339,
+      "tag": "0107_chat_attachments",
+      "breakpoints": true
+    },
+    {
+      "idx": 108,
+      "version": "7",
+      "when": 1797301777590,
+      "tag": "0108_web_push",
       "breakpoints": true
     }
   ]

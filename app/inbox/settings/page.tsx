@@ -6,6 +6,7 @@ import { getInboxSettings } from "@/lib/actions/inbox-safety"
 import { listPushDevices } from "@/lib/actions/push"
 import { requireActor } from "@/lib/auth/session"
 
+import { AgentsSection } from "../../agents/section"
 import { chatNav, chatPage } from "../../chat/nav"
 import { when } from "../when"
 import { PushForm } from "./push-form"
@@ -29,7 +30,7 @@ export default async function InboxSettingsPage() {
         {
           label: "設定",
           href: "/inbox/settings",
-          tip: "通知、寄信、封鎖與 Webhook",
+          tip: "通知、寄信、封鎖、Webhook 與 agent",
         },
       ]}
       nav={chatNav}
@@ -66,6 +67,7 @@ export default async function InboxSettingsPage() {
           }
           disabled={!!webhook?.disabled_at}
         />
+        <AgentsSection actor={actor} />
       </div>
     </PortalShell>
   )

@@ -17,6 +17,9 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
+# glibc's per-thread arenas keep what sharp frees: a 12 MP photo left the
+# server 300 MB bigger after each upload. 2 arenas hold it flat (issue 519).
+ENV MALLOC_ARENA_MAX=2
 # The build corner tips the time and links the run. Last, so a new run
 # reuses every layer above; the commit comes from PORTAL_VERSION at run time.
 ARG BUILD_TIME BUILD_URL

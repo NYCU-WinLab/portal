@@ -23,6 +23,7 @@ import {
   setChannelNotify,
   updateChannel,
 } from "@/lib/actions/chat"
+import { removeChatAttachment } from "@/lib/actions/chat-attachments"
 import { type Action, errorMessage, runAction } from "@/lib/actions/define"
 import { requireActor } from "@/lib/auth/session"
 
@@ -33,7 +34,7 @@ async function call<T>(action: Action, input: unknown) {
   try {
     const result = (await runAction(action, actor, input)) as T
     revalidatePath("/chat", "layout")
-    revalidatePath("/agents")
+    revalidatePath("/inbox/settings")
     return { result }
   } catch (error) {
     return { error: errorMessage(error) }
@@ -43,9 +44,12 @@ async function call<T>(action: Action, input: unknown) {
 export const send = async (input: {
   channel_id: string
   body: string
+  attachment_ids?: string[]
   thread_root_id?: string
   thread_title?: string
 }) => call<{ message_id: string | null }>(sendChatMessage, input)
+export const removeFile = async (attachment_id: string) =>
+  call(removeChatAttachment, { attachment_id })
 export const edit = async (message_id: string, body: string) =>
   call(editChatMessage, { message_id, body })
 export const remove = async (message_id: string) =>
