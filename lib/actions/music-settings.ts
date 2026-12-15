@@ -29,6 +29,9 @@ export const setMusicSettings = defineAction({
     "Set the caller's own music settings: showEverywhere shows the player bar on every portal page (true) or only on the music pages (false). Setting the same value again changes nothing.",
   kind: "mutation",
   idempotent: true,
+  // Only the member sees their own setting; announcing it would refresh
+  // every open page in the lab.
+  quiet: true,
   input: z.object({ showEverywhere: z.boolean() }),
   run: async (actor, { showEverywhere }) => {
     await db
