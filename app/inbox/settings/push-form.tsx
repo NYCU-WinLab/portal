@@ -145,7 +145,7 @@ export function PushForm({
           )}
           {here === "unsupported" ? (
             <span className="text-muted-foreground">
-              這個瀏覽器收不到通知，iPhone 要先加到主畫面
+              iPhone 請先加到主畫面
             </span>
           ) : (
             here !== null &&
