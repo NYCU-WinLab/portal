@@ -32,12 +32,12 @@ function Composer({
   maxLength = 5000,
   className,
 }: {
-  /** Names where it goes: 傳訊息到 # b09-機房, 回覆這個串. */
+  /** Names where it goes: the channel, the person or the thread. */
   placeholder: string
   mentions?: Mentionable[]
   /** Resolves true when sent; the text clears then, and stays on failure. */
   onSend: (body: string) => Promise<boolean>
-  /** Left of the text: one icon button, such as 開新串 (+). */
+  /** Left of the text: one icon button, such as a new thread (+). */
   before?: React.ReactNode
   disabled?: boolean
   maxLength?: number

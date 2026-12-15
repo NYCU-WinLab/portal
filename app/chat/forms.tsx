@@ -18,7 +18,7 @@ import { dm, join, newChannel } from "./actions"
 const text = (data: FormData, key: string) => String(data.get(key) ?? "").trim()
 
 const plus = (label: string) => (
-  <Button variant="ghost" size="icon" aria-label={label}>
+  <Button variant="ghost" size="icon" aria-label={label} className="size-10">
     <PlusIcon />
   </Button>
 )
@@ -104,7 +104,7 @@ export function NewChannel({ members }: { members: Member[] }) {
   )
 }
 
-/** 全部 or 我的工作: tasks are threads with a status, a filter of the
+/** All or My tasks: tasks are threads with a status, a filter of the
  * same list. */
 export function ChannelFilter({ show }: { show: "all" | "tasks" }) {
   const router = useRouter()

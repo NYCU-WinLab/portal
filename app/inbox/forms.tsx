@@ -74,6 +74,7 @@ export function NewMessage({
           <Button
             variant="ghost"
             size="icon"
+            className="size-10"
             aria-label={taskOnly ? "派工作" : "寫訊息"}
           >
             <PlusIcon />

@@ -17,7 +17,7 @@ export const runningBuild = () => {
 }
 
 // The portal's corners: the lab in the breadcrumb, the app's pages in the
-// top right. The account (登入, or the member's name) shows only on pages
+// top right. The account (sign in, or the member's name) shows only on pages
 // outside an app, such as the portal home; inside an app the top right is
 // the app's own pages. A nav item with admin shows only to that app's
 // admins.

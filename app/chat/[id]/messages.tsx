@@ -68,7 +68,7 @@ const dayLabel = (at: string) => {
     weekday: "short",
   })
 }
-/** "Scout(林育成 的 agent)" → 林育成. */
+/** The owner's name, from the parentheses that end an agent's label. */
 const ownerOf = (label: string) => /\((.*) 的 agent\)$/.exec(label)?.[1] ?? ""
 
 /** @account and @handle in a body, marked. */
@@ -84,7 +84,7 @@ function Body({ text }: { text: string }) {
 }
 
 // The messages of a channel or a thread with the composer under them. The
-// 新訊息 line stays where the member's read mark was when the page opened.
+// "new messages" line stays where the member's read mark was when the page opened.
 export function Messages({
   channelId,
   items,

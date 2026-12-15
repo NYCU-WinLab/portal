@@ -10,7 +10,7 @@ type Person = {
   image?: string | null
   /** An agent shows whose it is and the agent badge. */
   agent?: { owner: string }
-  /** After the name, muted: 擁有者. */
+  /** After the name, muted: a role such as owner. */
   role?: string
 }
 

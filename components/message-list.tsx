@@ -20,7 +20,7 @@ import {
 } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
 
-// Messages read top to bottom, newest last. The list opens at the 新訊息
+// Messages read top to bottom, newest last. The list opens at the "new messages"
 // line when there is one, else at the bottom, and follows new messages only
 // while the reader is already at the bottom, so reading back never jumps.
 function MessageList({
@@ -90,7 +90,7 @@ function Divider({
   )
 }
 
-/** Where a new day starts: 今天, 昨天, 12 月 14 日. */
+/** Where a new day starts: today, yesterday, a date. */
 function DayDivider({ children }: { children: React.ReactNode }) {
   return <Divider data-slot="day-divider">{children}</Divider>
 }

@@ -42,7 +42,7 @@ type NavItem = {
   tone?: "primary"
 }
 // Signed in, the account can open a menu instead of a page: the member's
-// name, then items such as 登出 (DropdownMenuItem children).
+// name, then items such as sign out (DropdownMenuItem children).
 type AccountMenu = { label: string; tip: string; menu: React.ReactNode }
 // The build running: the short commit, the build time and the CD run.
 type Build = { sha?: string; time?: string; url?: string }
@@ -60,8 +60,8 @@ const COPYRIGHT_YEAR = new Date().getFullYear()
 // it keeps the corner's look.
 //   top left     where you are: breadcrumb back to the lab and the app
 //   top right    where you can go: this app's pages, then its actions (such
-//                as 搜尋 or 上傳, opening over any page), then the account
-//                (登入 when signed out, the member's name when signed in).
+//                as search or upload, opening over any page), then the account
+//                (sign in when signed out, the member's name when signed in).
 //                Below md the pages fold into one menu button; the actions
 //                and the account stay.
 //   bottom left  which build: the commit this build came from
@@ -93,7 +93,7 @@ function AppShell({
   /** After the pages in the top right: buttons that work on any page, built
    * from cornerLinkClassName. */
   actions?: React.ReactNode
-  /** Last in the top right: { label: "登入", href: "/sign-in" } signed out;
+  /** Last in the top right: { label, href: "/sign-in" } signed out;
    * signed in, the member's name linking to their page, or opening `menu`. */
   account?: NavItem | AccountMenu
   /** A corner set to false stays empty; with both bottom corners false
@@ -307,7 +307,7 @@ function PageNav({
   )
 }
 
-// The account is a link (登入, or the member's page) or a menu under the
+// The account is a link (sign in, or the member's page) or a menu under the
 // member's name. It is never prefetched: /sign-in can start a sign-in.
 function Account({
   account,

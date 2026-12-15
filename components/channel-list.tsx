@@ -5,7 +5,7 @@ import Link from "next/link"
 
 import { cn } from "@/lib/utils"
 
-// The left pane of chat: sections (頻道, 私訊) of rows, as in Discord. A row
+// The left pane of chat: sections (channels, direct messages) of rows, as in Discord. A row
 // with unread messages is in the foreground color, medium weight, with a
 // short bar at its left edge; mentions add a count in primary. The current
 // row has the muted fill, the one fill a row ever gets.
@@ -26,7 +26,7 @@ function ChannelSection({
   children,
 }: {
   title: string
-  /** One icon button at the end of the title, such as 開頻道 (+). */
+  /** One icon button at the end of the title, such as a new channel (+). */
   action?: React.ReactNode
   className?: string
   children: React.ReactNode

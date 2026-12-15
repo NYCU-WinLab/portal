@@ -23,6 +23,7 @@ const icon = (href: string, label: string, children: React.ReactNode) => (
   <Button
     variant="ghost"
     size="icon"
+    className="size-10"
     aria-label={label}
     render={<Link href={href} prefetch scroll={false} />}
     nativeButton={false}
