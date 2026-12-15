@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation"
 import * as React from "react"
 
+import { afterLoad } from "./after-load"
+
 // Keeps the page current: when anyone changes data, /api/events says so and
 // the page fetches itself again (router.refresh also drops prefetched pages,
 // so the next click is fresh too). Bursts of changes refresh once.
@@ -17,25 +19,28 @@ function useRefreshOn(topic: string | null) {
       clearTimeout(timer)
       timer = setTimeout(() => router.refresh(), 300)
     }
-    const source = new EventSource("/api/events")
-    source.onmessage = (event) => {
-      const message = String(event.data)
-      if (
-        topic === null
-          ? !message.startsWith("progress:") && !message.startsWith("chat:")
-          : message === `progress:${topic}`
-      )
-        refresh()
-    }
-    // After a dropped connection (sleep, network change) changes may have
-    // been missed, so catch up once it is back.
-    source.onopen = () => {
-      if (opened) refresh()
-      opened = true
-    }
+    const stop = afterLoad(() => {
+      const source = new EventSource("/api/events")
+      source.onmessage = (event) => {
+        const message = String(event.data)
+        if (
+          topic === null
+            ? !message.startsWith("progress:") && !message.startsWith("chat:")
+            : message === `progress:${topic}`
+        )
+          refresh()
+      }
+      // After a dropped connection (sleep, network change) changes may have
+      // been missed, so catch up once it is back.
+      source.onopen = () => {
+        if (opened) refresh()
+        opened = true
+      }
+      return () => source.close()
+    })
     return () => {
       clearTimeout(timer)
-      source.close()
+      stop()
     }
   }, [router, topic])
 }

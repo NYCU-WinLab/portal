@@ -2,6 +2,7 @@
 
 import * as React from "react"
 
+import { afterLoad } from "@/components/after-load"
 import { AppBadge } from "@/components/app-badge"
 import { AppShell } from "@/components/app-shell"
 import { IncomingCall } from "@/components/incoming-call"
@@ -37,27 +38,30 @@ export function LiveShell({
         void readUnread().then((next) => next && setNotice(next))
       }, 300)
     }
-    const source = new EventSource("/api/inbox/stream?chat=1")
-    for (const type of [
-      "chat.message.created",
-      "chat.message.updated",
-      "chat.channel.updated",
-      "chat.read",
-    ])
-      source.addEventListener(type, read)
-    const ring = () => setPulse((n) => n + 1)
-    for (const type of ["chat.message.created", "chat.message.updated"])
-      source.addEventListener(type, ring)
-    source.onopen = () => {
-      if (opened) {
-        read()
-        ring()
+    const stop = afterLoad(() => {
+      const source = new EventSource("/api/inbox/stream?chat=1")
+      for (const type of [
+        "chat.message.created",
+        "chat.message.updated",
+        "chat.channel.updated",
+        "chat.read",
+      ])
+        source.addEventListener(type, read)
+      const ring = () => setPulse((n) => n + 1)
+      for (const type of ["chat.message.created", "chat.message.updated"])
+        source.addEventListener(type, ring)
+      source.onopen = () => {
+        if (opened) {
+          read()
+          ring()
+        }
+        opened = true
       }
-      opened = true
-    }
+      return () => source.close()
+    })
     return () => {
       clearTimeout(timer)
-      source.close()
+      stop()
     }
   }, [signedIn])
   return (
