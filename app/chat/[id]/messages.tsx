@@ -33,7 +33,8 @@ import { Textarea } from "@/components/ui/textarea"
 import type { ShownCall } from "@/lib/actions/call-cards"
 import { report } from "@/lib/report"
 import { avatarSrc } from "@/lib/avatar-src"
-import { keepChannel, unreachable, wait } from "@/lib/offline"
+import { sendMessage } from "@/lib/chat/send"
+import { keepChannel, wait } from "@/lib/offline"
 
 import { PostForm } from "../../bulletin/post-forms"
 import { assign } from "../../inbox/actions"
@@ -45,7 +46,6 @@ import {
   react,
   remove,
   removeAnnouncement,
-  send,
 } from "../actions"
 import { CallCard } from "./calls"
 import { reacted, type ShownReaction, shownReactions } from "./reactions"
@@ -223,40 +223,51 @@ export function Messages({
 
   // Files picked from the composer's + menu, pasted or dropped
   // upload at once and go with the next message.
-  const uploads = useUploads(channelId)
+  const uploads = useUploads(channelId, `${me.id}:${channelId}`)
   const dropping = useDroppedFiles(canSend, uploads.add)
   const picker = React.useRef<HTMLInputElement>(null)
 
+  // Sending the same content again after a failure is the same message: the
+  // portal may have posted it although its answer never came back.
+  const unsent = React.useRef({ content: "", ref: "" })
+
   async function post(body: string) {
     const files = uploads.ids
-    const ref = crypto.randomUUID()
-    const answer = await send({
+    const message = {
       channel_id: channelId,
       body,
-      client_ref: ref,
       ...(files.length && { attachment_ids: files }),
       ...(replying && { thread_root_id: replying.id }),
-    }).catch(async (error: unknown) => {
-      // No network: text waits on this device and goes out once there is
-      // one (components/offline-sync.tsx). Files cannot wait.
-      if (!unreachable(error) || files.length) return { error: "沒有送出" }
-      await wait(me.id, {
+    }
+    const content = JSON.stringify(message)
+    if (unsent.current.content !== content)
+      unsent.current = { content, ref: crypto.randomUUID() }
+    const { ref } = unsent.current
+    const answer = await sendMessage({ ...message, client_ref: ref })
+    let error = answer.error
+    // No network: text waits on this device and goes out once there is one
+    // (components/offline-sync.tsx). Files cannot wait.
+    if (answer.unsent === "offline" && !files.length)
+      error = await wait(me.id, {
         ref,
         channelId,
         body,
         at: new Date().toISOString(),
         ...(replying && { thread: replying.id }),
-      })
-      return { error: undefined }
-    })
-    const error = answer?.error
+      }).then(
+        () => undefined,
+        () => error
+      )
     if (error) {
-      toast.error(error)
+      toast.error(error, { id: "chat-send" })
       return false
     }
+    unsent.current = { content: "", ref: "" }
+    toast.dismiss("chat-send")
     if (files.length) uploads.clear()
     setReplying(null)
     if (older) router.push(`/chat/${channelId}`, { scroll: false })
+    else if (!answer.unsent) router.refresh()
     return true
   }
 
