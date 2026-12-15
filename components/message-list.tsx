@@ -3,8 +3,11 @@
 import * as React from "react"
 import { CopyIcon, EllipsisIcon, ReplyIcon } from "lucide-react"
 
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { Badge } from "@/components/ui/badge"
+import {
+  Avatar,
+  AvatarFallback,
+  AvatarImage,
+} from "@/components/ui/avatar"
 import {
   ContextMenu,
   ContextMenuContent,
@@ -20,7 +23,16 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
+import { NameLine } from "@/components/name-line"
 import { floatingClassName } from "@/lib/floating"
+import {
+  ReactionButton,
+  ReactionChips,
+  ReactionDialog,
+  ReactionMenuRow,
+  type OnReact,
+  type Reaction,
+} from "@/components/reactions"
 import { cn } from "@/lib/utils"
 
 // Messages read top to bottom, newest last. The list opens at the "new messages"
@@ -128,11 +140,26 @@ function NewDivider() {
   )
 }
 
+/** Something that happened in the conversation, not said by anyone: a
+ * changed name. One quiet line, with no avatar, time or actions. */
+function SystemLine({ children }: { children: React.ReactNode }) {
+  return (
+    <p
+      data-slot="system-line"
+      className="mt-3 shrink-0 px-2 py-1 text-center wrap-anywhere text-muted-foreground"
+    >
+      {children}
+    </p>
+  )
+}
+
 type Author = {
   name: string
   /** A picture; without one the avatar shows the first letter. */
   image?: string | null
-  /** An agent shows whose it is and the agent badge. */
+  /** The name behind a nickname: shown muted after it. */
+  original?: string | null
+  /** An agent shows whose it is. */
   agent?: { owner: string }
   /** A member's message sent through a program (an MCP client): its name,
    * as an outline badge. */
@@ -145,10 +172,10 @@ type MessageAction = {
   onSelect: () => void
   /** Comes last in the menu, after a line. */
   destructive?: boolean
+  /** Only in the menus, never as an icon beside them. */
+  menuOnly?: boolean
   /** On a touch screen, swiping the message left runs it: the reply. */
   swipe?: boolean
-  /** Never an icon beside the message: only in its menu. */
-  menuOnly?: boolean
 }
 
 // One message. The first of a run by the same author shows the avatar, the
@@ -169,6 +196,8 @@ function Message({
   deleted = false,
   actions = [],
   quote,
+  reactions = [],
+  onReact,
   className,
   children,
 }: {
@@ -187,11 +216,17 @@ function Message({
   actions?: MessageAction[]
   /** What it answers, above the text (ReplyQuote). */
   quote?: React.ReactNode
+  /** The emoji on it, under the text. */
+  reactions?: Reaction[]
+  /** With it, the reader can react: a button in the bar, a row of emoji on
+   * top of the long-press menu, and the chips can be pressed. */
+  onReact?: OnReact
   className?: string
   children?: React.ReactNode
 }) {
   const head = !grouped || !!title
   const live = !deleted
+  const [picking, setPicking] = React.useState(false)
   const text = React.useRef<HTMLDivElement>(null)
   const menu: MessageAction[] = live
     ? [
@@ -294,15 +329,12 @@ function Message({
         <div className="flex min-w-0 flex-1 flex-col">
           {head && (
             <header className="flex min-w-0 flex-wrap items-center gap-x-2">
-              <span className="truncate font-medium">{author.name}</span>
-              {author.agent && (
-                <>
-                  <span className="truncate text-muted-foreground">
-                    {author.agent.owner}
-                  </span>
-                  <Badge variant="outline">agent</Badge>
-                </>
-              )}
+              <NameLine
+                name={author.name}
+                original={author.original}
+                owner={author.agent?.owner}
+                className="font-medium"
+              />
               {author.via && (
                 <span className="max-w-40 truncate text-muted-foreground">
                   {author.via}
@@ -332,19 +364,45 @@ function Message({
               <span className="text-muted-foreground">（已編輯）</span>
             )}
           </div>
+          {live && <ReactionChips reactions={reactions} onReact={onReact} />}
         </div>
       </div>
-      {live && actions.length > 0 && <MessageActions actions={actions} />}
+      {live && (actions.length > 0 || onReact) && (
+        <MessageActions
+          actions={actions}
+          reactions={reactions}
+          onReact={onReact}
+        />
+      )}
     </article>
   )
   if (!live) return article
   return (
-    <ContextMenu>
-      <ContextMenuTrigger render={article} />
-      <ContextMenuContent>
-        <MenuItems actions={menu} />
-      </ContextMenuContent>
-    </ContextMenu>
+    <>
+      <ContextMenu>
+        <ContextMenuTrigger render={article} />
+        <ContextMenuContent>
+          {onReact && (
+            <>
+              <ReactionMenuRow
+                reactions={reactions}
+                onReact={onReact}
+                onMore={() => setPicking(true)}
+              />
+              <DropdownMenuSeparator />
+            </>
+          )}
+          <MenuItems actions={menu} />
+        </ContextMenuContent>
+      </ContextMenu>
+      {onReact && (
+        <ReactionDialog
+          open={picking}
+          onOpenChange={setPicking}
+          onReact={onReact}
+        />
+      )}
+    </>
   )
 }
 
@@ -379,7 +437,15 @@ function MenuItems({ actions }: { actions: MessageAction[] }) {
 // would cut the bar at the row's corners); the list stops a swipe at its
 // own edge. The row is above its neighbours while the bar shows, and a hidden
 // bar takes no pointer, since it lies over the row before.
-function MessageActions({ actions }: { actions: MessageAction[] }) {
+function MessageActions({
+  actions,
+  reactions,
+  onReact,
+}: {
+  actions: MessageAction[]
+  reactions: Reaction[]
+  onReact?: OnReact
+}) {
   // For a mouse or a keyboard only: a touch screen never draws this bar
   // (pointer-coarse:hidden), a long press opens the same menu there.
   const quick = actions.filter((a) => !a.destructive && !a.menuOnly).slice(0, 2)
@@ -395,11 +461,22 @@ function MessageActions({ actions }: { actions: MessageAction[] }) {
       <div
         data-slot="message-actions"
         ref={bar}
+        // Hover is for a mouse only. On a touch screen a long press on the
+        // message opens all of these actions in a menu (ContextMenu in
+        // Message), so nothing here is out of reach.
         className={cn(
           floatingClassName,
           "sticky top-0 flex items-center opacity-0 transition-opacity duration-state group-focus-within/message:pointer-events-auto group-focus-within/message:opacity-100 group-hover/message:pointer-events-auto group-hover/message:opacity-100 has-data-popup-open:pointer-events-auto has-data-popup-open:opacity-100"
         )}
       >
+        {onReact && (
+          <ReactionButton
+            reactions={reactions}
+            onReact={onReact}
+            anchor={bar}
+            className={button}
+          />
+        )}
         {quick.map((action) => (
           <Tooltip key={action.label}>
             <TooltipTrigger
@@ -441,8 +518,8 @@ function ReplyQuote({
   onSelect,
   children,
 }: {
-  /** Who wrote the original. */
-  name: string
+  /** Who wrote the original: a name, or a NameLine. */
+  name: React.ReactNode
   onSelect?: () => void
   /** The start of the original, as plain text. */
   children: React.ReactNode
@@ -472,6 +549,7 @@ export {
   MessageList,
   NewDivider,
   ReplyQuote,
+  SystemLine,
   type Author,
   type MessageAction,
 }

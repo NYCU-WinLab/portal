@@ -1,6 +1,6 @@
 "use server"
 
-import { endCall, listCalls } from "@/lib/actions/calls"
+import { endCall, getCallToken, listCalls } from "@/lib/actions/calls"
 import { getChannel } from "@/lib/actions/chat"
 import { errorMessage, runAction } from "@/lib/actions/define"
 import { getSession } from "@/lib/auth/session"
@@ -28,6 +28,19 @@ export async function readRinging() {
         }
       })
   )
+}
+
+/** Answers a call at the press, so the member's other devices stop ringing
+ * while this page still opens it. The page asks for its own token and says
+ * what went wrong, if anything did. */
+export async function answerCall(call_id: string) {
+  const session = await getSession()
+  if (!session) return
+  await runAction(
+    getCallToken,
+    { userId: session.user.id, via: "web" },
+    { call_id }
+  ).catch(() => {})
 }
 
 /** Declines a call ringing for the signed-in member. */

@@ -42,11 +42,13 @@ import {
   announce,
   changeAnnouncement,
   edit,
+  react,
   remove,
   removeAnnouncement,
   send,
 } from "../actions"
 import { CallCard } from "./calls"
+import { reacted, type ShownReaction, shownReactions } from "./reactions"
 import {
   DropOverlay,
   MessageFiles,
@@ -95,6 +97,7 @@ export type Item = {
     readers: { read: number; members: number } | null
   } | null
   task?: MessageTask | null
+  reactions?: ShownReaction[]
 }
 
 /** The owner's name, from the parentheses that end an agent's label. */
@@ -257,6 +260,26 @@ export function Messages({
     return true
   }
 
+  // A reaction shows at once; the page that comes back with the answer, or
+  // without it when it was refused, takes its place.
+  const [shown, showReaction] = React.useOptimistic(
+    items,
+    (now, r: { id: string; emoji: string; on: boolean }) =>
+      now.map((m) =>
+        m.id === r.id
+          ? { ...m, reactions: reacted(m.reactions, r.emoji, r.on, me.id) }
+          : m
+      )
+  )
+  const onReact = (id: string) => (emoji: string, on: boolean) =>
+    React.startTransition(async () => {
+      showReaction({ id, emoji, on })
+      const { error } = await react(id, emoji, on).catch(() => ({
+        error: "沒有送出",
+      }))
+      if (error) toast.error(error)
+    })
+
   const { id: myId } = me
   React.useEffect(() => {
     if (!keep) return
@@ -293,8 +316,8 @@ export function Messages({
         {items.length === 0 && (
           <p className="py-8 text-center text-muted-foreground">還沒有訊息</p>
         )}
-        {items.map((m, i) => {
-          const prev = items[i - 1]
+        {shown.map((m, i) => {
+          const prev = shown[i - 1]
           const newDay = !prev || day(prev.at) !== day(m.at)
           const grouped =
             !!prev &&
@@ -350,6 +373,8 @@ export function Messages({
                 }
                 edited={!!m.edited_at}
                 deleted={m.deleted}
+                reactions={shownReactions(m.reactions, me.id)}
+                onReact={canSend ? onReact(m.id) : undefined}
                 actions={[
                   ...(canSend
                     ? [
@@ -414,6 +439,7 @@ export function Messages({
                 {m.call && !m.deleted && (
                   <CallCard
                     call={m.call}
+                    mine={m.call.started_by?.id === me.id}
                     canJoin={
                       canSend && !m.call.in_call.some((p) => p.id === me.id)
                     }

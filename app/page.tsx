@@ -81,13 +81,13 @@ export default async function Home() {
                       target: "_blank",
                       rel: "noopener noreferrer",
                     })}
-                    className="flex min-h-14 min-w-0 flex-1 items-center gap-3 transition-colors duration-state hover:text-muted-foreground"
+                    className="flex min-h-14 min-w-0 flex-1 items-center gap-2 transition-colors duration-state hover:text-muted-foreground"
                   >
-                    <span aria-hidden className="w-6 text-center">
+                    <span aria-hidden className="w-6 shrink-0 text-center">
                       {app.emoji}
                     </span>
-                    {app.label}
-                    <span className="ml-auto flex items-center gap-1.5 text-muted-foreground">
+                    <span className="min-w-0 truncate">{app.label}</span>
+                    <span className="ml-auto flex shrink-0 items-center gap-1.5 whitespace-nowrap text-muted-foreground">
                       {app.name}
                       {app.href.startsWith("https") && (
                         <span aria-label="外部網站">↗</span>
