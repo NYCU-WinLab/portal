@@ -2647,10 +2647,10 @@
   {
     "name": "create_task",
     "title": "派工作",
-    "description": "Asks members to do something: a thread of kind task, in their inbox, with status open. Name assignees in to as for send_message; any active lab member (list_members) may be one. due_on is a day (YYYY-MM-DD), gitlab_url an optional https link to the issue it is about. channel_id (optional) posts it in that channel, where the member and every assignee must already be; without it the task goes to the dm, the project group's channel or a private channel of its own. It notifies people: confirm the assignees, text and due day with the member first. A member gives at most 30 tasks an hour; agent sends are also limited to 30 posts and 10 new people an hour. Pass client_ref to make a retry safe.",
+    "description": "Asks members to do something: a thread of kind task, in their inbox, with status open. Name assignees in to as for send_message (in a dm, given as channel_id, leave it out: the task goes to the other person); any active lab member (list_members) may be one. due_on is a day (YYYY-MM-DD), gitlab_url an optional https link to the issue it is about. channel_id (optional) posts it in that channel, where the member and every assignee must already be; without it the task goes to the dm, the project group's channel or a private channel of its own. It notifies people: confirm the assignees, text and due day with the member first. A member gives at most 30 tasks an hour; agent sends are also limited to 30 posts and 10 new people an hour. Pass client_ref to make a retry safe.",
     "kind": "mutation",
     "app": "inbox",
-    "hash": "668aa07aead9d8db",
+    "hash": "62d7b670b2f5c929",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -2687,18 +2687,17 @@
           "type": "string"
         },
         "to": {
+          "default": [],
           "items": {
             "maxLength": 100,
             "minLength": 1,
             "type": "string"
           },
           "maxItems": 20,
-          "minItems": 1,
           "type": "array"
         }
       },
       "required": [
-        "to",
         "subject",
         "body"
       ],

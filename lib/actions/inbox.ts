@@ -1,4 +1,15 @@
-import { and, asc, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm"
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  ne,
+  or,
+  sql,
+} from "drizzle-orm"
 import { alias } from "drizzle-orm/pg-core"
 import { z } from "zod"
 
@@ -806,14 +817,36 @@ async function peopleIn(channelId: string, ids: string[]) {
   return new Set(rows.map((r) => r.userId))
 }
 
+/** Who a task in a dm goes to when nobody is named: the other person. */
+async function otherInDm(actor: Actor, channelId?: string) {
+  const rows = channelId
+    ? await db
+        .select({ id: chatMembers.userId })
+        .from(chatMembers)
+        .innerJoin(chatChannels, eq(chatChannels.id, chatMembers.channelId))
+        .where(
+          and(
+            eq(chatMembers.channelId, channelId),
+            eq(chatChannels.kind, "dm"),
+            isNotNull(chatMembers.userId)
+          )
+        )
+    : []
+  const ids = rows.flatMap((r) => (r.id ? [r.id] : []))
+  const others = ids.filter((id) => id !== actor.userId)
+  if (others.length !== 1 || !ids.includes(actor.userId))
+    throw new Refusal("請選負責人")
+  return others
+}
+
 export const createTask = defineAction({
   name: "create_task",
   title: "派工作",
   description:
-    "Asks members to do something: a thread of kind task, in their inbox, with status open. Name assignees in to as for send_message; any active lab member (list_members) may be one. due_on is a day (YYYY-MM-DD), gitlab_url an optional https link to the issue it is about. channel_id (optional) posts it in that channel, where the member and every assignee must already be; without it the task goes to the dm, the project group's channel or a private channel of its own. It notifies people: confirm the assignees, text and due day with the member first. A member gives at most 30 tasks an hour; agent sends are also limited to 30 posts and 10 new people an hour. Pass client_ref to make a retry safe.",
+    "Asks members to do something: a thread of kind task, in their inbox, with status open. Name assignees in to as for send_message (in a dm, given as channel_id, leave it out: the task goes to the other person); any active lab member (list_members) may be one. due_on is a day (YYYY-MM-DD), gitlab_url an optional https link to the issue it is about. channel_id (optional) posts it in that channel, where the member and every assignee must already be; without it the task goes to the dm, the project group's channel or a private channel of its own. It notifies people: confirm the assignees, text and due day with the member first. A member gives at most 30 tasks an hour; agent sends are also limited to 30 posts and 10 new people an hour. Pass client_ref to make a retry safe.",
   kind: "mutation",
   input: z.object({
-    to: z.array(z.string().trim().min(1).max(100)).min(1, "請選負責人").max(20),
+    to: z.array(z.string().trim().min(1).max(100)).max(20).default([]),
     subject,
     body,
     due_on: dueOn.optional(),
@@ -822,7 +855,10 @@ export const createTask = defineAction({
     client_ref: clientRef,
   }),
   run: async (actor, input) => {
-    const people = (await resolveRecipients(actor, input.to)).filter(
+    const to = input.to.length
+      ? input.to
+      : await otherInDm(actor, input.channel_id)
+    const people = (await resolveRecipients(actor, to)).filter(
       (m) => m.id !== actor.userId
     )
     if (people.length === 0) throw new Refusal("負責人只有你自己")

@@ -6,6 +6,7 @@ import { toast } from "sonner"
 import { FieldList, FieldRow } from "@/components/field-list"
 import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
+import { pushHelp } from "@/lib/push-help"
 import { pushSubscription, pushSupported } from "@/lib/push-subscription"
 import { report } from "@/lib/report"
 
@@ -63,9 +64,11 @@ export function PushForm({
     "unsupported" | "off" | { endpoint: string } | null
   >(null)
   const [busy, setBusy] = React.useState(false)
+  // Where to allow notifications, once the system or the browser said no.
+  const [help, setHelp] = React.useState<string | null>(null)
 
   React.useEffect(() => {
-    void pushSubscription().then((sub) =>
+    void pushSubscription().then((sub) => {
       setHere(
         sub
           ? { endpoint: sub.endpoint }
@@ -73,7 +76,9 @@ export function PushForm({
             ? "off"
             : "unsupported"
       )
-    )
+      if (pushSupported() && Notification.permission === "denied")
+        setHelp(pushHelp())
+    })
   }, [])
 
   const mine =
@@ -84,8 +89,12 @@ export function PushForm({
   async function turnOn() {
     setBusy(true)
     try {
-      if ((await Notification.requestPermission()) !== "granted") {
-        toast.error("瀏覽器沒有允許通知")
+      // First, with nothing awaited before it: WebKit answers "denied"
+      // without asking unless the call comes straight from the press.
+      const answer = await Notification.requestPermission()
+      setHelp(answer === "denied" ? pushHelp() : null)
+      if (answer !== "granted") {
+        if (answer !== "denied") toast.error("還沒允許通知，請再按一次")
         return
       }
       const reg = await navigator.serviceWorker.register("/sw.js")
@@ -149,14 +158,21 @@ export function PushForm({
           ) : (
             here !== null &&
             !mine && (
-              <Button
-                variant="outline"
-                className="self-start"
-                disabled={busy}
-                onClick={() => void turnOn()}
-              >
-                開啟
-              </Button>
+              <>
+                <Button
+                  variant="outline"
+                  className="self-start"
+                  disabled={busy}
+                  onClick={() => void turnOn()}
+                >
+                  開啟
+                </Button>
+                {help && (
+                  <span role="alert" className="text-muted-foreground">
+                    {help}
+                  </span>
+                )}
+              </>
             )
           )}
         </div>

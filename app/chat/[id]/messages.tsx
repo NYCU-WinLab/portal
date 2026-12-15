@@ -127,6 +127,7 @@ export function Messages({
   called,
   renamable = [],
   keep,
+  dm = false,
 }: {
   channelId: string
   items: Item[]
@@ -152,6 +153,8 @@ export function Messages({
   /** The channel's name when these are its newest messages, which the
    * device keeps for reading without a network. */
   keep?: string
+  /** A conversation of two: a task here needs no choice of assignee. */
+  dm?: boolean
 }) {
   const router = useRouter()
   const [firstRead] = React.useState(readSeq)
@@ -544,6 +547,7 @@ export function Messages({
         onOpenChange={setTasking}
         channelId={channelId}
         members={assignable}
+        to={dm ? assignable[0]?.name : undefined}
         onDone={() => router.refresh()}
       />
       <FormDialog
@@ -591,12 +595,15 @@ function NewTask({
   onOpenChange,
   channelId,
   members,
+  to: only,
   onDone,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   channelId: string
   members: Member[]
+  /** In a dm: the name of the one it goes to, with nobody to choose. */
+  to?: string
   onDone: () => void
 }) {
   const [to, setTo] = React.useState<string[]>([])
@@ -607,14 +614,14 @@ function NewTask({
         onOpenChange(next)
         if (!next) setTo([])
       }}
-      title="新增工單"
+      title={only ? `給 ${only} 的工單` : "新增工單"}
       submitLabel="送出"
       onSubmit={async (data) => {
-        if (!to.length) throw new Error("請選負責人")
+        if (!only && !to.length) throw new Error("請選負責人")
         const due = String(data.get("due_on") ?? "")
         await report(
           assign({
-            to,
+            ...(!only && { to }),
             subject: String(data.get("subject") ?? "").trim(),
             body: String(data.get("body") ?? "").trim(),
             channel_id: channelId,
@@ -626,15 +633,17 @@ function NewTask({
         onDone()
       }}
     >
-      <FormField label="負責人" required>
-        <MemberCombobox
-          multiple
-          members={members}
-          value={to}
-          onValueChange={setTo}
-          placeholder="選擇負責人"
-        />
-      </FormField>
+      {!only && (
+        <FormField label="負責人" required>
+          <MemberCombobox
+            multiple
+            members={members}
+            value={to}
+            onValueChange={setTo}
+            placeholder="選擇負責人"
+          />
+        </FormField>
+      )}
       <FormField label="主旨" required>
         <Input name="subject" required maxLength={200} autoComplete="off" />
       </FormField>
