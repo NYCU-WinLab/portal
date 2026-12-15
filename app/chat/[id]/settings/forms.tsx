@@ -30,7 +30,6 @@ import {
   removeMember,
   setNotify,
 } from "../../actions"
-import { handles } from "../../forms"
 
 export function ChannelDetails({
   channelId,
@@ -93,7 +92,7 @@ export function NotifySelect({
         report(setNotify(channelId, String(next)), "已儲存").catch(() => {})
       }
     >
-      <SelectTrigger aria-label="通知" className="w-48">
+      <SelectTrigger aria-label="通知" className="md:w-48">
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
@@ -121,24 +120,19 @@ export function AddMembers({
       size="wide"
       title="加人"
       submitLabel="加入"
-      onSubmit={async (data) => {
-        const all = [...chosen, ...handles(String(data.get("agents") ?? ""))]
-        if (!all.length) throw new Error("請選要加的人")
-        await report(addMembers(channelId, all), "已加入")
+      onSubmit={async () => {
+        if (!chosen.length) throw new Error("請選要加的人")
+        await report(addMembers(channelId, chosen), "已加入")
         setChosen([])
       }}
     >
       <FormField label="成員">
         <MemberCombobox
           multiple
-          className="w-full"
           members={members}
           value={chosen}
           onValueChange={setChosen}
         />
-      </FormField>
-      <FormField label="Agent">
-        <Input name="agents" placeholder="@kilo" autoComplete="off" />
       </FormField>
     </FormDialog>
   )

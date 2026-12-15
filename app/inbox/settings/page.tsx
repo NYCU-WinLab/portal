@@ -1,4 +1,3 @@
-import { PageHeader } from "@/components/page-header"
 import { PortalShell } from "@/components/portal-shell"
 import { runAction } from "@/lib/actions/define"
 import { listMembers } from "@/lib/actions/admins"
@@ -6,7 +5,7 @@ import { getInboxWebhook } from "@/lib/actions/inbox-events"
 import { getInboxSettings } from "@/lib/actions/inbox-safety"
 import { requireActor } from "@/lib/auth/session"
 
-import { inboxPage } from "../nav"
+import { chatNav, chatPage } from "../../chat/nav"
 import { when } from "../when"
 import { SafetyForm } from "./safety-form"
 import { WebhookForm } from "./webhook-form"
@@ -21,11 +20,9 @@ export default async function InboxSettingsPage() {
     runAction(listMembers, actor, {}),
   ])
   return (
-    <PortalShell page={inboxPage}>
+    <PortalShell page={chatPage} nav={chatNav}>
       <div className="flex flex-col gap-8">
-        <PageHeader title="設定" />
         <SafetyForm
-          hold={settings.hold_agent_sends}
           mail={{
             messages: settings.mail_messages,
             tasks: settings.mail_tasks,

@@ -21,13 +21,18 @@ export const runningBuild = () => {
 // outside an app, such as the portal home; inside an app the top right is
 // the app's own pages. A nav item with admin shows only to that app's
 // admins.
+type Crumb = { label: string; href: string; tip: string }
+
 export async function PortalShell({
   page,
+  trail = [],
   nav,
   layout,
   children,
 }: {
-  page?: { label: string; href: string; tip: string }
+  page?: Crumb
+  /** Crumbs after the app's, for a page inside it (a channel, a thread). */
+  trail?: Crumb[]
   nav?: ({
     label: string
     href: string
@@ -35,7 +40,7 @@ export async function PortalShell({
     also?: string[]
     tone?: "primary"
   } & Gated)[]
-  layout?: "column" | "spotlight" | "wide"
+  layout?: "column" | "spotlight" | "wide" | "fill"
   children: React.ReactNode
 }) {
   const gated = nav?.some((item) => item.admin)
@@ -64,6 +69,7 @@ export async function PortalShell({
       breadcrumb={[
         { label: "WinLab", href: "/", tip: "所有服務" },
         ...(page ? [page] : []),
+        ...trail,
       ]}
       nav={shown?.map(({ label, href, tip, also, tone }) => ({
         label,

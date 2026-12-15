@@ -2,6 +2,7 @@
 
 import * as React from "react"
 
+import { Badge } from "@/components/ui/badge"
 import { ComboboxContent, ComboboxTrigger } from "@/components/ui/combobox"
 import {
   Command,
@@ -16,7 +17,11 @@ import { Popover } from "@/components/ui/popover"
 type Member = {
   id: string
   name: string
-  email: string
+  /** Searchable and shown muted after the name. */
+  email?: string
+  /** An agent: listed after the people, with whose it is and the agent
+   * badge. */
+  agent?: { owner: string }
 }
 
 type MemberComboboxProps = {
@@ -38,8 +43,9 @@ type MemberComboboxProps = {
     }
 )
 
-// Pick lab members by name or email. One member closes the menu on choice;
-// with multiple, the menu stays open and choices toggle.
+// Pick lab members by name or email, and agents by name or owner, in one
+// list: people first, then agents under their own heading. One choice
+// closes the menu; with multiple, the menu stays open and choices toggle.
 function MemberCombobox({
   members,
   placeholder = "選擇成員",
@@ -68,6 +74,9 @@ function MemberCombobox({
     }
   }
 
+  const people = members.filter((member) => !member.agent)
+  const agents = members.filter((member) => member.agent)
+
   const names = members
     .filter((member) => chosen.includes(member.id))
     .map((member) => member.name)
@@ -85,25 +94,52 @@ function MemberCombobox({
       </ComboboxTrigger>
       <ComboboxContent>
         <Command>
-          <CommandInput placeholder="搜尋姓名或信箱" />
+          <CommandInput
+            placeholder={agents.length ? "搜尋名字" : "搜尋姓名或信箱"}
+          />
           <CommandList>
-            <CommandEmpty>找不到成員</CommandEmpty>
-            <CommandGroup>
-              {members.map((member) => (
-                <CommandItem
-                  key={member.id}
-                  value={member.id}
-                  keywords={[member.name, member.email]}
-                  data-checked={chosen.includes(member.id)}
-                  onSelect={() => pick(member.id)}
+            <CommandEmpty>找不到</CommandEmpty>
+            {[
+              { heading: agents.length ? "成員" : undefined, list: people },
+              { heading: "Agent", list: agents },
+            ]
+              .filter((group) => group.list.length > 0)
+              .map((group) => (
+                <CommandGroup
+                  key={group.heading ?? "all"}
+                  heading={group.heading}
                 >
-                  <span className="shrink-0">{member.name}</span>
-                  <span className="truncate text-muted-foreground">
-                    {member.email}
-                  </span>
-                </CommandItem>
+                  {group.list.map((member) => (
+                    <CommandItem
+                      key={member.id}
+                      value={member.id}
+                      keywords={[
+                        member.name,
+                        member.email ?? "",
+                        member.agent?.owner ?? "",
+                      ]}
+                      data-checked={chosen.includes(member.id)}
+                      onSelect={() => pick(member.id)}
+                    >
+                      <span className="shrink-0">{member.name}</span>
+                      {member.agent ? (
+                        <>
+                          <span className="truncate text-muted-foreground">
+                            {member.agent.owner} 的 agent
+                          </span>
+                          <Badge variant="outline">agent</Badge>
+                        </>
+                      ) : (
+                        member.email && (
+                          <span className="truncate text-muted-foreground">
+                            {member.email}
+                          </span>
+                        )
+                      )}
+                    </CommandItem>
+                  ))}
+                </CommandGroup>
               ))}
-            </CommandGroup>
           </CommandList>
         </Command>
       </ComboboxContent>

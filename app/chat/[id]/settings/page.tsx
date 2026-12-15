@@ -4,13 +4,13 @@ import { ZodError } from "zod"
 import { PageHeader } from "@/components/page-header"
 import { PortalShell } from "@/components/portal-shell"
 import { Badge } from "@/components/ui/badge"
-import { listMembers } from "@/lib/actions/admins"
 import { isAdmin } from "@/lib/actions/authz"
 import { getChannel } from "@/lib/actions/chat"
 import { Refusal, runAction } from "@/lib/actions/define"
 import { requireActor } from "@/lib/auth/session"
 
 import { chatNav, chatPage } from "../../nav"
+import { people } from "../../screen"
 import {
   AddMembers,
   ArchiveChannel,
@@ -37,11 +37,13 @@ export default async function ChannelSettingsPage({
   )
   if (channel.kind === "dm") notFound()
   const [members, admin] = await Promise.all([
-    runAction(listMembers, actor, {}),
+    people(actor),
     isAdmin(actor, "portal"),
   ])
   const owner = channel.role === "owner" || admin
-  const inIt = new Set(channel.members.map((m) => m.id))
+  const inIt = new Set(
+    channel.members.map((m) => (m.kind === "agent" ? `@${m.handle}` : m.id))
+  )
 
   return (
     <PortalShell page={chatPage} nav={chatNav}>
