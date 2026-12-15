@@ -121,7 +121,9 @@ beforeAll(async () => {
       updatedAt: new Date(),
     })
   }
-  await db.insert(schema.admins).values({ userId: web.admin.userId, app: "portal" })
+  await db
+    .insert(schema.admins)
+    .values({ userId: web.admin.userId, app: "portal" })
   // 2 announcements from before the channel, oldest first.
   const rows = await db
     .insert(schema.announcements)
@@ -303,18 +305,28 @@ test.skipIf(!url)(
     const post = { title: `${TAG} t`, content: "c", notify: false }
     await refused(run(bl.createAnnouncement, web.alice, post), "管理員")
     await refused(
-      run(bl.createAnnouncement, { ...web.admin, via: "mcp", agent: "account", agentId }, post)
+      run(
+        bl.createAnnouncement,
+        { ...web.admin, via: "mcp", agent: "account", agentId },
+        post
+      )
     )
     // Everyone talks there, but a plain message is not an announcement.
-    const sent = await run<{ message_id: string }>(ch.sendChatMessage, web.alice, {
-      channel_id: winlabId,
-      body: "hi all",
-      thread_title: "looks like one",
-    })
+    const sent = await run<{ message_id: string }>(
+      ch.sendChatMessage,
+      web.alice,
+      {
+        channel_id: winlabId,
+        body: "hi all",
+        thread_title: "looks like one",
+      }
+    )
     const page = await run<{
       messages: { id: string; announcement: unknown }[]
     }>(ch.listMessages, web.bob, { channel_id: winlabId })
-    expect(page.messages.find((m) => m.id === sent.message_id)?.announcement).toBeNull()
+    expect(
+      page.messages.find((m) => m.id === sent.message_id)?.announcement
+    ).toBeNull()
   }
 )
 
@@ -370,7 +382,11 @@ test.skipIf(!url)(
     })
     expect(
       forAdmin.messages.find((m) => m.id === row.messageId)!.announcement
-    ).toEqual({ id: created.id, unread: false, readers: { read: 1, members: 4 } })
+    ).toEqual({
+      id: created.id,
+      unread: false,
+      readers: { read: 1, members: 4 },
+    })
 
     // Unread shows even with the channel's notifications off.
     await run(ch.setChannelNotify, web.bob, {
@@ -399,8 +415,11 @@ test.skipIf(!url)(
       `${TAG}carol`,
     ])
     expect(
-      (await run<{ readers: unknown }>(bl.getAnnouncement, web.alice, { id: created.id }))
-        .readers
+      (
+        await run<{ readers: unknown }>(bl.getAnnouncement, web.alice, {
+          id: created.id,
+        })
+      ).readers
     ).toBeNull()
 
     // bob's agent hears of it as owner.announcement, with no thread grant.
@@ -436,11 +455,15 @@ test.skipIf(!url)(
 test.skipIf(!url)(
   "an announcement is changed as one: never through the chat message tools",
   async () => {
-    const created = await run<{ id: string }>(bl.createAnnouncement, web.admin, {
-      title: `${TAG} edit me`,
-      content: "v1",
-      notify: false,
-    })
+    const created = await run<{ id: string }>(
+      bl.createAnnouncement,
+      web.admin,
+      {
+        title: `${TAG} edit me`,
+        content: "v1",
+        notify: false,
+      }
+    )
     const [row] = await db
       .select({ messageId: schema.announcements.messageId })
       .from(schema.announcements)

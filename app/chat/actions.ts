@@ -120,4 +120,3 @@ export const announcementReaders = async (id: string) =>
   call<Awaited<ReturnType<typeof getAnnouncement.run>>>(getAnnouncement, {
     id,
   })
-

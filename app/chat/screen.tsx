@@ -80,14 +80,13 @@ export async function ChatScreen({
   aside?: React.ReactNode
   children: React.ReactNode
 }) {
-  const [{ channels, browse }, tasks, picks] =
-    await Promise.all([
-      runAction(listChannels, actor, {}),
-      show === "tasks"
-        ? runAction(listMyInbox, actor, { kind: "task", limit: 100 })
-        : null,
-      people(actor),
-    ])
+  const [{ channels, browse }, tasks, picks] = await Promise.all([
+    runAction(listChannels, actor, {}),
+    show === "tasks"
+      ? runAction(listMyInbox, actor, { kind: "task", limit: 100 })
+      : null,
+    people(actor),
+  ])
   const unread = (c: (typeof channels)[number]) =>
     c.announcements > 0 ||
     (c.notify === "all" ? c.unread : c.notify === "mentions" ? c.mentions : 0) >

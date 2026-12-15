@@ -220,21 +220,21 @@ test.skipIf(!url)(
     const channel = await channelOf("a")
     await refused(
       run(ch.leaveChannel, web.bob, { channel_id: channel.id }),
-      "專案頻道"
+      "跟著 Keycloak 群組"
     )
     await refused(
       run(ch.removeChannelMember, web.bob, {
         channel_id: channel.id,
         member: web.carol.userId,
       }),
-      "專案頻道"
+      "跟著 Keycloak 群組"
     )
     await refused(
       run(ch.addChannelMembers, web.bob, {
         channel_id: channel.id,
         members: [web.dave.userId],
       }),
-      "專案頻道"
+      "跟著 Keycloak 群組"
     )
     await refused(
       run(ch.updateChannel, web.bob, {

@@ -21,7 +21,12 @@ import {
   chatMessages,
   chatThreadFollows,
 } from "@/lib/db/schema"
-import { labDirectory, type ProjectGroup, projectGroups } from "@/lib/keycloak"
+import {
+  labDirectory,
+  type ProjectGroup,
+  projectGroups,
+  systemAccountIds,
+} from "@/lib/keycloak"
 import { emitErrorLog, setSpanAttributes, traced } from "@/lib/otel"
 
 // Issue 513: every project group under /winlab-projects in Keycloak has one
@@ -113,7 +118,10 @@ export async function syncProjectChannels(
     throw new Error("no lab members read from Keycloak")
 
   const subs = [
-    ...new Set([...groups.flatMap((g) => g.memberIds), ...(lab?.memberIds ?? [])]),
+    ...new Set([
+      ...groups.flatMap((g) => g.memberIds),
+      ...(lab?.memberIds ?? []),
+    ]),
   ]
   const accounts = subs.length
     ? await db
@@ -286,9 +294,7 @@ async function followMembers(
     .select({ userId: chatMembers.userId, agentId: chatMembers.agentId })
     .from(chatMembers)
     .where(eq(chatMembers.channelId, channel.id))
-  const users = new Set(
-    present.flatMap((p) => (p.userId ? [p.userId] : []))
-  )
+  const users = new Set(present.flatMap((p) => (p.userId ? [p.userId] : [])))
 
   const join = [...wanted].filter((id) => !users.has(id))
   if (join.length) {
@@ -379,7 +385,11 @@ async function syncWinlab(
   if (!channel) {
     ;[channel] = await tx
       .insert(chatChannels)
-      .values({ kind: "private", name: WINLAB_NAME, keycloakGroupId: WINLAB_KEY })
+      .values({
+        kind: "private",
+        name: WINLAB_NAME,
+        keycloakGroupId: WINLAB_KEY,
+      })
       .returning()
     result.created++
   } else if (channel.archivedAt || channel.name !== WINLAB_NAME) {
@@ -405,8 +415,9 @@ async function syncWinlab(
         authorUserId: post.authorId,
         origin: "human",
         body: post.content,
-        createdAt: post.createdAt,
-        editedAt: post.updatedAt > post.createdAt ? post.updatedAt : null,
+        // Copied in SQL: a JS Date would drop the microseconds.
+        createdAt: sql`(select created_at from ${announcements} where id = ${post.id})`,
+        editedAt: sql`(select nullif(updated_at, created_at) from ${announcements} where id = ${post.id})`,
       })
       .returning({ id: chatMessages.id })
     await tx
@@ -441,20 +452,29 @@ async function syncWinlab(
       "chat.present": people.length,
     })
   }
-  await followMembers(tx, { id: channel.id, lastSeq }, wanted, result, mayRemove)
+  await followMembers(
+    tx,
+    { id: channel.id, lastSeq },
+    wanted,
+    result,
+    mayRemove
+  )
   return channel.id
 }
 
 /** One run: read the groups (cached) and sync, in a span with the counts. */
 export async function runProjectChannelSync() {
   return traced("chat.sync_project_channels", {}, async () => {
-    const [groups, directory] = await Promise.all([
+    const [groups, directory, system] = await Promise.all([
       projectGroups(),
       labDirectory(),
+      systemAccountIds(),
     ])
+    // Current members who are people: not alumni, and not the accounts
+    // Keycloak marks as not people (/system: test and shared accounts).
     const lab = {
       memberIds: [...directory].flatMap(([sub, member]) =>
-        member.status === "alumni" ? [] : [sub]
+        member.status === "alumni" || system.has(sub) ? [] : [sub]
       ),
     }
     const result = await syncProjectChannels(groups, lab)
