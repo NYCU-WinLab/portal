@@ -1,4 +1,5 @@
 import { AppShell } from "@/components/app-shell"
+import { InstallHint } from "@/components/install-hint"
 import { LiveRefresh } from "@/components/live-refresh"
 import { ReleaseDialog } from "@/components/release-dialog"
 import { SearchPalette } from "@/components/search-palette"
@@ -92,6 +93,7 @@ export async function PortalShell({
     >
       <LiveRefresh />
       {session && <SearchPalette />}
+      {session && <InstallHint />}
       {unseen.notes.length > 0 && <ReleaseDialog notes={unseen.notes} />}
       {children}
     </AppShell>
