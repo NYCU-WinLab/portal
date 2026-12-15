@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation"
 import * as React from "react"
 
+import { afterLoad } from "@/components/after-load"
+
 import { markRead } from "./actions"
 
 // Chat follows its own events (/api/inbox/stream?chat=1), not the lab-wide
@@ -26,39 +28,42 @@ export function ChatLive({ channelId }: { channelId?: string }) {
         router.refresh()
       }, delay)
     }
-    const source = new EventSource("/api/inbox/stream?chat=1")
-    const onEvent = (event: MessageEvent) => {
-      try {
-        const data = JSON.parse(String(event.data)) as {
-          chat?: { channel_id: string }
-        }
-        // A channel's own change (its name, a call in it) also shows in the
-        // list beside whatever channel is open.
-        if (
-          !channelId ||
-          data.chat?.channel_id === channelId ||
-          event.type === "chat.channel.updated"
-        )
-          refresh()
-        else if (event.type !== "chat.reaction.updated") refresh(1000)
-      } catch {}
-    }
-    for (const type of [
-      "chat.message.created",
-      "chat.message.updated",
-      "chat.reaction.updated",
-      "chat.channel.updated",
-      "chat.read",
-    ])
-      source.addEventListener(type, onEvent)
-    // Back after sleep or a dropped network: catch up once.
-    source.onopen = () => {
-      if (opened) refresh()
-      opened = true
-    }
+    const stop = afterLoad(() => {
+      const source = new EventSource("/api/inbox/stream?chat=1")
+      const onEvent = (event: MessageEvent) => {
+        try {
+          const data = JSON.parse(String(event.data)) as {
+            chat?: { channel_id: string }
+          }
+          // A channel's own change (its name, a call in it) also shows in the
+          // list beside whatever channel is open.
+          if (
+            !channelId ||
+            data.chat?.channel_id === channelId ||
+            event.type === "chat.channel.updated"
+          )
+            refresh()
+          else if (event.type !== "chat.reaction.updated") refresh(1000)
+        } catch {}
+      }
+      for (const type of [
+        "chat.message.created",
+        "chat.message.updated",
+        "chat.reaction.updated",
+        "chat.channel.updated",
+        "chat.read",
+      ])
+        source.addEventListener(type, onEvent)
+      // Back after sleep or a dropped network: catch up once.
+      source.onopen = () => {
+        if (opened) refresh()
+        opened = true
+      }
+      return () => source.close()
+    })
     return () => {
       clearTimeout(timer)
-      source.close()
+      stop()
     }
   }, [router, channelId])
   return null

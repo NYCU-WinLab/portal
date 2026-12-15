@@ -146,6 +146,7 @@ async function agentChain(tx: Db | Tx, rootId: string, dm: string | null) {
     .where(
       dm
         ? and(
+            isNull(chatMessages.system),
             eq(chatMessages.channelId, dm),
             sql`${chatMessages.createdAt} > now() - interval '1 hour'`
           )

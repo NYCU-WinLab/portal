@@ -8,7 +8,13 @@ import { getSession } from "@/lib/auth/session"
 // page has going, and a phone kept ringing for seconds after it was
 // answered elsewhere (issue 526).
 
-export type Ringing = { id: string; channelId: string; from: string }
+export type Ringing = {
+  id: string
+  channelId: string
+  from: string
+  /** The name behind a nickname. */
+  note?: string
+}
 
 async function webActor() {
   const session = await getSession()
@@ -33,7 +39,8 @@ export async function GET() {
         return {
           id: c.id,
           channelId: c.channel_id,
-          from: c.started_by?.name || channel?.name || "",
+          from: c.started_by?.display_name || channel?.name || "",
+          note: c.started_by?.note ?? undefined,
         }
       })
   )

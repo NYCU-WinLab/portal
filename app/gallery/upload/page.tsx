@@ -10,7 +10,12 @@ export const dynamic = "force-dynamic"
 export default async function UploadPage() {
   await requireActor("/gallery/upload")
   return (
-    <PortalShell layout="spotlight" page={galleryPage} nav={galleryNav}>
+    <PortalShell
+      layout="spotlight"
+      page={galleryPage}
+      nav={galleryNav}
+      footer={false}
+    >
       <UploadForm />
     </PortalShell>
   )

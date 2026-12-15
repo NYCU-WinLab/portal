@@ -1,9 +1,11 @@
 import { asc, eq, inArray, sql } from "drizzle-orm"
 
+import { namesOf, nicknamesOf } from "@/lib/actions/chat-names"
 import { db, type Db } from "@/lib/db"
 import {
   agentAvatars,
   agents,
+  chatMessages,
   chatReactions,
   memberAvatars,
   user,
@@ -18,12 +20,10 @@ type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0]
 /** People shown with each emoji in list_messages. */
 const FIRST_PEOPLE = 10
 
-export type Reactor = {
+/** Named as messages name their author. */
+export type Reactor = ReturnType<typeof namesOf> & {
   kind: "member" | "agent"
   id: string
-  name: string
-  /** As messages name their author: an agent with its owner. */
-  label: string
   avatar: string | null
 }
 export type Reaction = {
@@ -46,6 +46,7 @@ export async function reactionsFor(
   const rows = await db
     .select({
       messageId: chatReactions.messageId,
+      channelId: chatMessages.channelId,
       emoji: chatReactions.emoji,
       userId: chatReactions.userId,
       agentId: chatReactions.agentId,
@@ -58,12 +59,14 @@ export async function reactionsFor(
       agentAvatar: agentAvatars.version,
     })
     .from(chatReactions)
+    .innerJoin(chatMessages, eq(chatMessages.id, chatReactions.messageId))
     .leftJoin(user, eq(user.id, chatReactions.userId))
     .leftJoin(agents, eq(agents.id, chatReactions.agentId))
     .leftJoin(memberAvatars, eq(memberAvatars.userId, chatReactions.userId))
     .leftJoin(agentAvatars, eq(agentAvatars.agentId, chatReactions.agentId))
     .where(inArray(chatReactions.messageId, ids))
     .orderBy(asc(chatReactions.createdAt), asc(chatReactions.id))
+  const nicknames = await nicknamesOf(rows.map((r) => r.channelId))
   for (const r of rows) {
     const list = map.get(r.messageId) ?? []
     map.set(r.messageId, list)
@@ -81,15 +84,21 @@ export async function reactionsFor(
           ? {
               kind: "agent",
               id: r.agentId,
-              name: r.agentName ?? "",
-              label: `${r.agentName ?? ""}(${r.owner ?? ""} 的 agent)`,
+              ...namesOf(
+                r.agentName ?? "",
+                r.owner ?? "",
+                nicknames(r.channelId, r.agentId)
+              ),
               avatar: r.agentAvatar,
             }
           : {
               kind: "member",
               id: r.userId!,
-              name: r.userName ?? "",
-              label: r.userName ?? "",
+              ...namesOf(
+                r.userName ?? "",
+                null,
+                nicknames(r.channelId, r.userId)
+              ),
               avatar: r.avatar,
             }
       )

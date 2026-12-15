@@ -11,7 +11,6 @@ import {
 } from "@/lib/actions/gallery"
 import { labelFaces } from "@/lib/actions/gallery-faces"
 import {
-  addPhotoTag,
   listPhotoLabelRevisions,
   restorePhotoLabels,
   updatePhotoLabels,
@@ -44,7 +43,6 @@ export const nameFaces = async (input: unknown) => call(labelFaces, input)
 
 export const saveLabels = async (input: unknown) =>
   call(updatePhotoLabels, input)
-export const tagPhotos = async (input: unknown) => call(addPhotoTag, input)
 export const labelHistory = async (input: unknown) =>
   call(listPhotoLabelRevisions, input)
 export const restoreLabels = async (input: unknown) =>

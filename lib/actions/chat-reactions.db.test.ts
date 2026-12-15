@@ -45,7 +45,7 @@ type Reactions = {
     emoji: string
     count: number
     mine: boolean
-    people: { kind: string; id: string; label: string }[]
+    people: { kind: string; id: string; label: string; note: string | null }[]
   }[]
 }
 const web: Record<string, Actor> = {}
@@ -209,7 +209,12 @@ test.skipIf(!url)("an agent reacts only as itself", async () => {
   const id = await send(web.bob, c.id)
   const { reactions } = await add(bot, id, "🙏")
   expect(reactions[0].people).toMatchObject([
-    { kind: "agent", id: bot.agentId, label: `Bot(${TAG}alice 的 agent)` },
+    {
+      kind: "agent",
+      id: bot.agentId,
+      label: "Bot",
+      note: `${TAG}alice 的 agent`,
+    },
   ])
   // Its owner has not reacted, and cannot take the agent's back.
   expect((await remove(web.alice, id, "🙏")).reactions).toMatchObject([

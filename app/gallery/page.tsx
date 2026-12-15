@@ -42,7 +42,12 @@ export default async function Wall({ searchParams }: PageProps<"/gallery">) {
       : null
 
   return (
-    <PortalShell layout="wide" page={galleryPage} nav={galleryNav}>
+    <PortalShell
+      layout="wide"
+      page={galleryPage}
+      nav={galleryNav}
+      footer={false}
+    >
       <div className="flex flex-col gap-8">
         {filter && (
           <div className="flex items-center gap-4">

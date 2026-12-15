@@ -1,3 +1,5 @@
+import * as React from "react"
+
 import { Mention } from "@/components/message-list"
 
 const tz = "Asia/Taipei"
@@ -30,14 +32,30 @@ export const dayLabel = (at: string) => {
   })
 }
 
-/** @account and @handle in a body, marked. */
-export function Body({ text }: { text: string }) {
+/** @account and @handle in a body, marked. The text keeps the handle, which
+ * never changes; whoever is in the channel shows by their name here. */
+export function Body({
+  text,
+  called = {},
+}: {
+  text: string
+  called?: Record<string, string>
+}) {
   const parts = text.split(/(@[\p{L}\p{N}_.-]+)/gu)
   return (
     <>
-      {parts.map((p, i) =>
-        p.startsWith("@") && i % 2 ? <Mention key={i}>{p}</Mention> : p
-      )}
+      {parts.map((p, i) => {
+        if (!p.startsWith("@") || !(i % 2)) return p
+        // A full stop or a dash after a handle belongs to the sentence.
+        const handle = p.slice(1).replace(/[.-]+$/, "")
+        const name = called[handle.toLowerCase()]
+        return (
+          <React.Fragment key={i}>
+            <Mention>{name ? `@${name}` : p}</Mention>
+            {name && p.slice(1 + handle.length)}
+          </React.Fragment>
+        )
+      })}
     </>
   )
 }

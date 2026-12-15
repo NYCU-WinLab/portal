@@ -1,6 +1,5 @@
 "use client"
 
-import { XIcon } from "lucide-react"
 import { useRouter } from "next/navigation"
 import * as React from "react"
 
@@ -16,20 +15,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip"
 import { report } from "@/lib/report"
 
-import {
-  addMembers,
-  changeChannel,
-  leave,
-  removeMember,
-  setNotify,
-} from "../../actions"
+import { addMembers, changeChannel, leave, setNotify } from "../../actions"
 
 export function ChannelDetails({
   channelId,
@@ -127,45 +115,6 @@ export function AddMembers({
   )
 }
 
-export function RemoveMember({
-  channelId,
-  member,
-  label,
-}: {
-  channelId: string
-  member: string
-  label: string
-}) {
-  const [open, setOpen] = React.useState(false)
-  return (
-    <>
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label="移出"
-              onClick={() => setOpen(true)}
-            />
-          }
-        >
-          <XIcon />
-        </TooltipTrigger>
-        <TooltipContent>移出</TooltipContent>
-      </Tooltip>
-      <ConfirmDialog
-        open={open}
-        onOpenChange={setOpen}
-        title={`把 ${label} 移出頻道？`}
-        confirmLabel="移出"
-        variant="destructive"
-        onConfirm={() => report(removeMember(channelId, member), "已移出")}
-      />
-    </>
-  )
-}
-
 export function ArchiveChannel({
   channelId,
   archived,
@@ -216,27 +165,6 @@ export function LeaveChannel({ channelId }: { channelId: string }) {
         await report(leave(channelId), "已離開")
         router.push("/chat")
       }}
-    />
-  )
-}
-
-/** In a dm: the member takes their own agent out of this conversation. */
-export function RemoveMyAgent({
-  channelId,
-  handle,
-  label,
-}: {
-  channelId: string
-  handle: string
-  label: string
-}) {
-  return (
-    <ConfirmDialog
-      trigger={<Button variant="outline">移出 {label}</Button>}
-      title={`把 ${label} 移出這個私訊？`}
-      confirmLabel="移出"
-      variant="destructive"
-      onConfirm={() => report(removeMember(channelId, `@${handle}`), "已移出")}
     />
   )
 }

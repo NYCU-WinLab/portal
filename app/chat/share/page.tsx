@@ -36,7 +36,11 @@ export default async function SharePage({
         body={body}
         channels={channels.map((c) => ({
           value: c.id,
-          label: c.kind === "dm" ? c.name : `#${c.name}`,
+          // The note too: a nickname alone may send it to the wrong person.
+          label:
+            c.kind === "dm"
+              ? [c.name, c.peer?.note].filter(Boolean).join(" ")
+              : `#${c.name}`,
         }))}
       />
     </PortalShell>

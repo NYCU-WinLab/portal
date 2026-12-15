@@ -80,7 +80,7 @@ export function CallCard({
         <AvatarStack
           people={call.in_call.map((p) => ({
             id: p.id,
-            name: p.name,
+            name: p.display_name,
             image: avatarSrc(p.id, p.avatar),
           }))}
         />

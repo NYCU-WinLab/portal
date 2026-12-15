@@ -178,6 +178,43 @@ export const chatMembers = pgTable(
   ]
 )
 
+/** What a channel calls someone in it (issue 544), in that channel only.
+ * Apart from chat_members, whose rows come and go with the project sync and
+ * with an owner's primary agent. nickname_key is the name as compared
+ * (lib/chat/nickname.ts): one per channel. */
+export const chatNicknames = pgTable(
+  "chat_nicknames",
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    channelId: uuid()
+      .notNull()
+      .references(() => chatChannels.id, { onDelete: "cascade" }),
+    userId: uuid().references(() => user.id, { onDelete: "cascade" }),
+    agentId: uuid().references(() => agents.id, { onDelete: "cascade" }),
+    nickname: text().notNull(),
+    nicknameKey: text().notNull(),
+    setBy: uuid().references(() => user.id, { onDelete: "set null" }),
+    setAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("chat_nicknames_user")
+      .on(table.channelId, table.userId)
+      .where(sql`${table.userId} is not null`),
+    uniqueIndex("chat_nicknames_agent")
+      .on(table.channelId, table.agentId)
+      .where(sql`${table.agentId} is not null`),
+    uniqueIndex("chat_nicknames_key").on(table.channelId, table.nicknameKey),
+    check(
+      "chat_nicknames_one",
+      sql`(${table.userId} is null) <> (${table.agentId} is null)`
+    ),
+    check(
+      "chat_nicknames_nickname",
+      sql`char_length(${table.nickname}) between 1 and 20`
+    ),
+  ]
+)
+
 /** One message. seq orders a channel (unique in it); a reply names its
  * thread's root, and a root may carry a thread title. */
 export const chatMessages = pgTable(
@@ -199,6 +236,10 @@ export const chatMessages = pgTable(
     origin: text().notNull(),
     client: text(),
     body: text().notNull(),
+    /** Set on a line nobody said, such as a changed name (issue 544): body is
+     * what happened, the author is who did it. It is never unread, found,
+     * answered, edited or deleted. */
+    system: text(),
     // The sender's own id for this message: the same one again from the
     // same author returns the first message instead of a second.
     clientRef: text(),
@@ -226,6 +267,7 @@ export const chatMessages = pgTable(
       "chat_messages_author",
       sql`${table.authorUserId} is null or ${table.authorAgentId} is null`
     ),
+    check("chat_messages_system", sql`${table.system} in ('nickname')`),
     check("chat_messages_origin", sql`${table.origin} in ('human', 'agent')`),
     check("chat_messages_body", sql`char_length(${table.body}) <= 5000`),
     check(
