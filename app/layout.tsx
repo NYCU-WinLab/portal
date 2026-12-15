@@ -44,7 +44,7 @@ export const metadata: Metadata = {
   },
   // Next.js writes only mobile-web-app-capable, and iOS downloads the
   // launch screens above only when it also sees the Apple name (issue 518,
-  // vercel/next.js#74524).
+  // Next.js issue 74524).
   other: { "apple-mobile-web-app-capable": "yes" },
 }
 
