@@ -26,7 +26,7 @@ import {
 import { type Actor, defineAction, Refusal } from "@/lib/actions/define"
 import { agentHasThread, queueAgentNotices } from "@/lib/actions/agent-notices"
 import { announcementMarks, unreadAnnouncements } from "@/lib/actions/bulletin"
-import { primaryAgentsOf } from "@/lib/actions/dm-agents"
+import { endGrants, primaryAgentsOf } from "@/lib/actions/dm-agents"
 import { queueChatEvents, queueInboxEvents } from "@/lib/actions/inbox-events"
 import {
   blockersOf,
@@ -665,7 +665,13 @@ export const getChannel = defineAction({
       .leftJoin(user, eq(user.id, chatMembers.userId))
       .leftJoin(agents, eq(agents.id, chatMembers.agentId))
       .leftJoin(memberAvatars, eq(memberAvatars.userId, chatMembers.userId))
-      .where(eq(chatMembers.channelId, channel.id))
+      .where(
+        and(
+          eq(chatMembers.channelId, channel.id),
+          // A dm shows who reads along: not an agent that is stopped.
+          channel.kind === "dm" ? isNull(agents.disabledAt) : undefined
+        )
+      )
       .orderBy(asc(chatMembers.joinedAt))
     const peers =
       channel.kind === "dm"
@@ -1097,6 +1103,8 @@ export const removeChannelMember = defineAction({
               )
         )
       )
+      if (agent && channel.kind === "dm")
+        await endGrants(tx, agent.id, sql`(${channel.id}::uuid)`)
       await queueChatEvents(
         tx,
         "chat.channel.updated",

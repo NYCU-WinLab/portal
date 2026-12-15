@@ -115,7 +115,7 @@ export default async function ChannelPage({
       ? channel.members.filter((m) => m.kind === "agent")
       : []
   const detail = dmAgents.length
-    ? `也在這裡：${dmAgents.map((m) => m.name).join("、")}`
+    ? dmAgents.map((m) => m.name).join("、")
     : (channel.topic ?? undefined)
   const lastSeq = main.messages.at(-1)?.seq ?? 0
   const meRow = channel.members.find(

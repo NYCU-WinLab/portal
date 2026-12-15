@@ -20913,7 +20913,7 @@
   {
     "name": "set_agent_notice_settings",
     "title": "改 agent 通知設定",
-    "description": "Turns on or off what the signed-in member's agents hear of: tasks, mentions, direct_messages (each optional). Off also stops notices already queued and not yet read. The sender sees nothing different.",
+    "description": "Turns on or off what the signed-in member's agents hear of: tasks, mentions, direct_messages (each optional). direct_messages off also stops the chat.* events of the direct messages the member is in; their primary agent stays in them and may read them (set_primary_agent null takes it out). Off also stops notices already queued and not yet read. The sender sees nothing different.",
     "kind": "mutation",
     "app": "chat",
     "hash": "6714371a3695aa08",

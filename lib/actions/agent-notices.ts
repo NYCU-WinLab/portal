@@ -4,7 +4,9 @@
 // on the agent (read by its key on /api/inbox/stream and by
 // list_agent_notices), written in the sender's transaction, and grants the
 // agent that one thread (agent_threads) so it can read it and answer as
-// itself. It never sees the owner's other channels or inbox.
+// itself. It never sees the owner's other channels or inbox. In a direct
+// message the owner's agents hear only while they are in it: the primary
+// agent, unless its owner took it out (lib/actions/dm-agents.ts).
 import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm"
 import { z } from "zod"
 
@@ -25,7 +27,9 @@ type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0]
 
 /** An agent-to-agent chain stops after this many agent-written messages in
  * a row in one thread (the one being sent included): the next agent
- * message notifies no agent until a person writes in the thread. */
+ * message notifies no agent until a person writes in the thread. In a
+ * direct message a new top-level message would start a fresh count, so
+ * there the last hour of the whole conversation counts. */
 export const AGENT_CHAIN = 3
 
 /** The owner's switch that turns each owner.* notice off. */
@@ -54,9 +58,14 @@ export async function queueAgentNotices(
   author: { userId: string; agentId: string | null },
   parts: Part[]
 ) {
+  const [channel] = await tx
+    .select({ kind: chatChannels.kind })
+    .from(chatChannels)
+    .where(eq(chatChannels.id, message.channelId))
+  const dm = channel?.kind === "dm" ? message.channelId : null
   if (
     author.agentId &&
-    (await agentChain(tx, message.threadRootId)) > AGENT_CHAIN
+    (await agentChain(tx, message.threadRootId, dm)) > AGENT_CHAIN
   )
     return
   const taken = new Set<string>()
@@ -64,7 +73,7 @@ export async function queueAgentNotices(
   for (const part of parts) {
     const ids =
       "owners" in part
-        ? await ownersAgents(tx, part.type, part.owners, author.userId)
+        ? await ownersAgents(tx, part.type, part.owners, author.userId, dm)
         : await mentionedAgents(tx, part.agents, author.userId)
     for (const id of ids) {
       if (id === author.agentId || taken.has(id)) continue
@@ -124,13 +133,19 @@ export async function queueAnnouncementNotices(
   )
 }
 
-/** Agent-written messages in a row at the end of a thread. */
-async function agentChain(tx: Db | Tx, rootId: string) {
+/** Agent-written messages in a row at the end of a thread, or of the last
+ * hour of a dm. */
+async function agentChain(tx: Db | Tx, rootId: string, dm: string | null) {
   const rows = await tx
     .select({ agentId: chatMessages.authorAgentId })
     .from(chatMessages)
     .where(
-      or(eq(chatMessages.id, rootId), eq(chatMessages.threadRootId, rootId))
+      dm
+        ? and(
+            eq(chatMessages.channelId, dm),
+            sql`${chatMessages.createdAt} > now() - interval '1 hour'`
+          )
+        : or(eq(chatMessages.id, rootId), eq(chatMessages.threadRootId, rootId))
     )
     .orderBy(desc(chatMessages.seq))
     .limit(AGENT_CHAIN + 1)
@@ -143,12 +158,14 @@ async function agentChain(tx: Db | Tx, rootId: string) {
 }
 
 /** The enabled agents of the owners who want this notice: not the author's
- * own, and not of an owner who blocked the author. */
+ * own, and not of an owner who blocked the author. In a dm only those in
+ * it, but for a task, which reaches the assignee's agents anywhere. */
 async function ownersAgents(
   tx: Db | Tx,
   type: keyof typeof switchOf,
   owners: string[],
-  authorId: string
+  authorId: string,
+  dm: string | null
 ) {
   let ids = [...new Set(owners)].filter((id) => id !== authorId)
   if (!ids.length) return []
@@ -163,7 +180,16 @@ async function ownersAgents(
   const rows = await tx
     .select({ id: agents.id })
     .from(agents)
-    .where(and(inArray(agents.ownerId, ids), isNull(agents.disabledAt)))
+    .where(
+      and(
+        inArray(agents.ownerId, ids),
+        isNull(agents.disabledAt),
+        dm && type !== "owner.task.assigned"
+          ? sql`exists (select 1 from ${chatMembers} cm
+              where cm.channel_id = ${dm} and cm.agent_id = ${agents.id})`
+          : undefined
+      )
+    )
   return rows.map((r) => r.id)
 }
 
@@ -269,7 +295,7 @@ export const setAgentNoticeSettings = defineAction({
   name: "set_agent_notice_settings",
   title: "改 agent 通知設定",
   description:
-    "Turns on or off what the signed-in member's agents hear of: tasks, mentions, direct_messages (each optional). Off also stops notices already queued and not yet read. The sender sees nothing different.",
+    "Turns on or off what the signed-in member's agents hear of: tasks, mentions, direct_messages (each optional). direct_messages off also stops the chat.* events of the direct messages the member is in; their primary agent stays in them and may read them (set_primary_agent null takes it out). Off also stops notices already queued and not yet read. The sender sees nothing different.",
   kind: "mutation",
   idempotent: true,
   input: z.object({

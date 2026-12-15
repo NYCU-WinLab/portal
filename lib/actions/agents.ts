@@ -114,25 +114,45 @@ async function makeAgent(
       .from(agents)
       .where(eq(agents.ownerId, actor.userId))
     if (n >= MAX_AGENTS) throw new Refusal(`每人最多 ${MAX_AGENTS} 個 agent`)
-    // The first agent is primary and joins the owner's direct messages.
-    const [primary] = await tx
+    // The only agent that works is primary and joins the owner's direct
+    // messages, in place of a disabled one. With another enabled agent
+    // there the owner has chosen already, "none" included.
+    const [enabled] = await tx
       .select({ id: agents.id })
       .from(agents)
-      .where(and(eq(agents.ownerId, actor.userId), eq(agents.isPrimary, true)))
+      .where(and(eq(agents.ownerId, actor.userId), isNull(agents.disabledAt)))
+      .limit(1)
     const [row] = await tx
       .insert(agents)
       .values({
         ownerId: actor.userId,
         handle: input.handle,
         name: input.name,
-        isPrimary: !primary,
+        isPrimary: false,
       })
       .onConflictDoNothing()
       .returning()
     if (!row) throw new Refusal(`@${input.handle} 已經有人用了`)
-    if (row.isPrimary) await joinOwnerDms(tx, row.id, actor.userId)
-    return shown(row, await ownerName(actor.userId))
+    if (!enabled) await makePrimary(tx, row.id, actor.userId)
+    return shown({ ...row, isPrimary: !enabled }, await ownerName(actor.userId))
   })
+}
+
+/** Gives the owner's direct messages to this agent, or to none. */
+async function makePrimary(
+  tx: Parameters<typeof joinOwnerDms>[0],
+  next: string | null,
+  ownerId: string
+) {
+  const old = await tx
+    .update(agents)
+    .set({ isPrimary: false })
+    .where(and(eq(agents.ownerId, ownerId), eq(agents.isPrimary, true)))
+    .returning({ id: agents.id })
+  for (const o of old) await leaveOwnerDms(tx, o.id, ownerId)
+  if (!next) return
+  await tx.update(agents).set({ isPrimary: true }).where(eq(agents.id, next))
+  await joinOwnerDms(tx, next, ownerId)
 }
 
 export const setPrimaryAgent = defineAction({
@@ -146,23 +166,10 @@ export const setPrimaryAgent = defineAction({
   run: async (actor, input) => {
     if (actor.agent) throw new Refusal("agent 不能做這件事")
     const next = input.agent_id ? await manageable(actor, input.agent_id) : null
-    await db.transaction(async (tx) => {
-      const old = await tx
-        .update(agents)
-        .set({ isPrimary: false })
-        .where(
-          and(eq(agents.ownerId, actor.userId), eq(agents.isPrimary, true))
-        )
-        .returning({ id: agents.id })
-      for (const o of old) await leaveOwnerDms(tx, o.id, actor.userId)
-      if (next) {
-        await tx
-          .update(agents)
-          .set({ isPrimary: true })
-          .where(eq(agents.id, next.id))
-        await joinOwnerDms(tx, next.id, actor.userId)
-      }
-    })
+    if (next?.disabledAt) throw new Refusal("這個 agent 已停用")
+    await db.transaction((tx) =>
+      makePrimary(tx, next?.id ?? null, actor.userId)
+    )
     return { primary: next?.id ?? null }
   },
 })

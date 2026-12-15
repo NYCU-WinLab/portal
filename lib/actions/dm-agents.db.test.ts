@@ -282,3 +282,45 @@ test.skipIf(!url)(
     expect(await allEvents()).toBe(before)
   }
 )
+
+test.skipIf(!url)(
+  "an agent that registers itself is primary when it is the only one working",
+  async () => {
+    const [row] = await db
+      .insert(schema.user)
+      .values({
+        name: `${TAG}erin`,
+        username: u("erin"),
+        email: `erin@${TAG}.test`,
+        emailVerified: true,
+      })
+      .returning({ id: schema.user.id })
+    web.erin = { userId: row.id, via: "web" }
+    const c = await dm("erin", "alice")
+    type Made = {
+      agent: { id: string; primary: boolean }
+      commands: Record<string, string>
+    }
+    const register = (handle: string) =>
+      run<Made>(ag.registerAgent, web.erin, { handle: `${TAG}${handle}` })
+    const first = await register("e1")
+    expect(first.agent.primary).toBe(true)
+    expect(await parties(c, web.erin)).toContain(first.agent.id)
+    const code = /wac_[\w-]+/.exec(JSON.stringify(first.commands))![0]
+    const claimed = await ag.claimAgentRegistration(code)
+    expect(claimed.ok).toBe(true)
+    // Taken out of all dms by its owner: another agent does not walk in.
+    await run(ag.setPrimaryAgent, web.erin, { agent_id: null })
+    const second = await register("e2")
+    expect(second.agent.primary).toBe(false)
+    expect(await parties(c, web.erin)).not.toContain(second.agent.id)
+    // A stopped primary is not shown, and the next one takes its place.
+    await run(ag.setPrimaryAgent, web.erin, { agent_id: second.agent.id })
+    for (const a of [first, second])
+      await run(ag.disableAgent, web.erin, { agent_id: a.agent.id })
+    expect(await parties(c, web.erin)).not.toContain(second.agent.id)
+    const third = await register("e3")
+    expect(third.agent.primary).toBe(true)
+    expect(await parties(c, web.erin)).toContain(third.agent.id)
+  }
+)

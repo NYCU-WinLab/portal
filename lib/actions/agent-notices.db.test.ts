@@ -154,30 +154,23 @@ test.skipIf(!url)(
   }
 )
 
+const dmWith = async (from: string, to: string) =>
+  (await run<{ channel_id: string }>(ch.openDm, web[from], { with: u(to) }))
+    .channel_id
+/** Everything the agent's stream carries for a message, types only. */
+const heardOf = async (b: Bot, messageId: string) =>
+  (await ev.eventsAfter({ agentId: b.id }, 0, 1000))
+    .filter((e) => e.chat?.message_id === messageId)
+    .map((e) => e.type)
+    .sort()
+
 test.skipIf(!url)("a direct message reaches the other's agent", async () => {
-  const { channel_id } = await run<{ channel_id: string }>(
-    ch.openDm,
-    web.alice,
-    { with: u("bob") }
-  )
-  // bob's primary agent sits in his dms (dm-agents.db.test.ts); here bob
-  // took it out, so it reaches the dm only through its notices.
-  await run(ch.removeChannelMember, web.bob, {
-    channel_id,
-    member: `@${bot.bob.handle}`,
-  })
+  const channel_id = await dmWith("alice", "bob")
   const { message_id } = await say(web.alice, channel_id, "dm text")
   expect((await noticesOf(bot.bob, message_id)).map((n) => n.type)).toEqual([
     "owner.direct_message",
   ])
   expect(await noticesOf(bot.alice, message_id)).toEqual([])
-  // The agent reads that thread and answers in it as itself.
-  const thread = await run<{ messages: { body: string }[] }>(
-    ch.listMessages,
-    bot.bob.actor,
-    { channel_id, thread_root_id: message_id }
-  )
-  expect(thread.messages.map((m) => m.body)).toEqual(["dm text"])
   const reply = await say(bot.bob.actor, channel_id, "got it", message_id)
   const after = await run<{
     messages: { body: string; author: { kind: string; id: string } }[]
@@ -188,25 +181,79 @@ test.skipIf(!url)("a direct message reaches the other's agent", async () => {
   })
   // Its own reply notifies neither itself nor its owner's agents.
   expect(await noticesOf(bot.bob, reply.message_id)).toEqual([])
-  // But it cannot browse the dm or its owner's channels.
-  await refused(run(ch.listMessages, bot.bob.actor, { channel_id }))
-  const chans = await run<{ channels: { id: string }[] }>(
-    ch.listChannels,
-    bot.bob.actor,
-    {}
-  )
-  expect(chans.channels.map((x) => x.id)).not.toContain(channel_id)
-  // Another message in the dm is another thread: not granted.
-  const other = await say(web.alice, channel_id, "second")
-  const later = await say(web.bob, channel_id, "bob's own")
+  // A second agent of bob's is not in the dm and hears nothing of it.
+  const extra = await makeBot("bob", "x")
+  const next = await say(web.alice, channel_id, "only the primary")
+  expect(await heardOf(extra, next.message_id)).toEqual([])
+  // Taken out, the agent hears nothing more and reads no old thread.
+  await run(ch.removeChannelMember, web.bob, {
+    channel_id,
+    member: `@${bot.bob.handle}`,
+  })
+  const gone = await say(web.alice, channel_id, `@${u("bob")} after`)
+  expect(await heardOf(bot.bob, gone.message_id)).toEqual([])
   await refused(
     run(ch.listMessages, bot.bob.actor, {
       channel_id,
-      thread_root_id: later.message_id,
+      thread_root_id: message_id,
     })
   )
-  expect((await noticesOf(bot.bob, other.message_id)).length).toBe(1)
+  await run(ag.setPrimaryAgent, web.bob, { agent_id: bot.bob.id })
 })
+
+test.skipIf(!url)(
+  "direct messages off: nothing of the owner's dms on the stream",
+  async () => {
+    const channel_id = await dmWith("alice", "bob")
+    const queued = await say(web.alice, channel_id, "before")
+    expect(await heardOf(bot.bob, queued.message_id)).toEqual([
+      "chat.message.created",
+      "owner.direct_message",
+    ])
+    await run(nt.setAgentNoticeSettings, web.bob, { direct_messages: false })
+    const m = await say(web.alice, channel_id, "quiet")
+    expect(await heardOf(bot.bob, queued.message_id)).toEqual([])
+    expect(await heardOf(bot.bob, m.message_id)).toEqual([])
+    // A channel bob's agent was added to still comes.
+    const c = await channel("alice", "private", [
+      u("bob"),
+      `@${bot.bob.handle}`,
+    ])
+    const n = await say(web.alice, c.id, "in a channel")
+    expect(await heardOf(bot.bob, n.message_id)).toEqual([
+      "chat.message.created",
+    ])
+    await run(nt.setAgentNoticeSettings, web.bob, { direct_messages: true })
+  }
+)
+
+test.skipIf(!url)(
+  "two agents answering each other in a dm stop, threads or not",
+  async () => {
+    const channel_id = await dmWith("carol", "dave")
+    await say(web.carol, channel_id, "start")
+    const heard: number[] = []
+    for (let i = 0; i < 4; i++) {
+      const [from, to] = i % 2 ? [bot.dave, bot.carol] : [bot.carol, bot.dave]
+      const m = await say(from.actor, channel_id, `top level ${i}`)
+      heard.push((await noticesOf(to, m.message_id)).length)
+    }
+    expect(heard).toEqual([1, 1, 1, 0])
+    await say(web.dave, channel_id, "a person")
+    const m = await say(bot.carol.actor, channel_id, "again")
+    expect((await noticesOf(bot.dave, m.message_id)).length).toBe(1)
+  }
+)
+
+test.skipIf(!url)(
+  "a blocked member's agent cannot write in the dm either",
+  async () => {
+    const channel_id = await dmWith("carol", "dave")
+    await run(sf.blockInboxSender, web.carol, { member: u("dave") })
+    await refused(say(bot.dave.actor, channel_id, "hello"))
+    await run(sf.unblockInboxSender, web.carol, { member: u("dave") })
+  }
+)
 
 test.skipIf(!url)("a task assigned reaches the assignee's agent", async () => {
   const { thread_id } = await run<{ thread_id: string }>(

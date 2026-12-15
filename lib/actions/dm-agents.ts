@@ -1,11 +1,11 @@
 // A direct message between members also holds each member's primary agent
-// (issue 515, Loki: 「私訊裡面會有雙方跟雙方的agent」). The agent is a visible
+// (issue 515: a dm has both people and both agents). The agent is a visible
 // participant: it reads the conversation and may post as itself. Adding or
 // removing it never posts or notifies anyone.
 import { and, eq, inArray, sql } from "drizzle-orm"
 
 import { type Db } from "@/lib/db"
-import { agents, chatChannels, chatMembers } from "@/lib/db/chat"
+import { agents, agentThreads, chatChannels, chatMembers } from "@/lib/db/chat"
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0]
 
@@ -39,8 +39,26 @@ export async function joinOwnerDms(
     on conflict do nothing`)
 }
 
-/** Takes the agent out of the direct messages its owner is in; a direct
- * message opened with the agent itself stays. */
+/** Ends what the agent may still read in these channels through notices it
+ * got there (agent_threads). */
+export async function endGrants(
+  tx: Db | Tx,
+  agentId: string,
+  channels: ReturnType<typeof sql>
+) {
+  await tx
+    .delete(agentThreads)
+    .where(
+      and(
+        eq(agentThreads.agentId, agentId),
+        sql`${agentThreads.channelId} in ${channels}`
+      )
+    )
+}
+
+/** Takes the agent out of the direct messages its owner is in, threads it
+ * was notified of included; a direct message opened with the agent itself
+ * stays. */
 export async function leaveOwnerDms(
   tx: Db | Tx,
   agentId: string,
@@ -54,4 +72,5 @@ export async function leaveOwnerDms(
         sql`${chatMembers.channelId} in ${ownerDms(ownerId)}`
       )
     )
+  await endGrants(tx, agentId, ownerDms(ownerId))
 }
