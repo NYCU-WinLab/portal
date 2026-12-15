@@ -5,7 +5,8 @@ import {
   FocusTitle,
   FocusMeta,
 } from "@/components/focus"
-import { AddressTabs, pickTab } from "@/components/address-tabs"
+import { AddressTabs } from "@/components/address-tabs"
+import { pickTab } from "@/lib/pick-tab"
 import { FieldList, FieldRow } from "@/components/field-list"
 import { EmptyState } from "@/components/empty-state"
 import { PageHeader, SectionHeader } from "@/components/page-header"

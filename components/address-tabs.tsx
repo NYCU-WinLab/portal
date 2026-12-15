@@ -10,11 +10,6 @@ export type AddressTab = {
   content: React.ReactNode
 }
 
-/** The tab a page opens on: ?tab= when it names one, else the first. */
-export function pickTab(tabs: readonly { value: string }[], asked?: string) {
-  return tabs.find((tab) => tab.value === asked)?.value ?? tabs[0].value
-}
-
 // The parts of a settings page. The address follows the tab, so a link can
 // open one and a reload stays on it.
 export function AddressTabs({

@@ -1,4 +1,5 @@
-import { AddressTabs, pickTab } from "@/components/address-tabs"
+import { AddressTabs } from "@/components/address-tabs"
+import { pickTab } from "@/lib/pick-tab"
 import { PortalShell } from "@/components/portal-shell"
 import { SettingsGroup } from "@/components/settings-list"
 import { listMembers } from "@/lib/actions/admins"
