@@ -1,7 +1,7 @@
 import Link from "next/link"
 
+import { CategoryName } from "@/components/category-name"
 import { SectionHeader } from "@/components/page-header"
-import { categoryLabel } from "@/lib/wiki/pages"
 
 type Linking = {
   path: string
@@ -42,8 +42,12 @@ export function LinkedFrom({
           {pages.map((p) => (
             <li key={p.path}>
               <Link prefetch href={`/wiki/${p.path}`} className={row}>
-                <span className="w-24 shrink-0 text-muted-foreground tabular-nums">
-                  {p.happenedOn ? day(p.happenedOn) : categoryLabel(p.category)}
+                <span className="w-36 shrink-0 text-muted-foreground tabular-nums">
+                  {p.happenedOn ? (
+                    day(p.happenedOn)
+                  ) : (
+                    <CategoryName category={p.category} />
+                  )}
                 </span>
                 <span className="min-w-0 flex-1 truncate">{p.title}</span>
               </Link>
