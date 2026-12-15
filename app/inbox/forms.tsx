@@ -3,8 +3,8 @@
 import { useRouter } from "next/navigation"
 import * as React from "react"
 
+import { DatePicker, toDateString } from "@/components/date-picker"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { report } from "@/lib/report"
 
@@ -153,13 +153,12 @@ export function TaskControls({
           ))}
         </SelectContent>
       </Select>
-      <Input
-        type="date"
+      <DatePicker
         aria-label="期限"
         className="md:w-48"
-        defaultValue={dueOn ?? ""}
-        onBlur={(event) => {
-          const value = event.target.value || null
+        defaultValue={dueOn}
+        onValueChange={(day) => {
+          const value = day && toDateString(day)
           if (value === dueOn) return
           report(
             changeTask({ thread_id: threadId, due_on: value }),

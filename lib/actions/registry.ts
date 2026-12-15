@@ -437,6 +437,12 @@ import {
 import { setChannelNickname } from "@/lib/actions/chat-nicknames"
 import { searchMessages } from "@/lib/actions/chat-search"
 import {
+  endCall,
+  getCallToken,
+  listCalls,
+  startCall,
+} from "@/lib/actions/calls"
+import {
   getChatAttachment,
   openChatAttachment,
   receiveChatUpload,
@@ -551,6 +557,10 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       getChatAttachment,
       openChatAttachment,
       removeChatAttachment,
+      listCalls,
+      startCall,
+      getCallToken,
+      endCall,
       markChannelRead,
       setChannelNotify,
       setChannelNickname,
@@ -1008,6 +1018,8 @@ export const backgroundChanges: Record<string, ApiApp | null> = {
   store_door_voice_clip: "greetings",
   // Project channels following Keycloak groups (lib/actions/project-channels.ts).
   sync_project_channels: "chat",
+  // A call card changed from LiveKit's webhook (lib/actions/call-cards.ts).
+  "chat:call_card": "chat",
 }
 
 /** The app a change on /api/events belongs to, or null. */

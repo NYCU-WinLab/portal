@@ -10,18 +10,18 @@ import { isAdmin } from "@/lib/actions/authz"
 import { getChannel } from "@/lib/actions/chat"
 import { Refusal, runAction } from "@/lib/actions/define"
 import { requireActor } from "@/lib/auth/session"
+import { removable } from "@/lib/chat/removable"
 
 import { chatNav, chatPage } from "../../nav"
 import { people } from "../../screen"
 import { when } from "../../../inbox/when"
-import { RenameButton } from "../rename"
+import { MemberActions } from "../member-actions"
 import {
   AddMembers,
   ArchiveChannel,
   ChannelDetails,
   LeaveChannel,
   NotifySelect,
-  RemoveMember,
 } from "./forms"
 
 export const dynamic = "force-dynamic"
@@ -119,17 +119,12 @@ export default async function ChannelSettingsPage({
                 </span>
                 {m.role === "owner" && <Badge variant="outline">擁有者</Badge>}
                 {channel.joined && !channel.archived && (
-                  <RenameButton channelId={id} who={m} />
+                  <MemberActions
+                    channelId={id}
+                    who={m}
+                    remove={removable(channel, m, { id: actor.userId, owner })}
+                  />
                 )}
-                {((owner && (!project || m.kind === "agent")) ||
-                  (m.kind === "agent" && m.owner_id === actor.userId)) &&
-                  m.id !== actor.userId && (
-                    <RemoveMember
-                      channelId={id}
-                      member={m.kind === "agent" ? `@${m.handle}` : m.id}
-                      label={m.display_name}
-                    />
-                  )}
               </li>
             ))}
           </ul>

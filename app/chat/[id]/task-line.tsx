@@ -13,8 +13,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { DatePicker } from "@/components/date-picker"
 import { FormDialog, FormField } from "@/components/form-dialog"
-import { Input } from "@/components/ui/input"
 import { avatarSrc } from "@/lib/avatar-src"
 import {
   type TaskStatus,
@@ -139,7 +139,7 @@ export function TaskLine({
         }}
       >
         <FormField label="期限">
-          <Input name="due_on" type="date" defaultValue={task.due_on ?? ""} />
+          <DatePicker name="due_on" defaultValue={task.due_on} />
         </FormField>
       </FormDialog>
     </div>

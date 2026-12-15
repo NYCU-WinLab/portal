@@ -23,7 +23,14 @@ export function ChatLive({ channelId }: { channelId?: string }) {
         const data = JSON.parse(String(event.data)) as {
           chat?: { channel_id: string }
         }
-        if (!channelId || data.chat?.channel_id === channelId) refresh()
+        // A channel's own change (its name, a call in it) also shows in the
+        // list beside whatever channel is open.
+        if (
+          !channelId ||
+          data.chat?.channel_id === channelId ||
+          event.type === "chat.channel.updated"
+        )
+          refresh()
       } catch {}
     }
     for (const type of [

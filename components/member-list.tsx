@@ -14,7 +14,8 @@ type Person = {
   agent?: { owner: string }
   /** After the name, muted: a role such as owner. */
   role?: string
-  /** At the end of the row: one icon button, such as rename. */
+  /** At the end of the row: one icon button, such as rename, or a muted
+   * time. */
   action?: React.ReactNode
 }
 
@@ -24,7 +25,9 @@ function MemberList({
   groups,
   className,
 }: {
-  groups: { title: string; people: Person[] }[]
+  /** Without a title a group has no head row: one list whose count is
+   * already shown above it, such as on a tab. */
+  groups: { title?: string; people: Person[] }[]
   className?: string
 }) {
   return (
@@ -35,10 +38,12 @@ function MemberList({
       {groups
         .filter((group) => group.people.length > 0)
         .map((group) => (
-          <section key={group.title} className="flex flex-col">
-            <h3 className="flex h-10 items-center font-medium text-muted-foreground">
-              {group.title} {group.people.length}
-            </h3>
+          <section key={group.title ?? ""} className="flex flex-col">
+            {group.title && (
+              <h3 className="flex h-10 items-center font-medium text-muted-foreground">
+                {group.title} {group.people.length}
+              </h3>
+            )}
             <ul className="flex flex-col">
               {group.people.map((person) => (
                 <li key={person.id} className="flex h-12 items-center gap-3">

@@ -5,7 +5,7 @@
 // pushed, and every push it sends shows a notification (iOS drops a
 // subscription whose push shows none). The lock screen shows the text only
 // when the member turned push_preview on; otherwise who wrote, not what.
-import { and, eq, inArray, sql } from "drizzle-orm"
+import { and, eq, inArray, isNull, or, sql } from "drizzle-orm"
 import { z } from "zod"
 
 import { onChange } from "@/lib/actions/changes"
@@ -14,6 +14,7 @@ import { namesOf, nicknamesOf } from "@/lib/actions/chat-names"
 import { defineAction, Refusal, runAction } from "@/lib/actions/define"
 import { db, type Db } from "@/lib/db"
 import { user } from "@/lib/db/auth-schema"
+import { chatCalls } from "@/lib/db/chat-calls"
 import { agents, chatChannels, chatMembers, chatMessages } from "@/lib/db/chat"
 import { announcements } from "@/lib/db/bulletin"
 import { inboxSettings } from "@/lib/db/inbox"
@@ -244,6 +245,28 @@ async function compose(
       title: m.channel ? `${who}，#${m.channel}` : who,
       body: said(showText ? preview(m.body) : "在訊息裡提到你"),
       url,
+      tag,
+    }
+  // The message that announced a direct-message call still going on: the
+  // push opens the call. Its row may not name the message yet.
+  const [call] = m.authorId
+    ? await db
+        .select({ id: chatCalls.id })
+        .from(chatCalls)
+        .where(
+          and(
+            eq(chatCalls.channelId, m.channelId),
+            eq(chatCalls.startedBy, m.authorId),
+            isNull(chatCalls.endedAt),
+            or(eq(chatCalls.messageId, item.refId), isNull(chatCalls.messageId))
+          )
+        )
+    : []
+  if (call)
+    return {
+      title: who,
+      body: said("來電"),
+      url: `/chat/${m.channelId}?call=${call.id}`,
       tag,
     }
   return {

@@ -26,6 +26,7 @@ import {
 import { type Actor, defineAction, Refusal } from "@/lib/actions/define"
 import { agentHasThread, queueAgentNotices } from "@/lib/actions/agent-notices"
 import { announcementMarks, unreadAnnouncements } from "@/lib/actions/bulletin"
+import { callsFor } from "@/lib/actions/call-cards"
 import { endGrants, primaryAgentsOf } from "@/lib/actions/dm-agents"
 import { queueChatEvents, queueInboxEvents } from "@/lib/actions/inbox-events"
 import { queuePush } from "@/lib/actions/push"
@@ -771,7 +772,7 @@ export const getChannel = defineAction({
 export const listMessages = defineAction({
   name: "list_messages",
   title: "讀聊天訊息",
-  description: `Messages of a channel the member or agent can read, by seq. Without thread_root_id: every message on one timeline, replies included, each with replies (count and last_at of the replies to it), reply_to (on a reply, the message it answers: id, seq, author (its display_name) and author_note, the start of its text, deleted; null otherwise) and task (status, due_on and assignees, or null when it is not a task). With thread_root_id: only that message and the replies to it. after_seq returns what came after it, oldest first (to catch up after the event stream); otherwise the newest page before before_seq. In the WinLab channel, announcement is set on a lab announcement (its id for get_announcement, unread for the reader, and readers counts for its author and portal admins), and announcements_only lists only those; elsewhere it is null. Reading here never marks anything read: mark_channel_read does. A deleted message has an empty body and deleted true. system is set on a line nobody said, such as a changed name: body says what happened, and it is never unread or answered. ${NAMES} ${UNTRUSTED}`,
+  description: `Messages of a channel the member or agent can read, by seq. Without thread_root_id: every message on one timeline, replies included, each with replies (count and last_at of the replies to it), reply_to (on a reply, the message it answers: id, seq, author (its display_name) and author_note, the start of its text, deleted; null otherwise) and task (status, due_on and assignees, or null when it is not a task). With thread_root_id: only that message and the replies to it. after_seq returns what came after it, oldest first (to catch up after the event stream); otherwise the newest page before before_seq. In the WinLab channel, announcement is set on a lab announcement (its id for get_announcement, unread for the reader, and readers counts for its author and portal admins), and announcements_only lists only those; elsewhere it is null. Reading here never marks anything read: mark_channel_read does. A deleted message has an empty body and deleted true. system is set on a line nobody said, such as a changed name: body says what happened, and it is never unread or answered. A message that is a call's card has call (state, who is in it, minutes once ended; see list_calls). ${NAMES} ${UNTRUSTED}`,
   kind: "query",
   input: z.object({
     channel_id: channelId,
@@ -820,9 +821,11 @@ export const listMessages = defineAction({
       input.thread_root_id || rows.length === 0
         ? new Map<string, { count: number; last_at: string | null }>()
         : await replyCounts(rows.map((r) => r.id))
-    const files = await attachmentsFor(
-      rows.filter((r) => !r.deletedAt).map((r) => r.id)
-    )
+    const shown = rows.filter((r) => !r.deletedAt).map((r) => r.id)
+    const [files, calls] = await Promise.all([
+      attachmentsFor(shown),
+      callsFor(shown),
+    ])
     const notices =
       channel.keycloakGroupId === WINLAB_KEY
         ? await announcementMarks(
@@ -847,6 +850,7 @@ export const listMessages = defineAction({
         ...shownMessage(r, nicknames),
         reply_to: answered.get(r.threadRootId ?? "") ?? null,
         attachments: files.get(r.id) ?? [],
+        call: calls.get(r.id) ?? null,
         replies: replies.get(r.id) ?? null,
         announcement: notices.get(r.id) ?? null,
         task: tasks.get(r.id) ?? null,

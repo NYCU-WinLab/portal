@@ -1,5 +1,5 @@
 {
-  "id": "1edf9abd-0bdf-48f5-a333-ad241de96854",
+  "id": "9dd4e06d-b69c-4c67-ba35-5dd4e15c1810",
   "prevId": "d51c287d-e7df-473d-b374-007371dafab8",
   "version": "7",
   "dialect": "postgresql",
@@ -15362,12 +15362,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "system": {
-          "name": "system",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "client_ref": {
           "name": "client_ref",
           "type": "text",
@@ -15559,10 +15553,6 @@
           "name": "chat_messages_author",
           "value": "\"chat_messages\".\"author_user_id\" is null or \"chat_messages\".\"author_agent_id\" is null"
         },
-        "chat_messages_system": {
-          "name": "chat_messages_system",
-          "value": "\"chat_messages\".\"system\" in ('nickname')"
-        },
         "chat_messages_origin": {
           "name": "chat_messages_origin",
           "value": "\"chat_messages\".\"origin\" in ('human', 'agent')"
@@ -15574,197 +15564,6 @@
         "chat_messages_title": {
           "name": "chat_messages_title",
           "value": "\"chat_messages\".\"thread_title\" is null or (\"chat_messages\".\"thread_root_id\" is null and char_length(\"chat_messages\".\"thread_title\") between 1 and 200)"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.chat_nicknames": {
-      "name": "chat_nicknames",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "channel_id": {
-          "name": "channel_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "agent_id": {
-          "name": "agent_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "nickname": {
-          "name": "nickname",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "nickname_key": {
-          "name": "nickname_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "set_by": {
-          "name": "set_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "set_at": {
-          "name": "set_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "chat_nicknames_user": {
-          "name": "chat_nicknames_user",
-          "columns": [
-            {
-              "expression": "channel_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"chat_nicknames\".\"user_id\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "chat_nicknames_agent": {
-          "name": "chat_nicknames_agent",
-          "columns": [
-            {
-              "expression": "channel_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "agent_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"chat_nicknames\".\"agent_id\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "chat_nicknames_key": {
-          "name": "chat_nicknames_key",
-          "columns": [
-            {
-              "expression": "channel_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "nickname_key",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "chat_nicknames_channel_id_chat_channels_id_fk": {
-          "name": "chat_nicknames_channel_id_chat_channels_id_fk",
-          "tableFrom": "chat_nicknames",
-          "tableTo": "chat_channels",
-          "columnsFrom": [
-            "channel_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "chat_nicknames_user_id_users_id_fk": {
-          "name": "chat_nicknames_user_id_users_id_fk",
-          "tableFrom": "chat_nicknames",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "chat_nicknames_agent_id_agents_id_fk": {
-          "name": "chat_nicknames_agent_id_agents_id_fk",
-          "tableFrom": "chat_nicknames",
-          "tableTo": "agents",
-          "columnsFrom": [
-            "agent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "chat_nicknames_set_by_users_id_fk": {
-          "name": "chat_nicknames_set_by_users_id_fk",
-          "tableFrom": "chat_nicknames",
-          "tableTo": "users",
-          "columnsFrom": [
-            "set_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "chat_nicknames_one": {
-          "name": "chat_nicknames_one",
-          "value": "(\"chat_nicknames\".\"user_id\" is null) <> (\"chat_nicknames\".\"agent_id\" is null)"
-        },
-        "chat_nicknames_nickname": {
-          "name": "chat_nicknames_nickname",
-          "value": "char_length(\"chat_nicknames\".\"nickname\") between 1 and 20"
         }
       },
       "isRLSEnabled": false
@@ -15940,6 +15739,189 @@
           "value": "\"chat_thread_follows\".\"role\" in ('from', 'to', 'assignee', 'follower')"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.chat_calls": {
+      "name": "chat_calls",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "channel_id": {
+          "name": "channel_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "room": {
+          "name": "room",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "message_id": {
+          "name": "message_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "started_by": {
+          "name": "started_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "started_at": {
+          "name": "started_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "ended_at": {
+          "name": "ended_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "in_call": {
+          "name": "in_call",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
+        },
+        "joined": {
+          "name": "joined",
+          "type": "uuid[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::uuid[]"
+        },
+        "declined_by": {
+          "name": "declined_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "chat_calls_open": {
+          "name": "chat_calls_open",
+          "columns": [
+            {
+              "expression": "channel_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"chat_calls\".\"ended_at\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "chat_calls_channel_id_started_at_index": {
+          "name": "chat_calls_channel_id_started_at_index",
+          "columns": [
+            {
+              "expression": "channel_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "started_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "chat_calls_channel_id_chat_channels_id_fk": {
+          "name": "chat_calls_channel_id_chat_channels_id_fk",
+          "tableFrom": "chat_calls",
+          "tableTo": "chat_channels",
+          "columnsFrom": [
+            "channel_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "chat_calls_message_id_chat_messages_id_fk": {
+          "name": "chat_calls_message_id_chat_messages_id_fk",
+          "tableFrom": "chat_calls",
+          "tableTo": "chat_messages",
+          "columnsFrom": [
+            "message_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "chat_calls_started_by_users_id_fk": {
+          "name": "chat_calls_started_by_users_id_fk",
+          "tableFrom": "chat_calls",
+          "tableTo": "users",
+          "columnsFrom": [
+            "started_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "chat_calls_declined_by_users_id_fk": {
+          "name": "chat_calls_declined_by_users_id_fk",
+          "tableFrom": "chat_calls",
+          "tableTo": "users",
+          "columnsFrom": [
+            "declined_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "chat_calls_room_unique": {
+          "name": "chat_calls_room_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "room"
+          ]
+        },
+        "chat_calls_messageId_unique": {
+          "name": "chat_calls_messageId_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "message_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.push_queue": {

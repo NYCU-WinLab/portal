@@ -414,23 +414,17 @@ export async function systemAccountUsernames(): Promise<Set<string>> {
   return systemNames.names
 }
 
-/**
- * Every enabled account in the realm except those in /system, with each
- * attribute's first value. Cached 10 minutes.
- */
-export const realmAccounts = memo(async (): Promise<RealmAccount[]> => {
-  const [system, users] = await Promise.all([
-    systemAccountIds(),
-    adminGet<
-      (Omit<RealmAccount, "attributes"> & {
-        enabled?: boolean
-        attributes?: Record<string, string[]>
-      })[]
-    >("/users?max=5000&briefRepresentation=false", BIG_LIST_TIMEOUT_MS),
-  ])
+/** Every enabled account in the realm, /system ones too. Cached 10 minutes. */
+const enabledAccounts = memo(async (): Promise<RealmAccount[]> => {
+  const users = await adminGet<
+    (Omit<RealmAccount, "attributes"> & {
+      enabled?: boolean
+      attributes?: Record<string, string[]>
+    })[]
+  >("/users?max=5000&briefRepresentation=false", BIG_LIST_TIMEOUT_MS)
   // Keycloak ignores enabled=true on this endpoint, so filter here.
-  const list = users
-    .filter((u) => u.enabled && !system.has(u.id))
+  return users
+    .filter((u) => u.enabled)
     .map((u) => ({
       id: u.id,
       username: u.username,
@@ -444,8 +438,24 @@ export const realmAccounts = memo(async (): Promise<RealmAccount[]> => {
         ])
       ),
     }))
-  return list
 })
+
+/**
+ * Every enabled account in the realm except those in /system, with each
+ * attribute's first value. Both reads are cached 10 minutes.
+ */
+export async function realmAccounts(): Promise<RealmAccount[]> {
+  const [system, accounts] = await Promise.all([
+    systemAccountIds(),
+    enabledAccounts(),
+  ])
+  return accounts.filter((a) => !system.has(a.id))
+}
+
+/** Ids of every enabled account, /system ones too, from the same cache. */
+export async function enabledAccountIds(): Promise<Set<string>> {
+  return new Set((await enabledAccounts()).map((a) => a.id))
+}
 
 /** The name members see across the portal: the Chinese name when set. */
 function displayName(person: {

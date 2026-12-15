@@ -23,7 +23,7 @@ function Announcement({
   unread?: boolean
   /** How many have read it, for its author and admins only. */
   readers?: { read: number; members: number }
-  /** Opens the list of who has not read it. */
+  /** Opens the list of who has read it and who has not. */
   onReaders?: () => void
   label?: React.ReactNode
 }) {
@@ -47,7 +47,7 @@ function Announcement({
         <div className="flex items-center gap-2 text-muted-foreground tabular-nums">
           <CheckIcon aria-hidden className="size-4" />
           {readers.read}/{readers.members} 已讀
-          {onReaders && readers.read < readers.members && (
+          {onReaders && (
             <button
               type="button"
               onClick={onReaders}

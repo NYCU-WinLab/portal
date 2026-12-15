@@ -33,6 +33,25 @@ type Mentionable = {
   agent?: { owner: string }
 }
 
+const neverChanges = () => () => {}
+
+// Storage can be off or full: the text then lives as long as the page.
+function readDraft(key: string | undefined) {
+  try {
+    return (key && sessionStorage.getItem(key)) || ""
+  } catch {
+    return ""
+  }
+}
+
+function writeDraft(key: string | undefined, text: string) {
+  if (!key) return
+  try {
+    if (text) sessionStorage.setItem(key, text)
+    else sessionStorage.removeItem(key)
+  } catch {}
+}
+
 // The box at the bottom of a conversation, as compact as Telegram's: one
 // line that grows with the text (up to a few lines, then it scrolls), the
 // send button inside it. Enter sends, Shift+Enter breaks the line; Enter
@@ -56,6 +75,7 @@ function Composer({
   ready = false,
   busy = false,
   onFiles,
+  draft,
   disabled = false,
   maxLength = 5000,
   className,
@@ -80,11 +100,27 @@ function Composer({
   busy?: boolean
   /** Files pasted into the box or dropped on it. */
   onFiles?: (files: File[]) => void
+  /** Names this conversation's unsent text. It is kept in this tab under the
+   * name, so it is back after a reload or a visit elsewhere. Put the member
+   * in the name, and use it as key too when one box serves several. */
+  draft?: string
   disabled?: boolean
   maxLength?: number
   className?: string
 }) {
-  const [body, setBody] = React.useState("")
+  // Text kept from before, until something is typed here.
+  const kept = draft && `composer:${draft}`
+  const draftText = React.useSyncExternalStore(
+    neverChanges,
+    () => readDraft(kept),
+    () => ""
+  )
+  const [text, setText] = React.useState<string | null>(null)
+  const body = text ?? draftText
+  function setBody(next: string) {
+    setText(next)
+    writeDraft(kept, next)
+  }
   const [pending, setPending] = React.useState(false)
   const [query, setQuery] = React.useState<string | null>(null)
   const [active, setActive] = React.useState(0)

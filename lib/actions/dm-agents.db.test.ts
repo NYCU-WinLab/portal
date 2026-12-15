@@ -33,6 +33,7 @@ const schema = await import("@/lib/db/schema")
 const { Refusal, runAction } = await import("@/lib/actions/define")
 const ch = await import("@/lib/actions/chat")
 const ag = await import("@/lib/actions/agents")
+const search = await import("@/lib/actions/chat-search")
 const ev = await import("@/lib/actions/inbox-events")
 const inbox = await import("@/lib/actions/inbox")
 
@@ -160,6 +161,25 @@ test.skipIf(!url)(
     expect(asBot.name).toBe(`${TAG}bob`)
   }
 )
+
+test.skipIf(!url)("no agent is ever added to a dm's name", async () => {
+  const c = await dm("alice", "bob")
+  await say(web.bob, c, "nameprobe")
+  const name = `${TAG}bob`
+  expect(
+    await run<Channel>(ch.getChannel, web.alice, { channel_id: c })
+  ).toMatchObject({ name })
+  const list = await run<{ channels: { id: string; name: string }[] }>(
+    ch.listChannels,
+    web.alice,
+    {}
+  )
+  expect(list.channels.find((x) => x.id === c)?.name).toBe(name)
+  const found = await run<{
+    messages: { channel_id: string; channel: string }[]
+  }>(search.searchMessages, web.alice, { query: "nameprobe" })
+  expect(found.messages.find((x) => x.channel_id === c)?.channel).toBe(name)
+})
 
 test.skipIf(!url)(
   "the other's message reaches an agent as its owner's dm, and it answers as itself",

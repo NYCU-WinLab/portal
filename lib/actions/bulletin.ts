@@ -21,6 +21,7 @@ import {
   chatMembers,
   chatMessages,
   mailOutbox,
+  memberAvatars,
   user,
 } from "@/lib/db/schema"
 import { labDirectory } from "@/lib/keycloak"
@@ -310,7 +311,7 @@ export const getAnnouncement = defineAction({
   name: "get_announcement",
   title: "看公告",
   description:
-    "One lab announcement by id (from list_announcements or list_my_inbox): title, full content, author, created_at, whether the member has read it on the web, and message_id and channel_id (its message in the WinLab channel, null before it moved there). For its author and portal admins, readers says how many people in the WinLab channel read it and lists those who have not; for anyone else readers is null. Reading it here does not mark it read.",
+    "One lab announcement by id (from list_announcements or list_my_inbox): title, full content, author, created_at, whether the member has read it on the web, and message_id and channel_id (its message in the WinLab channel, null before it moved there). For its author and portal admins, readers says how many people in the WinLab channel read it, lists those who have not (unread) and those who have with when (read_by, latest first); avatar is the version of a picture, shown from /avatars/<id>?v=<avatar>; for anyone else readers is null. Reading it here does not mark it read.",
   kind: "query",
   input: z.object({ id }),
   run: async (actor, input) => {
@@ -435,16 +436,19 @@ export async function announcementMarks(actor: Actor, messageIds: string[]) {
   return marks
 }
 
-/** Who in the channel has read an announcement, and who has not. */
+/** Who in the channel has read an announcement (the latest first), and who has
+ * not (by name). Members only: a read mark is a person's. */
 export async function readersOf(id: string, channelId: string) {
   const people = await db
     .select({
       id: user.id,
       name: user.name,
+      avatar: memberAvatars.version,
       readAt: announcementReads.readAt,
     })
     .from(chatMembers)
     .innerJoin(user, eq(user.id, chatMembers.userId))
+    .leftJoin(memberAvatars, eq(memberAvatars.userId, user.id))
     .leftJoin(
       announcementReads,
       and(
@@ -454,11 +458,19 @@ export async function readersOf(id: string, channelId: string) {
     )
     .where(eq(chatMembers.channelId, channelId))
     .orderBy(user.name)
-  const unread = people.filter((p) => !p.readAt)
+  const person = (p: (typeof people)[number]) => ({
+    id: p.id,
+    name: p.name,
+    avatar: p.avatar,
+  })
+  const read = people
+    .flatMap((p) => (p.readAt ? [{ ...person(p), at: p.readAt }] : []))
+    .sort((a, b) => b.at.getTime() - a.at.getTime())
   return {
-    read: people.length - unread.length,
+    read: read.length,
     members: people.length,
-    unread: unread.map((p) => ({ id: p.id, name: p.name })),
+    unread: people.filter((p) => !p.readAt).map(person),
+    read_by: read.map(({ at, ...p }) => ({ ...p, read_at: at.toISOString() })),
   }
 }
 

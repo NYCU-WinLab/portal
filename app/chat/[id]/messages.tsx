@@ -17,11 +17,11 @@ import { toast } from "sonner"
 import { Announcement } from "@/components/announcement"
 import { Composer, type Mentionable } from "@/components/composer"
 import { ConfirmDialog } from "@/components/confirm-dialog"
+import { DatePicker } from "@/components/date-picker"
 import { FormDialog, FormField } from "@/components/form-dialog"
 import { type Member, MemberCombobox } from "@/components/member-combobox"
 import {
   DayDivider,
-  Mention,
   Message,
   MessageList,
   NewDivider,
@@ -30,30 +30,26 @@ import {
 } from "@/components/message-list"
 import { NameLine } from "@/components/name-line"
 import { Button } from "@/components/ui/button"
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
+import type { ShownCall } from "@/lib/actions/call-cards"
 import { report } from "@/lib/report"
 import { avatarSrc } from "@/lib/avatar-src"
 import { shownName } from "@/lib/chat/shown-name"
+import { keepChannel, unreachable, wait } from "@/lib/offline"
 
 import { PostForm } from "../../bulletin/post-forms"
 import { assign } from "../../inbox/actions"
 import { MarkNoticeRead } from "../../inbox/forms"
 import {
   announce,
-  announcementReaders,
   changeAnnouncement,
   edit,
   remove,
   removeAnnouncement,
   send,
 } from "../actions"
+import { CallCard } from "./calls"
 import {
   DropOverlay,
   MessageFiles,
@@ -64,6 +60,8 @@ import {
 } from "./files"
 import { RenameDialog, type Renamed } from "./rename"
 import { type MessageTask, TaskLine } from "./task-line"
+import { Body, clock, day, dayLabel, stamp } from "./text"
+import { WaitingMessages } from "./waiting"
 
 export type Item = {
   id: string
@@ -96,6 +94,8 @@ export type Item = {
     text: string
     deleted: boolean
   } | null
+  /** Set on a call's card (issue 526). */
+  call?: ShownCall | null
   /** Set on a lab announcement in the WinLab channel. */
   announcement?: {
     id: string
@@ -105,66 +105,9 @@ export type Item = {
   task?: MessageTask | null
 }
 
-const tz = "Asia/Taipei"
-const day = (at: string) =>
-  new Date(at).toLocaleDateString("zh-TW", { timeZone: tz })
-const clock = (at: string) =>
-  new Date(at).toLocaleTimeString("zh-TW", {
-    timeZone: tz,
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  })
-/** The time today; with the date on any other day, and the year in another. */
-const stamp = (at: string) => {
-  const now = new Date().toISOString()
-  if (day(at) === day(now)) return clock(at)
-  const year = (d: string) =>
-    new Date(d).toLocaleDateString("zh-TW", { timeZone: tz, year: "numeric" })
-  return `${year(at) === year(now) ? day(at).replace(/^\d+\//, "") : day(at)} ${clock(at)}`
-}
-const dayLabel = (at: string) => {
-  const d = new Date(at)
-  if (day(at) === day(new Date().toISOString())) return "今天"
-  if (day(at) === day(new Date(Date.now() - 864e5).toISOString())) return "昨天"
-  return d.toLocaleDateString("zh-TW", {
-    timeZone: tz,
-    month: "numeric",
-    day: "numeric",
-    weekday: "short",
-  })
-}
 /** How a message reads in a quote: its start, or what it is without text. */
 const quoted = (text: string, deleted: boolean) =>
   deleted ? "訊息已刪除" : text || "圖片或檔案"
-
-/** @account and @handle in a body, marked. The text keeps the handle, which
- * never changes; whoever is in the channel shows by their name here. */
-function Body({
-  text,
-  called,
-}: {
-  text: string
-  called: Record<string, string>
-}) {
-  const parts = text.split(/(@[\p{L}\p{N}_.-]+)/gu)
-  return (
-    <>
-      {parts.map((p, i) => {
-        if (!p.startsWith("@") || !(i % 2)) return p
-        // A full stop or a dash after a handle belongs to the sentence.
-        const handle = p.slice(1).replace(/[.-]+$/, "")
-        const name = called[handle.toLowerCase()]
-        return (
-          <React.Fragment key={i}>
-            <Mention>{name ? `@${name}` : p}</Mention>
-            {name && p.slice(1 + handle.length)}
-          </React.Fragment>
-        )
-      })}
-    </>
-  )
-}
 
 // The messages of a channel, replies among them, with the composer under
 // them. The "new messages" line stays where the member's read mark was when the page opened.
@@ -179,9 +122,11 @@ export function Messages({
   highlight,
   older = false,
   announcer = false,
+  filtered = false,
   assignable = [],
   called,
   renamable = [],
+  keep,
 }: {
   channelId: string
   items: Item[]
@@ -196,12 +141,17 @@ export function Messages({
   older?: boolean
   /** May post and change announcements here (WinLab, portal admins). */
   announcer?: boolean
+  /** Only the announcements are listed (?f=announcements). */
+  filtered?: boolean
   /** Who a task here can go to: the channel's members, without the reader. */
   assignable?: Member[]
   /** What each handle in the channel is called here, for @mentions. */
   called: Record<string, string>
   /** Ids the reader may rename here: whoever is in the channel now. */
   renamable?: string[]
+  /** The channel's name when these are its newest messages, which the
+   * device keeps for reading without a network. */
+  keep?: string
 }) {
   const router = useRouter()
   const [firstRead] = React.useState(readSeq)
@@ -215,13 +165,13 @@ export function Messages({
   const [editing, setEditing] = React.useState<Item | null>(null)
   const [deleting, setDeleting] = React.useState<Item | null>(null)
   const [announcing, setAnnouncing] = React.useState(false)
-  const [unreadBy, setUnreadBy] = React.useState<string[] | null>(null)
   const saveAnnouncement = { create: announce, update: changeAnnouncement }
-  const showUnread = async (id: string) => {
-    const { result, error } = await announcementReaders(id)
-    if (error) toast.error(error)
-    else setUnreadBy(result?.readers?.unread.map((p) => p.name) ?? [])
-  }
+  // Who read it opens beside the messages, like the members.
+  const showReaders = (id: string) =>
+    router.push(
+      `/chat/${channelId}?readers=${id}${filtered ? "&f=announcements" : ""}`,
+      { scroll: false }
+    )
   const [tasking, setTasking] = React.useState(false)
   const [renaming, setRenaming] = React.useState<Renamed | null>(null)
   const firstNew = items.find(
@@ -284,12 +234,27 @@ export function Messages({
 
   async function post(body: string) {
     const files = uploads.ids
-    const { error } = await send({
+    const ref = crypto.randomUUID()
+    const answer = await send({
       channel_id: channelId,
       body,
+      client_ref: ref,
       ...(files.length && { attachment_ids: files }),
       ...(replying && { thread_root_id: replying.id }),
+    }).catch(async (error: unknown) => {
+      // No network: text waits on this device and goes out once there is
+      // one (components/offline-sync.tsx). Files cannot wait.
+      if (!unreachable(error) || files.length) return { error: "沒有送出" }
+      await wait(me.id, {
+        ref,
+        channelId,
+        body,
+        at: new Date().toISOString(),
+        ...(replying && { thread: replying.id }),
+      })
+      return { error: undefined }
     })
+    const error = answer?.error
     if (error) {
       toast.error(error)
       return false
@@ -299,6 +264,32 @@ export function Messages({
     if (older) router.push(`/chat/${channelId}`, { scroll: false })
     return true
   }
+
+  const { id: myId } = me
+  React.useEffect(() => {
+    if (!keep) return
+    void keepChannel(myId, {
+      id: channelId,
+      title: keep,
+      placeholder,
+      canSend,
+      messages: items
+        .filter((m) => !m.deleted && m.body && !m.system)
+        .map((m) => ({
+          id: m.id,
+          author: {
+            ...(m.author ? shownName(m.author) : { name: "已離開的成員" }),
+            image:
+              m.author?.kind === "member"
+                ? avatarSrc(m.author.id, m.author.avatar)
+                : null,
+          },
+          title: m.thread_title,
+          body: m.body,
+          at: m.at,
+        })),
+    }).catch(() => {})
+  }, [keep, myId, channelId, placeholder, canSend, items])
 
   return (
     <>
@@ -426,13 +417,21 @@ export function Messages({
                     title={m.thread_title}
                     unread={notice.unread || keptUnread.includes(m.id)}
                     readers={notice.readers ?? undefined}
-                    onReaders={() => void showUnread(notice.id)}
+                    onReaders={() => showReaders(notice.id)}
                   >
                     <Body text={m.body} called={called} />
                     {notice.unread && <MarkNoticeRead id={notice.id} />}
                   </Announcement>
                 ) : (
                   m.body && <Body text={m.body} called={called} />
+                )}
+                {m.call && !m.deleted && (
+                  <CallCard
+                    call={m.call}
+                    canJoin={
+                      canSend && !m.call.in_call.some((p) => p.id === me.id)
+                    }
+                  />
                 )}
                 {!!m.attachments?.length && (
                   <MessageFiles files={m.attachments} own={own} />
@@ -450,6 +449,7 @@ export function Messages({
             </React.Fragment>
           )
         })}
+        <WaitingMessages channelId={channelId} />
       </MessageList>
       {older && (
         <Button
@@ -534,19 +534,6 @@ export function Messages({
           save={saveAnnouncement}
         />
       )}
-      <Dialog
-        open={unreadBy !== null}
-        onOpenChange={(open) => !open && setUnreadBy(null)}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>還沒讀的人</DialogTitle>
-          </DialogHeader>
-          <p className="wrap-anywhere">
-            {unreadBy?.length ? unreadBy.join("、") : "大家都讀了"}
-          </p>
-        </DialogContent>
-      </Dialog>
       <RenameDialog
         channelId={channelId}
         who={renaming}
@@ -655,7 +642,7 @@ function NewTask({
         <Textarea name="body" required maxLength={5000} />
       </FormField>
       <FormField label="期限">
-        <Input name="due_on" type="date" />
+        <DatePicker name="due_on" />
       </FormField>
     </FormDialog>
   )

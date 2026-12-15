@@ -1,10 +1,8 @@
 "use client"
 
-import { PencilIcon } from "lucide-react"
 import * as React from "react"
 
 import { FormDialog, FormField } from "@/components/form-dialog"
-import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { NICKNAME_MAX } from "@/lib/chat/nickname"
 import { report } from "@/lib/report"
@@ -53,33 +51,5 @@ export function RenameDialog({
         />
       </FormField>
     </FormDialog>
-  )
-}
-
-/** The rename button at the end of a member's row. */
-export function RenameButton({
-  channelId,
-  who,
-}: {
-  channelId: string
-  who: Renamed
-}) {
-  const [open, setOpen] = React.useState(false)
-  return (
-    <>
-      <Button
-        variant="ghost"
-        size="icon"
-        aria-label={`改 ${who.name} 的名字`}
-        onClick={() => setOpen(true)}
-      >
-        <PencilIcon />
-      </Button>
-      <RenameDialog
-        channelId={channelId}
-        who={open ? who : null}
-        onClose={() => setOpen(false)}
-      />
-    </>
   )
 }

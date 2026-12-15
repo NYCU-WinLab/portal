@@ -256,10 +256,16 @@ test.skipIf(!url)(
 )
 
 test.skipIf(!url)("a task assigned reaches the assignee's agent", async () => {
+  const room = await channel("alice", "private", [u("carol"), u("dave")])
   const { thread_id } = await run<{ thread_id: string }>(
     ib.createTask,
     web.alice,
-    { to: [u("carol")], subject: "review", body: "please review" }
+    {
+      to: [u("carol")],
+      subject: "review",
+      body: "please review",
+      channel_id: room.id,
+    }
   )
   const [n] = await noticesOf(bot.carol, thread_id)
   expect(n.type).toBe("owner.task.assigned")
