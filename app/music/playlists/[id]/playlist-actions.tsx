@@ -127,7 +127,7 @@ export function PlaylistActions({
         onConfirm={async () => {
           const result = await dropPlaylist({ playlistId })
           if (!ok(result)) throw new Error(result.error)
-          router.push("/music/playlists")
+          router.push("/music?open=playlists#playlists")
         }}
       />
     </>

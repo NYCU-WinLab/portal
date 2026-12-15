@@ -3,10 +3,12 @@
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
+  HeartIcon,
   ListMusicIcon,
   ListPlusIcon,
   ListStartIcon,
   PlayIcon,
+  PlusIcon,
   ZapIcon,
 } from "lucide-react"
 import Link from "next/link"
@@ -29,10 +31,12 @@ import {
 } from "@/components/ui/dropdown-menu"
 import type { musicHome } from "@/lib/actions/music-home"
 
-import { add, queueList } from "./actions"
+import { add, like, queueList, unlike } from "./actions"
 import { KeepItems, NewPlaylistDialog, useChoices } from "./keep"
+import type { Section } from "./nav"
 import { ok } from "./ok"
-import { Cover } from "./song"
+import type { Played } from "./played"
+import { addedLine, Cover } from "./song"
 
 type Home = Awaited<ReturnType<typeof musicHome.run>>
 type Track = Home["favorites"][number]
@@ -44,34 +48,99 @@ function large(src: string | null) {
   return src?.replace(/=w\d+-h\d+(-[^/]*)?$/, "=w400-h400$1") ?? null
 }
 
-// The browse rows of the music home page, each scrolling sideways.
-export function Shelves({ home }: { home: Home }) {
+// The rows to browse, each scrolling sideways. The expand button opens
+// a row in place.
+export function Shelves({
+  home,
+  liked,
+  playlists,
+  shared,
+  played,
+  playedList,
+  opened,
+}: {
+  home: Home
+  /** Every song the member liked, newest like first. */
+  liked: Track[]
+  playlists: Playlist[]
+  /** Other members' public playlists. */
+  shared: Playlist[]
+  played: Played[]
+  /** The same songs as a list with times, drawn on the server: a browser may
+   * format a time differently, which breaks hydration. */
+  playedList: React.ReactNode
+  /** The row that starts open. */
+  opened?: Section
+}) {
+  const hearts = new Set(liked.map((track) => track.videoId))
+  const card = (track: Track) => (
+    <SongCard
+      key={track.videoId}
+      track={track}
+      liked={hearts.has(track.videoId)}
+    />
+  )
   return (
-    <div className="flex flex-col gap-12">
-      <Shelf title="我的最愛" href="/music/liked">
-        {home.favorites.map((track) => (
-          <SongCard key={track.videoId} track={track} />
-        ))}
+    <>
+      <Shelf
+        id="liked"
+        title="我的最愛"
+        opened={opened === "liked"}
+        all={[
+          ...liked,
+          ...home.favorites.filter((track) => !hearts.has(track.videoId)),
+        ].map(card)}
+      >
+        {home.favorites.map(card)}
       </Shelf>
       <Shelf
-        title="我的歌單"
-        href="/music/playlists"
+        id="playlists"
+        title="歌單"
         empty="還沒有歌單：在歌的選單按加進歌單"
+        opened={opened === "playlists"}
+        side={
+          <NewPlaylistDialog
+            trigger={
+              <Button
+                variant="ghost"
+                size="icon"
+                className="size-10"
+                aria-label="新歌單"
+              >
+                <PlusIcon />
+              </Button>
+            }
+          />
+        }
       >
-        {home.playlists.map((playlist) => (
-          <PlaylistCard key={playlist.id} playlist={playlist} />
-        ))}
+        {[
+          ...playlists.map((playlist) => (
+            <PlaylistCard key={playlist.id} playlist={playlist} />
+          )),
+          ...shared.map((playlist) => (
+            <PlaylistCard key={playlist.id} playlist={playlist} byOwner />
+          )),
+        ]}
       </Shelf>
-      <Shelf title="為你推薦">
-        {home.recommended.map((track) => (
-          <SongCard key={track.videoId} track={track} />
-        ))}
+      <Shelf
+        id="played"
+        title="播過"
+        opened={opened === "played"}
+        all={playedList}
+      >
+        {played
+          .filter((item) => item.status !== "removed")
+          .map((item) => (
+            <SongCard
+              key={item.id}
+              track={item.track}
+              liked={item.liked}
+              detail={addedLine(item)}
+            />
+          ))}
       </Shelf>
-      <Shelf title="大家最近在聽">
-        {home.recent.map((track) => (
-          <SongCard key={track.videoId} track={track} />
-        ))}
-      </Shelf>
+      <Shelf title="為你推薦">{home.recommended.map(card)}</Shelf>
+      <Shelf title="大家最近在聽">{home.recent.map(card)}</Shelf>
       <Shelf
         title="現在的實驗室歌單"
         side={
@@ -82,40 +151,60 @@ export function Shelves({ home }: { home: Home }) {
         empty="現在沒有人刷卡進實驗室"
       >
         {home.lab.songs.map(({ track, by }) => (
-          <SongCard key={track.videoId} track={track} by={by} />
+          <SongCard
+            key={track.videoId}
+            track={track}
+            liked={hearts.has(track.videoId)}
+            by={by}
+            detail={`${by.name} 的最愛`}
+          />
         ))}
       </Shelf>
-    </div>
+    </>
   )
 }
 
+/** Cards a row shows without being opened or scrolled, about. */
+const FEW = 4
+
 function Shelf({
+  id,
   title,
-  href,
   side,
   empty = "還沒有歌",
+  all,
+  opened = false,
   children,
 }: {
+  /** A row with an id has an expand button, which opens it in place. */
+  id?: Section
   title: string
-  href?: string
   side?: React.ReactNode
   empty?: string
+  /** What the opened row holds, when it is more than its cards. */
+  all?: React.ReactNode
+  opened?: boolean
   children: React.ReactNode[]
 }) {
   const row = React.useRef<HTMLDivElement>(null)
+  const [open, setOpen] = React.useState(opened)
   const scroll = (way: 1 | -1) =>
     row.current?.scrollBy({
       left: way * row.current.clientWidth * 0.8,
       behavior: "smooth",
     })
   return (
-    <section aria-label={title} className="flex flex-col gap-4">
+    <section
+      id={id}
+      aria-label={title}
+      className="flex scroll-mt-24 flex-col gap-4"
+    >
       <SectionHeader
         title={title}
         actions={
           <>
             {side}
-            {children.length > 4 && (
+            {!open && children.length > FEW && (
               <div className="hidden gap-1 sm:flex">
                 <Button
                   variant="ghost"
@@ -135,23 +224,31 @@ function Shelf({
                 </Button>
               </div>
             )}
-            {href && (
-              <Button variant="ghost" render={<Link href={href} prefetch />}>
-                全部
+            {id && children.length > 0 && (
+              <Button
+                variant="ghost"
+                aria-expanded={open}
+                onClick={() => setOpen(!open)}
+              >
+                {open ? "收起" : "全部"}
               </Button>
             )}
           </>
         }
       />
-      {children.length ? (
+      {!children.length ? (
+        <p className="text-muted-foreground">{empty}</p>
+      ) : !open ? (
         <div
           ref={row}
           className="-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-4 overflow-x-auto px-4 pb-2"
         >
           {children}
         </div>
+      ) : all && !Array.isArray(all) ? (
+        all
       ) : (
-        <p className="text-muted-foreground">{empty}</p>
+        <div className="flex flex-wrap gap-4">{all ?? children}</div>
       )}
     </section>
   )
@@ -163,52 +260,33 @@ const ways = [
   { as: "cut_in", label: "插播", Icon: ZapIcon, done: "插播中" },
 ] as const
 
-/** A song as a cover with its name; a tap opens what to do with it. */
-function SongCard({
-  track,
-  by,
+/** What to do with a song, behind any trigger: queue it, heart it, keep it
+ * in a playlist. */
+export function SongMenu({
+  videoId,
+  liked,
+  trigger,
+  align = "start",
+  children,
 }: {
-  track: Track
-  by?: { id: string; name: string }
+  videoId: string
+  liked: boolean
+  trigger: React.ReactElement
+  align?: "start" | "end"
+  children: React.ReactNode
 }) {
   const { choices, load } = useChoices()
   const [naming, setNaming] = React.useState(false)
   return (
     <>
       <DropdownMenu>
-        <DropdownMenuTrigger
-          render={
-            <button
-              type="button"
-              aria-label={track.title}
-              className="group flex w-36 shrink-0 snap-start flex-col gap-2 text-left sm:w-40"
-            />
-          }
-        >
-          <div className="relative">
-            <Cover
-              src={large(track.thumbnail)}
-              className="aspect-square w-full"
-            />
-            {by && (
-              <div className="absolute top-2 left-2">
-                <MemberAvatar id={by.id} name={by.name} />
-              </div>
-            )}
-          </div>
-          <div className="flex min-w-0 flex-col">
-            <span className="truncate font-medium">{track.title}</span>
-            <span className="truncate text-muted-foreground">
-              {by ? `${by.name} 的最愛` : track.artist}
-            </span>
-          </div>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start">
+        <DropdownMenuTrigger render={trigger}>{children}</DropdownMenuTrigger>
+        <DropdownMenuContent align={align}>
           {ways.map(({ as, label, Icon, done }) => (
             <DropdownMenuItem
               key={as}
               onClick={async () => {
-                const result = await add({ videoId: track.videoId, as })
+                const result = await add({ videoId, as })
                 if (!ok(result)) return
                 toast.success(result.data!.already ? "已經在佇列裡" : done)
               }}
@@ -218,6 +296,12 @@ function SongCard({
             </DropdownMenuItem>
           ))}
           <DropdownMenuSeparator />
+          <DropdownMenuItem
+            onClick={async () => ok(await (liked ? unlike : like)({ videoId }))}
+          >
+            <HeartIcon className={liked ? "fill-current" : undefined} />
+            {liked ? "取消愛心" : "按愛心"}
+          </DropdownMenuItem>
           <DropdownMenuSub onOpenChange={(open) => open && void load()}>
             <DropdownMenuSubTrigger>
               <ListMusicIcon />
@@ -225,7 +309,7 @@ function SongCard({
             </DropdownMenuSubTrigger>
             <DropdownMenuSubContent>
               <KeepItems
-                videoId={track.videoId}
+                videoId={videoId}
                 choices={choices}
                 onNew={() => setNaming(true)}
               />
@@ -236,14 +320,55 @@ function SongCard({
       <NewPlaylistDialog
         open={naming}
         onOpenChange={setNaming}
-        videoId={track.videoId}
+        videoId={videoId}
       />
     </>
   )
 }
 
+/** A song as a cover with its name; a tap opens what to do with it. */
+function SongCard({
+  track,
+  liked,
+  by,
+  detail = track.artist,
+}: {
+  track: Track
+  liked: boolean
+  by?: { id: string; name: string }
+  /** The line under the title. */
+  detail?: string
+}) {
+  return (
+    <SongMenu
+      videoId={track.videoId}
+      liked={liked}
+      trigger={
+        <button
+          type="button"
+          aria-label={track.title}
+          className="group flex w-36 shrink-0 snap-start flex-col gap-2 text-left sm:w-40"
+        />
+      }
+    >
+      <div className="relative">
+        <Cover src={large(track.thumbnail)} className="aspect-square w-full" />
+        {by && (
+          <div className="absolute top-2 left-2">
+            <MemberAvatar id={by.id} name={by.name} />
+          </div>
+        )}
+      </div>
+      <div className="flex min-w-0 flex-col">
+        <span className="truncate font-medium">{track.title}</span>
+        <span className="truncate text-muted-foreground">{detail}</span>
+      </div>
+    </SongMenu>
+  )
+}
+
 /** Four covers of a playlist; the card opens it, the button queues it. */
-export function PlaylistCard({
+function PlaylistCard({
   playlist,
   byOwner = false,
 }: {

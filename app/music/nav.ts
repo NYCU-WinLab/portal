@@ -4,10 +4,7 @@ export const musicPage = {
   tip: "實驗室 HomePod 點歌",
 }
 
-export const musicNav = [
-  { label: "首頁", href: "/music", tip: "正在播與挑歌" },
-  { label: "佇列", href: "/music/queue", tip: "等著播的歌與誰做了什麼" },
-  { label: "歌單", href: "/music/playlists", tip: "我的和大家的歌單" },
-  { label: "播過", href: "/music/played", tip: "播完、跳過的歌" },
-  { label: "愛心", href: "/music/liked", tip: "我按愛心的歌" },
-]
+/** The sections /music?open= can open, each also its id on the page. The
+ * addresses of the pages they used to be redirect here (next.config.ts). */
+export const sections = ["queue", "liked", "playlists", "played"] as const
+export type Section = (typeof sections)[number]
