@@ -3,6 +3,8 @@
 import { useEffect } from "react"
 import { toast } from "sonner"
 
+import { installedApp } from "@/lib/installed-app"
+
 // Once per device, a phone that is not yet running the installed app learns
 // how to add it. iOS has no install prompt, so it gets the two taps; Android
 // Chrome offers its own prompt, which the toast's button opens. Desktops and
@@ -13,10 +15,7 @@ type InstallPrompt = Event & { prompt: () => Promise<void> }
 
 export function InstallHint() {
   useEffect(() => {
-    const installed =
-      matchMedia("(display-mode: standalone)").matches ||
-      (navigator as { standalone?: boolean }).standalone === true
-    if (installed || localStorage.getItem(SEEN)) return
+    if (installedApp() || localStorage.getItem(SEEN)) return
     const shown = () => localStorage.setItem(SEEN, "1")
 
     const ios =

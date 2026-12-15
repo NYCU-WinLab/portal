@@ -9,7 +9,8 @@ import {
 import "./globals.css"
 import { ThemeProvider } from "@/components/theme-provider"
 import { Toaster } from "@/components/ui/sonner"
-import { themeColor } from "@/lib/theme-color"
+import { startupImages } from "@/lib/splash"
+import { firstPaint, themeColor } from "@/lib/theme-color"
 import { cn } from "@/lib/utils"
 
 // The font variables the WinLab base expects; the stack order lives in
@@ -32,10 +33,18 @@ export const metadata: Metadata = {
   title: "WinLab Portal",
   description: "WinLab 的內部服務。",
   // Added to a home screen, the portal opens as its own app.
-  appleWebApp: { capable: true, title: "WinLab", statusBarStyle: "default" },
+  appleWebApp: {
+    capable: true,
+    title: "WinLab",
+    statusBarStyle: "default",
+    startupImage: startupImages,
+  },
 }
 
-export const viewport: Viewport = { themeColor }
+export const viewport: Viewport = {
+  themeColor,
+  colorScheme: "light dark",
+}
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
@@ -50,6 +59,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         jetbrainsMono.variable
       )}
     >
+      <head>
+        <style dangerouslySetInnerHTML={{ __html: firstPaint }} />
+      </head>
       <body>
         <ThemeProvider>
           {children}
