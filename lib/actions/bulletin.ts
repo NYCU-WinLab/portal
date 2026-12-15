@@ -262,6 +262,11 @@ export const deleteAnnouncement = defineAction({
  * most. In the channel it is unread until it is read, whatever its age. */
 const UNREAD_DAYS = 30
 
+/** Whether an announcement is new enough to call attention to (the badges,
+ * the bar on top of the channel). */
+export const isRecentAnnouncement = (at: string) =>
+  new Date(at).getTime() > Date.now() - UNREAD_DAYS * 864e5
+
 /** A member's unread announcements of the last 30 days, newest first. */
 export async function unreadAnnouncements(userId: string, since?: Date) {
   const rows = await db

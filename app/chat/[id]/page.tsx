@@ -7,6 +7,7 @@ import { ChatPane } from "@/components/chat-layout"
 import { MemberList } from "@/components/member-list"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { isRecentAnnouncement } from "@/lib/actions/bulletin"
 import { isAdmin } from "@/lib/actions/authz"
 import { getChannel, listMessages } from "@/lib/actions/chat"
 import { Refusal, runAction } from "@/lib/actions/define"
@@ -103,9 +104,11 @@ export default async function ChannelPage({
         messages: [...before.messages, ...after.messages],
       }))
     : newest
-  // The newest announcement the member has not read stays on top.
+  // The newest recent announcement the member has not read stays on top.
   const pinned = channel.winlab
-    ? main.messages.findLast((m) => m.announcement?.unread)
+    ? main.messages.findLast(
+        (m) => m.announcement?.unread && isRecentAnnouncement(m.at)
+      )
     : undefined
   const title = channel.kind === "dm" ? channel.name : `# ${channel.name}`
   const lastSeq = main.messages.at(-1)?.seq ?? 0
