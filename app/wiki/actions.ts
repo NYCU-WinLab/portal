@@ -5,6 +5,7 @@ import { redirect } from "next/navigation"
 
 import { errorMessage, runAction } from "@/lib/actions/define"
 import { saveWikiPage } from "@/lib/actions/wiki"
+import { addWikiCategory } from "@/lib/actions/wiki-categories"
 import { setMyWikiMention } from "@/lib/actions/wiki-links"
 import { requireActor } from "@/lib/auth/session"
 
@@ -29,6 +30,25 @@ export async function savePageAction(input: {
   }
   revalidatePath("/wiki")
   redirect(`/wiki/${input.path}`)
+}
+
+export async function addCategoryAction(input: {
+  slug: string
+  title: string
+  emoji: string
+}): Promise<
+  | {
+      category: { slug: string; title: string; emoji: string }
+      error?: undefined
+    }
+  | { error: string; category?: undefined }
+> {
+  const actor = await requireActor("/wiki/new")
+  try {
+    return { category: await runAction(addWikiCategory, actor, input) }
+  } catch (error) {
+    return { error: errorMessage(error) }
+  }
 }
 
 export async function setMentionAction(

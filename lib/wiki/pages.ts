@@ -4,30 +4,23 @@ import { z } from "zod"
 // sections, search scores and snippets. No database here, so it is easy to
 // test.
 
-/** The wiki's categories, in the order a member meets them. The emoji only
- * decorates the name (CategoryName); none of them marks a service on the
- * home page (lib/services.ts). */
-export const categories = [
-  { key: "start", label: "新成員入門", emoji: "🌱" },
-  { key: "life", label: "日常", emoji: "☕" },
-  { key: "writing", label: "寫作與簡報", emoji: "📊" },
-  { key: "research", label: "研究與設備", emoji: "🔬" },
-  { key: "projects", label: "計畫", emoji: "📌" },
-  { key: "infra", label: "機房與 Carrel", emoji: "🗄️" },
-  { key: "graduation", label: "畢業", emoji: "🎓" },
-  { key: "tools", label: "好東西", emoji: "🎁" },
-  { key: "people", label: "人物", emoji: "🙋" },
-  { key: "events", label: "事件", emoji: "🎉" },
-  { key: "places", label: "地點", emoji: "📍" },
-  { key: "lore", label: "梗", emoji: "📜" },
-] as const
-export type Category = (typeof categories)[number]["key"]
-export const categoryKeys = categories.map((c) => c.key) as [
-  Category,
-  ...Category[],
+/** A category's slug: the first folder of its pages' paths. */
+export const categorySlug = z
+  .string()
+  .trim()
+  .regex(
+    /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/,
+    "分類代號只能用小寫英文、數字與連字號，英文開頭"
+  )
+  .max(30)
+
+/** Slugs a category may not take: the wiki's own routes. */
+export const reservedSlugs: readonly string[] = [
+  "new",
+  "timeline",
+  "files",
+  "legacy",
 ]
-export const categoryLabel = (key: string) =>
-  categories.find((c) => c.key === key)?.label ?? key
 
 /** The lab's own story: who, what happened, where, and its running jokes.
  * These pages link to one another and skip the document skeleton; they stay

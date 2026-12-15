@@ -103,7 +103,12 @@ export function SearchResults({ result }: { result: SearchResult }) {
                     <Markdown inline>{hit.snippet}</Markdown>
                   </span>
                   <span className="text-muted-foreground">
-                    <CategoryName category={hit.category} />
+                    <CategoryName
+                      category={{
+                        title: hit.categoryTitle,
+                        emoji: hit.categoryEmoji,
+                      }}
+                    />
                   </span>
                 </Link>
               </li>

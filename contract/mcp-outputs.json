@@ -579,6 +579,34 @@
     ],
     "type": "object"
   },
+  "add_wiki_category": {
+    "additionalProperties": false,
+    "properties": {
+      "emoji": {
+        "type": "string"
+      },
+      "order": {
+        "type": "number"
+      },
+      "slug": {
+        "type": "string"
+      },
+      "system": {
+        "type": "boolean"
+      },
+      "title": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "slug",
+      "title",
+      "emoji",
+      "order",
+      "system"
+    ],
+    "type": "object"
+  },
   "archive_inbox_item": {
     "additionalProperties": false,
     "properties": {
@@ -7105,6 +7133,9 @@
       "category": {
         "type": "string"
       },
+      "categoryEmoji": {
+        "type": "string"
+      },
       "categoryLabel": {
         "type": "string"
       },
@@ -7323,6 +7354,7 @@
       "linkedFrom",
       "photos",
       "categoryLabel",
+      "categoryEmoji",
       "outline",
       "body",
       "sources",
@@ -16850,6 +16882,50 @@
     ],
     "type": "object"
   },
+  "list_wiki_categories": {
+    "additionalProperties": false,
+    "properties": {
+      "categories": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "emoji": {
+              "type": "string"
+            },
+            "order": {
+              "type": "number"
+            },
+            "pages": {
+              "type": "number"
+            },
+            "slug": {
+              "type": "string"
+            },
+            "system": {
+              "type": "boolean"
+            },
+            "title": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "pages",
+            "slug",
+            "title",
+            "emoji",
+            "order",
+            "system"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "categories"
+    ],
+    "type": "object"
+  },
   "list_wiki_pages": {
     "items": {
       "additionalProperties": false,
@@ -18429,6 +18505,22 @@
     ],
     "type": "object"
   },
+  "remove_wiki_category": {
+    "additionalProperties": false,
+    "properties": {
+      "removed": {
+        "type": "boolean"
+      },
+      "slug": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "slug",
+      "removed"
+    ],
+    "type": "object"
+  },
   "rename_approve_document": {
     "additionalProperties": false,
     "properties": {
@@ -19139,6 +19231,12 @@
             "category": {
               "type": "string"
             },
+            "categoryEmoji": {
+              "type": "string"
+            },
+            "categoryTitle": {
+              "type": "string"
+            },
             "happenedOn": {
               "anyOf": [
                 {
@@ -19196,6 +19294,8 @@
             }
           },
           "required": [
+            "categoryTitle",
+            "categoryEmoji",
             "section",
             "snippet",
             "path",
@@ -20930,6 +21030,34 @@
     },
     "required": [
       "fileId"
+    ],
+    "type": "object"
+  },
+  "update_wiki_category": {
+    "additionalProperties": false,
+    "properties": {
+      "emoji": {
+        "type": "string"
+      },
+      "order": {
+        "type": "number"
+      },
+      "slug": {
+        "type": "string"
+      },
+      "system": {
+        "type": "boolean"
+      },
+      "title": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "slug",
+      "title",
+      "emoji",
+      "order",
+      "system"
     ],
     "type": "object"
   },
