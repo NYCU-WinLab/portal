@@ -11982,6 +11982,67 @@
             "seq": {
               "type": "number"
             },
+            "task": {
+              "anyOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "assignees": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "avatar": {
+                            "anyOf": [
+                              {
+                                "type": "null"
+                              },
+                              {
+                                "type": "string"
+                              }
+                            ]
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "avatar"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "due_on": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "status": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "due_on",
+                    "assignees"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "thread_root_id": {
               "anyOf": [
                 {
@@ -12007,6 +12068,7 @@
             "attachments",
             "replies",
             "announcement",
+            "task",
             "id",
             "seq",
             "thread_root_id",

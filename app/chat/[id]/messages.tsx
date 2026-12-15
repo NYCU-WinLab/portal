@@ -55,6 +55,7 @@ import {
   useDroppedFiles,
   useUploads,
 } from "./files"
+import { type MessageTask, TaskLine } from "./task-line"
 
 export type Item = {
   id: string
@@ -81,6 +82,7 @@ export type Item = {
     unread: boolean
     readers: { read: number; members: number } | null
   } | null
+  task?: MessageTask | null
 }
 
 const tz = "Asia/Taipei"
@@ -323,6 +325,15 @@ export function Messages({
                 )}
                 {!!m.attachments?.length && (
                   <MessageFiles files={m.attachments} own={own} />
+                )}
+                {m.task && !m.deleted && (
+                  <TaskLine
+                    threadId={m.id}
+                    task={m.task}
+                    canChange={
+                      mine(m) || m.task.assignees.some((a) => a.id === me.id)
+                    }
+                  />
                 )}
               </Message>
             </React.Fragment>

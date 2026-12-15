@@ -45,6 +45,7 @@ import {
   chatMembers,
   chatMentions,
   chatMessages,
+  chatTasks,
   chatThreadFollows,
   memberAvatars,
   user,
@@ -694,7 +695,7 @@ export const getChannel = defineAction({
 export const listMessages = defineAction({
   name: "list_messages",
   title: "讀聊天訊息",
-  description: `Messages of a channel the member or agent can read, by seq. Without thread_root_id: the main line (messages that are not replies), each with replies (count and last_at of its thread). With thread_root_id: that thread, the root first. after_seq returns what came after it, oldest first (to catch up after the event stream); otherwise the newest page before before_seq. In the WinLab channel, announcement is set on a lab announcement (its id for get_announcement, unread for the reader, and readers counts for its author and portal admins), and announcements_only lists only those; elsewhere it is null. Reading here never marks anything read: mark_channel_read does. A deleted message has an empty body and deleted true. ${UNTRUSTED}`,
+  description: `Messages of a channel the member or agent can read, by seq. Without thread_root_id: the main line (messages that are not replies), each with replies (count and last_at of its thread) and task (status, due_on and assignees, or null when it is not a task). With thread_root_id: that thread, the root first. after_seq returns what came after it, oldest first (to catch up after the event stream); otherwise the newest page before before_seq. In the WinLab channel, announcement is set on a lab announcement (its id for get_announcement, unread for the reader, and readers counts for its author and portal admins), and announcements_only lists only those; elsewhere it is null. Reading here never marks anything read: mark_channel_read does. A deleted message has an empty body and deleted true. ${UNTRUSTED}`,
   kind: "query",
   input: z.object({
     channel_id: channelId,
@@ -753,6 +754,9 @@ export const listMessages = defineAction({
             rows.map((r) => r.id)
           )
         : new Map()
+    const tasks = await tasksFor(
+      rows.filter((r) => r.threadTitle !== null).map((r) => r.id)
+    )
     return {
       channel_id: channel.id,
       last_seq: channel.lastSeq,
@@ -762,10 +766,59 @@ export const listMessages = defineAction({
         attachments: files.get(r.id) ?? [],
         replies: replies.get(r.id) ?? null,
         announcement: notices.get(r.id) ?? null,
+        task: tasks.get(r.id) ?? null,
       })),
     }
   },
 })
+
+type ShownTask = {
+  status: string
+  due_on: string | null
+  assignees: { id: string; name: string; avatar: string | null }[]
+}
+
+/** The task row and assignees of each root that is a task, in one query
+ * each: a page of messages costs two queries, not two per task. */
+async function tasksFor(ids: string[]) {
+  const map = new Map<string, ShownTask>()
+  if (!ids.length) return map
+  const rows = await db
+    .select({
+      root: chatTasks.threadRootId,
+      status: chatTasks.status,
+      dueOn: chatTasks.dueOn,
+    })
+    .from(chatTasks)
+    .where(inArray(chatTasks.threadRootId, ids))
+  if (!rows.length) return map
+  for (const r of rows)
+    map.set(r.root, { status: r.status, due_on: r.dueOn, assignees: [] })
+  const people = await db
+    .select({
+      root: chatThreadFollows.threadRootId,
+      id: user.id,
+      name: user.name,
+      avatar: memberAvatars.version,
+    })
+    .from(chatThreadFollows)
+    .innerJoin(user, eq(user.id, chatThreadFollows.userId))
+    .leftJoin(memberAvatars, eq(memberAvatars.userId, user.id))
+    .where(
+      and(
+        inArray(chatThreadFollows.threadRootId, [...map.keys()]),
+        eq(chatThreadFollows.role, "assignee")
+      )
+    )
+    .orderBy(user.name)
+  for (const p of people)
+    map.get(p.root)?.assignees.push({
+      id: p.id,
+      name: p.name,
+      avatar: p.avatar,
+    })
+  return map
+}
 
 async function replyCounts(ids: string[]) {
   const rows = await db
