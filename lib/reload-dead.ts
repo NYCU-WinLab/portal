@@ -1,0 +1,4 @@
+// A build file that does not arrive (its build was just replaced) leaves a
+// blank or dead page, so the page loads again: at once, then after 5 seconds
+// (the server may still be starting), then no more for a minute.
+export const reloadDead = `(()=>{const again=()=>{const k="portal:reloaded";let n=0;try{const w=JSON.parse(sessionStorage.getItem(k)||"null");if(w&&Date.now()-w.at<60000)n=w.n;if(n>1||again.on)return;again.on=1;sessionStorage.setItem(k,JSON.stringify({at:Date.now(),n:n+1}))}catch{return}setTimeout(()=>location.reload(),n*5000)};addEventListener("error",e=>{const t=e.target,u=t&&(t.src||t.href);if(typeof u==="string"&&u.includes("/_next/static/")&&(t.tagName==="SCRIPT"||t.tagName==="LINK"&&t.rel==="stylesheet"))again()},true);addEventListener("unhandledrejection",e=>{if(e.reason&&e.reason.name==="ChunkLoadError")again()})})()`

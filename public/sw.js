@@ -3,13 +3,19 @@
 // offline page.
 //
 // What it keeps is the same for everyone: build files (/_next/static, named
-// by their content) and /offline, which holds no data. A page, an API answer
+// by their content), /offline and /offline/launch, which hold no data. A page, an API answer
 // or anything about signing in always comes from the network and is never
 // stored, so a deploy leaves no old page behind and a shared device never
 // shows someone else's. The member's own chat is kept by lib/offline.ts.
 
 const CACHE = "portal-static-1"
 const SHELL = "/offline"
+// The outline the installed app opens with, while the real page is on its way.
+const LAUNCH = "/offline/launch"
+// Put here by a page that runs as the installed app.
+const INSTALLED = "/installed"
+// A page that takes longer than this is answered with the offline page.
+const PATIENCE = 10_000
 const MAX_FILES = 400
 const HOUR = 60 * 60 * 1000
 
@@ -27,10 +33,15 @@ async function keepShell() {
     })
   )
   await cache.put(SHELL, page)
+  const launch = await fetch(LAUNCH, {
+    cache: "no-cache",
+    credentials: "omit",
+  })
+  if (launch.ok && !launch.redirected) await cache.put(LAUNCH, launch)
   // Files of earlier builds go, oldest first.
   const kept = (await cache.keys()).filter(({ url }) => {
     const path = new URL(url).pathname
-    return path !== SHELL && !files.has(path)
+    return path.startsWith("/_next/static/") && !files.has(path)
   })
   await Promise.all(
     kept
@@ -62,7 +73,8 @@ let shellAt = Date.now()
 let refreshing = false
 async function refreshShell() {
   if (refreshing) return
-  const kept = await caches.match(SHELL, { cacheName: CACHE })
+  const cache = await caches.open(CACHE)
+  const kept = (await cache.match(SHELL)) && (await cache.match(LAUNCH))
   if (kept && Date.now() - shellAt < HOUR) return
   refreshing = true
   try {
@@ -72,6 +84,24 @@ async function refreshShell() {
     refreshing = false
   }
 }
+
+/** Whether this is the installed app starting: no window of it is open. */
+async function isOpening(event) {
+  if (!(await caches.match(INSTALLED, { cacheName: CACHE }))) return false
+  const windows = await self.clients.matchAll({
+    type: "window",
+    includeUncontrolled: true,
+  })
+  return windows.every((w) => w.id === event.resultingClientId)
+}
+
+const inTime = (page) =>
+  Promise.race([
+    page,
+    new Promise((_, late) =>
+      setTimeout(() => late(new Error("too slow")), PATIENCE)
+    ),
+  ])
 
 // Signing in and what is not a page: the browser handles them alone.
 const ALONE = /^\/(?:api|oauth|mcp|sign-in|consent|\.well-known)(?:\/|$)/
@@ -97,16 +127,31 @@ self.addEventListener("fetch", (event) => {
   }
 
   if (request.mode !== "navigate" || ALONE.test(url.pathname)) return
+  const home = url.pathname === "/" && !url.search
   event.respondWith(
     (async () => {
+      // The outline asks for this page again as soon as it is on screen.
+      if (home && (await isOpening(event))) {
+        const launch = await caches.match(LAUNCH, { cacheName: CACHE })
+        if (launch) return launch
+      }
+      const page = (async () =>
+        (await event.preloadResponse) ?? (await fetch(request)))()
+      // A page nobody waits for any more still fails quietly.
+      page.catch(() => {})
+      const shell = () => caches.match(SHELL, { cacheName: CACHE })
       try {
-        const answer = (await event.preloadResponse) ?? (await fetch(request))
+        const answer = await inTime(page)
+        // The server is being replaced: the offline page has a retry button.
+        if (answer.status >= 502 && answer.status <= 504)
+          return (await shell()) ?? answer
         event.waitUntil(refreshShell().catch(() => {}))
         return answer
       } catch (error) {
-        const shell = await caches.match(SHELL, { cacheName: CACHE })
-        if (shell) return shell
-        throw error
+        const kept = await shell()
+        if (kept) return kept
+        // Nothing kept yet, so a slow page is still better than none.
+        return page
       }
     })()
   )

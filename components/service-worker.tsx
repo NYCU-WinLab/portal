@@ -3,6 +3,7 @@
 import { useEffect } from "react"
 
 import { ownsPushDevice } from "@/app/push-actions"
+import { installedApp } from "@/lib/installed-app"
 import { pushSubscription } from "@/lib/push-subscription"
 
 const CHECKED = "portal:push-checked"
@@ -16,6 +17,12 @@ export function ServiceWorker({ userId }: { userId: string }) {
     if (!("serviceWorker" in navigator)) return
     void (async () => {
       await navigator.serviceWorker.register("/sw.js")
+      // Tells the worker this is the installed app, which opens with an
+      // outline of the page (public/sw.js, /offline/launch).
+      if (installedApp())
+        await (
+          await caches.open("portal-static-1")
+        ).put("/installed", new Response(""))
       if (sessionStorage.getItem(CHECKED) === userId) return
       sessionStorage.setItem(CHECKED, userId)
       const sub = await pushSubscription()
