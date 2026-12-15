@@ -203,25 +203,10 @@ function CropDialog({
   )
 }
 
-// A member's or an agent's picture: every signed-in lab member sees it next
-// to the name. A picked file opens the crop dialog before anything is
-// uploaded. The page passes what each button does.
-export function AvatarSettings({
-  name,
-  src,
-  save,
-  remove,
-  gravatar,
-  size = "size-24",
-}: {
-  name: string
-  /** The picture now, null without one. */
-  src: string | null
-  save: Save
-  remove: () => Result
-  gravatar?: () => Result
-  size?: string
-}) {
+// Picks a picture and crops it before anything is uploaded. `open` is for a
+// press: a button, or a menu item. `dialog` stays mounted beside it, so it
+// outlives the menu that called it.
+export function useAvatarPicker(save: Save) {
   const input = React.useRef<HTMLInputElement>(null)
   const [file, setFile] = React.useState<File | null>(null)
   const close = React.useCallback(() => setFile(null), [])
@@ -237,23 +222,52 @@ export function AvatarSettings({
     setFile(file)
   }
 
+  return {
+    open: () => input.current?.click(),
+    dialog: (
+      <>
+        <input
+          ref={input}
+          type="file"
+          accept="image/png,image/jpeg,image/webp"
+          aria-label="頭像圖片"
+          className="hidden"
+          onChange={pick}
+        />
+        <CropDialog file={file} onClose={close} save={save} />
+      </>
+    ),
+  }
+}
+
+// A member's picture: every signed-in lab member sees it next to the name.
+// The page passes what each button does.
+export function AvatarSettings({
+  name,
+  src,
+  save,
+  remove,
+  gravatar,
+}: {
+  name: string
+  /** The picture now, null without one. */
+  src: string | null
+  save: Save
+  remove: () => Result
+  gravatar?: () => Result
+}) {
+  const picker = useAvatarPicker(save)
+
   return (
     <div className="flex items-center gap-6">
-      <Avatar className={size}>
+      <Avatar className="size-24">
         {src && <AvatarImage src={src} alt="" />}
         <AvatarFallback className="text-title">
           {Array.from(name.trim())[0] ?? "?"}
         </AvatarFallback>
       </Avatar>
       <div className="flex flex-wrap gap-2">
-        <input
-          ref={input}
-          type="file"
-          accept="image/png,image/jpeg,image/webp"
-          className="hidden"
-          onChange={pick}
-        />
-        <Button variant="outline" onClick={() => input.current?.click()}>
+        <Button variant="outline" onClick={picker.open}>
           {src ? "換一張" : "上傳"}
         </Button>
         {gravatar && (
@@ -274,7 +288,7 @@ export function AvatarSettings({
           />
         )}
       </div>
-      <CropDialog file={file} onClose={close} save={save} />
+      {picker.dialog}
     </div>
   )
 }
