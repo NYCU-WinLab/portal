@@ -5,7 +5,9 @@ import {
   FocusTitle,
   FocusMeta,
 } from "@/components/focus"
+import { AddressTabs, pickTab } from "@/components/address-tabs"
 import { FieldList, FieldRow } from "@/components/field-list"
+import { EmptyState } from "@/components/empty-state"
 import { PageHeader, SectionHeader } from "@/components/page-header"
 import { PortalShell } from "@/components/portal-shell"
 import { Badge } from "@/components/ui/badge"
@@ -24,9 +26,7 @@ import { requireActor } from "@/lib/auth/session"
 import { ntd } from "@/lib/money"
 import { accountConsoleUrl } from "@/lib/keycloak"
 
-import { AliasSettings } from "./alias-settings"
-import { loadGravatar, removeAvatar, saveAvatar } from "./actions"
-import { AvatarSettings } from "./avatar-settings"
+import { AliasGroup, AvatarRow } from "./account-settings"
 import { DoorGreetingSettings } from "./door-greeting-settings"
 import { SignatureSettings } from "./signature-settings"
 import { SignOutButton } from "./sign-out-button"
@@ -59,8 +59,21 @@ function groupLabel(group: string) {
   return /^\d+$/.test(leaf) ? `${leaf} 級` : (statusLabel[leaf] ?? null)
 }
 
-export default async function ProfilePage() {
-  const actor = await requireActor("/profile")
+const tabs = [
+  { value: "account" },
+  { value: "signature" },
+  { value: "door" },
+  { value: "records" },
+]
+
+export default async function ProfilePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string }>
+}) {
+  const { tab } = await searchParams
+  const initial = pickTab(tabs, tab)
+  const actor = await requireActor(tab ? `/profile?tab=${initial}` : "/profile")
   const [
     profile,
     stats,
@@ -127,123 +140,146 @@ export default async function ProfilePage() {
             </FocusMeta>
           )}
         </Focus>
-        {"error" in profile ? (
-          <p className="text-muted-foreground">{profile.error}</p>
-        ) : (
-          <FieldList>
-            {fields.map(([key, label]) => (
-              <FieldRow key={key} label={label}>
-                {profile[key] || (
-                  <span className="text-muted-foreground">未填</span>
-                )}
-              </FieldRow>
-            ))}
-            <FieldRow label="分組">
-              {profile.groups.some(groupLabel) ? (
-                <div className="flex flex-wrap gap-2">
-                  {profile.groups.map(groupLabel).map(
-                    (group) =>
-                      group && (
-                        <Badge key={group} variant="outline">
-                          {group}
-                        </Badge>
-                      )
+        <AddressTabs
+          initial={initial}
+          tabs={[
+            {
+              value: "account",
+              label: "帳號",
+              content: (
+                <div className="flex flex-col gap-8">
+                  {"error" in profile ? (
+                    <p className="text-muted-foreground">{profile.error}</p>
+                  ) : (
+                    <FieldList>
+                      {fields.map(([key, label]) => (
+                        <FieldRow key={key} label={label}>
+                          {profile[key] || (
+                            <span className="text-muted-foreground">未填</span>
+                          )}
+                        </FieldRow>
+                      ))}
+                      <FieldRow label="分組">
+                        {profile.groups.some(groupLabel) ? (
+                          <div className="flex flex-wrap gap-2">
+                            {profile.groups.map(groupLabel).map(
+                              (group) =>
+                                group && (
+                                  <Badge key={group} variant="outline">
+                                    {group}
+                                  </Badge>
+                                )
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-muted-foreground">
+                            沒有分組
+                          </span>
+                        )}
+                      </FieldRow>
+                    </FieldList>
+                  )}
+                  <AvatarRow
+                    name={"error" in profile ? "" : (profile.chineseName ?? "")}
+                    src={
+                      avatar &&
+                      `/avatars/${actor.userId}?size=large&v=${avatar.version}`
+                    }
+                  />
+                  <AliasGroup aliases={aliases.aliases} />
+                </div>
+              ),
+            },
+            {
+              value: "signature",
+              label: "簽名",
+              content: (
+                <SignatureSettings
+                  image={image.dataUrl}
+                  stamp={signature.stamp}
+                  corner={signature.corner}
+                />
+              ),
+            },
+            {
+              value: "door",
+              label: "門口",
+              content: (
+                <DoorGreetingSettings
+                  suffix={door.suffix}
+                  speakName={door.speak_name}
+                  playlist={door.playlist}
+                />
+              ),
+            },
+            {
+              value: "records",
+              label: "紀錄",
+              content: (
+                <div className="flex flex-col gap-12">
+                  {mine && (
+                    <section className="flex flex-col gap-6">
+                      <SectionHeader title="實驗室會議" />
+                      <FieldList>
+                        <FieldRow label="報告">
+                          {count(mine.presented, mine.presentScheduled)}
+                        </FieldRow>
+                        <FieldRow label="提問">
+                          {count(mine.asked, mine.askScheduled)}
+                        </FieldRow>
+                        <FieldRow label="請假">
+                          {count(mine.leaves, mine.leaveScheduled)}
+                        </FieldRow>
+                      </FieldList>
+                    </section>
+                  )}
+                  {lunch && (
+                    <section className="flex flex-col gap-6">
+                      <SectionHeader title="便當" />
+                      <FieldList>
+                        <FieldRow label="點過">
+                          {lunch.dishes} 份，{lunch.kinds} 種
+                        </FieldRow>
+                        <FieldRow label="花了">{ntd(lunch.spent)}</FieldRow>
+                        {lunch.favorite && (
+                          <FieldRow label="最常點">
+                            {lunch.favorite.name} × {lunch.favorite.count}
+                          </FieldRow>
+                        )}
+                      </FieldList>
+                    </section>
+                  )}
+                  {paid && (
+                    <section className="flex flex-col gap-6">
+                      <SectionHeader title="記帳" />
+                      <FieldList>
+                        <FieldRow label="報帳">
+                          {paid.entries} 筆，{ntd(paid.total)}
+                        </FieldRow>
+                        {paid.owed > 0 && (
+                          <FieldRow label="未轉帳">{ntd(paid.owed)}</FieldRow>
+                        )}
+                      </FieldList>
+                    </section>
+                  )}
+                  {travel && (
+                    <section className="flex flex-col gap-6">
+                      <SectionHeader title="出差" />
+                      <FieldList>
+                        <FieldRow label="上傳">
+                          {travel.trips} 趟，{travel.files} 份
+                        </FieldRow>
+                      </FieldList>
+                    </section>
+                  )}
+                  {!mine && !lunch && !paid && !travel && (
+                    <EmptyState noun="紀錄" />
                   )}
                 </div>
-              ) : (
-                <span className="text-muted-foreground">沒有分組</span>
-              )}
-            </FieldRow>
-          </FieldList>
-        )}
-        <section className="flex flex-col gap-6">
-          <SectionHeader title="暱稱" />
-          <AliasSettings aliases={aliases.aliases} />
-        </section>
-        <section className="flex flex-col gap-6">
-          <SectionHeader title="頭像" />
-          <AvatarSettings
-            name={"error" in profile ? "" : (profile.chineseName ?? "")}
-            src={
-              avatar &&
-              `/avatars/${actor.userId}?size=large&v=${avatar.version}`
-            }
-            save={saveAvatar}
-            remove={removeAvatar}
-            gravatar={loadGravatar}
-          />
-        </section>
-        <section className="flex flex-col gap-6">
-          <SectionHeader title="簽名" />
-          <SignatureSettings
-            image={image.dataUrl}
-            stamp={signature.stamp}
-            corner={signature.corner}
-          />
-        </section>
-        <section className="flex flex-col gap-6">
-          <SectionHeader title="門口歡迎" />
-          <DoorGreetingSettings
-            suffix={door.suffix}
-            speakName={door.speak_name}
-            playlist={door.playlist}
-          />
-        </section>
-        {mine && (
-          <section className="flex flex-col gap-6">
-            <SectionHeader title="實驗室會議" />
-            <FieldList>
-              <FieldRow label="報告">
-                {count(mine.presented, mine.presentScheduled)}
-              </FieldRow>
-              <FieldRow label="提問">
-                {count(mine.asked, mine.askScheduled)}
-              </FieldRow>
-              <FieldRow label="請假">
-                {count(mine.leaves, mine.leaveScheduled)}
-              </FieldRow>
-            </FieldList>
-          </section>
-        )}
-        {lunch && (
-          <section className="flex flex-col gap-6">
-            <SectionHeader title="便當" />
-            <FieldList>
-              <FieldRow label="點過">
-                {lunch.dishes} 份，{lunch.kinds} 種
-              </FieldRow>
-              <FieldRow label="花了">{ntd(lunch.spent)}</FieldRow>
-              {lunch.favorite && (
-                <FieldRow label="最常點">
-                  {lunch.favorite.name} × {lunch.favorite.count}
-                </FieldRow>
-              )}
-            </FieldList>
-          </section>
-        )}
-        {paid && (
-          <section className="flex flex-col gap-6">
-            <SectionHeader title="記帳" />
-            <FieldList>
-              <FieldRow label="報帳">
-                {paid.entries} 筆，{ntd(paid.total)}
-              </FieldRow>
-              {paid.owed > 0 && (
-                <FieldRow label="未轉帳">{ntd(paid.owed)}</FieldRow>
-              )}
-            </FieldList>
-          </section>
-        )}
-        {travel && (
-          <section className="flex flex-col gap-6">
-            <SectionHeader title="出差" />
-            <FieldList>
-              <FieldRow label="上傳">
-                {travel.trips} 趟，{travel.files} 份
-              </FieldRow>
-            </FieldList>
-          </section>
-        )}
+              ),
+            },
+          ]}
+        />
       </div>
     </PortalShell>
   )
