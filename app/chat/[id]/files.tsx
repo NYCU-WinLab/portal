@@ -366,6 +366,62 @@ export function RemovePictures({
   )
 }
 
+/** One image in a message. Its box pulses until the image is there; one
+ * that fails (the portal was restarting) is asked for again by itself. */
+function Thumb({
+  file: f,
+  alone,
+  onOpen,
+}: {
+  file: SentFile
+  alone: boolean
+  onOpen: () => void
+}) {
+  const [loaded, setLoaded] = React.useState(false)
+  const [tries, setTries] = React.useState(0)
+  const timer = React.useRef<ReturnType<typeof setTimeout>>(undefined)
+  const again = () => {
+    clearTimeout(timer.current)
+    if (tries < 5)
+      timer.current = setTimeout(() => setTries(tries + 1), 1000 * 2 ** tries)
+  }
+  React.useEffect(() => () => clearTimeout(timer.current), [])
+  const src = url(f.id, f.content_type === "image/gif" ? "full" : "thumb")
+  return (
+    <button
+      type="button"
+      aria-label={`看大圖 ${f.name}`}
+      onClick={onOpen}
+      className={cn(
+        "overflow-hidden rounded-control bg-muted outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+        !loaded && "animate-pulse"
+      )}
+    >
+      {/* eslint-disable-next-line @next/next/no-img-element -- served by /chat/files behind the session */}
+      <img
+        // It may be done, or have failed, before React takes the page over.
+        ref={(img) => {
+          if (!img?.complete) return
+          if (img.naturalWidth) setLoaded(true)
+          else if (!timer.current) again()
+        }}
+        src={tries ? `${src}?try=${tries}` : src}
+        alt={f.name}
+        loading="lazy"
+        onLoad={() => setLoaded(true)}
+        onError={again}
+        {...(alone
+          ? single(f)
+          : { width: f.width ?? undefined, height: f.height ?? undefined })}
+        className={cn(
+          "block",
+          alone ? "h-auto max-w-full" : "aspect-square size-full object-cover"
+        )}
+      />
+    </button>
+  )
+}
+
 /** A sent message's files: images as images (tap opens them alone on the
  * screen; removing is in the message's menu), the rest as rows
  * to download. own lets the sender remove one. */
@@ -399,36 +455,12 @@ export function MessageFiles({
           )}
         >
           {images.map((f, index) => (
-            <button
+            <Thumb
               key={f.id}
-              type="button"
-              aria-label={`看大圖 ${f.name}`}
-              onClick={() => setOpen(index)}
-              className="overflow-hidden rounded-control bg-muted outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element -- served by /chat/files behind the session */}
-              <img
-                src={
-                  f.content_type === "image/gif"
-                    ? url(f.id, "full")
-                    : url(f.id, "thumb")
-                }
-                alt={f.name}
-                loading="lazy"
-                {...(images.length === 1
-                  ? single(f)
-                  : {
-                      width: f.width ?? undefined,
-                      height: f.height ?? undefined,
-                    })}
-                className={cn(
-                  "block",
-                  images.length === 1
-                    ? "h-auto max-w-full"
-                    : "aspect-square size-full object-cover"
-                )}
-              />
-            </button>
+              file={f}
+              alone={images.length === 1}
+              onOpen={() => setOpen(index)}
+            />
           ))}
         </div>
       )}
