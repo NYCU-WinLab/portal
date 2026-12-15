@@ -3603,6 +3603,100 @@
           }
         ]
       },
+      "peer": {
+        "anyOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "avatar": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "display_name": {
+                "type": "string"
+              },
+              "handle": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "agent",
+                  "member"
+                ],
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "nickname": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "note": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "owner": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "name",
+              "display_name",
+              "note",
+              "owner",
+              "nickname",
+              "label",
+              "kind",
+              "id",
+              "handle",
+              "avatar"
+            ],
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
       "role": {
         "anyOf": [
           {
@@ -3635,6 +3729,7 @@
       "id",
       "kind",
       "name",
+      "peer",
       "topic",
       "group",
       "winlab",
@@ -12411,16 +12506,57 @@
                               }
                             ]
                           },
+                          "display_name": {
+                            "type": "string"
+                          },
                           "id": {
+                            "type": "string"
+                          },
+                          "label": {
                             "type": "string"
                           },
                           "name": {
                             "type": "string"
+                          },
+                          "nickname": {
+                            "anyOf": [
+                              {
+                                "type": "null"
+                              },
+                              {
+                                "type": "string"
+                              }
+                            ]
+                          },
+                          "note": {
+                            "anyOf": [
+                              {
+                                "type": "null"
+                              },
+                              {
+                                "type": "string"
+                              }
+                            ]
+                          },
+                          "owner": {
+                            "anyOf": [
+                              {
+                                "type": "null"
+                              },
+                              {
+                                "type": "string"
+                              }
+                            ]
                           }
                         },
                         "required": [
-                          "id",
                           "name",
+                          "display_name",
+                          "note",
+                          "owner",
+                          "nickname",
+                          "label",
+                          "id",
                           "avatar"
                         ],
                         "type": "object"

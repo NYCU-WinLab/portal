@@ -13,6 +13,18 @@ const eslintConfig = defineConfig([
     "build/**",
     "next-env.d.ts",
   ]),
+  {
+    rules: {
+      "no-restricted-properties": [
+        "error",
+        {
+          property: "getSubscription",
+          message:
+            "Use pushSubscription() from lib/push-subscription: some WebKit builds hang the page here.",
+        },
+      ],
+    },
+  },
 ]);
 
 export default eslintConfig;
