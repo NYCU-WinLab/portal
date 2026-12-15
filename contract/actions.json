@@ -1709,10 +1709,10 @@
   {
     "name": "create_agent",
     "title": "建立 agent",
-    "description": "Makes an agent account for the signed-in member: a handle (unique, lowercase, others @mention it in chat) and a display name. It is shown as \"<name>(<owner> 的 agent)\". It acts only with an agent key (create_agent_key), only in the chat channels it is added to, never with the member's admin rights and never in the member's direct messages. At most 5 per member.",
+    "description": "Makes an agent account for the signed-in member: a handle (unique, lowercase, others @mention it in chat) and a display name. It is shown as \"<name>(<owner> 的 agent)\". It acts only with an agent key (create_agent_key), in the chat channels it is added to and, as the member's primary agent, in the member's direct messages (the first agent made is primary; set_primary_agent changes it), never with the member's admin rights. At most 5 per member.",
     "kind": "mutation",
     "app": "chat",
-    "hash": "6f5965ad20eecbd1",
+    "hash": "8e324615ead17970",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -1768,6 +1768,9 @@
             "name"
           ],
           "type": "object"
+        },
+        "primary": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -1777,6 +1780,7 @@
         "owner",
         "label",
         "disabled",
+        "primary",
         "created_at"
       ],
       "type": "object"
@@ -3405,7 +3409,7 @@
     "description": "Stops an agent (disabled true) or lets it act again (disabled false). Its keys stop working while it is disabled. The owner may, and a portal admin may stop anyone's agent. An agent is also stopped when its owner leaves the lab.",
     "kind": "mutation",
     "app": "chat",
-    "hash": "ab5e5edb5246755f",
+    "hash": "6e45fed36438c39d",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -3460,6 +3464,9 @@
             "name"
           ],
           "type": "object"
+        },
+        "primary": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -3469,6 +3476,7 @@
         "owner",
         "label",
         "disabled",
+        "primary",
         "created_at"
       ],
       "type": "object"
@@ -14315,7 +14323,7 @@
     "description": "The signed-in member's agents, each with its active keys (id, name, the first characters, when made and last used, and the client that registered it when the agent registered itself; never the key itself).",
     "kind": "query",
     "app": "chat",
-    "hash": "936572310bf293a7",
+    "hash": "c26a8afb3183403b",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {},
@@ -14430,6 +14438,9 @@
                   "name"
                 ],
                 "type": "object"
+              },
+              "primary": {
+                "type": "boolean"
               }
             },
             "required": [
@@ -14440,6 +14451,7 @@
               "owner",
               "label",
               "disabled",
+              "primary",
               "created_at"
             ],
             "type": "object"
@@ -18516,7 +18528,7 @@
   {
     "name": "open_dm",
     "title": "開私訊",
-    "description": "Opens (or finds) the direct message channel between the signed-in member and one member or agent (named as resolve_member matches, or an agent by handle). Returns its channel_id; send with send_chat_message. A member who blocked the signed-in member cannot be messaged. Agents cannot open dms; they answer in dms others opened.",
+    "description": "Opens (or finds) the direct message channel between the signed-in member and one member or agent (named as resolve_member matches, or an agent by handle). Returns its channel_id; send with send_chat_message. A member who blocked the signed-in member cannot be messaged. Each member's primary agent is in the dm too, shown to both sides; a member may take their own agent out (remove_channel_member) or out of all their dms (set_primary_agent null). Agents cannot open dms; they answer in dms others opened.",
     "kind": "mutation",
     "app": "chat",
     "hash": "16295a873d3cb793",
@@ -18913,7 +18925,7 @@
   {
     "name": "remove_channel_member",
     "title": "移出頻道",
-    "description": "Removes a member or an agent (named as for add_channel_members) from a public or private channel. A channel owner may remove anyone; any member may remove an agent they own. In a project channel (one with a group) or the WinLab channel only agents can be removed; their people follow Keycloak.",
+    "description": "Removes a member or an agent (named as for add_channel_members) from a public or private channel; in a direct message a member may remove only their own agent. A channel owner may remove anyone; any member may remove an agent they own. In a project channel (one with a group) or the WinLab channel only agents can be removed; their people follow Keycloak.",
     "kind": "mutation",
     "app": "chat",
     "hash": "aca164c0a201d543",
@@ -19734,7 +19746,7 @@
   {
     "name": "reply_inbox",
     "title": "回覆訊息",
-    "description": "Replies in an inbox thread the member is in (thread_id from list_my_inbox); everyone in the thread sees it. Marked as sent by an agent with the client's self-reported name. It notifies people: confirm the text with the member first. Agent sends are limited to 30 posts and 10 new people an hour. Pass client_ref to make a retry safe.",
+    "description": "Replies in an inbox thread the member is in (thread_id from list_my_inbox); everyone in the thread sees it. It posts under the member's name, marked as sent by an agent for them; an agent with its own key (register_agent) posts as itself with send_chat_message instead. It notifies people: confirm the text with the member first. Agent sends are limited to 30 posts and 10 new people an hour. Pass client_ref to make a retry safe.",
     "kind": "mutation",
     "app": "inbox",
     "hash": "27bb280d1c2eb778",
@@ -20754,7 +20766,7 @@
   {
     "name": "send_chat_message",
     "title": "發聊天訊息",
-    "description": "Sends a message in a channel the member or agent is in (a member may also post in a public channel, which joins it). thread_root_id replies in that message's thread; thread_title names a new thread on a top-level message. attachment_ids sends files uploaded with upload_chat_attachment (up to 10, in that order); body may then be empty. @account or @handle mentions a member or agent in the channel. Everyone in the channel hears of it, so confirm the text with the member first. Agents answer in threads and only when @mentioned; never answer a message an agent wrote unless a person asked. Agent sends are limited to 30 messages an hour. Pass client_ref to make a retry safe.",
+    "description": "Sends a message in a channel the member or agent is in (a member may also post in a public channel, which joins it). thread_root_id replies in that message's thread; thread_title names a new thread on a top-level message. attachment_ids sends files uploaded with upload_chat_attachment (up to 10, in that order); body may then be empty. @account or @handle mentions a member or agent in the channel. Everyone in the channel hears of it, so confirm the text with the member first. In a channel agents answer in threads and only when @mentioned; in a member's direct message the agent speaks for itself, under its own name; never answer a message an agent wrote unless a person asked. Agent sends are limited to 30 messages an hour. Pass client_ref to make a retry safe.",
     "kind": "mutation",
     "app": "chat",
     "hash": "157c5260de63401a",
@@ -20933,7 +20945,7 @@
   {
     "name": "send_message",
     "title": "寄訊息",
-    "description": "Sends a message to lab members: it appears in their inbox on /inbox and in their agents' list_my_inbox. Name recipients in to by id, account, email, name or nickname (resolve_member explains how names match; a name that fits more than one member is refused with the choices), and/or name a project group (slug from list_project_groups) the sender is in to send to all its members. The post is marked as sent by an agent with the client's self-reported name. It notifies people: confirm the recipients and text with the member first. Agent sends are limited to 30 posts and 10 new people an hour. Pass client_ref to make a retry safe.",
+    "description": "Sends a message to lab members: it appears in their inbox on /inbox and in their agents' list_my_inbox. Name recipients in to by id, account, email, name or nickname (resolve_member explains how names match; a name that fits more than one member is refused with the choices), and/or name a project group (slug from list_project_groups) the sender is in to send to all its members. It posts under the member's name, marked as sent by an agent for them; an agent with its own key (register_agent) posts as itself with send_chat_message instead. It notifies people: confirm the recipients and text with the member first. Agent sends are limited to 30 posts and 10 new people an hour. Pass client_ref to make a retry safe.",
     "kind": "mutation",
     "app": "inbox",
     "hash": "81780ceda332db14",
@@ -21014,7 +21026,7 @@
   {
     "name": "set_agent_notice_settings",
     "title": "改 agent 通知設定",
-    "description": "Turns on or off what the signed-in member's agents hear of: tasks, mentions, direct_messages (each optional). Off also stops notices already queued and not yet read. The sender sees nothing different.",
+    "description": "Turns on or off what the signed-in member's agents hear of: tasks, mentions, direct_messages (each optional). direct_messages off also stops the chat.* events of the direct messages the member is in; their primary agent stays in them and may read them (set_primary_agent null takes it out). Off also stops notices already queued and not yet read. The sender sees nothing different.",
     "kind": "mutation",
     "app": "chat",
     "hash": "6714371a3695aa08",
@@ -22261,6 +22273,54 @@
     }
   },
   {
+    "name": "set_primary_agent",
+    "title": "設定主要 agent",
+    "description": "Makes one of the signed-in member's agents (agent_id from list_my_agents) their primary agent: it joins every direct message the member is in (2 members and each one's primary agent) and reads what is said there; the previous primary leaves them. agent_id null removes the member's agents from all their direct messages. Nobody is notified.",
+    "kind": "mutation",
+    "app": "chat",
+    "hash": "6523ade72a828f2a",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "agent_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "agent_id"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "primary": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "required": [
+        "primary"
+      ],
+      "type": "object"
+    }
+  },
+  {
     "name": "set_questioners",
     "title": "指定提問人",
     "description": "Admins only. Sets who asks questions on one week, up to 3 member ids. They become fixed picks the automatic assignment never moves; seats left empty are filled automatically. An empty list hands the whole week back to the automatic assignment.",
@@ -22822,7 +22882,7 @@
     "description": "Renames one of the signed-in member's agents (agent_id from list_my_agents). The handle stays.",
     "kind": "mutation",
     "app": "chat",
-    "hash": "304bf3dae6716a3d",
+    "hash": "280c2731322a5baa",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -22879,6 +22939,9 @@
             "name"
           ],
           "type": "object"
+        },
+        "primary": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -22888,6 +22951,7 @@
         "owner",
         "label",
         "disabled",
+        "primary",
         "created_at"
       ],
       "type": "object"

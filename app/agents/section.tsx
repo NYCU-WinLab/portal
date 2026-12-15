@@ -8,7 +8,14 @@ import { type Actor, runAction } from "@/lib/actions/define"
 
 import { when } from "../inbox/when"
 import { registerSentence } from "./sentence"
-import { AgentNotices, AgentToggle, NewAgent, NewKey, RevokeKey } from "./forms"
+import {
+  AgentNotices,
+  AgentToggle,
+  NewAgent,
+  NewKey,
+  PrimaryToggle,
+  RevokeKey,
+} from "./forms"
 
 // The member's agents, their keys and how to register one: a section of
 // the chat settings page (/inbox/settings#agents).
@@ -33,6 +40,7 @@ export async function AgentsSection({ actor }: { actor: Actor }) {
               <span className="flex min-w-0 flex-col">
                 <span className="flex items-center gap-3">
                   <span className="truncate font-semibold">{a.name}</span>
+                  {a.primary && <Badge variant="outline">主要</Badge>}
                   {a.disabled && <Badge variant="muted">停用</Badge>}
                 </span>
                 <span className="truncate text-muted-foreground">
@@ -40,6 +48,7 @@ export async function AgentsSection({ actor }: { actor: Actor }) {
                 </span>
               </span>
               <span className="flex shrink-0 gap-3">
+                <PrimaryToggle agentId={a.id} primary={a.primary} />
                 <AgentToggle agentId={a.id} disabled={a.disabled} />
                 {!a.disabled && <NewKey agentId={a.id} name={a.name} />}
               </span>

@@ -234,9 +234,12 @@ export function useDroppedFiles(
     const overIt = (e: DragEvent) => hasFiles(e) && e.preventDefault()
     const drop = (e: DragEvent) => {
       if (!hasFiles(e)) return
-      e.preventDefault()
       depth = 0
       setOver(false)
+      // The composer takes a drop on itself (and prevents the default):
+      // only the overlay ends here, so the files are not added twice.
+      if (e.defaultPrevented) return
+      e.preventDefault()
       const files = Array.from(e.dataTransfer!.files)
       if (files.length) latest.current(files)
     }

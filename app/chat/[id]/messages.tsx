@@ -1,10 +1,11 @@
 "use client"
 
 import {
+  ImageIcon,
+  ListTodoIcon,
   MegaphoneIcon,
   MessageSquareIcon,
   PencilIcon,
-  PlusIcon,
   Trash2Icon,
 } from "lucide-react"
 import { useRouter } from "next/navigation"
@@ -15,6 +16,7 @@ import { Announcement } from "@/components/announcement"
 import { Composer, type Mentionable } from "@/components/composer"
 import { ConfirmDialog } from "@/components/confirm-dialog"
 import { FormDialog, FormField } from "@/components/form-dialog"
+import { type Member, MemberCombobox } from "@/components/member-combobox"
 import {
   DayDivider,
   Mention,
@@ -23,7 +25,6 @@ import {
   MessageThread,
   NewDivider,
 } from "@/components/message-list"
-import { Button } from "@/components/ui/button"
 import {
   Dialog,
   DialogContent,
@@ -36,6 +37,7 @@ import { report } from "@/lib/report"
 import { avatarSrc } from "@/lib/avatar-src"
 
 import { PostForm } from "../../bulletin/post-forms"
+import { assign } from "../../inbox/actions"
 import { MarkNoticeRead } from "../../inbox/forms"
 import {
   announce,
@@ -131,6 +133,7 @@ export function Messages({
   canSend,
   highlight,
   announcer = false,
+  assignable = [],
 }: {
   channelId: string
   items: Item[]
@@ -145,6 +148,8 @@ export function Messages({
   highlight?: number
   /** May post and change announcements here (WinLab, portal admins). */
   announcer?: boolean
+  /** Who a task here can go to: the channel's members, without the reader. */
+  assignable?: Member[]
 }) {
   const router = useRouter()
   const [firstRead] = React.useState(readSeq)
@@ -165,6 +170,7 @@ export function Messages({
     if (error) toast.error(error)
     else setUnreadBy(result?.readers?.unread.map((p) => p.name) ?? [])
   }
+  const [tasking, setTasking] = React.useState(false)
   const firstNew = items.find(
     (m) => m.seq > firstRead && m.author?.id !== me.id
   )?.id
@@ -183,11 +189,12 @@ export function Messages({
   }, [highlight])
   const mine = (m: Item) => m.author?.kind === "member" && m.author.id === me.id
 
-  // Files picked (later, from the composer's + menu), pasted or dropped
+  // Files picked from the composer's + menu, pasted or dropped
   // upload at once and go with the next message. Only the main line takes
   // dropped files, so an open reply pane beside it never uploads them twice.
   const uploads = useUploads(channelId)
   const dropping = useDroppedFiles(canSend && !thread, uploads.add)
+  const picker = React.useRef<HTMLInputElement>(null)
 
   async function post(body: string, title?: string) {
     const files = title ? [] : uploads.ids
@@ -217,6 +224,9 @@ export function Messages({
             !newDay &&
             m.id !== firstNew &&
             prev.author?.id === m.author?.id &&
+            // What an agent sent for a member never joins their own words.
+            prev.origin === m.origin &&
+            prev.client === m.client &&
             !m.thread_title &&
             !m.announcement &&
             new Date(m.at).getTime() - new Date(prev.at).getTime() < 5 * 6e4
@@ -247,7 +257,7 @@ export function Messages({
                       : undefined,
                   via:
                     m.origin === "agent" && m.author?.kind !== "agent"
-                      ? (m.client ?? "agent")
+                      ? `${m.client?.split("/")[0] ?? "agent"} 代發`
                       : undefined,
                 }}
                 time={clock(m.at)}
@@ -333,23 +343,44 @@ export function Messages({
           ready={uploads.ready}
           busy={uploads.busy}
           onFiles={uploads.add}
-          before={
-            thread ? undefined : announcer ? (
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label="發公告"
-                className="size-10 rounded-control"
-                onClick={() => setAnnouncing(true)}
-              >
-                <MegaphoneIcon />
-              </Button>
-            ) : (
-              <NewThread onSend={post} />
-            )
-          }
+          menu={[
+            ...(announcer && !thread
+              ? [
+                  {
+                    label: "發公告",
+                    icon: <MegaphoneIcon />,
+                    onSelect: () => setAnnouncing(true),
+                  },
+                ]
+              : []),
+            ...(assignable.length > 0 && !thread
+              ? [
+                  {
+                    label: "新增工單",
+                    icon: <ListTodoIcon />,
+                    onSelect: () => setTasking(true),
+                  },
+                ]
+              : []),
+            {
+              label: "圖片與檔案",
+              icon: <ImageIcon />,
+              onSelect: () => picker.current?.click(),
+            },
+          ]}
         />
       )}
+      <input
+        ref={picker}
+        type="file"
+        multiple
+        hidden
+        aria-label="圖片與檔案"
+        onChange={(e) => {
+          uploads.add(Array.from(e.target.files ?? []))
+          e.target.value = ""
+        }}
+      />
       <DropOverlay show={dropping} />
       {announcer && (
         <PostForm
@@ -384,6 +415,13 @@ export function Messages({
           </p>
         </DialogContent>
       </Dialog>
+      <NewTask
+        open={tasking}
+        onOpenChange={setTasking}
+        channelId={channelId}
+        members={assignable}
+        onDone={() => router.refresh()}
+      />
       <FormDialog
         open={!!editing && !editing.announcement}
         onOpenChange={(open) => !open && setEditing(null)}
@@ -422,38 +460,66 @@ export function Messages({
 }
 
 /** + in the composer: a message that starts a named thread. */
-function NewThread({
-  onSend,
+// A task posted in this conversation: assignees from its members (several
+// allowed), subject, body and due day. It shows on the timeline as a
+// message with a status; follow-up goes in its replies.
+function NewTask({
+  open,
+  onOpenChange,
+  channelId,
+  members,
+  onDone,
 }: {
-  onSend: (body: string, title: string) => Promise<boolean>
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  channelId: string
+  members: Member[]
+  onDone: () => void
 }) {
+  const [to, setTo] = React.useState<string[]>([])
   return (
     <FormDialog
-      trigger={
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label="開新串"
-          className="size-10 rounded-control"
-        >
-          <PlusIcon />
-        </Button>
-      }
-      title="開新串"
+      open={open}
+      onOpenChange={(next) => {
+        onOpenChange(next)
+        if (!next) setTo([])
+      }}
+      title="新增工單"
       submitLabel="送出"
       onSubmit={async (data) => {
-        const ok = await onSend(
-          String(data.get("body") ?? "").trim(),
-          String(data.get("title") ?? "").trim()
+        if (!to.length) throw new Error("請選負責人")
+        const due = String(data.get("due_on") ?? "")
+        await report(
+          assign({
+            to,
+            subject: String(data.get("subject") ?? "").trim(),
+            body: String(data.get("body") ?? "").trim(),
+            channel_id: channelId,
+            ...(due && { due_on: due }),
+          }),
+          "已送出"
         )
-        if (!ok) throw new Error("沒有送出")
+        setTo([])
+        onDone()
       }}
     >
-      <FormField label="標題" required>
-        <Input name="title" required maxLength={200} autoComplete="off" />
+      <FormField label="負責人" required>
+        <MemberCombobox
+          multiple
+          members={members}
+          value={to}
+          onValueChange={setTo}
+          placeholder="選擇負責人"
+        />
+      </FormField>
+      <FormField label="主旨" required>
+        <Input name="subject" required maxLength={200} autoComplete="off" />
       </FormField>
       <FormField label="內容" required>
         <Textarea name="body" required maxLength={5000} />
+      </FormField>
+      <FormField label="期限">
+        <Input name="due_on" type="date" />
       </FormField>
     </FormDialog>
   )

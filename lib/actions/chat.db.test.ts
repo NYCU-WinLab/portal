@@ -328,7 +328,7 @@ test.skipIf(!url)(
 )
 
 test.skipIf(!url)(
-  "an agent cannot reach a channel it is not in, nor its owner's dms",
+  "an agent cannot reach a channel it is not in, nor a dm it was taken out of",
   async () => {
     const pub = await channel("bob", "public", [])
     await refused(
@@ -341,6 +341,13 @@ test.skipIf(!url)(
       with: u("bob"),
     })
     await send(web.bob, dm.channel_id, "private to alice")
+    // As alice's primary agent it is in her dms (issue 515), until she
+    // takes it out.
+    await run(ch.listMessages, agentActor, { channel_id: dm.channel_id })
+    await run(ch.removeChannelMember, web.alice, {
+      channel_id: dm.channel_id,
+      member: `@${agentHandle}`,
+    })
     await refused(
       run(ch.listMessages, agentActor, { channel_id: dm.channel_id }),
       "找不到"
@@ -452,7 +459,7 @@ test.skipIf(!url)(
 )
 
 test.skipIf(!url)(
-  "the inbox lives in chat: a thread in the dm, replies from chat reach it, an agent hears only its notice",
+  "the inbox lives in chat: a thread in the dm, replies from chat reach it, an agent taken out of the dm hears none of it",
   async () => {
     const sent = await run<{ thread_id: string }>(ib.sendMessage, web.alice, {
       to: [u("bob")],
@@ -502,17 +509,18 @@ test.skipIf(!url)(
       {}
     )
     expect(after.threads.some((t) => t.id === root.message_id)).toBe(false)
-    // Alice's agent hears of Bob's reply as a direct message to her (issue
-    // 515) and may read that one thread, but not list the dm, read its
-    // main line or get any inbox event.
+    // Alice took her agent out of this dm above: it neither hears of Bob's
+    // reply nor reads the thread or the dm (issue 515), and gets no inbox
+    // event.
     expect(
       (await listed(agentActor)).channels.some((x) => x.id === dm!.id)
     ).toBe(false)
-    const thread2 = await run<Messages>(ch.listMessages, agentActor, {
-      channel_id: dm!.id,
-      thread_root_id: sent.thread_id,
-    })
-    expect(thread2.messages.map((m) => m.body)).toContain("answered in chat")
+    await refused(
+      run(ch.listMessages, agentActor, {
+        channel_id: dm!.id,
+        thread_root_id: sent.thread_id,
+      })
+    )
     await refused(run(ch.listMessages, agentActor, { channel_id: dm!.id }))
     const agentHeard = await ev.eventsAfter(
       { agentId: agentActor.agentId! },
@@ -524,7 +532,7 @@ test.skipIf(!url)(
       agentHeard
         .filter((e) => e.chat?.message_id === reply.message_id)
         .map((e) => e.type)
-    ).toEqual(["owner.direct_message"])
+    ).toEqual([])
     await refused(run(ib.listMyInbox, agentActor, {}))
     await refused(
       run(ib.replyInbox, agentActor, {

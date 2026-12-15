@@ -5,8 +5,8 @@ import { useRouter } from "next/navigation"
 import * as React from "react"
 
 import { ConfirmDialog } from "@/components/confirm-dialog"
-import { FormDialog, FormField } from "@/components/form-dialog"
-import { type Member, MemberCombobox } from "@/components/member-combobox"
+import { FormField } from "@/components/form-dialog"
+import { MemberPicker, type PickerMember } from "@/components/member-picker"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import {
@@ -111,30 +111,19 @@ export function AddMembers({
   members,
 }: {
   channelId: string
-  members: Member[]
+  members: PickerMember[]
 }) {
-  const [chosen, setChosen] = React.useState<string[]>([])
   return (
-    <FormDialog
-      trigger={<Button variant="outline">加人</Button>}
-      size="wide"
+    <MemberPicker
       title="加人"
-      submitLabel="加入"
-      onSubmit={async () => {
-        if (!chosen.length) throw new Error("請選要加的人")
+      members={members}
+      multiple
+      confirmLabel="加入"
+      trigger={<Button variant="outline">加人</Button>}
+      onConfirm={async (chosen) => {
         await report(addMembers(channelId, chosen), "已加入")
-        setChosen([])
       }}
-    >
-      <FormField label="成員">
-        <MemberCombobox
-          multiple
-          members={members}
-          value={chosen}
-          onValueChange={setChosen}
-        />
-      </FormField>
-    </FormDialog>
+    />
   )
 }
 
@@ -227,6 +216,27 @@ export function LeaveChannel({ channelId }: { channelId: string }) {
         await report(leave(channelId), "已離開")
         router.push("/chat")
       }}
+    />
+  )
+}
+
+/** In a dm: the member takes their own agent out of this conversation. */
+export function RemoveMyAgent({
+  channelId,
+  handle,
+  label,
+}: {
+  channelId: string
+  handle: string
+  label: string
+}) {
+  return (
+    <ConfirmDialog
+      trigger={<Button variant="outline">移出 {label}</Button>}
+      title={`把 ${label} 移出這個私訊？`}
+      confirmLabel="移出"
+      variant="destructive"
+      onConfirm={() => report(removeMember(channelId, `@${handle}`), "已移出")}
     />
   )
 }

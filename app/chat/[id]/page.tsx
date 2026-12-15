@@ -19,6 +19,7 @@ import { JoinButton } from "../forms"
 import { MarkRead } from "../live"
 import { ChatScreen } from "../screen"
 import { Messages } from "./messages"
+import { RemoveMyAgent } from "./settings/forms"
 
 export const dynamic = "force-dynamic"
 
@@ -108,6 +109,14 @@ export default async function ChannelPage({
     ? main.messages.findLast((m) => m.announcement?.unread)
     : undefined
   const title = channel.kind === "dm" ? channel.name : `# ${channel.name}`
+  // A dm shows the agents reading along (each member's primary agent).
+  const dmAgents =
+    channel.kind === "dm"
+      ? channel.members.filter((m) => m.kind === "agent")
+      : []
+  const detail = dmAgents.length
+    ? dmAgents.map((m) => m.name).join("、")
+    : (channel.topic ?? undefined)
   const lastSeq = main.messages.at(-1)?.seq ?? 0
   const meRow = channel.members.find(
     (m) => m.kind === "member" && m.id === actor.userId
@@ -159,7 +168,7 @@ export default async function ChannelPage({
         />
       )}
     </ChatPane>
-  ) : showMembers && channel.kind !== "dm" ? (
+  ) : showMembers ? (
     <ChatPane title="成員" actions={icon(here, "關閉", <XIcon />)}>
       {channel.group && (
         <Badge variant="outline">跟著專案群組 {channel.group}</Badge>
@@ -190,6 +199,16 @@ export default async function ChannelPage({
           },
         ].filter((g) => g.people.length)}
       />
+      {dmAgents
+        .filter((m) => m.owner_id === actor.userId && m.handle)
+        .map((m) => (
+          <RemoveMyAgent
+            key={m.id}
+            channelId={id}
+            handle={m.handle!}
+            label={m.name}
+          />
+        ))}
     </ChatPane>
   ) : undefined
 
@@ -208,22 +227,21 @@ export default async function ChannelPage({
     >
       <ChatPane
         title={title}
-        detail={channel.topic ?? undefined}
+        detail={detail}
         actions={
-          channel.kind !== "dm" && (
-            <>
-              {channel.winlab &&
-                icon(
-                  onlyAnnouncements ? here : `${here}?f=announcements`,
-                  onlyAnnouncements ? "看全部訊息" : "只看公告",
-                  <MegaphoneIcon
-                    className={onlyAnnouncements ? "text-primary" : undefined}
-                  />
-                )}
-              {icon(`${here}?members=1`, "成員", <UsersIcon />)}
-              {icon(`${here}/settings`, "設定", <SettingsIcon />)}
-            </>
-          )
+          <>
+            {channel.winlab &&
+              icon(
+                onlyAnnouncements ? here : `${here}?f=announcements`,
+                onlyAnnouncements ? "看全部訊息" : "只看公告",
+                <MegaphoneIcon
+                  className={onlyAnnouncements ? "text-primary" : undefined}
+                />
+              )}
+            {icon(`${here}?members=1`, "成員", <UsersIcon />)}
+            {channel.kind !== "dm" &&
+              icon(`${here}/settings`, "設定", <SettingsIcon />)}
+          </>
         }
         footer={
           older ? (
@@ -270,6 +288,11 @@ export default async function ChannelPage({
           }
           canSend={canSend && !older}
           highlight={thread ? undefined : hit}
+          assignable={channel.members.flatMap((m) =>
+            m.kind === "member" && m.id !== actor.userId
+              ? [{ id: m.id, name: m.name }]
+              : []
+          )}
         />
         {channel.joined && !older && <MarkRead channelId={id} seq={lastSeq} />}
       </ChatPane>

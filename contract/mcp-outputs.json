@@ -820,6 +820,9 @@
           "name"
         ],
         "type": "object"
+      },
+      "primary": {
+        "type": "boolean"
       }
     },
     "required": [
@@ -829,6 +832,7 @@
       "owner",
       "label",
       "disabled",
+      "primary",
       "created_at"
     ],
     "type": "object"
@@ -1500,6 +1504,9 @@
           "name"
         ],
         "type": "object"
+      },
+      "primary": {
+        "type": "boolean"
       }
     },
     "required": [
@@ -1509,6 +1516,7 @@
       "owner",
       "label",
       "disabled",
+      "primary",
       "created_at"
     ],
     "type": "object"
@@ -12145,6 +12153,9 @@
                 "name"
               ],
               "type": "object"
+            },
+            "primary": {
+              "type": "boolean"
             }
           },
           "required": [
@@ -12155,6 +12166,7 @@
             "owner",
             "label",
             "disabled",
+            "primary",
             "created_at"
           ],
           "type": "object"
@@ -15828,6 +15840,9 @@
               "name"
             ],
             "type": "object"
+          },
+          "primary": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -15837,6 +15852,7 @@
           "owner",
           "label",
           "disabled",
+          "primary",
           "created_at"
         ],
         "type": "object"
@@ -17805,6 +17821,25 @@
     ],
     "type": "object"
   },
+  "set_primary_agent": {
+    "additionalProperties": false,
+    "properties": {
+      "primary": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "required": [
+      "primary"
+    ],
+    "type": "object"
+  },
   "set_questioners": {
     "additionalProperties": false,
     "properties": {
@@ -18064,6 +18099,9 @@
           "name"
         ],
         "type": "object"
+      },
+      "primary": {
+        "type": "boolean"
       }
     },
     "required": [
@@ -18073,6 +18111,7 @@
       "owner",
       "label",
       "disabled",
+      "primary",
       "created_at"
     ],
     "type": "object"

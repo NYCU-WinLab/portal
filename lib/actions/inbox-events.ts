@@ -28,7 +28,13 @@ import { defineAction, Refusal, type Actor } from "@/lib/actions/define"
 import { bodyOrFiles } from "@/lib/actions/chat-body"
 import { db, type Db } from "@/lib/db"
 import { user } from "@/lib/db/auth-schema"
-import { agents, chatChannels, chatMessages, chatTasks } from "@/lib/db/chat"
+import {
+  agents,
+  chatChannels,
+  chatMembers,
+  chatMessages,
+  chatTasks,
+} from "@/lib/db/chat"
 import { inboxEvents, inboxSettings, inboxWebhooks } from "@/lib/db/inbox"
 import {
   deliver,
@@ -72,13 +78,19 @@ export const isNotice = (type: string): type is NoticeType =>
   (noticeTypes as readonly string[]).includes(type)
 
 /** Owner notices whose switch is off, for the reader's agent: checked when
- * read too, so notices queued before the owner turned it off stay quiet. */
+ * read too, so notices queued before the owner turned it off stay quiet.
+ * With direct messages off, the chat.* events of the dms its owner is in
+ * are quiet as well: they carry the same messages. */
 export const noticeSwitchedOff = sql`exists (
   select 1 from ${inboxSettings} s join ${agents} a on a.owner_id = s.user_id
   where a.id = ${inboxEvents.agentId} and (
     (${inboxEvents.type} = 'owner.task.assigned' and not s.agent_tasks)
     or (${inboxEvents.type} = 'owner.mentioned' and not s.agent_mentions)
-    or (${inboxEvents.type} = 'owner.direct_message' and not s.agent_messages)))`
+    or (${inboxEvents.type} = 'owner.direct_message' and not s.agent_messages)
+    or (${inboxEvents.type} like 'chat.%' and not s.agent_messages and exists (
+      select 1 from ${chatChannels} c join ${chatMembers} cm on cm.channel_id = c.id
+      where c.id = ${inboxEvents.channelId} and c.kind = 'dm'
+        and cm.user_id = a.owner_id))))`
 
 export type EventType = (typeof eventTypes)[number]
 

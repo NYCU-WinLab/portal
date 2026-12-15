@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm"
 import {
   type AnyPgColumn,
   bigint,
+  boolean,
   check,
   date,
   index,
@@ -33,9 +34,15 @@ export const agents = pgTable(
     name: text().notNull(),
     createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
     disabledAt: timestamp({ withTimezone: true }),
+    // The owner's primary agent sits in the owner's direct messages (issue
+    // 515): at most one per owner, the first made unless changed on /agents.
+    isPrimary: boolean().default(false).notNull(),
   },
   (table) => [
     index().on(table.ownerId),
+    uniqueIndex("agents_primary")
+      .on(table.ownerId)
+      .where(sql`${table.isPrimary}`),
     check("agents_handle", sql`${table.handle} ~ '^[a-z][a-z0-9_-]{1,31}$'`),
     check("agents_name", sql`char_length(${table.name}) between 1 and 60`),
   ]
