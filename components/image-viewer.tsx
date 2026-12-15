@@ -6,7 +6,7 @@ import { XIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 
-// One picture over the whole screen. The name and 關閉 have a row above it,
+// One picture over the whole screen. The name and the close button have a row above it,
 // the actions a row below it; the picture takes what is left between them,
 // whole, and never larger than it is. So a tall screenshot covers no button
 // and pushes none away. Beside the picture closes it, like outside a dialog.
@@ -22,7 +22,7 @@ function ImageViewer({
   src?: string
   /** The name of the file: the title, and what a screen reader says. */
   alt: string
-  /** Buttons on the right, such as 下載原圖. */
+  /** Buttons on the right, such as a download. */
   actions?: React.ReactNode
 }) {
   return (
