@@ -105,6 +105,7 @@ export function Messages({
   mentions,
   placeholder,
   canSend,
+  highlight,
 }: {
   channelId: string
   items: Item[]
@@ -115,6 +116,8 @@ export function Messages({
   mentions: Mentionable[]
   placeholder: string
   canSend: boolean
+  /** The seq of a message to scroll to and light up once (a search hit). */
+  highlight?: number
 }) {
   const router = useRouter()
   const [firstRead] = React.useState(readSeq)
@@ -123,6 +126,19 @@ export function Messages({
   const firstNew = items.find(
     (m) => m.seq > firstRead && m.author?.id !== me.id
   )?.id
+  // After the list has opened at the bottom or the new line, the hit is
+  // brought to the middle and lit for a moment.
+  const hit = React.useRef<HTMLSpanElement>(null)
+  const [lit, setLit] = React.useState<number>()
+  React.useEffect(() => {
+    if (highlight === undefined) return
+    const mark = hit.current
+    if (!mark) return
+    ;(mark.nextElementSibling ?? mark).scrollIntoView({ block: "center" })
+    setLit(highlight)
+    const off = setTimeout(() => setLit(undefined), 2500)
+    return () => clearTimeout(off)
+  }, [highlight])
   const mine = (m: Item) => m.author?.kind === "member" && m.author.id === me.id
 
   // Files picked (later, from the composer's + menu), pasted or dropped
@@ -167,7 +183,13 @@ export function Messages({
             <React.Fragment key={m.id}>
               {newDay && <DayDivider>{dayLabel(m.at)}</DayDivider>}
               {m.id === firstNew && <NewDivider />}
+              {m.seq === highlight && <span ref={hit} aria-hidden />}
               <Message
+                className={
+                  lit === m.seq
+                    ? "bg-primary/10 hover:bg-primary/10"
+                    : undefined
+                }
                 author={{
                   name,
                   image:

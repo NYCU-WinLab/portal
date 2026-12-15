@@ -201,6 +201,11 @@ export const chatMessages = pgTable(
   },
   (table) => [
     uniqueIndex("chat_messages_seq").on(table.channelId, table.seq),
+    // Search (issue 525): ilike on the body, 3 or more characters.
+    index("chat_messages_body_trgm").using(
+      "gin",
+      sql`${table.body} gin_trgm_ops`
+    ),
     index().on(table.threadRootId, table.seq),
     uniqueIndex("chat_messages_user_ref")
       .on(table.authorUserId, table.clientRef)

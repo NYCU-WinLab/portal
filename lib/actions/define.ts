@@ -89,6 +89,7 @@ export const AGENT_ACTIONS: ReadonlySet<string> = new Set<string>([
   "list_channels",
   "get_channel",
   "list_messages",
+  "search_messages",
   "send_chat_message",
   "edit_chat_message",
   "delete_chat_message",

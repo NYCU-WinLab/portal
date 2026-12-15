@@ -12,7 +12,7 @@ import {
 } from "@/app/search/actions"
 import { ConfirmDialog } from "@/components/confirm-dialog"
 import { Markdown } from "@/components/markdown"
-import { PhotoThumb, wikiHref } from "@/components/search-results"
+import { MessageHit, PhotoThumb, wikiHref } from "@/components/search-results"
 import { Badge } from "@/components/ui/badge"
 import {
   CommandDialog,
@@ -40,7 +40,7 @@ export function SearchBox({ defaultValue = "" }: { defaultValue?: string }) {
     >
       <SearchIcon aria-hidden />
       <span className="min-w-0 flex-1 truncate">
-        {defaultValue || "搜尋動作、Wiki、公告、論文"}
+        {defaultValue || "搜尋動作、Wiki、訊息、公告"}
       </span>
       <kbd className="hidden rounded-menu border border-border px-2 font-sans sm:inline">
         Ctrl K
@@ -50,7 +50,7 @@ export function SearchBox({ defaultValue = "" }: { defaultValue?: string }) {
 }
 
 // Ctrl K (⌘K on a Mac) anywhere in the portal. Results arrive as the
-// member types, grouped like /search: actions, wiki, photos, pages.
+// member types, grouped like /search: actions, wiki, messages, photos, pages.
 export function SearchPalette() {
   const router = useRouter()
   const [open, setOpen] = React.useState(false)
@@ -110,7 +110,7 @@ export function SearchPalette() {
         <CommandInput
           value={query}
           onValueChange={setQuery}
-          placeholder="搜尋動作、Wiki、公告、論文"
+          placeholder="搜尋動作、Wiki、訊息、公告"
           onKeyDown={(event) => {
             const composing =
               event.nativeEvent.isComposing || event.keyCode === 229
@@ -158,6 +158,20 @@ export function SearchPalette() {
                   <span className="line-clamp-2 text-muted-foreground">
                     <Markdown inline>{hit.snippet}</Markdown>
                   </span>
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          )}
+          {shown && shown.messages.length > 0 && (
+            <CommandGroup heading="訊息">
+              {shown.messages.map((m) => (
+                <CommandItem
+                  key={m.id}
+                  value={`message ${m.id}`}
+                  onSelect={() => go(m.href)}
+                  className="h-auto flex-col items-start gap-1 py-2"
+                >
+                  <MessageHit hit={m} />
                 </CommandItem>
               ))}
             </CommandGroup>

@@ -25,6 +25,36 @@ export function PhotoThumb({ hit }: { hit: SearchResult["photos"][number] }) {
   )
 }
 
+/** When a message was sent, short: 12/15 14:03. */
+const sentAt = (at: string) =>
+  new Date(at).toLocaleString("zh-TW", {
+    timeZone: "Asia/Taipei",
+    month: "numeric",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  })
+
+/** A chat message hit: who wrote it where, a piece of it and when. */
+export function MessageHit({ hit }: { hit: SearchResult["messages"][number] }) {
+  return (
+    <>
+      <span className="flex w-full min-w-0 items-baseline gap-2">
+        <span className="truncate font-medium">{hit.author}</span>
+        <span className="truncate text-muted-foreground">{hit.channel}</span>
+        <time
+          dateTime={hit.at}
+          className="ml-auto shrink-0 text-muted-foreground"
+        >
+          {sentAt(hit.at)}
+        </time>
+      </span>
+      <span className="line-clamp-2 text-muted-foreground">{hit.snippet}</span>
+    </>
+  )
+}
+
 /** A wiki hit's link: the page, at the section of its first hit. */
 export const wikiHref = (hit: SearchResult["wiki"][number]) =>
   `/wiki/${hit.path}${hit.section ? `#${hit.section.slug}` : ""}`
@@ -70,6 +100,20 @@ export function SearchResults({ result }: { result: SearchResult }) {
                   <span className="text-muted-foreground">
                     {categoryLabel(hit.category)}
                   </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {result.messages.length > 0 && (
+        <section className="flex flex-col gap-2">
+          <SectionHeader title="訊息" />
+          <ul className="stagger-rise">
+            {result.messages.map((m) => (
+              <li key={m.id}>
+                <Link href={m.href} className={row}>
+                  <MessageHit hit={m} />
                 </Link>
               </li>
             ))}
