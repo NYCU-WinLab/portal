@@ -1,22 +1,32 @@
 import { PortalShell } from "@/components/portal-shell"
-import { runAction } from "@/lib/actions/define"
+import { SettingsGroup } from "@/components/settings-list"
 import { listMembers } from "@/lib/actions/admins"
+import { runAction } from "@/lib/actions/define"
 import { getInboxWebhook } from "@/lib/actions/inbox-events"
 import { getInboxSettings } from "@/lib/actions/inbox-safety"
 import { listPushDevices } from "@/lib/actions/push"
 import { requireActor } from "@/lib/auth/session"
 
-import { AgentsSection } from "../../agents/section"
+import { AgentTab } from "../../agents/agent-tab"
 import { chatNav, chatPage } from "../../chat/nav"
-import { when } from "../when"
-import { PushForm } from "./push-form"
-import { SafetyForm } from "./safety-form"
-import { WebhookForm } from "./webhook-form"
+import { BlockedGroup } from "./blocked-group"
+import { NotifyTab } from "./notify-tab"
+import { SettingsTabs } from "./settings-tabs"
+import { type Tab, tabs } from "./tabs"
+import { WebhookRow } from "./webhook-row"
 
 export const dynamic = "force-dynamic"
 
-export default async function InboxSettingsPage() {
-  const actor = await requireActor("/inbox/settings")
+export default async function InboxSettingsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string }>
+}) {
+  const { tab } = await searchParams
+  const initial: Tab = tabs.find((name) => name === tab) ?? "notify"
+  const actor = await requireActor(
+    tab ? `/inbox/settings?tab=${initial}` : "/inbox/settings"
+  )
   const [{ webhook }, settings, members, push] = await Promise.all([
     runAction(getInboxWebhook, actor, {}),
     runAction(getInboxSettings, actor, {}),
@@ -30,45 +40,43 @@ export default async function InboxSettingsPage() {
         {
           label: "設定",
           href: "/inbox/settings",
-          tip: "通知、寄信、封鎖、Webhook 與 agent",
+          tip: "通知、agent、Webhook 與封鎖",
         },
       ]}
       nav={chatNav}
     >
-      <div className="flex flex-col gap-8">
-        {push.public_key && (
-          <PushForm
-            publicKey={push.public_key}
-            devices={push.devices}
-            preview={settings.push_preview}
+      <SettingsTabs
+        initial={initial}
+        notify={
+          <NotifyTab
+            push={
+              push.public_key
+                ? {
+                    publicKey: push.public_key,
+                    devices: push.devices,
+                    preview: settings.push_preview,
+                  }
+                : null
+            }
+            mail={{
+              messages: settings.mail_messages,
+              tasks: settings.mail_tasks,
+            }}
           />
-        )}
-        <SafetyForm
-          mail={{
-            messages: settings.mail_messages,
-            tasks: settings.mail_tasks,
-          }}
-          blocked={settings.blocked}
-          members={members.filter((m) => m.id !== actor.userId)}
-        />
-        <WebhookForm
-          url={webhook?.url ?? ""}
-          saved={!!webhook}
-          status={
-            !webhook
-              ? null
-              : webhook.disabled_at
-                ? `已停用：連續失敗 ${webhook.failures} 次，最後是「${webhook.last_error}」`
-                : webhook.last_error
-                  ? `重試中：${webhook.last_error}`
-                  : webhook.last_success_at
-                    ? `正常，上次送達 ${when(new Date(webhook.last_success_at))}`
-                    : "正常"
-          }
-          disabled={!!webhook?.disabled_at}
-        />
-        <AgentsSection actor={actor} />
-      </div>
+        }
+        agent={<AgentTab actor={actor} />}
+        more={
+          <div className="flex flex-col gap-4">
+            <SettingsGroup>
+              <WebhookRow webhook={webhook} />
+            </SettingsGroup>
+            <BlockedGroup
+              blocked={settings.blocked}
+              members={members.filter((m) => m.id !== actor.userId)}
+            />
+          </div>
+        }
+      />
     </PortalShell>
   )
 }
