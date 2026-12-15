@@ -1,16 +1,13 @@
 "use client"
 
-import { FieldList, FieldRow } from "@/components/field-list"
+import {
+  SettingsGroup,
+  SettingsRow,
+  SettingsSelect,
+  SettingsSwitch,
+} from "@/components/settings-list"
 import { SignaturePad, SignaturePreview } from "@/components/signature-pad"
 import { Button } from "@/components/ui/button"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
-import { Switch } from "@/components/ui/switch"
 import { report } from "@/lib/report"
 
 import { saveSignature, saveSignatureSettings } from "./actions"
@@ -33,53 +30,39 @@ export function SignatureSettings({
   corner: string
 }) {
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4">
       {image && <SignaturePreview src={image} className="w-64" />}
-      <SignaturePad
-        trigger={
-          <Button variant="outline" className="self-start">
-            {image ? "重新簽名" : "簽名"}
-          </Button>
-        }
-        onSave={(dataUrl) => report(saveSignature(dataUrl), "已儲存簽名")}
-      />
-      <FieldList>
-        <FieldRow label="蓋在上傳的檔案">
-          <Switch
-            checked={stamp}
-            disabled={!image}
-            aria-label="蓋在上傳的檔案"
-            onCheckedChange={(checked) =>
-              report(
-                saveSignatureSettings({ stamp: checked }),
-                checked ? "會蓋上簽名" : "不蓋簽名"
-              ).catch(() => {})
+      <SettingsGroup>
+        <SettingsRow label="手寫簽名" note={image ? undefined : "還沒簽"}>
+          <SignaturePad
+            trigger={
+              <Button variant="outline">{image ? "重新簽名" : "簽名"}</Button>
             }
+            onSave={(dataUrl) => report(saveSignature(dataUrl), "已儲存簽名")}
           />
-        </FieldRow>
-        <FieldRow label="位置">
-          <Select
-            value={corner}
-            items={corners}
-            onValueChange={(value) =>
-              report(saveSignatureSettings({ corner: value }), "已儲存").catch(
-                () => {}
-              )
-            }
-          >
-            <SelectTrigger className="md:w-32">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {corners.map((option) => (
-                <SelectItem key={option.value} value={option.value}>
-                  {option.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </FieldRow>
-      </FieldList>
+        </SettingsRow>
+        <SettingsSwitch
+          label="蓋在上傳的檔案"
+          checked={stamp}
+          disabled={!image}
+          onCheckedChange={(checked) =>
+            report(
+              saveSignatureSettings({ stamp: checked }),
+              checked ? "會蓋上簽名" : "不蓋簽名"
+            ).catch(() => {})
+          }
+        />
+        <SettingsSelect
+          label="位置"
+          value={corner}
+          items={corners}
+          onValueChange={(value) =>
+            report(saveSignatureSettings({ corner: value }), "已儲存").catch(
+              () => {}
+            )
+          }
+        />
+      </SettingsGroup>
     </div>
   )
 }
