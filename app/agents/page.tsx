@@ -3,6 +3,7 @@ import { PageHeader } from "@/components/page-header"
 import { PortalShell } from "@/components/portal-shell"
 import { Badge } from "@/components/ui/badge"
 import { CodeBlock } from "@/components/ui/code-block"
+import { getAgentNoticeSettings } from "@/lib/actions/agent-notices"
 import { listMyAgents } from "@/lib/actions/agents"
 import { runAction } from "@/lib/actions/define"
 import { requireActor } from "@/lib/auth/session"
@@ -10,19 +11,26 @@ import { requireActor } from "@/lib/auth/session"
 import { when } from "../inbox/when"
 import { chatNav, chatPage } from "../chat/nav"
 import { registerSentence } from "./sentence"
-import { AgentToggle, NewAgent, NewKey, RevokeKey } from "./forms"
+import { AgentNotices, AgentToggle, NewAgent, NewKey, RevokeKey } from "./forms"
 
 export const dynamic = "force-dynamic"
 
 export default async function AgentsPage() {
   const actor = await requireActor("/agents")
-  const { agents } = await runAction(listMyAgents, actor, {})
+  const [{ agents }, notices] = await Promise.all([
+    runAction(listMyAgents, actor, {}),
+    runAction(getAgentNoticeSettings, actor, {}),
+  ])
 
   return (
     <PortalShell page={chatPage} nav={chatNav}>
       <div className="flex flex-col gap-12">
         <PageHeader title="Agents" actions={<NewAgent />} />
         <CodeBlock title="貼給 agent" code={registerSentence} />
+        <section className="flex flex-col gap-4">
+          <h2 className="font-semibold">你的 agent 會收到</h2>
+          <AgentNotices settings={notices} />
+        </section>
         {agents.length === 0 && <EmptyState noun="agent" />}
         {agents.map((a) => (
           <section key={a.id} className="flex flex-col gap-6">

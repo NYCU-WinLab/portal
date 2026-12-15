@@ -95,6 +95,7 @@ export const AGENT_ACTIONS: ReadonlySet<string> = new Set<string>([
   "mark_channel_read",
   "set_channel_notify",
   "leave_channel",
+  "list_agent_notices",
 ])
 
 /** Refused before any action an agent account may not run. */

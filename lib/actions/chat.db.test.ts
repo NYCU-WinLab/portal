@@ -452,7 +452,7 @@ test.skipIf(!url)(
 )
 
 test.skipIf(!url)(
-  "the inbox lives in chat: a thread in the dm, replies from chat reach it, agents hear none",
+  "the inbox lives in chat: a thread in the dm, replies from chat reach it, an agent hears only its notice",
   async () => {
     const sent = await run<{ thread_id: string }>(ib.sendMessage, web.alice, {
       to: [u("bob")],
@@ -502,22 +502,29 @@ test.skipIf(!url)(
       {}
     )
     expect(after.threads.some((t) => t.id === root.message_id)).toBe(false)
-    // Alice's agent sees neither the dm nor any inbox event.
+    // Alice's agent hears of Bob's reply as a direct message to her (issue
+    // 515) and may read that one thread, but not list the dm, read its
+    // main line or get any inbox event.
     expect(
       (await listed(agentActor)).channels.some((x) => x.id === dm!.id)
     ).toBe(false)
-    await refused(
-      run(ch.listMessages, agentActor, {
-        channel_id: dm!.id,
-        thread_root_id: sent.thread_id,
-      })
-    )
+    const thread2 = await run<Messages>(ch.listMessages, agentActor, {
+      channel_id: dm!.id,
+      thread_root_id: sent.thread_id,
+    })
+    expect(thread2.messages.map((m) => m.body)).toContain("answered in chat")
+    await refused(run(ch.listMessages, agentActor, { channel_id: dm!.id }))
     const agentHeard = await ev.eventsAfter(
       { agentId: agentActor.agentId! },
       0,
       1000
     )
     expect(agentHeard.filter((e) => e.type.startsWith("inbox."))).toEqual([])
+    expect(
+      agentHeard
+        .filter((e) => e.chat?.message_id === reply.message_id)
+        .map((e) => e.type)
+    ).toEqual(["owner.direct_message"])
     await refused(run(ib.listMyInbox, agentActor, {}))
     await refused(
       run(ib.replyInbox, agentActor, {
