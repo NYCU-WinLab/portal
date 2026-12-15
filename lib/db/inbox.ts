@@ -195,8 +195,8 @@ export const inboxWebhooks = pgTable(
   (table) => [check("inbox_webhooks_url", sql`${table.url} like 'https://%'`)]
 )
 
-/** A member's inbox settings. hold_agent_sends: what their agents send
- * waits in inbox_held_sends until the member lets it go on /inbox. */
+/** A member's inbox settings. hold_agent_sends is no longer read (holding
+ * agent sends was retired, ui#121); a later migration drops it. */
 export const inboxSettings = pgTable(
   "inbox_settings",
   {
@@ -234,9 +234,8 @@ export const inboxBlocks = pgTable(
   (table) => [primaryKey({ columns: [table.userId, table.blockedId] })]
 )
 
-/** A send an agent made while its member holds agent sends: the action and
- * its input, run as that agent once the member lets it go. Nothing of it
- * reaches anyone before. */
+/** Sends held for a member's leave, from before holding was retired
+ * (ui#121). Nothing writes or reads it; a later migration drops it. */
 export const inboxHeldSends = pgTable(
   "inbox_held_sends",
   {

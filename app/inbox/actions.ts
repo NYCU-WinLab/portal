@@ -18,7 +18,6 @@ import {
 } from "@/lib/actions/inbox-events"
 import {
   blockInboxSender,
-  releaseInboxSend,
   setInboxSettings,
   unblockInboxSender,
 } from "@/lib/actions/inbox-safety"
@@ -60,8 +59,6 @@ export const saveWebhook = async (url: string, rotate_secret = false) =>
   call<{ url: string; secret: string }>(setInboxWebhook, { url, rotate_secret })
 export const removeWebhook = async () => call(removeInboxWebhook, {})
 export const pingEvents = async () => call(pingInboxEvents, {})
-export const release = async (pending_id: string, approve: boolean) =>
-  call(releaseInboxSend, { pending_id, approve })
 export const block = async (member: string) =>
   call(blockInboxSender, { member })
 export const unblock = async (member: string) =>
