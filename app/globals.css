@@ -34,7 +34,7 @@
   --color-warning: var(--warning);
   --radius-control: var(--radius);
   --radius-menu: calc(var(--radius) + 0.25rem);
-  --radius-surface: calc(var(--radius) + 1.5rem);
+  --radius-surface: calc(var(--radius) + 1rem);
   --font-inter: var(--font-inter);
   --font-noto-sans-jp: var(--font-noto-sans-jp);
   --font-noto-sans-tc: var(--font-noto-sans-tc);
