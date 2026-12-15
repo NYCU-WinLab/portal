@@ -25,14 +25,16 @@ function NameLine({ name, original, owner, note, className }: NameLineProps) {
       data-slot="name-line"
       className={cn("flex max-w-full min-w-0 items-center gap-2", className)}
     >
-      <span className="truncate">{name}</span>
+      <span className="shrink-4 truncate">{name}</span>
       {more && (
-        // A note gives way before the name. The name behind a nickname does
-        // not, up to 2/5 of the line, or a long nickname could hide who it is.
+        // A note gives way before the name. The name behind a nickname
+        // shrinks a quarter as fast as the nickname, so a long nickname
+        // cannot hide who it is. (A percentage cap would cut it even with
+        // room to spare: the line is only as wide as its text.)
         <span
           className={cn(
             "truncate font-normal text-muted-foreground",
-            original ? "max-w-2/5 shrink-0" : "shrink-999"
+            original ? "shrink" : "shrink-999"
           )}
         >
           {more}
