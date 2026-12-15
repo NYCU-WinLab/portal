@@ -257,10 +257,9 @@ export function Messages({
                 }
                 author={{
                   name,
-                  image:
-                    m.author?.kind === "member"
-                      ? avatarSrc(m.author.id, m.author.avatar)
-                      : null,
+                  image: m.author
+                    ? avatarSrc(m.author.id, m.author.avatar, m.author.kind)
+                    : null,
                   agent:
                     m.author?.kind === "agent"
                       ? { owner: ownerOf(m.author.label) }

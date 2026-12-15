@@ -59,6 +59,7 @@ export async function people(actor: Actor) {
     ...agents.map((a) => ({
       id: `@${a.handle}`,
       name: a.name,
+      image: avatarSrc(a.id, a.avatar, "agent"),
       agent: { owner: a.owner.name },
     })),
   ]
@@ -196,9 +197,13 @@ export async function ChatScreen({
                       icon={
                         c.peer ? (
                           <Avatar aria-hidden className="-my-1">
-                            {c.peer.kind === "member" && c.peer.avatar && (
+                            {c.peer.avatar && (
                               <AvatarImage
-                                src={avatarSrc(c.peer.id, c.peer.avatar)!}
+                                src={avatarSrc(
+                                  c.peer.id,
+                                  c.peer.avatar,
+                                  c.peer.kind
+                                )!}
                                 alt=""
                               />
                             )}

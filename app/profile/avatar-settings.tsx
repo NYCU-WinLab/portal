@@ -9,8 +9,6 @@ import { FormDialog } from "@/components/form-dialog"
 import { Button } from "@/components/ui/button"
 import { report } from "@/lib/report"
 
-import { loadGravatar, removeAvatar, saveAvatar } from "./actions"
-
 const LIMIT = 5 * 1024 * 1024
 
 async function base64(blob: Blob) {
@@ -25,6 +23,9 @@ async function base64(blob: Blob) {
 const FRAME = 256
 const OUT = 512
 const ZOOM_MAX = 4
+
+type Result = Promise<{ error?: string }>
+type Save = (base64: string) => Result
 
 type View = { zoom: number; x: number; y: number }
 
@@ -49,9 +50,11 @@ function place(img: HTMLImageElement, zoom: number, x: number, y: number) {
 function CropDialog({
   file,
   onClose,
+  save,
 }: {
   file: File | null
   onClose: () => void
+  save: Save
 }) {
   const [image, setImage] = React.useState<HTMLImageElement | null>(null)
   const [view, setView] = React.useState<View>({ zoom: 1, x: 0, y: 0 })
@@ -138,7 +141,7 @@ function CropDialog({
       toast.error("裁切失敗")
       throw new Error("no blob")
     }
-    await report(saveAvatar(await base64(blob)), "已換頭像")
+    await report(save(await base64(blob)), "已換頭像")
   }
 
   return (
@@ -200,16 +203,24 @@ function CropDialog({
   )
 }
 
-// The member's picture: every signed-in lab member sees it next to their
-// name. A picked file opens the crop dialog before anything is uploaded.
+// A member's or an agent's picture: every signed-in lab member sees it next
+// to the name. A picked file opens the crop dialog before anything is
+// uploaded. The page passes what each button does.
 export function AvatarSettings({
-  userId,
   name,
-  version,
+  src,
+  save,
+  remove,
+  gravatar,
+  size = "size-24",
 }: {
-  userId: string
   name: string
-  version: string | null
+  /** The picture now, null without one. */
+  src: string | null
+  save: Save
+  remove: () => Result
+  gravatar?: () => Result
+  size?: string
 }) {
   const input = React.useRef<HTMLInputElement>(null)
   const [file, setFile] = React.useState<File | null>(null)
@@ -228,13 +239,8 @@ export function AvatarSettings({
 
   return (
     <div className="flex items-center gap-6">
-      <Avatar className="size-24">
-        {version && (
-          <AvatarImage
-            src={`/avatars/${userId}?size=large&v=${version}`}
-            alt=""
-          />
-        )}
+      <Avatar className={size}>
+        {src && <AvatarImage src={src} alt="" />}
         <AvatarFallback className="text-title">
           {Array.from(name.trim())[0] ?? "?"}
         </AvatarFallback>
@@ -248,25 +254,27 @@ export function AvatarSettings({
           onChange={pick}
         />
         <Button variant="outline" onClick={() => input.current?.click()}>
-          {version ? "換一張" : "上傳"}
+          {src ? "換一張" : "上傳"}
         </Button>
-        <Button
-          variant="ghost"
-          onClick={() => report(loadGravatar(), "已載入 Gravatar")}
-        >
-          從 Gravatar 載入
-        </Button>
-        {version && (
+        {gravatar && (
+          <Button
+            variant="ghost"
+            onClick={() => report(gravatar(), "已載入 Gravatar")}
+          >
+            從 Gravatar 載入
+          </Button>
+        )}
+        {src && (
           <ConfirmDialog
             trigger={<Button variant="ghost">移除</Button>}
             title="移除頭像？"
             confirmLabel="移除"
             variant="destructive"
-            onConfirm={() => report(removeAvatar(), "已移除頭像")}
+            onConfirm={() => report(remove(), "已移除頭像")}
           />
         )}
       </div>
-      <CropDialog file={file} onClose={close} />
+      <CropDialog file={file} onClose={close} save={save} />
     </div>
   )
 }

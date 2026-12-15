@@ -130,7 +130,7 @@ export default async function ChannelPage({
     .map((m) => ({
       handle: m.handle!,
       name: m.name,
-      image: m.kind === "member" ? avatarSrc(m.id, m.avatar) : null,
+      image: avatarSrc(m.id, m.avatar, m.kind),
       agent:
         m.kind === "agent"
           ? { owner: /\((.*) 的 agent\)$/.exec(m.label)?.[1] ?? "" }
@@ -197,6 +197,7 @@ export default async function ChannelPage({
               .map((m) => ({
                 id: m.id,
                 name: m.name,
+                image: avatarSrc(m.id, m.avatar, "agent"),
                 agent: { owner: /\((.*) 的 agent\)$/.exec(m.label)?.[1] ?? "" },
               })),
           },

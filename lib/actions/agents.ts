@@ -8,7 +8,13 @@ import { joinOwnerDms, leaveOwnerDms } from "@/lib/actions/dm-agents"
 import { type Actor, defineAction, Refusal } from "@/lib/actions/define"
 import { isLabMember } from "@/lib/auth/member"
 import { db } from "@/lib/db"
-import { agentKeys, agentRegistrations, agents, user } from "@/lib/db/schema"
+import {
+  agentAvatars,
+  agentKeys,
+  agentRegistrations,
+  agents,
+  user,
+} from "@/lib/db/schema"
 
 // Agent accounts (issue 497): an agent belongs to one member, has a handle
 // others @mention in chat and signs in with an agent key the owner issues.
@@ -51,7 +57,11 @@ function requireOwnSignIn(actor: Actor) {
 }
 
 /** The agent, when the actor owns it or (admin) may manage anyone's. */
-async function manageable(actor: Actor, id: string, { admin = false } = {}) {
+export async function manageable(
+  actor: Actor,
+  id: string,
+  { admin = false } = {}
+) {
   const [row] = await db.select().from(agents).where(eq(agents.id, id))
   if (!row) throw new Refusal("找不到這個 agent")
   if (row.ownerId === actor.userId) return row
@@ -59,7 +69,11 @@ async function manageable(actor: Actor, id: string, { admin = false } = {}) {
   throw new Refusal("找不到這個 agent")
 }
 
-const shown = (row: typeof agents.$inferSelect, owner: string) => ({
+const shown = (
+  row: typeof agents.$inferSelect,
+  owner: string,
+  avatar: string | null
+) => ({
   id: row.id,
   handle: row.handle,
   name: row.name,
@@ -67,8 +81,18 @@ const shown = (row: typeof agents.$inferSelect, owner: string) => ({
   label: `${row.name}(${owner} 的 agent)`,
   disabled: row.disabledAt !== null,
   primary: row.isPrimary,
+  avatar,
   created_at: row.createdAt.toISOString(),
 })
+
+/** The version of an agent's picture, null without one. */
+async function avatarOf(id: string) {
+  const [row] = await db
+    .select({ version: agentAvatars.version })
+    .from(agentAvatars)
+    .where(eq(agentAvatars.agentId, id))
+  return row?.version ?? null
+}
 
 async function ownerName(id: string) {
   const [row] = await db
@@ -134,7 +158,11 @@ async function makeAgent(
       .returning()
     if (!row) throw new Refusal(`@${input.handle} 已經有人用了`)
     if (!enabled) await makePrimary(tx, row.id, actor.userId)
-    return shown({ ...row, isPrimary: !enabled }, await ownerName(actor.userId))
+    return shown(
+      { ...row, isPrimary: !enabled },
+      await ownerName(actor.userId),
+      null
+    )
   })
 }
 
@@ -189,7 +217,7 @@ export const updateAgent = defineAction({
       .set({ name: input.name })
       .where(eq(agents.id, input.agent_id))
       .returning()
-    return shown(row, await ownerName(row.ownerId))
+    return shown(row, await ownerName(row.ownerId), await avatarOf(row.id))
   },
 })
 
@@ -215,7 +243,7 @@ export const disableAgent = defineAction({
       })
       .where(eq(agents.id, input.agent_id))
       .returning()
-    return shown(row, await ownerName(row.ownerId))
+    return shown(row, await ownerName(row.ownerId), await avatarOf(row.id))
   },
 })
 
@@ -223,14 +251,15 @@ export const listMyAgents = defineAction({
   name: "list_my_agents",
   title: "我的 agent",
   description:
-    "The signed-in member's agents, each with its active keys (id, name, the first characters, when made and last used, and the client that registered it when the agent registered itself; never the key itself).",
+    "The signed-in member's agents, each with its avatar version (null without a picture) and its active keys (id, name, the first characters, when made and last used, and the client that registered it when the agent registered itself; never the key itself).",
   kind: "query",
   input: z.object({}),
   run: async (actor) => {
     const [rows, keys, owner] = await Promise.all([
       db
-        .select()
+        .select({ agent: agents, avatar: agentAvatars.version })
         .from(agents)
+        .leftJoin(agentAvatars, eq(agentAvatars.agentId, agents.id))
         .where(eq(agents.ownerId, actor.userId))
         .orderBy(asc(agents.createdAt)),
       db
@@ -257,8 +286,8 @@ export const listMyAgents = defineAction({
       ownerName(actor.userId),
     ])
     return {
-      agents: rows.map((row) => ({
-        ...shown(row, owner),
+      agents: rows.map(({ agent: row, avatar }) => ({
+        ...shown(row, owner, avatar),
         keys: keys
           .filter((k) => k.agentId === row.id)
           .map((k) => ({
@@ -280,7 +309,7 @@ export const listAgents = defineAction({
   name: "list_agents",
   title: "所有 agent",
   description:
-    "Every enabled agent account in the lab, by name: its handle (what @mentions it and what open_dm takes as @handle), its name and its owner. For picking whom to message or add to a channel; to manage your own, use list_my_agents.",
+    "Every enabled agent account in the lab, by name: its handle (what @mentions it and what open_dm takes as @handle), its name, its owner and its avatar version (null without a picture; shown from /avatars/agents/<id>?v=<avatar>). For picking whom to message or add to a channel; to manage your own, use list_my_agents.",
   kind: "query",
   input: z.object({}),
   run: async () => {
@@ -291,9 +320,11 @@ export const listAgents = defineAction({
         name: agents.name,
         ownerId: agents.ownerId,
         owner: user.name,
+        avatar: agentAvatars.version,
       })
       .from(agents)
       .innerJoin(user, eq(user.id, agents.ownerId))
+      .leftJoin(agentAvatars, eq(agentAvatars.agentId, agents.id))
       .where(isNull(agents.disabledAt))
       .orderBy(asc(agents.name))
     return {
@@ -303,6 +334,7 @@ export const listAgents = defineAction({
         name: r.name,
         owner: { id: r.ownerId, name: r.owner },
         label: `${r.name}(${r.owner} 的 agent)`,
+        avatar: r.avatar,
       })),
     }
   },
@@ -406,7 +438,11 @@ export const registerAgent = defineAction({
       if (existing.disabledAt) throw new Refusal("這個 agent 已停用")
       if (!(await isLabMember(actor.userId)))
         throw new Refusal("只有實驗室成員能建 agent")
-      agent = shown(existing, await ownerName(actor.userId))
+      agent = shown(
+        existing,
+        await ownerName(actor.userId),
+        await avatarOf(existing.id)
+      )
     } else {
       agent = await makeAgent(actor, {
         handle: input.handle,
