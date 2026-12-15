@@ -112,14 +112,12 @@ export default async function ChannelPage({
   const title = channel.kind === "dm" ? channel.name : `# ${channel.name}`
   // Who a dm is with, by name and note, as its list row shows them.
   const peer = channel.peer && shownName(channel.peer)
-  // A dm shows the agents reading along (each member's primary agent).
+  // The agents reading along in a dm (each member's primary agent) show only
+  // in the members pane: beside the other's name they read as a note on it.
   const dmAgents =
     channel.kind === "dm"
       ? channel.members.filter((m) => m.kind === "agent")
       : []
-  const detail = dmAgents.length
-    ? `${dmAgents.map((m) => m.display_name).join("、")} 也在`
-    : (channel.topic ?? undefined)
   const lastSeq = main.messages.at(-1)?.seq ?? 0
   const opened = main.messages.find((m) => m.seq === hit)
   const meRow = channel.members.find(
@@ -162,10 +160,7 @@ export default async function ChannelPage({
             title: "成員",
             people: channel.members
               .filter((m) => m.kind === "member")
-              .map((m) => ({
-                ...row(m),
-                role: m.role === "owner" ? "擁有者" : undefined,
-              })),
+              .map(row),
           },
           {
             title: "Agent",
@@ -206,7 +201,7 @@ export default async function ChannelPage({
             title
           )
         }
-        detail={detail}
+        detail={channel.topic ?? undefined}
         actions={
           <>
             {channel.winlab &&
