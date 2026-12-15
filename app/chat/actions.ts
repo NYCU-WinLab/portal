@@ -31,6 +31,10 @@ import {
   updateChannel,
 } from "@/lib/actions/chat"
 import { setChannelNickname } from "@/lib/actions/chat-nicknames"
+import {
+  addMessageReaction,
+  removeMessageReaction,
+} from "@/lib/actions/chat-reactions"
 import { endCall, getCallToken, startCall } from "@/lib/actions/calls"
 import { removeChatAttachment } from "@/lib/actions/chat-attachments"
 import { type Action, errorMessage, runAction } from "@/lib/actions/define"
@@ -64,6 +68,8 @@ export const edit = async (message_id: string, body: string) =>
   call(editChatMessage, { message_id, body })
 export const remove = async (message_id: string) =>
   call(deleteChatMessage, { message_id })
+export const react = async (message_id: string, emoji: string, on: boolean) =>
+  call(on ? addMessageReaction : removeMessageReaction, { message_id, emoji })
 export const dm = async (who: string) =>
   call<{ channel_id: string }>(openDm, { with: who })
 export const newChannel = async (input: unknown) =>
