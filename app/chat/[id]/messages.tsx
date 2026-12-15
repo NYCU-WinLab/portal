@@ -1,6 +1,7 @@
 "use client"
 
 import {
+  ImageIcon,
   ListTodoIcon,
   MegaphoneIcon,
   MessageSquareIcon,
@@ -188,11 +189,12 @@ export function Messages({
   }, [highlight])
   const mine = (m: Item) => m.author?.kind === "member" && m.author.id === me.id
 
-  // Files picked (later, from the composer's + menu), pasted or dropped
+  // Files picked from the composer's + menu, pasted or dropped
   // upload at once and go with the next message. Only the main line takes
   // dropped files, so an open reply pane beside it never uploads them twice.
   const uploads = useUploads(channelId)
   const dropping = useDroppedFiles(canSend && !thread, uploads.add)
+  const picker = React.useRef<HTMLInputElement>(null)
 
   async function post(body: string, title?: string) {
     const files = title ? [] : uploads.ids
@@ -338,32 +340,44 @@ export function Messages({
           ready={uploads.ready}
           busy={uploads.busy}
           onFiles={uploads.add}
-          menu={
-            thread
-              ? []
-              : [
-                  ...(announcer
-                    ? [
-                        {
-                          label: "發公告",
-                          icon: <MegaphoneIcon />,
-                          onSelect: () => setAnnouncing(true),
-                        },
-                      ]
-                    : []),
-                  ...(assignable.length > 0
-                    ? [
-                        {
-                          label: "新增工單",
-                          icon: <ListTodoIcon />,
-                          onSelect: () => setTasking(true),
-                        },
-                      ]
-                    : []),
+          menu={[
+            ...(announcer && !thread
+              ? [
+                  {
+                    label: "發公告",
+                    icon: <MegaphoneIcon />,
+                    onSelect: () => setAnnouncing(true),
+                  },
                 ]
-          }
+              : []),
+            ...(assignable.length > 0 && !thread
+              ? [
+                  {
+                    label: "新增工單",
+                    icon: <ListTodoIcon />,
+                    onSelect: () => setTasking(true),
+                  },
+                ]
+              : []),
+            {
+              label: "圖片與檔案",
+              icon: <ImageIcon />,
+              onSelect: () => picker.current?.click(),
+            },
+          ]}
         />
       )}
+      <input
+        ref={picker}
+        type="file"
+        multiple
+        hidden
+        aria-label="圖片與檔案"
+        onChange={(e) => {
+          uploads.add(Array.from(e.target.files ?? []))
+          e.target.value = ""
+        }}
+      />
       <DropOverlay show={dropping} />
       {announcer && (
         <PostForm
