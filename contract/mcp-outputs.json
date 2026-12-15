@@ -16619,6 +16619,69 @@
         },
         "type": "array"
       },
+      "messages": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "at": {
+              "type": "string"
+            },
+            "author": {
+              "type": "string"
+            },
+            "channel": {
+              "type": "string"
+            },
+            "channel_id": {
+              "type": "string"
+            },
+            "channel_kind": {
+              "enum": [
+                "dm",
+                "private",
+                "public"
+              ],
+              "type": "string"
+            },
+            "href": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            },
+            "seq": {
+              "type": "number"
+            },
+            "snippet": {
+              "type": "string"
+            },
+            "thread_root_id": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "required": [
+            "href",
+            "id",
+            "channel_id",
+            "channel_kind",
+            "channel",
+            "seq",
+            "thread_root_id",
+            "author",
+            "at",
+            "snippet"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      },
       "pages": {
         "items": {
           "additionalProperties": false,
@@ -16806,7 +16869,80 @@
       "actions",
       "wiki",
       "pages",
-      "photos"
+      "photos",
+      "messages"
+    ],
+    "type": "object"
+  },
+  "search_messages": {
+    "additionalProperties": false,
+    "properties": {
+      "messages": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "at": {
+              "type": "string"
+            },
+            "author": {
+              "type": "string"
+            },
+            "channel": {
+              "type": "string"
+            },
+            "channel_id": {
+              "type": "string"
+            },
+            "channel_kind": {
+              "enum": [
+                "dm",
+                "private",
+                "public"
+              ],
+              "type": "string"
+            },
+            "href": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            },
+            "seq": {
+              "type": "number"
+            },
+            "snippet": {
+              "type": "string"
+            },
+            "thread_root_id": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "required": [
+            "href",
+            "id",
+            "channel_id",
+            "channel_kind",
+            "channel",
+            "seq",
+            "thread_root_id",
+            "author",
+            "at",
+            "snippet"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "messages"
     ],
     "type": "object"
   },

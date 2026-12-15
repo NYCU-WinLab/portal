@@ -1,0 +1,1 @@
+CREATE INDEX "chat_messages_body_trgm" ON "chat_messages" USING gin ("body" gin_trgm_ops);

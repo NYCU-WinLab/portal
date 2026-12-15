@@ -39,17 +39,19 @@ export default async function ChannelPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>
-  searchParams: Promise<{ thread?: string; members?: string }>
+  searchParams: Promise<{ thread?: string; members?: string; m?: string }>
 }) {
   const { id } = await params
-  const { thread, members: showMembers } = await searchParams
+  const { thread, members: showMembers, m } = await searchParams
+  // ?m=<seq>: a search hit, shown in place and lit once.
+  const hit = /^\d{1,15}$/.test(m ?? "") ? Number(m) : undefined
   const actor = await requireActor(`/chat/${id}`)
   const refuse = (error: unknown): never => {
     // Not in it, or no such id: the same answer either way.
     if (error instanceof Refusal || error instanceof ZodError) notFound()
     throw error
   }
-  const [channel, main, replies, inboxThread] = await Promise.all([
+  const [channel, newest, replies, inboxThread] = await Promise.all([
     runAction(getChannel, actor, { channel_id: id }).catch(refuse),
     runAction(listMessages, actor, { channel_id: id, limit: 100 }).catch(
       refuse
@@ -68,6 +70,27 @@ export default async function ChannelPage({
         )
       : null,
   ])
+  // A main-line hit older than the newest page: the page around it instead,
+  // with a way back to the newest.
+  const older =
+    !thread && hit !== undefined && hit < (newest.messages[0]?.seq ?? 0)
+  const main = older
+    ? await Promise.all([
+        runAction(listMessages, actor, {
+          channel_id: id,
+          before_seq: hit + 1,
+          limit: 50,
+        }),
+        runAction(listMessages, actor, {
+          channel_id: id,
+          after_seq: hit,
+          limit: 50,
+        }),
+      ]).then(([before, after]) => ({
+        ...newest,
+        messages: [...before.messages, ...after.messages],
+      }))
+    : newest
   const title = channel.kind === "dm" ? channel.name : `# ${channel.name}`
   const lastSeq = main.messages.at(-1)?.seq ?? 0
   const meRow = channel.members.find(
@@ -110,6 +133,7 @@ export default async function ChannelPage({
         mentions={mentions}
         placeholder="回覆這個串"
         canSend={!channel.archived && channel.joined}
+        highlight={hit}
       />
       {channel.joined && (
         <MarkRead
@@ -177,7 +201,15 @@ export default async function ChannelPage({
           )
         }
         footer={
-          channel.archived ? (
+          older ? (
+            <Button
+              variant="outline"
+              render={<Link href={here} />}
+              nativeButton={false}
+            >
+              看最新訊息
+            </Button>
+          ) : channel.archived ? (
             <p className="text-muted-foreground">頻道已封存</p>
           ) : (
             !channel.joined &&
@@ -196,9 +228,10 @@ export default async function ChannelPage({
               ? `傳訊息給 ${channel.name}`
               : `傳訊息到 # ${channel.name}`
           }
-          canSend={canSend}
+          canSend={canSend && !older}
+          highlight={thread ? undefined : hit}
         />
-        {channel.joined && <MarkRead channelId={id} seq={lastSeq} />}
+        {channel.joined && !older && <MarkRead channelId={id} seq={lastSeq} />}
       </ChatPane>
     </ChatScreen>
   )
