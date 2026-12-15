@@ -9,7 +9,8 @@ import { and, eq, inArray, sql } from "drizzle-orm"
 import { z } from "zod"
 
 import { onChange } from "@/lib/actions/changes"
-import { defineAction, Refusal } from "@/lib/actions/define"
+import { getUnread } from "@/lib/actions/chat"
+import { defineAction, Refusal, runAction } from "@/lib/actions/define"
 import { db, type Db } from "@/lib/db"
 import { user } from "@/lib/db/auth-schema"
 import { agents, chatChannels, chatMembers, chatMessages } from "@/lib/db/chat"
@@ -275,8 +276,15 @@ export async function sendQueued() {
     for (const item of taken) {
       const mine = targets.filter((t) => t.userId === item.userId)
       if (!mine.length) continue
-      const payload = await compose(item, showText.has(item.userId))
-      if (!payload) continue
+      const composed = await compose(item, showText.has(item.userId))
+      if (!composed) continue
+      // The icon's number as of this push, the header's count.
+      const unread = await runAction(
+        getUnread,
+        { userId: item.userId, via: "web" },
+        {}
+      ).catch(() => null)
+      const payload = { ...composed, badge: unread?.count }
       for (const target of mine) {
         const result = await sendPush(target, payload)
         if (result === "sent")

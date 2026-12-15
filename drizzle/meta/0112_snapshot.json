@@ -1,5 +1,5 @@
 {
-  "id": "f07d9417-420e-489c-a7a8-18b247288535",
+  "id": "c939958f-af06-4e32-9907-aecf7140f851",
   "prevId": "d49b14e5-75a9-4840-887a-ed74c28cedf9",
   "version": "7",
   "dialect": "postgresql",
@@ -8173,65 +8173,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.agent_avatars": {
-      "name": "agent_avatars",
-      "schema": "",
-      "columns": {
-        "agent_id": {
-          "name": "agent_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "small": {
-          "name": "small",
-          "type": "bytea",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "large": {
-          "name": "large",
-          "type": "bytea",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "version": {
-          "name": "version",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "agent_avatars_agent_id_agents_id_fk": {
-          "name": "agent_avatars_agent_id_agents_id_fk",
-          "tableFrom": "agent_avatars",
-          "tableTo": "agents",
-          "columnsFrom": [
-            "agent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.member_avatars": {
       "name": "member_avatars",
       "schema": "",
@@ -11983,12 +11924,6 @@
         "owner_id": {
           "name": "owner_id",
           "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "verified_at": {
-          "name": "verified_at",
-          "type": "date",
           "primaryKey": false,
           "notNull": false
         },

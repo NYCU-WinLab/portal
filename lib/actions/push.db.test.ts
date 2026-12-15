@@ -203,3 +203,15 @@ test.skipIf(!url)("a device the push service dropped is removed", async () => {
     .where(eq(schema.pushSubscriptions.endpoint, gone))
   expect(left).toEqual([])
 })
+
+test.skipIf(!url)("a push carries the header's unread count", async () => {
+  const dm = await run<{ channel_id: string }>(ch.openDm, web.bob, {
+    with: u("carol"),
+  })
+  await send(web.bob, dm.channel_id, "badge one")
+  const got = await flush()
+  const carol = got.find((g) => g.endpoint === endpoint("carol"))!
+  const { count } = await run<{ count: number }>(ch.getUnread, web.carol, {})
+  expect(count).toBeGreaterThan(0)
+  expect((carol.payload as { badge?: number }).badge).toBe(count)
+})

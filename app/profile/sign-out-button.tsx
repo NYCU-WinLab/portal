@@ -28,6 +28,7 @@ export function SignOutButton() {
       onClick={async () => {
         setPending(true)
         await dropPush().catch(() => {})
+        await navigator.clearAppBadge?.().catch(() => {})
         // Better Auth sends the browser on to Keycloak's logout, which comes
         // back to "/" (registered as a post-logout redirect for portal-dev).
         const { data } = await authClient.signOut({ callbackURL: "/" })
