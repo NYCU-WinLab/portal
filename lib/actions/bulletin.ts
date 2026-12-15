@@ -9,6 +9,7 @@ import { z } from "zod"
 import { isAdmin } from "@/lib/actions/authz"
 import { type Actor, defineAction } from "@/lib/actions/define"
 import { queueMail } from "@/lib/actions/mail"
+import { queuePush } from "@/lib/actions/push"
 import { mailStatus } from "@/lib/mail-outbox"
 import { mailBody } from "@/lib/mail-body"
 import { db } from "@/lib/db"
@@ -189,6 +190,8 @@ export const createAnnouncement = defineAction({
         actor.userId,
         users
       )
+      // A quiet post (notify=false) stays off their devices too.
+      if (post.notify) await queuePush(tx, "announcement", created.id, users)
       return { ...created, mailedTo: bcc.length }
     })
   },

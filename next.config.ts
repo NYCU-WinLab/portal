@@ -30,6 +30,15 @@ const nextConfig: NextConfig = {
           { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
         ],
       },
+      // The service worker is checked on every visit, so a deploy's new one
+      // takes over at once (issue 518).
+      {
+        source: "/sw.js",
+        headers: [
+          { key: "Cache-Control", value: "no-cache" },
+          { key: "Service-Worker-Allowed", value: "/" },
+        ],
+      },
       // Chat files come from members and agents (issue 519): one that
       // opens in a tab runs nothing and loads nothing.
       {

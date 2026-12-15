@@ -12,6 +12,6 @@ export const chatNav = [
   {
     label: "設定",
     href: "/inbox/settings",
-    tip: "寄信通知、封鎖、Webhook 與 agent",
+    tip: "通知、寄信、封鎖、Webhook 與 agent",
   },
 ]

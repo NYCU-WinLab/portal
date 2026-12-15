@@ -4,6 +4,7 @@ import { LiveRefresh } from "@/components/live-refresh"
 import { LiveShell } from "@/components/live-shell"
 import { ReleaseDialog } from "@/components/release-dialog"
 import { SearchPalette } from "@/components/search-palette"
+import { ServiceWorker } from "@/components/service-worker"
 import { readUnread } from "@/components/unread-action"
 import { adminAppsOf, type Gated, visibleTo } from "@/lib/actions/authz"
 import { runAction } from "@/lib/actions/define"
@@ -99,6 +100,7 @@ export async function PortalShell({
       <LiveRefresh />
       {session && <LaunchTiming />}
       {session && <SearchPalette />}
+      {session && <ServiceWorker />}
       {/* Not under the release dialog, where it would expire unseen. */}
       {session && unseen.notes.length === 0 && <InstallHint />}
       {unseen.notes.length > 0 && <ReleaseDialog notes={unseen.notes} />}

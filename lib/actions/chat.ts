@@ -28,6 +28,7 @@ import { agentHasThread, queueAgentNotices } from "@/lib/actions/agent-notices"
 import { announcementMarks, unreadAnnouncements } from "@/lib/actions/bulletin"
 import { endGrants, primaryAgentsOf } from "@/lib/actions/dm-agents"
 import { queueChatEvents, queueInboxEvents } from "@/lib/actions/inbox-events"
+import { queuePush } from "@/lib/actions/push"
 import {
   blockersOf,
   clientRef,
@@ -1461,6 +1462,15 @@ export const sendChatMessage = defineAction({
             : []),
           { type: "owner.mentioned", owners: mentioned.users },
         ]
+      )
+      // A direct message and an @mention reach the member's devices; the
+      // dm goes first so a mention in a dm is pushed once.
+      if (channel.kind === "dm") await queuePush(tx, "dm", row.id, others.users)
+      await queuePush(
+        tx,
+        "mention",
+        row.id,
+        mentioned.users.filter((id) => who.kind !== "user" || id !== who.id)
       )
       return { ...row, duplicate: false }
     })

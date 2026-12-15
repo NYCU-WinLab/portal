@@ -4,7 +4,17 @@ import * as React from "react"
 import { useRouter } from "next/navigation"
 
 import { Button } from "@/components/ui/button"
+import { dropPushDevice } from "@/app/push-actions"
 import { authClient } from "@/lib/auth/client"
+
+// This browser stops getting the member's pushes before the session ends.
+async function dropPush() {
+  const reg = await navigator.serviceWorker?.getRegistration()
+  const sub = await reg?.pushManager?.getSubscription()
+  if (!sub) return
+  await dropPushDevice(sub.endpoint)
+  await sub.unsubscribe()
+}
 
 // Ends the portal session and then Keycloak's, so the next visit asks for
 // the lab account again instead of signing straight back in.
@@ -17,6 +27,7 @@ export function SignOutButton() {
       disabled={pending}
       onClick={async () => {
         setPending(true)
+        await dropPush().catch(() => {})
         // Better Auth sends the browser on to Keycloak's logout, which comes
         // back to "/" (registered as a post-logout redirect for portal-dev).
         const { data } = await authClient.signOut({ callbackURL: "/" })
