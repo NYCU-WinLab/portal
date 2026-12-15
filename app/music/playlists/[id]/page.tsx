@@ -34,7 +34,7 @@ export default async function PlaylistPage({
   if (!found) notFound()
   const { playlist, songs } = found
   return (
-    <PortalShell page={musicPage} nav={musicNav} footer={false}>
+    <PortalShell page={musicPage} nav={musicNav} layout="wide" footer={false}>
       <div className="flex flex-col gap-8 pb-20">
         <PageHeader
           title={playlist.title}

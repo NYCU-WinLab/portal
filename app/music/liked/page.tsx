@@ -16,7 +16,7 @@ export default async function Liked() {
   const actor = await requireActor("/music/liked")
   const { songs } = await runAction(listLikedSongs, actor, { limit: 500 })
   return (
-    <PortalShell page={musicPage} nav={musicNav} footer={false}>
+    <PortalShell page={musicPage} nav={musicNav} layout="wide" footer={false}>
       <div className="flex flex-col gap-8 pb-20">
         <PageHeader title="我的愛心歌曲" />
         {songs.length ? (

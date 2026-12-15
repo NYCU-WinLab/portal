@@ -16,7 +16,7 @@ export default async function QueuePage() {
     runAction(listActivity, actor, { limit: 20 }),
   ])
   return (
-    <PortalShell page={musicPage} nav={musicNav} footer={false}>
+    <PortalShell page={musicPage} nav={musicNav} layout="wide" footer={false}>
       <div className="flex flex-col gap-12 pb-20">
         <Queue items={queue.items} />
         <Activity activities={activity.activities} />

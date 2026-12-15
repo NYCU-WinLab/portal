@@ -4,9 +4,9 @@ import { useRouter } from "next/navigation"
 import { useEffect, useSyncExternalStore } from "react"
 import { toast } from "sonner"
 
-import { send } from "@/app/chat/actions"
 import { Badge } from "@/components/ui/badge"
-import { claim, stopWaiting, unreachable, waiting } from "@/lib/offline"
+import { sendMessage } from "@/lib/chat/send"
+import { claim, stopWaiting, waiting } from "@/lib/offline"
 
 const watchNetwork = (changed: () => void) => {
   addEventListener("online", changed)
@@ -31,21 +31,15 @@ export function OfflineSync({ userId }: { userId: string }) {
     const flush = async () => {
       let sent = false
       for (const m of await waiting()) {
-        let answer
-        try {
-          answer = await send({
-            channel_id: m.channelId,
-            body: m.body,
-            client_ref: m.ref,
-            ...(m.thread && { thread_root_id: m.thread }),
-            ...(m.title && { thread_title: m.title }),
-          })
-        } catch (error) {
-          if (unreachable(error)) return
-          throw error
-        }
-        // Signed out meanwhile: it stays until the member is back.
-        if (!answer) return
+        const answer = await sendMessage({
+          channel_id: m.channelId,
+          body: m.body,
+          client_ref: m.ref,
+          ...(m.thread && { thread_root_id: m.thread }),
+          ...(m.title && { thread_title: m.title }),
+        })
+        // Still no way through, or signed out meanwhile: it stays.
+        if (answer.unsent) return
         await stopWaiting(m.ref)
         sent = true
         // Refused (left the channel): the text is handed back, not lost.

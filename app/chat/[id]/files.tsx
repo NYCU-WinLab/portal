@@ -77,9 +77,51 @@ type Upload = {
   abort?: () => void
 }
 
-/** Uploads for one composer: add, retry, remove, and what to send. */
-export function useUploads(channelId: string) {
+/** What was uploaded and not sent, kept in this tab: a page that loads
+ * again (a deploy, a reload) still has the files. Storage can be off. */
+function readKept(key: string): SentFile[] {
+  try {
+    return JSON.parse(sessionStorage.getItem(key) ?? "[]")
+  } catch {
+    return []
+  }
+}
+function keepFiles(key: string, files: SentFile[]) {
+  try {
+    if (files.length) sessionStorage.setItem(key, JSON.stringify(files))
+    else sessionStorage.removeItem(key)
+  } catch {}
+}
+
+/** Uploads for one composer: add, retry, remove, and what to send. box
+ * names the composer: whose it is, and in which channel. */
+export function useUploads(channelId: string, box: string) {
+  const kept = `uploads:${box}`
   const [list, setList] = React.useState<Upload[]>([])
+  React.useEffect(() => {
+    const files = readKept(kept)
+    if (!files.length) return
+    queueMicrotask(() =>
+      setList((all) => [
+        ...files
+          .filter((f) => !all.some((u) => u.sent?.id === f.id))
+          .map((sent) => ({
+            key: sent.id,
+            file: new File([], sent.name, { type: sent.content_type }),
+            state: "done" as const,
+            progress: 1,
+            sent,
+          })),
+        ...all,
+      ])
+    )
+  }, [kept])
+  React.useEffect(() => {
+    keepFiles(
+      kept,
+      list.flatMap((u) => (u.sent ? [u.sent] : []))
+    )
+  }, [kept, list])
   const patch = (key: string, change: Partial<Upload>) =>
     setList((all) => all.map((u) => (u.key === key ? { ...u, ...change } : u)))
 
