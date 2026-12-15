@@ -1,12 +1,26 @@
 "use client"
 
 import * as React from "react"
-import { ArrowUpIcon } from "lucide-react"
+import { ArrowUpIcon, PlusIcon } from "lucide-react"
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import { Textarea } from "@/components/ui/textarea"
 import { cn } from "@/lib/utils"
+
+/** One entry of the + menu. onSelect may open the caller's own dialog or
+ * picker (keep its open state outside the composer). */
+type ComposerMenuItem = {
+  label: string
+  icon: React.ReactNode
+  onSelect: () => void
+}
 
 type Mentionable = {
   /** What @ inserts: an account or an agent's handle, without the @. */
@@ -22,13 +36,16 @@ type Mentionable = {
 // send button inside it. Enter sends, Shift+Enter breaks the line; Enter
 // that picks a character in an input method never sends. Typing @ opens a
 // list of the people and agents who can be mentioned: arrows move, Enter or
-// Tab picks, Escape closes. Files pasted into the box go to onFiles; the
-// files waiting to be sent show above the box (files), and with ready the
-// message may go with no text.
+// Tab picks, Escape closes. Files pasted into the box or dropped on it go
+// to onFiles; the files waiting to be sent show above the box (files), and
+// with ready the message may go with no text. The + at the left opens the
+// menu: one item per thing to add (a task, photos and files, ...), each an
+// icon, a label and onSelect, which may open the caller's own dialog.
 function Composer({
   placeholder,
   mentions = [],
   onSend,
+  menu = [],
   before,
   files,
   ready = false,
@@ -43,7 +60,9 @@ function Composer({
   mentions?: Mentionable[]
   /** Resolves true when sent; the text clears then, and stays on failure. */
   onSend: (body: string) => Promise<boolean>
-  /** Left of the text: one icon button, such as a new thread (+). */
+  /** The + menu at the left: what can be added besides text. Empty, no +. */
+  menu?: ComposerMenuItem[]
+  /** Left of the text instead of the + menu: one icon button. */
   before?: React.ReactNode
   /** Above the box: the files that go with the message. */
   files?: React.ReactNode
@@ -51,7 +70,7 @@ function Composer({
   ready?: boolean
   /** Not yet: files are still uploading. */
   busy?: boolean
-  /** Files pasted into the box. */
+  /** Files pasted into the box or dropped on it. */
   onFiles?: (files: File[]) => void
   disabled?: boolean
   maxLength?: number
@@ -119,6 +138,16 @@ function Composer({
     <form
       data-slot="composer"
       className={cn("relative", className)}
+      onDragOver={(event) => {
+        if (onFiles && event.dataTransfer.types.includes("Files"))
+          event.preventDefault()
+      }}
+      onDrop={(event) => {
+        const dropped = Array.from(event.dataTransfer.files)
+        if (!onFiles || dropped.length === 0) return
+        event.preventDefault()
+        onFiles(dropped)
+      }}
       onSubmit={(event) => {
         event.preventDefault()
         void send()
@@ -168,12 +197,12 @@ function Composer({
           ))}
         </ul>
       )}
+      {files}
       {/* One rhythm on both sides: the box's edge to the + glyph equals the
           glyph to the text. Focus only darkens the border: this box is large,
           and a 3px ring around it outweighs every other field's focus. */}
-      {files}
       <div className="flex items-end gap-1 rounded-menu border border-input p-1 transition-colors duration-state focus-within:border-ring dark:bg-input/30">
-        {before}
+        {menu.length > 0 ? <ComposerMenu items={menu} /> : before}
         <Textarea
           ref={ref}
           rows={1}
@@ -237,7 +266,7 @@ function Composer({
           }}
           className={cn(
             "max-h-48 min-h-10 flex-1 resize-none border-0 bg-transparent focus-visible:ring-0 dark:bg-transparent",
-            before && "pl-0"
+            (before || menu.length > 0) && "pl-0"
           )}
         />
         {/* Quiet until this box has text: with a thread open beside the
@@ -261,4 +290,27 @@ function Composer({
   )
 }
 
-export { Composer, type Mentionable }
+// Above the box on every screen, starting at the +; a phone shows it as a
+// small panel over the text, like Telegram's attach menu.
+function ComposerMenu({ items }: { items: ComposerMenuItem[] }) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        aria-label="新增"
+        className="flex size-10 shrink-0 items-center justify-center rounded-control text-muted-foreground transition-colors duration-state outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 data-popup-open:bg-muted data-popup-open:text-foreground [&_svg]:size-5"
+      >
+        <PlusIcon />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent side="top" align="start" sideOffset={8}>
+        {items.map((item) => (
+          <DropdownMenuItem key={item.label} onClick={item.onSelect}>
+            {item.icon}
+            {item.label}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+export { Composer, type ComposerMenuItem, type Mentionable }

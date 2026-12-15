@@ -270,6 +270,11 @@ export default async function ChannelPage({
           }
           canSend={canSend && !older}
           highlight={thread ? undefined : hit}
+          assignable={channel.members.flatMap((m) =>
+            m.kind === "member" && m.id !== actor.userId
+              ? [{ id: m.id, name: m.name }]
+              : []
+          )}
         />
         {channel.joined && !older && <MarkRead channelId={id} seq={lastSeq} />}
       </ChatPane>
