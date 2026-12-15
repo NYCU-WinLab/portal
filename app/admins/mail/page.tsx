@@ -118,7 +118,7 @@ export default async function MailOutboxPage({
               defaultValue={recipient}
               placeholder="收件人 email"
               aria-label="收件人 email"
-              className="w-64"
+              className="md:w-64"
             />
             <Button type="submit" variant="outline">
               搜尋

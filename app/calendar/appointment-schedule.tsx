@@ -45,7 +45,7 @@ function Pick({
       items={items}
       disabled={disabled}
     >
-      <SelectTrigger aria-label={label} className="w-28">
+      <SelectTrigger aria-label={label} className="md:w-28">
         <SelectValue />
       </SelectTrigger>
       <SelectContent>

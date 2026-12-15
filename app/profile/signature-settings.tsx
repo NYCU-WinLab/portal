@@ -67,7 +67,7 @@ export function SignatureSettings({
               )
             }
           >
-            <SelectTrigger className="w-32">
+            <SelectTrigger className="md:w-32">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

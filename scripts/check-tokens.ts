@@ -99,5 +99,26 @@ for (const root of roots) {
   }
 }
 
+// A form control fills its column on a phone (DESIGN.md, Two layers): a
+// fixed width on one must start at a breakpoint (md:w-40), never bare.
+const controls =
+  /<(?:SelectTrigger|ComboboxTrigger|MemberCombobox|DatePicker|Input|Textarea)\b[^>]*?className="([^"]*)"/g
+const bareWidth = /(?:^|\s)((?:max-)?w-(?!full\b)[\w./-]+)/
+for (const root of roots) {
+  for await (const path of files(root)) {
+    if (!path.endsWith(".tsx")) continue
+    const text = await readFile(path, "utf8")
+    for (const match of text.matchAll(controls)) {
+      const width = bareWidth.exec(match[1])
+      if (!width) continue
+      const line = text.slice(0, match.index).split("\n").length
+      console.error(
+        `${path}:${line}: fixed width on a form control (use md:${width[1]}): ${width[1]}`
+      )
+      failed = true
+    }
+  }
+}
+
 if (failed) process.exit(1)
 console.log("everything uses the tokens")
