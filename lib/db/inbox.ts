@@ -167,7 +167,7 @@ export const inboxEvents = pgTable(
     ),
     check(
       "inbox_events_type",
-      sql`${table.type} in ('inbox.post.created', 'inbox.task.assigned', 'inbox.task.updated', 'inbox.test', 'chat.message.created', 'chat.message.updated', 'chat.read', 'chat.channel.updated', 'chat.task.updated', 'owner.task.assigned', 'owner.mentioned', 'owner.direct_message', 'agent.mentioned', 'agent.direct_message')`
+      sql`${table.type} in ('inbox.post.created', 'inbox.task.assigned', 'inbox.task.updated', 'inbox.test', 'chat.message.created', 'chat.message.updated', 'chat.read', 'chat.channel.updated', 'chat.task.updated', 'owner.task.assigned', 'owner.mentioned', 'owner.direct_message', 'agent.mentioned', 'agent.direct_message', 'owner.announcement')`
     ),
   ]
 )

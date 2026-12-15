@@ -1,6 +1,7 @@
 "use client"
 
 import {
+  MegaphoneIcon,
   MessageSquareIcon,
   PencilIcon,
   PlusIcon,
@@ -10,6 +11,7 @@ import { useRouter } from "next/navigation"
 import * as React from "react"
 import { toast } from "sonner"
 
+import { Announcement } from "@/components/announcement"
 import { Composer, type Mentionable } from "@/components/composer"
 import { ConfirmDialog } from "@/components/confirm-dialog"
 import { FormDialog, FormField } from "@/components/form-dialog"
@@ -22,12 +24,28 @@ import {
   NewDivider,
 } from "@/components/message-list"
 import { Button } from "@/components/ui/button"
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { report } from "@/lib/report"
 import { avatarSrc } from "@/lib/avatar-src"
 
-import { edit, remove, send } from "../actions"
+import { PostForm } from "../../bulletin/post-forms"
+import { MarkNoticeRead } from "../../inbox/forms"
+import {
+  announce,
+  announcementReaders,
+  changeAnnouncement,
+  edit,
+  remove,
+  removeAnnouncement,
+  send,
+} from "../actions"
 import {
   DropOverlay,
   MessageFiles,
@@ -56,6 +74,12 @@ export type Item = {
   edited_at: string | null
   attachments?: SentFile[]
   replies?: { count: number; last_at: string | null } | null
+  /** Set on a lab announcement in the WinLab channel. */
+  announcement?: {
+    id: string
+    unread: boolean
+    readers: { read: number; members: number } | null
+  } | null
 }
 
 const tz = "Asia/Taipei"
@@ -106,6 +130,7 @@ export function Messages({
   placeholder,
   canSend,
   highlight,
+  announcer = false,
 }: {
   channelId: string
   items: Item[]
@@ -118,11 +143,28 @@ export function Messages({
   canSend: boolean
   /** The seq of a message to scroll to and light up once (a search hit). */
   highlight?: number
+  /** May post and change announcements here (WinLab, portal admins). */
+  announcer?: boolean
 }) {
   const router = useRouter()
   const [firstRead] = React.useState(readSeq)
+  // Seeing an announcement marks it read and the page refreshes live; keep
+  // the unread look until the member leaves, like the new-messages line.
+  const [keptUnread, setKeptUnread] = React.useState<string[]>([])
+  const freshUnread = items
+    .filter((m) => m.announcement?.unread && !keptUnread.includes(m.id))
+    .map((m) => m.id)
+  if (freshUnread.length) setKeptUnread([...keptUnread, ...freshUnread])
   const [editing, setEditing] = React.useState<Item | null>(null)
   const [deleting, setDeleting] = React.useState<Item | null>(null)
+  const [announcing, setAnnouncing] = React.useState(false)
+  const [unreadBy, setUnreadBy] = React.useState<string[] | null>(null)
+  const saveAnnouncement = { create: announce, update: changeAnnouncement }
+  const showUnread = async (id: string) => {
+    const { result, error } = await announcementReaders(id)
+    if (error) toast.error(error)
+    else setUnreadBy(result?.readers?.unread.map((p) => p.name) ?? [])
+  }
   const firstNew = items.find(
     (m) => m.seq > firstRead && m.author?.id !== me.id
   )?.id
@@ -176,9 +218,12 @@ export function Messages({
             m.id !== firstNew &&
             prev.author?.id === m.author?.id &&
             !m.thread_title &&
+            !m.announcement &&
             new Date(m.at).getTime() - new Date(prev.at).getTime() < 5 * 6e4
           const name = m.author?.name || "已離開的成員"
-          const own = mine(m) && !m.deleted
+          const notice = m.deleted ? null : m.announcement
+          // An announcement is changed as one, by its author or an admin.
+          const own = notice ? announcer : mine(m) && !m.deleted
           return (
             <React.Fragment key={m.id}>
               {newDay && <DayDivider>{dayLabel(m.at)}</DayDivider>}
@@ -208,7 +253,7 @@ export function Messages({
                 time={clock(m.at)}
                 dateTime={m.at}
                 grouped={grouped}
-                title={m.thread_title ?? undefined}
+                title={notice ? undefined : (m.thread_title ?? undefined)}
                 mentioned={
                   !!me.username &&
                   !mine(m) &&
@@ -258,7 +303,19 @@ export function Messages({
                   ) : undefined
                 }
               >
-                {m.body && <Body text={m.body} />}
+                {notice ? (
+                  <Announcement
+                    title={m.thread_title}
+                    unread={notice.unread || keptUnread.includes(m.id)}
+                    readers={notice.readers ?? undefined}
+                    onReaders={() => void showUnread(notice.id)}
+                  >
+                    <Body text={m.body} />
+                    {notice.unread && <MarkNoticeRead id={notice.id} />}
+                  </Announcement>
+                ) : (
+                  m.body && <Body text={m.body} />
+                )}
                 {!!m.attachments?.length && (
                   <MessageFiles files={m.attachments} own={own} />
                 )}
@@ -276,12 +333,59 @@ export function Messages({
           ready={uploads.ready}
           busy={uploads.busy}
           onFiles={uploads.add}
-          before={!thread && <NewThread onSend={post} />}
+          before={
+            thread ? undefined : announcer ? (
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label="發公告"
+                className="size-10 rounded-control"
+                onClick={() => setAnnouncing(true)}
+              >
+                <MegaphoneIcon />
+              </Button>
+            ) : (
+              <NewThread onSend={post} />
+            )
+          }
         />
       )}
       <DropOverlay show={dropping} />
+      {announcer && (
+        <PostForm
+          control={{ open: announcing, onOpenChange: setAnnouncing }}
+          save={saveAnnouncement}
+        />
+      )}
+      {editing?.announcement && (
+        <PostForm
+          post={{
+            id: editing.announcement.id,
+            title: editing.thread_title ?? "",
+            content: editing.body,
+          }}
+          control={{
+            open: true,
+            onOpenChange: (open) => !open && setEditing(null),
+          }}
+          save={saveAnnouncement}
+        />
+      )}
+      <Dialog
+        open={unreadBy !== null}
+        onOpenChange={(open) => !open && setUnreadBy(null)}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>還沒讀的人</DialogTitle>
+          </DialogHeader>
+          <p className="wrap-anywhere">
+            {unreadBy?.length ? unreadBy.join("、") : "大家都讀了"}
+          </p>
+        </DialogContent>
+      </Dialog>
       <FormDialog
-        open={!!editing}
+        open={!!editing && !editing.announcement}
         onOpenChange={(open) => !open && setEditing(null)}
         title="編輯訊息"
         submitLabel="儲存"
@@ -304,7 +408,14 @@ export function Messages({
         title="刪除這則訊息？"
         confirmLabel="刪除"
         variant="destructive"
-        onConfirm={() => report(remove(deleting!.id), "已刪除")}
+        onConfirm={() =>
+          report(
+            deleting!.announcement
+              ? removeAnnouncement(deleting!.announcement.id)
+              : remove(deleting!.id),
+            "已刪除"
+          )
+        }
       />
     </>
   )

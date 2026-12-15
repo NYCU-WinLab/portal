@@ -64,6 +64,7 @@ export const noticeTypes = [
   "owner.direct_message",
   "agent.mentioned",
   "agent.direct_message",
+  "owner.announcement",
 ] as const
 export type NoticeType = (typeof noticeTypes)[number]
 export const isNotice = (type: string): type is NoticeType =>
@@ -141,7 +142,7 @@ export type InboxEvent = {
    * the whole text of that one message. */
   notice?: {
     about: "owner" | "agent"
-    kind: "task" | "mention" | "direct_message"
+    kind: "task" | "mention" | "direct_message" | "announcement"
     text: string
   }
 }
@@ -236,7 +237,9 @@ export async function eventsAfter(
               ? ("task" as const)
               : r.type.endsWith("mentioned")
                 ? ("mention" as const)
-                : ("direct_message" as const),
+                : r.type.endsWith("announcement")
+                  ? ("announcement" as const)
+                  : ("direct_message" as const),
             text: body,
           }
         : undefined

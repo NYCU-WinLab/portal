@@ -1,16 +1,32 @@
-import { and, eq, inArray, isNotNull, notInArray, or, sql } from "drizzle-orm"
+import {
+  and,
+  asc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  notInArray,
+  or,
+  sql,
+} from "drizzle-orm"
 
 import { announceChange } from "@/lib/actions/changes"
 import { db } from "@/lib/db"
 import {
   account,
   agents,
+  announcements,
   chatChannels,
   chatMembers,
   chatMessages,
   chatThreadFollows,
 } from "@/lib/db/schema"
-import { type ProjectGroup, projectGroups } from "@/lib/keycloak"
+import {
+  labDirectory,
+  type ProjectGroup,
+  projectGroups,
+  systemAccountIds,
+} from "@/lib/keycloak"
 import { emitErrorLog, setSpanAttributes, traced } from "@/lib/otel"
 
 // Issue 513: every project group under /winlab-projects in Keycloak has one
@@ -35,6 +51,20 @@ const MAX_ARCHIVED_PER_RUN = 3
 
 const LOCK = 513_001
 
+// Issue 517: the WinLab channel holds every current lab member (the
+// Keycloak /lab-member directory, alumni left out) and carries the lab's
+// announcements. The same run keeps it in step, keyed by this fixed value
+// in keycloak_group_id (a path, so it never meets a Keycloak group id).
+export const WINLAB_KEY = "/lab-member"
+export const WINLAB_NAME = "WinLab"
+
+/** A read giving fewer current members than this share of the people in
+ * the WinLab channel looks like a bad read: add, but remove nobody. */
+const MIN_KEPT_SHARE = 0.5
+
+/** The current lab members, by Keycloak id (the OIDC sub). */
+export type LabRoster = { memberIds: string[] }
+
 /** The channel name for a group: its label, or its slug when it has none
  * (projectGroups already falls back), cut to the 80 characters a channel
  * name may have. */
@@ -52,6 +82,10 @@ export type SyncResult = {
   agentsRemoved: number
   /** Archives skipped because too many groups vanished at once. */
   archiveSkipped: number
+  /** Old announcements moved into the WinLab channel as messages. */
+  moved: number
+  /** WinLab removals skipped because the lab read looked too small. */
+  removeSkipped: number
 }
 
 /**
@@ -61,7 +95,8 @@ export type SyncResult = {
  * portal has no account yet and joins on the first run after they do.
  */
 export async function syncProjectChannels(
-  groups: ProjectGroup[]
+  groups: ProjectGroup[],
+  lab?: LabRoster
 ): Promise<SyncResult> {
   const result: SyncResult = {
     groups: groups.length,
@@ -73,12 +108,21 @@ export async function syncProjectChannels(
     removed: 0,
     agentsRemoved: 0,
     archiveSkipped: 0,
+    moved: 0,
+    removeSkipped: 0,
   }
   // An empty list is a bad read (the root group is never emptied): change
   // nothing rather than archive every channel.
   if (!groups.length) throw new Error("no project groups read from Keycloak")
+  if (lab && !lab.memberIds.length)
+    throw new Error("no lab members read from Keycloak")
 
-  const subs = [...new Set(groups.flatMap((g) => g.memberIds))]
+  const subs = [
+    ...new Set([
+      ...groups.flatMap((g) => g.memberIds),
+      ...(lab?.memberIds ?? []),
+    ]),
+  ]
   const accounts = subs.length
     ? await db
         .select({ sub: account.accountId, userId: account.userId })
@@ -177,90 +221,27 @@ export async function syncProjectChannels(
           return id ? [id] : []
         })
       )
-      const present = await tx
-        .select({ userId: chatMembers.userId, agentId: chatMembers.agentId })
-        .from(chatMembers)
-        .where(eq(chatMembers.channelId, channel.id))
-      const users = new Set(
-        present.flatMap((p) => (p.userId ? [p.userId] : []))
-      )
-
-      const join = [...wanted].filter((id) => !users.has(id))
-      if (join.length) {
-        // Read from now on: an added member starts with nothing unread.
-        await tx
-          .insert(chatMembers)
-          .values(
-            join.map((userId) => ({
-              channelId: channel.id,
-              userId,
-              lastReadSeq: channel.lastSeq,
-            }))
-          )
-          .onConflictDoNothing()
-        result.added += join.length
-      }
-
-      const leave = [...users].filter((id) => !wanted.has(id))
-      if (leave.length) {
-        await tx
-          .delete(chatMembers)
-          .where(
-            and(
-              eq(chatMembers.channelId, channel.id),
-              inArray(chatMembers.userId, leave)
-            )
-          )
-        // Their inbox copies of this channel's threads go too: someone who
-        // left the group no longer reads it, there or anywhere.
-        await tx
-          .delete(chatThreadFollows)
-          .where(
-            and(
-              inArray(chatThreadFollows.userId, leave),
-              inArray(
-                chatThreadFollows.threadRootId,
-                tx
-                  .select({ id: chatMessages.id })
-                  .from(chatMessages)
-                  .where(eq(chatMessages.channelId, channel.id))
-              )
-            )
-          )
-        result.removed += leave.length
-      }
-
-      // Agents are not group members: one stays while its owner is in the
-      // group, and leaves with them.
-      const agentIds = present.flatMap((p) => (p.agentId ? [p.agentId] : []))
-      if (agentIds.length) {
-        const orphans = await tx
-          .select({ id: agents.id })
-          .from(agents)
-          .where(
-            and(
-              inArray(agents.id, agentIds),
-              wanted.size ? notInArray(agents.ownerId, [...wanted]) : sql`true`
-            )
-          )
-        if (orphans.length) {
-          await tx.delete(chatMembers).where(
-            and(
-              eq(chatMembers.channelId, channel.id),
-              inArray(
-                chatMembers.agentId,
-                orphans.map((o) => o.id)
-              )
-            )
-          )
-          result.agentsRemoved += orphans.length
-        }
-      }
+      await followMembers(tx, channel, wanted, result)
     }
 
-    // Groups gone from Keycloak: archive their channels.
+    if (lab) {
+      const winlab = await syncWinlab(
+        tx,
+        channels.find((c) => c.keycloakGroupId === WINLAB_KEY),
+        new Set(lab.memberIds.flatMap((sub) => userOf.get(sub) ?? [])),
+        result
+      )
+      seen.add(winlab)
+    }
+
+    // Groups gone from Keycloak: archive their channels. WinLab is never
+    // archived: a run without the lab read leaves it as it is.
     const gone = channels.filter(
-      (c) => c.keycloakGroupId && !c.archivedAt && !seen.has(c.id)
+      (c) =>
+        c.keycloakGroupId &&
+        c.keycloakGroupId !== WINLAB_KEY &&
+        !c.archivedAt &&
+        !seen.has(c.id)
     )
     if (gone.length > MAX_ARCHIVED_PER_RUN) {
       result.archiveSkipped = gone.length
@@ -289,15 +270,214 @@ export async function syncProjectChannels(
     result.restored +
     result.added +
     result.removed +
-    result.agentsRemoved
+    result.agentsRemoved +
+    result.moved
   if (changed && touched) await announceChange("sync_project_channels")
   return result
+}
+
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0]
+
+/**
+ * Brings one synced channel's people in step with wanted (portal user ids):
+ * adds the missing, removes the rest with their inbox follows of its
+ * threads, and removes agents whose owner is no longer in it.
+ */
+async function followMembers(
+  tx: Tx,
+  channel: { id: string; lastSeq: number },
+  wanted: Set<string>,
+  result: SyncResult,
+  mayRemove = true
+) {
+  const present = await tx
+    .select({ userId: chatMembers.userId, agentId: chatMembers.agentId })
+    .from(chatMembers)
+    .where(eq(chatMembers.channelId, channel.id))
+  const users = new Set(present.flatMap((p) => (p.userId ? [p.userId] : [])))
+
+  const join = [...wanted].filter((id) => !users.has(id))
+  if (join.length) {
+    // Read from now on: an added member starts with nothing unread.
+    await tx
+      .insert(chatMembers)
+      .values(
+        join.map((userId) => ({
+          channelId: channel.id,
+          userId,
+          lastReadSeq: channel.lastSeq,
+        }))
+      )
+      .onConflictDoNothing()
+    result.added += join.length
+  }
+
+  const leave = mayRemove ? [...users].filter((id) => !wanted.has(id)) : []
+  if (leave.length) {
+    await tx
+      .delete(chatMembers)
+      .where(
+        and(
+          eq(chatMembers.channelId, channel.id),
+          inArray(chatMembers.userId, leave)
+        )
+      )
+    // Their inbox copies of this channel's threads go too: someone who
+    // left the group no longer reads it, there or anywhere.
+    await tx
+      .delete(chatThreadFollows)
+      .where(
+        and(
+          inArray(chatThreadFollows.userId, leave),
+          inArray(
+            chatThreadFollows.threadRootId,
+            tx
+              .select({ id: chatMessages.id })
+              .from(chatMessages)
+              .where(eq(chatMessages.channelId, channel.id))
+          )
+        )
+      )
+    result.removed += leave.length
+  }
+
+  // Agents are not group members: one stays while its owner is in the
+  // group, and leaves with them.
+  const agentIds = present.flatMap((p) => (p.agentId ? [p.agentId] : []))
+  if (agentIds.length) {
+    const orphans = await tx
+      .select({ id: agents.id })
+      .from(agents)
+      .where(
+        and(
+          inArray(agents.id, agentIds),
+          wanted.size ? notInArray(agents.ownerId, [...wanted]) : sql`true`
+        )
+      )
+    if (orphans.length) {
+      await tx.delete(chatMembers).where(
+        and(
+          eq(chatMembers.channelId, channel.id),
+          inArray(
+            chatMembers.agentId,
+            orphans.map((o) => o.id)
+          )
+        )
+      )
+      result.agentsRemoved += orphans.length
+    }
+  }
+}
+
+/**
+ * The WinLab channel: created on the first run, with every announcement
+ * that is not a message yet moved in first (in date order, as their
+ * authors, no event, no mail), so members added after it start with
+ * nothing unread. Returns its id.
+ */
+async function syncWinlab(
+  tx: Tx,
+  found: typeof chatChannels.$inferSelect | undefined,
+  wanted: Set<string>,
+  result: SyncResult
+) {
+  let channel = found
+  if (!channel) {
+    ;[channel] = await tx
+      .insert(chatChannels)
+      .values({
+        kind: "private",
+        name: WINLAB_NAME,
+        keycloakGroupId: WINLAB_KEY,
+      })
+      .returning()
+    result.created++
+  } else if (channel.archivedAt || channel.name !== WINLAB_NAME) {
+    await tx
+      .update(chatChannels)
+      .set({ name: WINLAB_NAME, archivedAt: null })
+      .where(eq(chatChannels.id, channel.id))
+  }
+
+  const legacy = await tx
+    .select()
+    .from(announcements)
+    .where(isNull(announcements.messageId))
+    .orderBy(asc(announcements.createdAt))
+  let lastSeq = channel.lastSeq
+  for (const post of legacy) {
+    const [message] = await tx
+      .insert(chatMessages)
+      .values({
+        channelId: channel.id,
+        seq: ++lastSeq,
+        threadTitle: post.title,
+        authorUserId: post.authorId,
+        origin: "human",
+        body: post.content,
+        // Copied in SQL: a JS Date would drop the microseconds.
+        createdAt: sql`(select created_at from ${announcements} where id = ${post.id})`,
+        editedAt: sql`(select nullif(updated_at, created_at) from ${announcements} where id = ${post.id})`,
+      })
+      .returning({ id: chatMessages.id })
+    await tx
+      .update(announcements)
+      .set({ messageId: message.id })
+      .where(eq(announcements.id, post.id))
+  }
+  if (legacy.length) {
+    await tx
+      .update(chatChannels)
+      .set({ lastSeq })
+      .where(eq(chatChannels.id, channel.id))
+    // Old news: nobody already in the channel gets it as new messages.
+    await tx
+      .update(chatMembers)
+      .set({ lastReadSeq: lastSeq })
+      .where(eq(chatMembers.channelId, channel.id))
+    result.moved += legacy.length
+  }
+
+  const people = await tx
+    .select({ id: chatMembers.userId })
+    .from(chatMembers)
+    .where(
+      and(eq(chatMembers.channelId, channel.id), isNotNull(chatMembers.userId))
+    )
+  const mayRemove = wanted.size >= people.length * MIN_KEPT_SHARE
+  if (!mayRemove) {
+    result.removeSkipped = people.length - wanted.size
+    emitErrorLog(new Error("too few lab members read for WinLab"), {
+      "chat.wanted": wanted.size,
+      "chat.present": people.length,
+    })
+  }
+  await followMembers(
+    tx,
+    { id: channel.id, lastSeq },
+    wanted,
+    result,
+    mayRemove
+  )
+  return channel.id
 }
 
 /** One run: read the groups (cached) and sync, in a span with the counts. */
 export async function runProjectChannelSync() {
   return traced("chat.sync_project_channels", {}, async () => {
-    const result = await syncProjectChannels(await projectGroups())
+    const [groups, directory, system] = await Promise.all([
+      projectGroups(),
+      labDirectory(),
+      systemAccountIds(),
+    ])
+    // Current members who are people: not alumni, and not the accounts
+    // Keycloak marks as not people (/system: test and shared accounts).
+    const lab = {
+      memberIds: [...directory].flatMap(([sub, member]) =>
+        member.status === "alumni" || system.has(sub) ? [] : [sub]
+      ),
+    }
+    const result = await syncProjectChannels(groups, lab)
     setSpanAttributes(
       Object.fromEntries(
         Object.entries(result).map(([key, value]) => [`chat.${key}`, value])
