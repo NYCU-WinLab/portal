@@ -177,3 +177,38 @@ test.skipIf(!url)("a removed assignee loses the thread", async () => {
   })
   expect(thread.posts.at(-1)?.body).toContain("移除負責人")
 })
+
+test.skipIf(!url)(
+  "with channel_id the task is posted in that channel, to its members only",
+  async () => {
+    const { alice, bob } = people
+    const ch = await import("@/lib/actions/chat")
+    const room = await run<{ id: string }>(ch.createChannel, alice, {
+      kind: "private",
+      name: `${TAG}-room`,
+      members: [u("bob")],
+    })
+    // dave shares the group but is not in the channel.
+    await refused(
+      run(ib.createTask, alice, {
+        to: [u("dave")],
+        subject: "s",
+        body: "b",
+        channel_id: room.id,
+      })
+    )
+    const { thread_id } = await run<{ thread_id: string }>(
+      ib.createTask,
+      alice,
+      { to: [u("bob")], subject: "rack", body: "label it", channel_id: room.id }
+    )
+    const [root] = await db
+      .select({ channelId: schema.chatMessages.channelId })
+      .from(schema.chatMessages)
+      .where(inArray(schema.chatMessages.id, [thread_id]))
+    expect(root.channelId).toBe(room.id)
+    await db
+      .delete(schema.chatChannels)
+      .where(inArray(schema.chatChannels.id, [room.id]))
+  }
+)
