@@ -3,6 +3,7 @@
 import * as React from "react"
 import { toast } from "sonner"
 
+import { useHold } from "@/components/new-version"
 import { SectionHeader } from "@/components/page-header"
 import { GAME_META, formatTime } from "@/lib/games/constants"
 import type { GameResult, GameType } from "@/lib/games/types"
@@ -36,6 +37,8 @@ const boards: Record<GameType, (props: Props) => React.ReactNode> = {
 // reloads.
 export function GamePage({ gameType }: { gameType: GameType }) {
   const meta = GAME_META[gameType]
+  // A game is not kept anywhere until it ends.
+  useHold(true)
   const [level, setLevel] = React.useState<number | null>(null)
   const [label, setLabel] = React.useState<string | null>(null)
   const [version, setVersion] = React.useState(0)

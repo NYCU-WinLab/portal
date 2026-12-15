@@ -2,6 +2,7 @@
 
 import * as React from "react"
 
+import { useHold } from "@/components/new-version"
 import { PlayerBarRow } from "@/components/player-bar"
 import { Switch } from "@/components/ui/switch"
 import type { listQueue, nowPlaying } from "@/lib/actions/music"
@@ -160,6 +161,8 @@ export function ListeningEngine({
 }) {
   const { current, paused } = playing
   const { on } = useListening()
+  // A page that comes back may not play before a click.
+  useHold(on)
 
   const itemId = current?.id ?? null
   const live = !!current && !current.track.durationS

@@ -7,9 +7,11 @@ import {
 } from "next/font/google"
 
 import "./globals.css"
+import { NewVersion } from "@/components/new-version"
 import { ThemeProvider } from "@/components/theme-provider"
 import { Toaster } from "@/components/ui/sonner"
 import { reloadDead } from "@/lib/reload-dead"
+import { runningVersion } from "@/lib/running-version"
 import { startupImages } from "@/lib/splash"
 import { firstPaint, followTheme, themeColor } from "@/lib/theme-color"
 import { cn } from "@/lib/utils"
@@ -48,6 +50,7 @@ export const viewport: Viewport = {
 }
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
+  const version = runningVersion()
   return (
     <html
       lang="zh-TW"
@@ -68,6 +71,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body>
         <ThemeProvider>
           {children}
+          {version && <NewVersion version={version} />}
           <Toaster />
         </ThemeProvider>
       </body>

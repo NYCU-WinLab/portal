@@ -136,7 +136,7 @@ export async function PortalShell({
             : { label: "登入", href: "/sign-in", tip: "auth.winlab.tw" }
       }
     >
-      <LiveRefresh />
+      {session && <LiveRefresh />}
       {session && <LaunchTiming />}
       {session && <SearchPalette />}
       {session && <OfflineSync userId={session.user.id} />}
