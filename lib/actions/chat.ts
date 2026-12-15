@@ -597,41 +597,34 @@ export const getUnread = defineAction({
   },
 })
 
-/** A member's own dm, listed before it exists (issue 635). */
-async function selfDmStub(userId: string) {
+/** A member's own dm (issue 635): always there for them, with its id once
+ * it has been opened. */
+async function selfDm(userId: string) {
+  const [opened] = await db
+    .select({ id: chatChannels.id })
+    .from(chatChannels)
+    .where(eq(chatChannels.dmKey, selfDmKey(userId)))
+  const peer = opened
+    ? (await dmPeers([opened.id], { kind: "user", id: userId })).get(opened.id)
+    : undefined
+  if (opened && peer) return { id: opened.id, name: peer.display_name, peer }
   const [row] = await db
     .select({ name: user.name, avatar: memberAvatars.version })
     .from(user)
     .leftJoin(memberAvatars, eq(memberAvatars.userId, user.id))
     .where(eq(user.id, userId))
-  const peer = selfPeer(
+  const stub = selfPeer(
     namesOf(row?.name ?? "", null, null),
     userId,
     row?.avatar ?? null
   )
-  return {
-    id: null,
-    kind: "dm" as const,
-    name: peer.display_name,
-    peer,
-    topic: null,
-    group: null,
-    winlab: false,
-    unread: 0,
-    mentions: 0,
-    announcements: 0,
-    last_seq: 0,
-    last_read_seq: 0,
-    notify: "all" as const,
-    archived: false,
-    last_at: null,
-  }
+  return { id: null, name: stub.display_name, peer: stub }
 }
 
 export const listChannels = defineAction({
   name: "list_channels",
   title: "聊天頻道",
-  description: `The channels the signed-in member (or agent) is in, newest activity first: id, kind (public, private or dm), name (a dm shows the other party's display_name), peer (a dm's other party: kind, id, its names, handle for an agent, avatar version (null without a picture), self (the member's own dm with themselves, notes to self); null otherwise), topic, winlab (the channel of the whole lab, where announcements are), unread (messages by others after their read mark, replies included), announcements (lab announcements the member has not read, in the WinLab channel only), mentions (messages that @mention them after their read mark), last_seq, last_read_seq, notify and archived. A member's own dm is always listed; until it is first opened its id is null, and open_dm with their own id opens it. browse lists public channels they have not joined (a member only). me says who is acting: a member, or an agent with its handle. ${NAMES} ${UNTRUSTED}`,
+  description: `The channels the signed-in member (or agent) is in, newest activity first: id, kind (public, private or dm), name (a dm shows the other party's display_name), peer (a dm's other party: kind, id, its names, handle for an agent, avatar version (null without a picture), self (the member's own dm with themselves, notes to self); null otherwise), topic, winlab (the channel of the whole lab, where announcements are), unread (messages by others after their read mark, replies included), announcements (lab announcements the member has not read, in the WinLab channel only), mentions (messages that @mention them after their read mark), last_seq, last_read_seq, notify and archived. self_dm is the member's own dm with themselves (notes to self), always given to a member (null for an agent): its id, name and peer; id is null until it is first opened, which open_dm with their own id does. Once opened it is also in channels. browse lists public channels they have not joined (a member only). me says who is acting: a member, or an agent with its handle. ${NAMES} ${UNTRUSTED}`,
   kind: "query",
   input: z.object({
     kind: z.enum(["public", "private", "dm"]).optional(),
@@ -676,7 +669,7 @@ export const listChannels = defineAction({
         : 0
     const channels = rows
       .map((r) => ({
-        id: r.id as string | null,
+        id: r.id,
         kind: r.kind as "public" | "private" | "dm",
         name:
           r.kind === "dm"
@@ -696,15 +689,9 @@ export const listChannels = defineAction({
         last_at: r.lastAt ? new Date(r.lastAt).toISOString() : null,
       }))
       .sort((a, b) => (b.last_at ?? "").localeCompare(a.last_at ?? ""))
-    // A member's dm with themselves is always listed (issue 635); until they
-    // open it there is no row, and id is null: open_dm with their own id
-    // makes it.
-    const unopened =
-      who.kind === "user" &&
-      (!input.kind || input.kind === "dm") &&
-      !channels.some((c) => c.peer?.self)
-        ? await selfDmStub(who.id)
-        : null
+    // A member's dm with themselves is always there (issue 635); until they
+    // open it there is no row, and its id is null.
+    const self_dm = who.kind === "user" ? await selfDm(who.id) : null
     const browse =
       who.kind === "user" && (!input.kind || input.kind === "public")
         ? await db
@@ -747,7 +734,8 @@ export const listChannels = defineAction({
             }))
     return {
       me,
-      channels: unopened ? [...channels, unopened] : channels,
+      channels,
+      self_dm,
       browse: browse.map((b) => ({ ...b, name: b.name ?? "" })),
     }
   },
@@ -1359,7 +1347,7 @@ export const openDm = defineAction({
   name: "open_dm",
   title: "開私訊",
   description:
-    "Opens (or finds) the direct message channel between the signed-in member and one member or agent (named as resolve_member matches, or an agent by handle). Returns its channel_id; send with send_chat_message. A member who blocked the signed-in member cannot be messaged. Each member's primary agent is in the dm too, shown to both sides; a member may take their own agent out (remove_channel_member) or out of all their dms (set_primary_agent null). Agents cannot open dms; they answer in dms others opened. Naming the signed-in member themselves opens their own dm (notes to self): only they and their primary agent are in it, nothing in it is unread or pushed for their own messages, and it has no call. list_channels lists it before it exists, with id null.",
+    "Opens (or finds) the direct message channel between the signed-in member and one member or agent (named as resolve_member matches, or an agent by handle). Returns its channel_id; send with send_chat_message. A member who blocked the signed-in member cannot be messaged. Each member's primary agent is in the dm too, shown to both sides; a member may take their own agent out (remove_channel_member) or out of all their dms (set_primary_agent null). Agents cannot open dms; they answer in dms others opened. Naming the signed-in member themselves opens their own dm (notes to self): only they and their primary agent are in it, nothing in it is unread or pushed for their own messages, and it has no call. list_channels gives it as self_dm, with id null before it exists.",
   kind: "mutation",
   additive: true,
   idempotent: true,

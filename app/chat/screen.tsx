@@ -90,7 +90,7 @@ export async function ChatScreen({
   aside?: React.ReactNode
   children: React.ReactNode
 }) {
-  const [{ channels, browse }, tasks, picks, { calls }] = await Promise.all([
+  const [{ channels, browse, self_dm }, tasks, picks, { calls }] = await Promise.all([
     runAction(listChannels, actor, {}),
     show === "tasks"
       ? runAction(listMyInbox, actor, { kind: "task", limit: 100 })
@@ -100,8 +100,8 @@ export async function ChatScreen({
   ])
   // A call going on: a green dot and how many are in it.
   const inCall = new Map(calls.map((c) => [c.channel_id, c.in_call.length]))
-  const callMark = (id: string | null) => {
-    const n = id === null ? undefined : inCall.get(id)
+  const callMark = (id: string) => {
+    const n = inCall.get(id)
     if (n === undefined) return undefined
     return (
       <span
@@ -208,11 +208,8 @@ export async function ChatScreen({
                 >
                   {dms.map((c) => (
                     <ChannelItem
-                      key={c.id ?? "self"}
-                      // One's own dm before it exists: the first visit
-                      // opens it (a route handler, so never prefetched).
-                      href={c.id ? `/chat/${c.id}` : "/chat/self"}
-                      prefetch={c.id !== null}
+                      key={c.id}
+                      href={`/chat/${c.id}`}
                       icon={
                         c.peer ? (
                           <Avatar aria-hidden className="-my-1">
@@ -252,6 +249,36 @@ export async function ChatScreen({
                       end={callMark(c.id)}
                     />
                   ))}
+                  {self_dm && self_dm.id === null && (
+                    // One's own dm before it exists (issue 635): the first
+                    // visit opens it, through a route handler, so never
+                    // prefetched.
+                    <ChannelItem
+                      href="/chat/self"
+                      prefetch={false}
+                      icon={
+                        <Avatar aria-hidden className="-my-1">
+                          {self_dm.peer.avatar && (
+                            <AvatarImage
+                              src={
+                                avatarSrc(self_dm.peer.id, self_dm.peer.avatar)!
+                              }
+                              alt=""
+                            />
+                          )}
+                          <AvatarFallback>
+                            {Array.from(self_dm.name.trim())[0] ?? "?"}
+                          </AvatarFallback>
+                        </Avatar>
+                      }
+                      label={
+                        <NameLine
+                          name={self_dm.peer.display_name}
+                          note={SELF_NOTE}
+                        />
+                      }
+                    />
+                  )}
                 </ChannelSection>
                 {browse.length > 0 && (
                   <ChannelSection title="其他公開頻道">
