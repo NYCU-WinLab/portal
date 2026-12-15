@@ -404,6 +404,11 @@ import {
   unblockInboxSender,
 } from "@/lib/actions/inbox-safety"
 import {
+  addPushDevice,
+  listPushDevices,
+  removePushDevice,
+} from "@/lib/actions/push"
+import {
   addMemberAlias,
   listMemberAliases,
   removeMemberAlias,
@@ -511,6 +516,9 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       setInboxSettings,
       blockInboxSender,
       unblockInboxSender,
+      listPushDevices,
+      addPushDevice,
+      removePushDevice,
     ],
   },
   {

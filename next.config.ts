@@ -30,6 +30,15 @@ const nextConfig: NextConfig = {
           { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
         ],
       },
+      // The service worker is checked on every visit, so a deploy's new one
+      // takes over at once (issue 518).
+      {
+        source: "/sw.js",
+        headers: [
+          { key: "Cache-Control", value: "no-cache" },
+          { key: "Service-Worker-Allowed", value: "/" },
+        ],
+      },
       // Stanny draws what a model wrote: whatever slips past the cleaning
       // still loads nothing from elsewhere.
       {

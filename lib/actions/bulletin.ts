@@ -1,9 +1,10 @@
 import { Refusal } from "./define"
-import { and, desc, eq, isNull, sql } from "drizzle-orm"
+import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm"
 import { z } from "zod"
 
 import { defineAction } from "@/lib/actions/define"
 import { queueMail } from "@/lib/actions/mail"
+import { queuePush } from "@/lib/actions/push"
 import { mailStatus } from "@/lib/mail-outbox"
 import { mailBody } from "@/lib/mail-body"
 import { db } from "@/lib/db"
@@ -116,6 +117,19 @@ export const createAnnouncement = defineAction({
           mailId,
         })
         .returning({ id: announcements.id, title: announcements.title })
+      // The members it was mailed to also get it on their devices.
+      if (bcc.length) {
+        const people = await tx
+          .select({ id: user.id })
+          .from(user)
+          .where(inArray(user.email, bcc))
+        await queuePush(
+          tx,
+          "announcement",
+          created.id,
+          people.map((p) => p.id).filter((id) => id !== actor.userId)
+        )
+      }
       return { ...created, mailedTo: bcc.length }
     })
   },

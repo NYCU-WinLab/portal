@@ -145,7 +145,7 @@ export const getInboxSettings = defineAction({
   name: "get_inbox_settings",
   title: "看收件匣設定",
   description:
-    "The member's inbox settings: mail_messages and mail_tasks (how they hear of new messages and tasks by mail) and the members they blocked.",
+    "The member's inbox settings: mail_messages and mail_tasks (how they hear of new messages and tasks by mail), push_preview (whether a push to their devices shows the text on the lock screen; off shows only who wrote) and the members they blocked.",
   kind: "query",
   input: z.object({}),
   run: async (actor) => {
@@ -154,6 +154,7 @@ export const getInboxSettings = defineAction({
         .select({
           messages: inboxSettings.mailMessages,
           tasks: inboxSettings.mailTasks,
+          preview: inboxSettings.pushPreview,
         })
         .from(inboxSettings)
         .where(eq(inboxSettings.userId, actor.userId)),
@@ -166,6 +167,7 @@ export const getInboxSettings = defineAction({
     return {
       mail_messages: (settings[0]?.messages ?? "daily") as MailMode,
       mail_tasks: (settings[0]?.tasks ?? "immediate") as MailMode,
+      push_preview: settings[0]?.preview ?? false,
       blocked,
     }
   },
@@ -175,17 +177,21 @@ export const setInboxSettings = defineAction({
   name: "set_inbox_settings",
   title: "改收件匣設定",
   description:
-    "Changes the member's inbox settings; each field is optional. mail_messages and mail_tasks: how the member hears of new messages and tasks by mail (immediate, daily for one digest after 08:00 Taipei time, off; defaults daily and immediate).",
+    "Changes the member's inbox settings; each field is optional. mail_messages and mail_tasks: how the member hears of new messages and tasks by mail (immediate, daily for one digest after 08:00 Taipei time, off; defaults daily and immediate). push_preview: whether a push shows the message text on the lock screen (default off: only who wrote).",
   kind: "mutation",
   idempotent: true,
   input: z.object({
     mail_messages: z.enum(mailModes).optional(),
     mail_tasks: z.enum(mailModes).optional(),
+    push_preview: z.boolean().optional(),
   }),
   run: async (actor, input) => {
     const set = {
       ...(input.mail_messages && { mailMessages: input.mail_messages }),
       ...(input.mail_tasks && { mailTasks: input.mail_tasks }),
+      ...(input.push_preview !== undefined && {
+        pushPreview: input.push_preview,
+      }),
     }
     if (!Object.keys(set).length) throw new Refusal("沒有要改的設定")
     const [row] = await db
@@ -196,6 +202,7 @@ export const setInboxSettings = defineAction({
     return {
       mail_messages: row.mailMessages as MailMode,
       mail_tasks: row.mailTasks as MailMode,
+      push_preview: row.pushPreview,
     }
   },
 })

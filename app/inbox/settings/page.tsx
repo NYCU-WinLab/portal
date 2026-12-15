@@ -3,10 +3,12 @@ import { runAction } from "@/lib/actions/define"
 import { listMembers } from "@/lib/actions/admins"
 import { getInboxWebhook } from "@/lib/actions/inbox-events"
 import { getInboxSettings } from "@/lib/actions/inbox-safety"
+import { listPushDevices } from "@/lib/actions/push"
 import { requireActor } from "@/lib/auth/session"
 
 import { chatNav, chatPage } from "../../chat/nav"
 import { when } from "../when"
+import { PushForm } from "./push-form"
 import { SafetyForm } from "./safety-form"
 import { WebhookForm } from "./webhook-form"
 
@@ -14,10 +16,11 @@ export const dynamic = "force-dynamic"
 
 export default async function InboxSettingsPage() {
   const actor = await requireActor("/inbox/settings")
-  const [{ webhook }, settings, members] = await Promise.all([
+  const [{ webhook }, settings, members, push] = await Promise.all([
     runAction(getInboxWebhook, actor, {}),
     runAction(getInboxSettings, actor, {}),
     runAction(listMembers, actor, {}),
+    runAction(listPushDevices, actor, {}),
   ])
   return (
     <PortalShell
@@ -26,12 +29,19 @@ export default async function InboxSettingsPage() {
         {
           label: "設定",
           href: "/inbox/settings",
-          tip: "寄信通知、封鎖與 Webhook",
+          tip: "通知、寄信、封鎖與 Webhook",
         },
       ]}
       nav={chatNav}
     >
       <div className="flex flex-col gap-8">
+        {push.public_key && (
+          <PushForm
+            publicKey={push.public_key}
+            devices={push.devices}
+            preview={settings.push_preview}
+          />
+        )}
         <SafetyForm
           mail={{
             messages: settings.mail_messages,

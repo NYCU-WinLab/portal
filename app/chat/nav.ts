@@ -9,5 +9,5 @@ export const chatPage = {
 export const chatNav = [
   { label: "對話", href: "/chat", tip: "頻道、私訊與工作" },
   { label: "Agents", href: "/agents", tip: "你的 agent 帳號與金鑰" },
-  { label: "設定", href: "/inbox/settings", tip: "寄信通知、封鎖與 Webhook" },
+  { label: "設定", href: "/inbox/settings", tip: "通知、寄信、封鎖與 Webhook" },
 ]

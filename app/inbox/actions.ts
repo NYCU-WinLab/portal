@@ -22,6 +22,7 @@ import {
   unblockInboxSender,
 } from "@/lib/actions/inbox-safety"
 import { markAnnouncementRead } from "@/lib/actions/bulletin"
+import { addPushDevice, removePushDevice } from "@/lib/actions/push"
 import { requireActor } from "@/lib/auth/session"
 
 // The page's writes: the same actions MCP runs.
@@ -67,6 +68,17 @@ export const unblock = async (member: string) =>
 // writes both.
 export const setMail = async (mode: string) =>
   call(setInboxSettings, { mail_messages: mode, mail_tasks: mode })
+
+export const setPushPreview = async (on: boolean) =>
+  call(setInboxSettings, { push_preview: on })
+export const addDevice = async (input: {
+  endpoint: string
+  p256dh: string
+  auth: string
+  device: string
+}) => call(addPushDevice, input)
+export const removeDevice = async (input: { id?: string; endpoint?: string }) =>
+  call(removePushDevice, input)
 
 // An announcement on screen is read; like markRead, no revalidation.
 export async function markNoticeRead(id: string) {

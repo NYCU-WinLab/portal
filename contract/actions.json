@@ -5890,10 +5890,10 @@
   {
     "name": "get_inbox_settings",
     "title": "看收件匣設定",
-    "description": "The member's inbox settings: mail_messages and mail_tasks (how they hear of new messages and tasks by mail) and the members they blocked.",
+    "description": "The member's inbox settings: mail_messages and mail_tasks (how they hear of new messages and tasks by mail), push_preview (whether a push to their devices shows the text on the lock screen; off shows only who wrote) and the members they blocked.",
     "kind": "query",
     "app": "inbox",
-    "hash": "cb48c0c712b9e900",
+    "hash": "376ec6d848a52df8",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {},
@@ -5936,11 +5936,15 @@
             "off"
           ],
           "type": "string"
+        },
+        "push_preview": {
+          "type": "boolean"
         }
       },
       "required": [
         "mail_messages",
         "mail_tasks",
+        "push_preview",
         "blocked"
       ],
       "type": "object"
@@ -15767,6 +15771,80 @@
     }
   },
   {
+    "name": "list_push_devices",
+    "title": "看通知裝置",
+    "description": "The member's devices that get push notifications (direct messages, @mentions, tasks given to them, mailed announcements): id, device name, when it was added and when a push last reached it. available is false while the portal has no push key; public_key is what a browser subscribes with. Whether the lock screen shows the text is push_preview in get_inbox_settings.",
+    "kind": "query",
+    "app": "inbox",
+    "hash": "14154df929f0241f",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {},
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "available": {
+          "type": "boolean"
+        },
+        "devices": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "added_at": {
+                "type": "string"
+              },
+              "device": {
+                "type": "string"
+              },
+              "endpoint": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "last_push_at": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "device",
+              "added_at",
+              "last_push_at"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "public_key": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "required": [
+        "available",
+        "public_key",
+        "devices"
+      ],
+      "type": "object"
+    }
+  },
+  {
     "name": "list_queue",
     "title": "播放佇列",
     "description": "Songs waiting to play, in order, each with who added it and how (queue, next, cut_in) and whether the caller liked it. The playing song is not included; see now_playing.",
@@ -18951,6 +19029,41 @@
     }
   },
   {
+    "name": "remove_push_device",
+    "title": "移除通知裝置",
+    "description": "Stops push notifications to one of the member's devices, by id from list_push_devices (or, from the browser itself, by its endpoint). The device can turn them on again.",
+    "kind": "mutation",
+    "app": "inbox",
+    "hash": "f5954fe2725a57be",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "endpoint": {
+          "maxLength": 1000,
+          "type": "string"
+        },
+        "id": {
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "removed": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "removed"
+      ],
+      "type": "object"
+    }
+  },
+  {
     "name": "remove_song",
     "title": "移出佇列",
     "description": "Take a waiting song (by queue item id) out of the queue.",
@@ -21258,10 +21371,10 @@
   {
     "name": "set_inbox_settings",
     "title": "改收件匣設定",
-    "description": "Changes the member's inbox settings; each field is optional. mail_messages and mail_tasks: how the member hears of new messages and tasks by mail (immediate, daily for one digest after 08:00 Taipei time, off; defaults daily and immediate).",
+    "description": "Changes the member's inbox settings; each field is optional. mail_messages and mail_tasks: how the member hears of new messages and tasks by mail (immediate, daily for one digest after 08:00 Taipei time, off; defaults daily and immediate). push_preview: whether a push shows the message text on the lock screen (default off: only who wrote).",
     "kind": "mutation",
     "app": "inbox",
-    "hash": "7abecdf3a6ef9d20",
+    "hash": "336f953fef636223",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -21280,6 +21393,9 @@
             "off"
           ],
           "type": "string"
+        },
+        "push_preview": {
+          "type": "boolean"
         }
       },
       "type": "object"
@@ -21302,11 +21418,15 @@
             "off"
           ],
           "type": "string"
+        },
+        "push_preview": {
+          "type": "boolean"
         }
       },
       "required": [
         "mail_messages",
-        "mail_tasks"
+        "mail_tasks",
+        "push_preview"
       ],
       "type": "object"
     }
