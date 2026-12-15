@@ -4,15 +4,33 @@ import { useRouter } from "next/navigation"
 import * as React from "react"
 import { toast } from "sonner"
 
+import type { Ringing } from "@/app/api/chat/calls/ringing/route"
 import { wantCall } from "@/components/call-wanted"
-import { answerCall, declineCall, readRinging } from "@/components/call-actions"
-
-type Ringing = Awaited<ReturnType<typeof readRinging>>[number]
 
 // While it rings the page also asks by itself, so an event lost on the way
 // cannot leave it ringing; and it never rings longer than a call can.
 const ASK_MS = 2000
 const LONGEST_MS = 50_000
+
+const URL_RINGING = "/api/chat/calls/ringing"
+
+/** Answers or declines. Returns what went wrong, if anything did. */
+async function tell(call_id: string, answer: boolean) {
+  try {
+    const res = await fetch(URL_RINGING, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ call_id, answer }),
+      keepalive: true,
+    })
+    return ((await res.json()) as { error?: string }).error
+  } catch {
+    return "連線失敗"
+  }
+}
+
+// The other tabs of this browser hear of it without the server.
+const TABS = "portal-calls-silenced"
 
 // A direct-message call ringing for this member, on any portal page while
 // the tab is open: a toast to answer or decline, a ring tone, and a browser
@@ -33,20 +51,39 @@ export function IncomingCall({
   // Answered, declined or rung out here: silent from that moment, before
   // the server has answered.
   const [silent, setSilent] = React.useState<ReadonlySet<string>>(new Set())
-  const silence = React.useCallback(
-    (id: string) => setSilent((now) => new Set(now).add(id)),
-    []
-  )
+  const tabs = React.useRef<BroadcastChannel>(undefined)
+  const silence = React.useCallback((id: string) => {
+    setSilent((now) => new Set(now).add(id))
+    tabs.current?.postMessage(id)
+  }, [])
+  React.useEffect(() => {
+    const channel = new BroadcastChannel(TABS)
+    tabs.current = channel
+    channel.onmessage = (event) =>
+      setSilent((now) => new Set(now).add(String(event.data)))
+    return () => channel.close()
+  }, [])
   const ringing = React.useMemo(
     () => heard.filter((r) => !silent.has(r.id)),
     [heard, silent]
   )
 
-  const read = React.useCallback(
-    // Failed (portal restarting): keep what is known and ask again.
-    () => readRinging().then(setHeard, () => {}),
-    []
-  )
+  // Reads overlap: an older answer never replaces a newer one.
+  const asked = React.useRef(0)
+  const taken = React.useRef(0)
+  const read = React.useCallback(async () => {
+    const turn = ++asked.current
+    try {
+      const res = await fetch(URL_RINGING, { cache: "no-store" })
+      if (!res.ok) return
+      const now = (await res.json()) as Ringing[]
+      if (turn < taken.current) return
+      taken.current = turn
+      setHeard(now)
+    } catch {
+      // Failed (portal restarting): keep what is known and ask again.
+    }
+  }, [])
   React.useEffect(() => {
     if (!signedIn) return
     const timer = setTimeout(() => void read(), 200)
@@ -67,7 +104,7 @@ export function IncomingCall({
   const answer = React.useCallback(
     (r: Ringing) => {
       silence(r.id)
-      void answerCall(r.id).catch(() => {})
+      void tell(r.id, true)
       wantCall(r.id)
       router.push(`/chat/${r.channelId}?call=${r.id}`)
     },
@@ -98,9 +135,7 @@ export function IncomingCall({
           label: "拒接",
           onClick: () => {
             silence(r.id)
-            void declineCall(r.id).then(
-              ({ error }) => error && toast.error(error)
-            )
+            void tell(r.id, false).then((error) => error && toast.error(error))
           },
         },
       })
