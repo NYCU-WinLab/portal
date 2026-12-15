@@ -6,6 +6,7 @@ import { z } from "zod"
 import { listMembers } from "@/lib/actions/admins"
 import { isAdmin } from "@/lib/actions/authz"
 import { joinOwnerDms, leaveOwnerDms } from "@/lib/actions/dm-agents"
+import { stannyChatOpen } from "@/lib/actions/stanny-open"
 import { ownerNote } from "@/lib/actions/chat-names"
 import { type Actor, defineAction, Refusal } from "@/lib/actions/define"
 import { isLabMember } from "@/lib/auth/member"
@@ -79,7 +80,8 @@ const shown = (
   id: row.id,
   handle: row.handle,
   name: row.name,
-  owner: { id: row.ownerId, name: owner },
+  // "" for the lab's Stanny, which has no owner: clients read a string.
+  owner: { id: row.ownerId ?? "", name: owner },
   note: ownerNote(owner),
   label: row.name,
   disabled: row.disabledAt !== null,
@@ -97,7 +99,8 @@ async function avatarOf(id: string) {
   return row?.version ?? null
 }
 
-async function ownerName(id: string) {
+async function ownerName(id: string | null) {
+  if (id === null) return ""
   const [row] = await db
     .select({ name: user.name })
     .from(user)
@@ -237,7 +240,11 @@ export const disableAgent = defineAction({
   }),
   run: async (actor, input) => {
     const agent = await manageable(actor, input.agent_id, { admin: true })
-    if (!input.disabled && !(await isLabMember(agent.ownerId)))
+    if (
+      !input.disabled &&
+      agent.ownerId !== null &&
+      !(await isLabMember(agent.ownerId))
+    )
       throw new Refusal("主人已不是實驗室成員，不能再啟用")
     const [row] = await db
       .update(agents)
@@ -320,6 +327,7 @@ export const listAgents = defineAction({
     const owners = new Set(
       (await listMembers.run(actor, {})).map((member) => member.id)
     )
+    const stannyOpen = await stannyChatOpen(actor)
     const rows = await db
       .select({
         id: agents.id,
@@ -330,18 +338,21 @@ export const listAgents = defineAction({
         avatar: agentAvatars.version,
       })
       .from(agents)
-      .innerJoin(user, eq(user.id, agents.ownerId))
+      // The lab's Stanny has no owner, and everyone may reach it.
+      .leftJoin(user, eq(user.id, agents.ownerId))
       .leftJoin(agentAvatars, eq(agentAvatars.agentId, agents.id))
       .where(isNull(agents.disabledAt))
       .orderBy(asc(agents.name))
     return {
       agents: rows
-        .filter((r) => owners.has(r.ownerId))
+        .filter((r) =>
+          r.ownerId === null ? stannyOpen : owners.has(r.ownerId)
+        )
         .map((r) => ({
           id: r.id,
           handle: r.handle,
           name: r.name,
-          owner: { id: r.ownerId, name: r.owner },
+          owner: { id: r.ownerId ?? "", name: r.owner ?? "" },
           note: ownerNote(r.owner ?? ""),
           label: r.name,
           avatar: r.avatar,
@@ -626,6 +637,9 @@ export async function checkAgentKey(
     )
   if (!row) return unauthorized
   if (row.disabledAt) return { ok: false, status: 403, error: "agent disabled" }
+  // Stanny has no owner and no key; a row here would be a mistake.
+  if (row.ownerId === null)
+    return { ok: false, status: 403, error: "this agent takes no key" }
   try {
     if (!(await isLabMember(row.ownerId))) {
       await db

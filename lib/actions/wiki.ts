@@ -8,9 +8,11 @@ import { db } from "@/lib/db"
 import { user, wikiFiles, wikiPages, wikiRevisions } from "@/lib/db/schema"
 import { holdsSecret, lintPage } from "@/lib/wiki/lint"
 import {
-  categories,
-  categoryKeys,
-  categoryLabel,
+  nameOf,
+  onCategoriesChanged,
+  wikiCategoryList,
+} from "@/lib/actions/wiki-categories"
+import {
   hitSection,
   isStory,
   looseTerms,
@@ -39,23 +41,27 @@ let directory: string | null = null
 const forgetDirectory = () => {
   directory = null
 }
+onCategoriesChanged(forgetDirectory)
 
 /** About one line per document category: its page titles, for the MCP
  * instructions. Story pages (people, events) are not topics to look up. */
 export async function wikiDirectory() {
   if (directory !== null) return directory
-  const rows = await db
-    .select({ category: wikiPages.category, title: wikiPages.title })
-    .from(wikiPages)
-    .orderBy(asc(wikiPages.order), asc(wikiPages.title))
+  const [rows, categories] = await Promise.all([
+    db
+      .select({ category: wikiPages.category, title: wikiPages.title })
+      .from(wikiPages)
+      .orderBy(asc(wikiPages.order), asc(wikiPages.title)),
+    wikiCategoryList(),
+  ])
   directory = categories
-    .filter((c) => !isStory(c.key))
+    .filter((c) => !isStory(c.slug))
     .map((c) => {
-      const titles = rows.filter((r) => r.category === c.key)
+      const titles = rows.filter((r) => r.category === c.slug)
       if (!titles.length) return null
       const shown = titles.slice(0, 8).map((r) => r.title)
       const more = titles.length > 8 ? ` and ${titles.length - 8} more` : ""
-      return `- ${c.label}: ${shown.join(", ")}${more}`
+      return `- ${c.title}: ${shown.join(", ")}${more}`
     })
     .filter(Boolean)
     .join("\n")
@@ -84,9 +90,10 @@ export const listWikiPages = defineAction({
 export async function searchWiki(query: string, limit = 10) {
   const terms = searchTerms(query)
   if (!terms.length) return []
-  const rows = await db
-    .select({ ...summaryColumns, body: wikiPages.body })
-    .from(wikiPages)
+  const [rows, categories] = await Promise.all([
+    db.select({ ...summaryColumns, body: wikiPages.body }).from(wikiPages),
+    wikiCategoryList(),
+  ])
   const text = (row: (typeof rows)[number]) =>
     `${row.title}\n${row.summary}\n${row.body}`.toLowerCase()
   const strict = rows
@@ -120,8 +127,11 @@ export async function searchWiki(query: string, limit = 10) {
     .slice(0, limit)
     .map(({ row: { body, ...page }, hits }) => {
       const heading = hitSection(body, hits)
+      const category = nameOf(categories, page.category)
       return {
         ...page,
+        categoryTitle: category.title,
+        categoryEmoji: category.emoji,
         section: heading && { slug: heading.slug, title: heading.text },
         snippet: snippet(body, hits, 120),
       }
@@ -161,9 +171,11 @@ export const getWikiPage = defineAction({
     const { body, ...fields } = page
     const part = input.section ? section(body, input.section) : body
     if (part === null) throw new Refusal(`這頁沒有「${input.section}」這段`)
+    const category = nameOf(await wikiCategoryList(), page.category)
     return {
       ...fields,
-      categoryLabel: categoryLabel(page.category),
+      categoryLabel: category.title,
+      categoryEmoji: category.emoji,
       outline: outline(body),
       body: part,
       ...(await pageLinks(actor, page)),
@@ -197,7 +209,8 @@ export const listWikiRevisions = defineAction({
 
 const pageInput = {
   path: pagePath,
-  category: z.enum(categoryKeys),
+  // Checked against the table in writePage, so the list stays in one place.
+  category: z.string(),
   title: z.string().trim().min(1, "請填標題").max(200),
   summary: z.string().trim().max(300).default(""),
   body: z.string().max(200_000),
@@ -219,6 +232,16 @@ type PageFields = {
   updatedAt?: Date
   memberId?: string | null
   happenedOn?: string | null
+}
+
+/** Refuses a category that does not exist, naming the ones that do, so a
+ * near-duplicate is never made by accident: add_wiki_category makes one. */
+async function checkCategory(slug: string) {
+  const categories = await wikiCategoryList()
+  if (categories.some((c) => c.slug === slug)) return
+  throw new Refusal(
+    `沒有「${slug}」這個分類。現有的分類：${categories.map((c) => `${c.slug}（${c.title}）`).join("、")}。都不合適時先新增分類。`
+  )
 }
 
 /** A member belongs on a person page, a day on an event page; refuses
@@ -260,6 +283,7 @@ async function writePage(
   input: PageFields,
   check: { baseRevision?: number; any?: boolean }
 ) {
+  await checkCategory(input.category)
   const problems = lintPage(input)
   if (problems.length)
     throw new Refusal(
@@ -337,7 +361,7 @@ export const saveWikiPage = defineAction({
   name: "save_wiki_page",
   title: "存 Wiki 頁",
   description:
-    "Create or change a wiki page; it is live at once and the old text stays as a revision. Read the page with get_wiki_page first and pass its revision as baseRevision, so a change made meanwhile is not overwritten (leave it out only for a new page). reason is one sentence saying why. A page whose text holds a password or key is marked sensitive by itself. It is refused, with what to change, when it breaks the writing rules a program can check (read writing/wiki-style first): a lowercase kebab path under a category, a Chinese noun-phrase title of at most 20 units with no numbering or brackets, names cased as listed (WinLab, prplOS, BlueField, Kubernetes), a space between Chinese and Latin text, a one-line summary, no # heading, and closing ## 相關頁面 and ## 來源 sections. Story pages (category people, events, places or lore) skip the summary, length and closing sections and may title a person in any script; their path sits under the category (people/cindy). Link to another page with [[path]] or [[path|label]]; pasted GitHub, GitLab and album URLs and /wiki/files pictures are recorded too, so each page lists what links to it. memberId ties a person page to a member (list_members gives ids; leave it out for someone outside the lab): only that member, binding or unbinding themselves, or a portal admin may change it, and moving a bound page out of people counts as unbinding. happenedOn is an event's day. Leave either out to keep it, or pass null to clear it.",
+    "Create or change a wiki page; it is live at once and the old text stays as a revision. Read the page with get_wiki_page first and pass its revision as baseRevision, so a change made meanwhile is not overwritten (leave it out only for a new page). reason is one sentence saying why. A page whose text holds a password or key is marked sensitive by itself. It is refused, with what to change, when it breaks the writing rules a program can check (read writing/wiki-style first): a lowercase kebab path under a category, a Chinese noun-phrase title of at most 20 units with no numbering or brackets, names cased as listed (WinLab, prplOS, BlueField, Kubernetes), a space between Chinese and Latin text, a one-line summary, no # heading, and closing ## 相關頁面 and ## 來源 sections. category is a slug from list_wiki_categories; an unknown one is refused with the list (add_wiki_category adds one). Story pages (category people, events, places or lore) skip the summary, length and closing sections and may title a person in any script; their path sits under the category (people/cindy). Link to another page with [[path]] or [[path|label]]; pasted GitHub, GitLab and album URLs and /wiki/files pictures are recorded too, so each page lists what links to it. memberId ties a person page to a member (list_members gives ids; leave it out for someone outside the lab): only that member, binding or unbinding themselves, or a portal admin may change it, and moving a bound page out of people counts as unbinding. happenedOn is an event's day. Leave either out to keep it, or pass null to clear it.",
   kind: "mutation",
   additive: true,
   input: z.object({

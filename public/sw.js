@@ -95,6 +95,12 @@ async function isOpening(event) {
   return windows.every((w) => w.id === event.resultingClientId)
 }
 
+// While a deploy restarts the portal (some seconds) its gateway answers 502.
+// A page opened then waits for it before the offline page (issue 566),
+// which would wait for a click: the network itself is up.
+const AWAY = [502, 503, 504]
+const WAIT_TRIES = 20
+
 const inTime = (page) =>
   Promise.race([
     page,
@@ -141,10 +147,13 @@ self.addEventListener("fetch", (event) => {
       page.catch(() => {})
       const shell = () => caches.match(SHELL, { cacheName: CACHE })
       try {
-        const answer = await inTime(page)
-        // The server is being replaced: the offline page has a retry button.
-        if (answer.status >= 502 && answer.status <= 504)
-          return (await shell()) ?? answer
+        let answer = await inTime(page)
+        for (let i = 0; i < WAIT_TRIES && AWAY.includes(answer.status); i++) {
+          await new Promise((done) => setTimeout(done, 1000))
+          answer = await fetch(request)
+        }
+        // Still being replaced: the offline page has a retry button.
+        if (AWAY.includes(answer.status)) return (await shell()) ?? answer
         event.waitUntil(refreshShell().catch(() => {}))
         return answer
       } catch (error) {

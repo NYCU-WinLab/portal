@@ -2,6 +2,7 @@
 
 import * as React from "react"
 
+import { usePressLost } from "@/components/new-version"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -48,7 +49,8 @@ function FormDialog({
   children,
 }: FormDialogProps) {
   const [openState, setOpenState] = React.useState(false)
-  const [pending, startTransition] = React.useTransition()
+  const [running, startTransition] = React.useTransition()
+  const pending = !usePressLost() && running
   const open = openProp ?? openState
 
   function setOpen(next: boolean) {

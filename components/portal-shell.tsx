@@ -29,8 +29,11 @@ export const runningBuild = () => {
 async function musicDock(actor: Actor, page?: Crumb) {
   const music = page?.href === "/music"
   if (!music) {
-    const { showEverywhere } = await runAction(getMusicSettings, actor, {})
-    if (!showEverywhere) return null
+    // A failed read hides the bar; it must not break every page.
+    const settings = await runAction(getMusicSettings, actor, {}).catch(
+      () => null
+    )
+    if (!settings?.showEverywhere) return null
   }
   const [playing, queue, settings] = await Promise.all([
     runAction(nowPlaying, actor, {}),
@@ -133,7 +136,7 @@ export async function PortalShell({
             : { label: "登入", href: "/sign-in", tip: "auth.winlab.tw" }
       }
     >
-      <LiveRefresh />
+      {session && <LiveRefresh />}
       {session && <LaunchTiming />}
       {session && <SearchPalette />}
       {session && <OfflineSync userId={session.user.id} />}

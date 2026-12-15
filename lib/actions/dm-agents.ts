@@ -19,11 +19,15 @@ export async function primaryAgentsOf(tx: Db | Tx, userIds: string[]) {
   return rows.map((r) => r.id)
 }
 
-/** Direct messages the owner is in. */
+/** Direct messages the owner is in, less the one with Stanny (issue 596):
+ * a primary agent never joins what a member tells Stanny. */
 const ownerDms = (ownerId: string) => sql`(
   select m.channel_id from ${chatMembers} m
   join ${chatChannels} c on c.id = m.channel_id
-  where c.kind = 'dm' and m.user_id = ${ownerId})`
+  where c.kind = 'dm' and m.user_id = ${ownerId}
+    and not exists (select 1 from ${chatMembers} s
+      join ${agents} a on a.id = s.agent_id
+      where s.channel_id = c.id and a.owner_id is null))`
 
 /** Puts the agent in every direct message its owner is in, with what is there
  * already counted as read. */

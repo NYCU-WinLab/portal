@@ -32,7 +32,7 @@ export function proxy(request: NextRequest) {
 export const config = {
   // Open: sign-in and consent (they handle their own state), the auth,
   // MCP and MCP sign-in (/oauth) endpoints (they answer with OAuth errors, not redirects), Keycloak's
-  // back-channel logout (a signed token), the card
+  // back-channel logout (a signed token), the running version, the card
   // reader's bridge (its own secret), the SSH key lists machines and API
   // keys read (a bearer key), calendar subscription links (a key in
   // the path), the about and privacy pages Google links to, the offline page (no data in it), discovery documents and static files,
@@ -40,6 +40,6 @@ export const config = {
   // certificate setup script (public/ssh-ca/setup.sh) and the S/MIME script (public/ca/smime.sh),
   // and LiveKit's webhooks about chat calls (signed with the LiveKit key).
   matcher: [
-    "/((?!(?:sign-in|consent|privacy|about|offline|api/auth|api/gallery/upload|api/keycloak/backchannel-logout|api/door/(?:events|greetings|meeting|sounds|voice|open)|api/rooms|api/chat/calls/webhook|api/agents/claim|api/actions|api/ssh-keys|api/ssh-ca|api/calendar/feed|api/music/player|api/developers|rooms/join|mcp|oauth|\\.well-known|_next/static|_next/image)(?:/|$)|icon\\.png$|apple-icon\\.png$|ssh-ca/setup\\.sh$|ca/smime\\.sh$|manifest\\.webmanifest$|sw\\.js$|icon-[\\w-]+\\.png$|splash/[\\w-]+\\.png$|door/(?:manifest\\.webmanifest|[\\w-]+\\.png)$).*)",
+    "/((?!(?:sign-in|consent|privacy|about|offline|api/auth|api/gallery/upload|api/keycloak/backchannel-logout|api/door/(?:events|greetings|meeting|sounds|voice|open)|api/version|api/rooms|api/chat/calls/webhook|api/agents/claim|api/actions|api/ssh-keys|api/ssh-ca|api/calendar/feed|api/music/player|api/stanny/worker|api/developers|rooms/join|mcp|oauth|\\.well-known|_next/static|_next/image)(?:/|$)|icon\\.png$|apple-icon\\.png$|ssh-ca/setup\\.sh$|ca/smime\\.sh$|manifest\\.webmanifest$|sw\\.js$|icon-[\\w-]+\\.png$|splash/[\\w-]+\\.png$|door/(?:manifest\\.webmanifest|[\\w-]+\\.png)$).*)",
   ],
 }

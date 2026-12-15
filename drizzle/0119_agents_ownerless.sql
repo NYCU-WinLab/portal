@@ -1,0 +1,2 @@
+ALTER TABLE "agents" ALTER COLUMN "owner_id" DROP NOT NULL;--> statement-breakpoint
+ALTER TABLE "agents" ADD CONSTRAINT "agents_owner" CHECK ("agents"."owner_id" is not null or "agents"."handle" = 'stanny');

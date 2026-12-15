@@ -27,9 +27,9 @@ export const agents = pgTable(
   "agents",
   {
     id: uuid().defaultRandom().primaryKey(),
-    ownerId: uuid()
-      .notNull()
-      .references(() => user.id, { onDelete: "cascade" }),
+    // Null only for the lab's own Stanny (issue 596): nobody owns it, so
+    // nobody can mint its key, and it shows as nobody's agent.
+    ownerId: uuid().references(() => user.id, { onDelete: "cascade" }),
     handle: text().notNull().unique(),
     name: text().notNull(),
     createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
@@ -44,6 +44,10 @@ export const agents = pgTable(
       .on(table.ownerId)
       .where(sql`${table.isPrimary}`),
     check("agents_handle", sql`${table.handle} ~ '^[a-z][a-z0-9_-]{1,31}$'`),
+    check(
+      "agents_owner",
+      sql`${table.ownerId} is not null or ${table.handle} = 'stanny'`
+    ),
     check("agents_name", sql`char_length(${table.name}) between 1 and 60`),
   ]
 )

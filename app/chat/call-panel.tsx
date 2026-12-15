@@ -44,6 +44,7 @@ import {
   callVideoClass,
 } from "@/components/call"
 import { takeWanted } from "@/components/call-wanted"
+import { useHold } from "@/components/new-version"
 import { Button } from "@/components/ui/button"
 import { TooltipProvider } from "@/components/ui/tooltip"
 
@@ -127,6 +128,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter()
   const [current, setCurrent] = React.useState<Call | null>(null)
   const [slot, setSlot] = React.useState<Slot | null>(null)
+  useHold(current !== null, "call")
 
   const join = React.useCallback(
     async (

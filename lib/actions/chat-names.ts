@@ -47,7 +47,9 @@ export async function nicknamesOf(channelIds: string[], tx: Db | Tx = db) {
     (id && map.get(`${channelId}:${id}`)) || null
 }
 
-export const ownerNote = (owner: string) => `${owner} 的 agent`
+/** Whose agent this is; the lab's own Stanny (no owner) is the lab's. */
+export const ownerNote = (owner: string) =>
+  owner ? `${owner} 的 agent` : "實驗室助理"
 
 /** The name fields of one member or agent. label is display_name under its
  * old name, for clients built before nicknames. */

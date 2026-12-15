@@ -1,3 +1,5 @@
+import { AddressTabs } from "@/components/address-tabs"
+import { pickTab } from "@/lib/pick-tab"
 import { PortalShell } from "@/components/portal-shell"
 import { SettingsGroup } from "@/components/settings-list"
 import { listMembers } from "@/lib/actions/admins"
@@ -11,9 +13,10 @@ import { AgentTab } from "../../agents/agent-tab"
 import { chatNav, chatPage } from "../../chat/nav"
 import { BlockedGroup } from "./blocked-group"
 import { NotifyTab } from "./notify-tab"
-import { SettingsTabs } from "./settings-tabs"
-import { type Tab, tabs } from "./tabs"
 import { WebhookRow } from "./webhook-row"
+
+// The page's tabs; ?tab= opens one (/agents opens agent).
+const tabs = [{ value: "notify" }, { value: "agent" }, { value: "more" }]
 
 export const dynamic = "force-dynamic"
 
@@ -23,7 +26,7 @@ export default async function InboxSettingsPage({
   searchParams: Promise<{ tab?: string }>
 }) {
   const { tab } = await searchParams
-  const initial: Tab = tabs.find((name) => name === tab) ?? "notify"
+  const initial = pickTab(tabs, tab)
   const actor = await requireActor(
     tab ? `/inbox/settings?tab=${initial}` : "/inbox/settings"
   )
@@ -45,37 +48,51 @@ export default async function InboxSettingsPage({
       ]}
       nav={chatNav}
     >
-      <SettingsTabs
+      <AddressTabs
         initial={initial}
-        notify={
-          <NotifyTab
-            push={
-              push.public_key
-                ? {
-                    publicKey: push.public_key,
-                    devices: push.devices,
-                    preview: settings.push_preview,
-                  }
-                : null
-            }
-            mail={{
-              messages: settings.mail_messages,
-              tasks: settings.mail_tasks,
-            }}
-          />
-        }
-        agent={<AgentTab actor={actor} />}
-        more={
-          <div className="flex flex-col gap-4">
-            <SettingsGroup>
-              <WebhookRow webhook={webhook} />
-            </SettingsGroup>
-            <BlockedGroup
-              blocked={settings.blocked}
-              members={members.filter((m) => m.id !== actor.userId)}
-            />
-          </div>
-        }
+        tabs={[
+          {
+            value: "notify",
+            label: "通知",
+            content: (
+              <NotifyTab
+                push={
+                  push.public_key
+                    ? {
+                        publicKey: push.public_key,
+                        devices: push.devices,
+                        preview: settings.push_preview,
+                      }
+                    : null
+                }
+                mail={{
+                  messages: settings.mail_messages,
+                  tasks: settings.mail_tasks,
+                }}
+              />
+            ),
+          },
+          {
+            value: "agent",
+            label: "Agent",
+            content: <AgentTab actor={actor} />,
+          },
+          {
+            value: "more",
+            label: "進階",
+            content: (
+              <div className="flex flex-col gap-4">
+                <SettingsGroup>
+                  <WebhookRow webhook={webhook} />
+                </SettingsGroup>
+                <BlockedGroup
+                  blocked={settings.blocked}
+                  members={members.filter((m) => m.id !== actor.userId)}
+                />
+              </div>
+            ),
+          },
+        ]}
       />
     </PortalShell>
   )

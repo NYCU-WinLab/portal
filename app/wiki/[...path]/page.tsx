@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Refusal, runAction } from "@/lib/actions/define"
 import { getWikiPage, listWikiPages } from "@/lib/actions/wiki"
+import { listWikiCategories } from "@/lib/actions/wiki-categories"
 import { requireActor } from "@/lib/auth/session"
 import { renderLinks } from "@/lib/wiki/links"
 import { isStory } from "@/lib/wiki/pages"
@@ -45,12 +46,13 @@ export default async function WikiPage({
   const path = (await params).path.map(decodeURIComponent).join("/")
   const query = await searchParams
   const actor = await requireActor(`/wiki/${path}`)
-  const [page, pages] = await Promise.all([
+  const [page, pages, { categories }] = await Promise.all([
     runAction(getWikiPage, actor, { path }).catch((e) => {
       if (e instanceof Refusal) notFound()
       throw e
     }),
     runAction(listWikiPages, actor, {}),
+    runAction(listWikiCategories, actor, {}),
   ])
 
   if ("edit" in query) {
@@ -59,7 +61,12 @@ export default async function WikiPage({
       <PortalShell page={wikiPage}>
         <div className="flex flex-col gap-12">
           <PageHeader title={`編輯：${page.title}`} />
-          <Editor page={page} members={members} memberLocked={locked} />
+          <Editor
+            page={page}
+            categories={categories}
+            members={members}
+            memberLocked={locked}
+          />
         </div>
       </PortalShell>
     )
@@ -76,7 +83,7 @@ export default async function WikiPage({
     <PortalShell page={wikiPage} layout="wide">
       <div className="mx-auto flex max-w-7xl justify-between gap-12">
         <aside className="sticky top-24 hidden max-h-screen w-56 shrink-0 self-start overflow-y-auto pb-24 lg:block">
-          <WikiSidebar pages={pages} current={page} />
+          <WikiSidebar categories={categories} pages={pages} current={page} />
         </aside>
         <article className="flex max-w-prose min-w-0 flex-1 flex-col gap-8 px-2">
           <PageHeader
@@ -105,7 +112,12 @@ export default async function WikiPage({
               </p>
             )}
             <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-muted-foreground">
-              <CategoryName category={page.category} />
+              <CategoryName
+                category={{
+                  title: page.categoryLabel,
+                  emoji: page.categoryEmoji,
+                }}
+              />
               {page.happenedOn && <span>發生於 {day(page.happenedOn)}</span>}
               {page.sensitive && <Badge variant="outline">含帳密</Badge>}
               {!story && <span>負責人 {page.owner ?? "未指定"}</span>}
@@ -143,7 +155,11 @@ export default async function WikiPage({
               className="lg:hidden"
               summary={<span className="font-medium">Wiki 目錄</span>}
             >
-              <WikiSidebar pages={pages} current={page} />
+              <WikiSidebar
+                categories={categories}
+                pages={pages}
+                current={page}
+              />
             </ExpandRow>
             {toc.length > 1 && (
               <ExpandRow
@@ -154,7 +170,11 @@ export default async function WikiPage({
             )}
           </ul>
           <Markdown headingIds>{body}</Markdown>
-          <LinkedFrom pages={page.linkedFrom} photos={page.photos} />
+          <LinkedFrom
+            categories={categories}
+            pages={page.linkedFrom}
+            photos={page.photos}
+          />
         </article>
         <aside className="sticky top-24 hidden max-h-screen w-48 shrink-0 self-start overflow-y-auto pb-24 xl:block">
           {toc.length > 1 && (

@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation"
 import * as React from "react"
 
-import { afterLoad } from "./after-load"
+import { liveEvents } from "@/lib/live-events"
 
 // Keeps the page current: when anyone changes data, /api/events says so and
 // the page fetches itself again (router.refresh also drops prefetched pages,
@@ -14,14 +14,14 @@ function useRefreshOn(topic: string | null) {
   const router = useRouter()
   React.useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined
-    let opened = false
     const refresh = () => {
       clearTimeout(timer)
       timer = setTimeout(() => router.refresh(), 300)
     }
-    const stop = afterLoad(() => {
-      const source = new EventSource("/api/events")
-      source.onmessage = (event) => {
+    const stop = liveEvents(
+      "/api/events",
+      ["message"],
+      (event) => {
         const message = String(event.data)
         if (
           topic === null
@@ -29,15 +29,10 @@ function useRefreshOn(topic: string | null) {
             : message === `progress:${topic}`
         )
           refresh()
-      }
-      // After a dropped connection (sleep, network change) changes may have
-      // been missed, so catch up once it is back.
-      source.onopen = () => {
-        if (opened) refresh()
-        opened = true
-      }
-      return () => source.close()
-    })
+      },
+      // Changes may have been missed, so catch up once it is back.
+      refresh
+    )
     return () => {
       clearTimeout(timer)
       stop()

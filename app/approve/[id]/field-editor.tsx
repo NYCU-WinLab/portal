@@ -5,6 +5,7 @@ import dynamic from "next/dynamic"
 import { toast } from "sonner"
 
 import { type Member, MemberCombobox } from "@/components/member-combobox"
+import { useHold } from "@/components/new-version"
 import type { PageSize } from "@/components/pdf-view"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -66,6 +67,8 @@ export function FieldEditor({
     }))
   )
   const [page, setPage] = React.useState(1)
+  // A box just moved is not saved yet.
+  useHold(true)
   const [selected, setSelected] = React.useState<string | null>(null)
   const [lastSigner, setLastSigner] = React.useState<string | null>(
     initial.at(-1)?.signerId ?? null

@@ -11,6 +11,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
+import { usePressLost } from "@/components/new-version"
 import { Button } from "@/components/ui/button"
 
 type ConfirmDialogProps = {
@@ -44,7 +45,8 @@ function ConfirmDialog({
   onConfirm,
 }: ConfirmDialogProps) {
   const [openState, setOpenState] = React.useState(false)
-  const [pending, startTransition] = React.useTransition()
+  const [running, startTransition] = React.useTransition()
+  const pending = !usePressLost() && running
   const open = openProp ?? openState
 
   function setOpen(next: boolean) {

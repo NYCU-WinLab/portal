@@ -3,10 +3,7 @@
 import * as React from "react"
 import { toast } from "sonner"
 
-import { ConfirmDialog } from "@/components/confirm-dialog"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { FormDialog } from "@/components/form-dialog"
-import { Button } from "@/components/ui/button"
 import { report } from "@/lib/report"
 
 const LIMIT = 5 * 1024 * 1024
@@ -238,57 +235,4 @@ export function useAvatarPicker(save: Save) {
       </>
     ),
   }
-}
-
-// A member's picture: every signed-in lab member sees it next to the name.
-// The page passes what each button does.
-export function AvatarSettings({
-  name,
-  src,
-  save,
-  remove,
-  gravatar,
-}: {
-  name: string
-  /** The picture now, null without one. */
-  src: string | null
-  save: Save
-  remove: () => Result
-  gravatar?: () => Result
-}) {
-  const picker = useAvatarPicker(save)
-
-  return (
-    <div className="flex items-center gap-6">
-      <Avatar className="size-24">
-        {src && <AvatarImage src={src} alt="" />}
-        <AvatarFallback className="text-title">
-          {Array.from(name.trim())[0] ?? "?"}
-        </AvatarFallback>
-      </Avatar>
-      <div className="flex flex-wrap gap-2">
-        <Button variant="outline" onClick={picker.open}>
-          {src ? "換一張" : "上傳"}
-        </Button>
-        {gravatar && (
-          <Button
-            variant="ghost"
-            onClick={() => report(gravatar(), "已載入 Gravatar")}
-          >
-            從 Gravatar 載入
-          </Button>
-        )}
-        {src && (
-          <ConfirmDialog
-            trigger={<Button variant="ghost">移除</Button>}
-            title="移除頭像？"
-            confirmLabel="移除"
-            variant="destructive"
-            onConfirm={() => report(remove(), "已移除頭像")}
-          />
-        )}
-      </div>
-      {picker.dialog}
-    </div>
-  )
 }

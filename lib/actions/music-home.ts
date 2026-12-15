@@ -62,6 +62,7 @@ async function recommended(userId: string) {
       where added_by in (select added_by from near)
         and video_id not in (select video_id from mine)
         and video_id not like 'twitch:%'
+        and video_id not like 'clip:%'
       group by video_id
     )
     select ${track} as track
@@ -127,6 +128,7 @@ async function lab() {
             and created_at > now() - interval '90 days'
         ) z
         where video_id not like 'twitch:%'
+          and video_id not like 'clip:%'
         group by video_id
         order by 2 desc, 3 desc
         limit ${PER_PERSON}

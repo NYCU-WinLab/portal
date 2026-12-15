@@ -9,6 +9,7 @@ type Linking = {
   title: string
   happenedOn: string | null
 }
+type Category = { slug: string; title: string; emoji: string }
 type Photo = { page: string; url: string; stored: boolean }
 
 const day = (date: string) =>
@@ -25,9 +26,11 @@ const row =
 // Below a page's text: the pages that link to it, newest story first, and
 // the pictures on them. On a person's page this is their story.
 export function LinkedFrom({
+  categories,
   pages,
   photos,
 }: {
+  categories: Category[]
   pages: Linking[]
   photos: Photo[]
 }) {
@@ -46,7 +49,14 @@ export function LinkedFrom({
                   {p.happenedOn ? (
                     day(p.happenedOn)
                   ) : (
-                    <CategoryName category={p.category} />
+                    <CategoryName
+                      category={
+                        categories.find((c) => c.slug === p.category) ?? {
+                          title: p.category,
+                          emoji: "",
+                        }
+                      }
+                    />
                   )}
                 </span>
                 <span className="min-w-0 flex-1 truncate">{p.title}</span>

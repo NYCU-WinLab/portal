@@ -1,8 +1,9 @@
 import { PageHeader } from "@/components/page-header"
 import { PortalShell } from "@/components/portal-shell"
+import { runAction } from "@/lib/actions/define"
+import { listWikiCategories } from "@/lib/actions/wiki-categories"
 import { requireActor } from "@/lib/auth/session"
 import { wikiPath } from "@/lib/wiki/links"
-import { categoryKeys } from "@/lib/wiki/pages"
 
 import { Editor } from "../editor"
 import { bindableMembers } from "../members"
@@ -19,7 +20,8 @@ export default async function NewWikiPage({
   const { path: raw } = await searchParams
   const given = (typeof raw === "string" && wikiPath(raw)) || ""
   const folder = given.split("/")[0]
-  const category = categoryKeys.find((k) => k === folder) ?? "life"
+  const { categories } = await runAction(listWikiCategories, actor, {})
+  const category = categories.find((c) => c.slug === folder)?.slug ?? "life"
   // ?path=events alone starts a page in that folder.
   const path = given === category ? `${category}/` : given
   const { members } = await bindableMembers(actor, null)
@@ -28,6 +30,7 @@ export default async function NewWikiPage({
       <div className="flex flex-col gap-12">
         <PageHeader title="新增頁面" />
         <Editor
+          categories={categories}
           members={members}
           page={{
             path,

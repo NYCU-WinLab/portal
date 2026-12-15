@@ -13,6 +13,12 @@ import {
   saveWikiPage,
   uploadWikiFile,
 } from "@/lib/actions/wiki"
+import {
+  addWikiCategory,
+  listWikiCategories,
+  removeWikiCategory,
+  updateWikiCategory,
+} from "@/lib/actions/wiki-categories"
 import { listWikiTimeline, setMyWikiMention } from "@/lib/actions/wiki-links"
 import {
   addBentoOrderItem,
@@ -148,6 +154,7 @@ import {
   rememberStannyFact,
   saveStannyProfile,
 } from "@/lib/actions/stanny-memory"
+import { listStannyDm, postStannyReply } from "@/lib/actions/stanny-chat"
 import {
   createServiceKey,
   listServiceKeys,
@@ -335,6 +342,7 @@ import {
   skipSong,
   unlikeSong,
 } from "@/lib/actions/music"
+import { receiveMusicUpload, uploadMusicClip } from "@/lib/actions/music-clips"
 import { musicHome } from "@/lib/actions/music-home"
 import {
   getMusicSettings,
@@ -504,6 +512,10 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       uploadWikiFile,
       listWikiTimeline,
       setMyWikiMention,
+      listWikiCategories,
+      addWikiCategory,
+      updateWikiCategory,
+      removeWikiCategory,
     ],
   },
   {
@@ -873,6 +885,8 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       saveStannyProfile,
       recordStannyUsage,
       getStannyBudget,
+      listStannyDm,
+      postStannyReply,
     ],
   },
   {
@@ -966,6 +980,8 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       getLyrics,
       listLikedSongs,
       searchMusic,
+      uploadMusicClip,
+      receiveMusicUpload,
       addSong,
       addPlaylist,
       playNext,

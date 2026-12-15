@@ -42,6 +42,7 @@ import { resolveRecipients } from "@/lib/actions/member-aliases"
 import { MAX_ATTACHMENTS } from "@/lib/chat/attachment-media"
 import { WINLAB_KEY } from "@/lib/actions/project-channels"
 import { isLabMember } from "@/lib/auth/member"
+import { stannyAgentId, stannyChatOpen } from "@/lib/actions/stanny-open"
 import { db, type Db } from "@/lib/db"
 import {
   agentAvatars,
@@ -190,7 +191,7 @@ async function resolveParties(actor: Actor, given: string[]) {
   const users = new Map<string, { id: string; name: string }>()
   const found = new Map<
     string,
-    { id: string; handle: string; name: string; ownerId: string }
+    { id: string; handle: string; name: string; ownerId: string | null }
   >()
   for (const name of given) {
     const handle = name.trim().replace(/^@/, "").toLowerCase()
@@ -203,7 +204,9 @@ async function resolveParties(actor: Actor, given: string[]) {
       })
       .from(agents)
       .where(and(eq(agents.handle, handle), isNull(agents.disabledAt)))
-    if (agent) found.set(agent.id, agent)
+    // The lab's Stanny (no owner) is there only for members it is open to.
+    if (agent && (agent.ownerId !== null || (await stannyChatOpen(actor))))
+      found.set(agent.id, agent)
     else
       for (const m of await resolveRecipients(actor, [name.replace(/^@/, "")]))
         users.set(m.id, m)
@@ -229,10 +232,11 @@ const synced = (channel: {
   keycloakGroupId: string | null
 }) => Boolean(channel.groupSlug || channel.keycloakGroupId)
 
-/** An agent enters a project channel only when its owner is in it. */
+/** An agent enters a project channel only when its owner is in it; the
+ * lab's Stanny, which has no owner, does not enter one. */
 async function requireOwnersInChannel(
   channelId: string,
-  wanted: { ownerId: string; handle: string }[]
+  wanted: { ownerId: string | null; handle: string }[]
 ) {
   if (!wanted.length) return
   const rows = await db
@@ -243,12 +247,12 @@ async function requireOwnersInChannel(
         eq(chatMembers.channelId, channelId),
         inArray(
           chatMembers.userId,
-          wanted.map((a) => a.ownerId)
+          wanted.flatMap((a) => (a.ownerId ? [a.ownerId] : []))
         )
       )
     )
   const inIt = new Set(rows.map((r) => r.userId))
-  const outside = wanted.filter((a) => !inIt.has(a.ownerId))
+  const outside = wanted.filter((a) => !a.ownerId || !inIt.has(a.ownerId))
   if (outside.length)
     throw new Refusal(
       `${outside.map((a) => `@${a.handle}`).join("、")} 的主人不在這個頻道，不能加進來`
@@ -1073,6 +1077,7 @@ export const createChannel = defineAction({
     requirePerson(actor)
     await requireActive(actor)
     const parties = await resolveParties(actor, input.members)
+    refuseStannyInChannel(parties.agents)
     await requireLabMembers(parties.users.map((u) => u.id))
     return db.transaction(async (tx) => {
       const [channel] = await tx
@@ -1244,6 +1249,7 @@ export const addChannelMembers = defineAction({
     if (input.owner && me.role !== "owner")
       throw new Refusal("只有擁有者能指定擁有者")
     const parties = await resolveParties(actor, input.members)
+    refuseStannyInChannel(parties.agents)
     if (synced(channel)) {
       if (parties.users.length || input.owner)
         throw new Refusal(PROJECT_CHANNEL)
@@ -1377,6 +1383,12 @@ export const openDm = defineAction({
   },
 })
 
+/** Stanny (no owner) answers only in its dm with a member, for now. */
+function refuseStannyInChannel(wanted: { ownerId: string | null }[]) {
+  if (wanted.some((a) => a.ownerId === null))
+    throw new Refusal("小昱宏目前只在私訊裡")
+}
+
 /** The dm with this key, made with its two parties when there is none. */
 export async function openDmChannel(
   tx: Db | Tx,
@@ -1390,11 +1402,15 @@ export async function openDmChannel(
     .onConflictDoNothing()
     .returning({ id: chatChannels.id })
   if (made) {
-    // Each member's primary agent is in the dm too (issue 515).
+    // Each member's primary agent is in the dm too (issue 515), except in
+    // a dm with Stanny (issue 596): what a member tells it stays between
+    // the two of them.
+    const stanny = await stannyAgentId()
+    const withStanny = stanny !== null && parties.agents.includes(stanny)
     const agentIds = [
       ...new Set([
         ...parties.agents,
-        ...(await primaryAgentsOf(tx, parties.users)),
+        ...(withStanny ? [] : await primaryAgentsOf(tx, parties.users)),
       ]),
     ]
     await tx
@@ -1431,6 +1447,9 @@ export async function guardChat(tx: Tx, actor: Actor, who: Who) {
     sql`select pg_advisory_xact_lock(hashtext('chat_send'), hashtext(${`${who.kind}:${who.id}`}))`
   )
   if (!isAgent(actor)) return
+  // Stanny answers each member once per message, in many dms at once; its
+  // spend has its own limits (lib/actions/stanny-memory.ts).
+  if (who.kind === "agent" && who.id === (await stannyAgentId())) return
   const [{ n }] = await tx
     .select({ n: count() })
     .from(chatMessages)

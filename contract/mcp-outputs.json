@@ -579,6 +579,34 @@
     ],
     "type": "object"
   },
+  "add_wiki_category": {
+    "additionalProperties": false,
+    "properties": {
+      "emoji": {
+        "type": "string"
+      },
+      "order": {
+        "type": "number"
+      },
+      "slug": {
+        "type": "string"
+      },
+      "system": {
+        "type": "boolean"
+      },
+      "title": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "slug",
+      "title",
+      "emoji",
+      "order",
+      "system"
+    ],
+    "type": "object"
+  },
   "archive_inbox_item": {
     "additionalProperties": false,
     "properties": {
@@ -7105,6 +7133,9 @@
       "category": {
         "type": "string"
       },
+      "categoryEmoji": {
+        "type": "string"
+      },
       "categoryLabel": {
         "type": "string"
       },
@@ -7323,6 +7354,7 @@
       "linkedFrom",
       "photos",
       "categoryLabel",
+      "categoryEmoji",
       "outline",
       "body",
       "sources",
@@ -16718,6 +16750,55 @@
     ],
     "type": "object"
   },
+  "list_stanny_dm": {
+    "additionalProperties": false,
+    "properties": {
+      "channel_id": {
+        "type": "string"
+      },
+      "messages": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "body": {
+              "type": "string"
+            },
+            "from": {
+              "enum": [
+                "member",
+                "stanny"
+              ],
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            },
+            "seq": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "id",
+            "seq",
+            "from",
+            "body",
+            "at"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "channel_id",
+      "messages"
+    ],
+    "type": "object"
+  },
   "list_trips": {
     "additionalProperties": false,
     "properties": {
@@ -16847,6 +16928,50 @@
     "required": [
       "admin",
       "trips"
+    ],
+    "type": "object"
+  },
+  "list_wiki_categories": {
+    "additionalProperties": false,
+    "properties": {
+      "categories": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "emoji": {
+              "type": "string"
+            },
+            "order": {
+              "type": "number"
+            },
+            "pages": {
+              "type": "number"
+            },
+            "slug": {
+              "type": "string"
+            },
+            "system": {
+              "type": "boolean"
+            },
+            "title": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "pages",
+            "slug",
+            "title",
+            "emoji",
+            "order",
+            "system"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "categories"
     ],
     "type": "object"
   },
@@ -17703,6 +17828,21 @@
     ],
     "type": "object"
   },
+  "post_stanny_reply": {
+    "additionalProperties": false,
+    "properties": {
+      "duplicate": {
+        "type": "boolean"
+      },
+      "message_id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "duplicate"
+    ],
+    "type": "object"
+  },
   "previous_song": {
     "additionalProperties": false,
     "properties": {
@@ -18429,6 +18569,22 @@
     ],
     "type": "object"
   },
+  "remove_wiki_category": {
+    "additionalProperties": false,
+    "properties": {
+      "removed": {
+        "type": "boolean"
+      },
+      "slug": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "slug",
+      "removed"
+    ],
+    "type": "object"
+  },
   "rename_approve_document": {
     "additionalProperties": false,
     "properties": {
@@ -19139,6 +19295,12 @@
             "category": {
               "type": "string"
             },
+            "categoryEmoji": {
+              "type": "string"
+            },
+            "categoryTitle": {
+              "type": "string"
+            },
             "happenedOn": {
               "anyOf": [
                 {
@@ -19196,6 +19358,8 @@
             }
           },
           "required": [
+            "categoryTitle",
+            "categoryEmoji",
             "section",
             "snippet",
             "path",
@@ -20933,6 +21097,34 @@
     ],
     "type": "object"
   },
+  "update_wiki_category": {
+    "additionalProperties": false,
+    "properties": {
+      "emoji": {
+        "type": "string"
+      },
+      "order": {
+        "type": "number"
+      },
+      "slug": {
+        "type": "string"
+      },
+      "system": {
+        "type": "boolean"
+      },
+      "title": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "slug",
+      "title",
+      "emoji",
+      "order",
+      "system"
+    ],
+    "type": "object"
+  },
   "upload_chat_attachment": {
     "additionalProperties": false,
     "properties": {
@@ -21004,6 +21196,57 @@
     "required": [
       "id",
       "on_my_playlist"
+    ],
+    "type": "object"
+  },
+  "upload_music_clip": {
+    "additionalProperties": false,
+    "properties": {
+      "track": {
+        "additionalProperties": false,
+        "properties": {
+          "artist": {
+            "type": "string"
+          },
+          "durationS": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "number"
+              }
+            ]
+          },
+          "thumbnail": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "videoId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "videoId",
+          "title",
+          "artist",
+          "durationS",
+          "thumbnail"
+        ],
+        "type": "object"
+      }
+    },
+    "required": [
+      "track"
     ],
     "type": "object"
   },
