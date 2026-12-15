@@ -852,55 +852,6 @@
     }
   },
   {
-    "name": "add_photo_tag",
-    "title": "幫多張照片加標籤",
-    "description": "Adds one tag to several photos at once, e.g. every photo of one event. Photos that already have it are left as they are. Any member; each changed photo keeps its previous version.",
-    "kind": "mutation",
-    "app": "gallery",
-    "hash": "648f7eff4d156501",
-    "input": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "properties": {
-        "ids": {
-          "items": {
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-            "type": "string"
-          },
-          "maxItems": 200,
-          "minItems": 1,
-          "type": "array"
-        },
-        "tag": {
-          "maxLength": 20,
-          "minLength": 1,
-          "type": "string"
-        }
-      },
-      "required": [
-        "ids",
-        "tag"
-      ],
-      "type": "object"
-    },
-    "output": {
-      "additionalProperties": false,
-      "properties": {
-        "changed": {
-          "type": "number"
-        },
-        "tag": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "tag",
-        "changed"
-      ],
-      "type": "object"
-    }
-  },
-  {
     "name": "add_playlist",
     "title": "加入歌單",
     "description": "Queue every song of a YouTube or YouTube Music playlist (link or id) at the end, at most 200. Songs already in the queue are skipped.",

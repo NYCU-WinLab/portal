@@ -35,7 +35,12 @@ export default async function PhotoPage({
   if (!photo) notFound()
 
   return (
-    <PortalShell layout="wide" page={galleryPage} nav={galleryNav}>
+    <PortalShell
+      layout="wide"
+      page={galleryPage}
+      nav={galleryNav}
+      footer={false}
+    >
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-8">
         <Viewer photo={photo} />
         <div className="flex flex-col gap-4">

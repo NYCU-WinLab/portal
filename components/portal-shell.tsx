@@ -33,6 +33,7 @@ export async function PortalShell({
   trail = [],
   nav,
   layout,
+  footer,
   children,
 }: {
   page?: Crumb
@@ -46,6 +47,9 @@ export async function PortalShell({
     tone?: "primary"
   } & Gated)[]
   layout?: "column" | "spotlight" | "wide" | "fill"
+  /** False leaves out the build and the copyright, so the page runs to the
+   * bottom edge of the window, such as the photo wall. */
+  footer?: boolean
   children: React.ReactNode
 }) {
   const gated = nav?.some((item) => item.admin)
@@ -74,6 +78,7 @@ export async function PortalShell({
       unread={unread}
       layout={layout}
       build={runningBuild()}
+      footer={footer}
       breadcrumb={[
         { label: "WinLab", href: "/", tip: "所有服務" },
         ...(page ? [page] : []),

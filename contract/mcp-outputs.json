@@ -422,22 +422,6 @@
     ],
     "type": "object"
   },
-  "add_photo_tag": {
-    "additionalProperties": false,
-    "properties": {
-      "changed": {
-        "type": "number"
-      },
-      "tag": {
-        "type": "string"
-      }
-    },
-    "required": [
-      "tag",
-      "changed"
-    ],
-    "type": "object"
-  },
   "add_playlist": {
     "additionalProperties": false,
     "properties": {
