@@ -190,7 +190,7 @@ async function resolveParties(actor: Actor, given: string[]) {
   const users = new Map<string, { id: string; name: string }>()
   const found = new Map<
     string,
-    { id: string; handle: string; name: string; ownerId: string }
+    { id: string; handle: string; name: string; ownerId: string | null }
   >()
   for (const name of given) {
     const handle = name.trim().replace(/^@/, "").toLowerCase()
@@ -229,10 +229,11 @@ const synced = (channel: {
   keycloakGroupId: string | null
 }) => Boolean(channel.groupSlug || channel.keycloakGroupId)
 
-/** An agent enters a project channel only when its owner is in it. */
+/** An agent enters a project channel only when its owner is in it; the
+ * lab's Stanny, which has no owner, does not enter one. */
 async function requireOwnersInChannel(
   channelId: string,
-  wanted: { ownerId: string; handle: string }[]
+  wanted: { ownerId: string | null; handle: string }[]
 ) {
   if (!wanted.length) return
   const rows = await db
@@ -243,12 +244,12 @@ async function requireOwnersInChannel(
         eq(chatMembers.channelId, channelId),
         inArray(
           chatMembers.userId,
-          wanted.map((a) => a.ownerId)
+          wanted.flatMap((a) => (a.ownerId ? [a.ownerId] : []))
         )
       )
     )
   const inIt = new Set(rows.map((r) => r.userId))
-  const outside = wanted.filter((a) => !inIt.has(a.ownerId))
+  const outside = wanted.filter((a) => !a.ownerId || !inIt.has(a.ownerId))
   if (outside.length)
     throw new Refusal(
       `${outside.map((a) => `@${a.handle}`).join("、")} 的主人不在這個頻道，不能加進來`

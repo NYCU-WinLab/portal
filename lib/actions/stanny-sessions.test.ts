@@ -119,3 +119,24 @@ test.skipIf(!url)(
     expect(await live()).toEqual(afterB)
   }
 )
+
+test.skipIf(!url)(
+  "a voice start neither counts nor ends a dm session",
+  async () => {
+    // Issue 596: the text Stanny in the member's dm holds its own session.
+    const rows = (
+      await db.execute(sql`
+      insert into stanny_sessions (user_id, token_hash, room, surface, expires_at)
+      select ${userId}, md5(random()::text || g), 'dm', 'dm', now() + interval '1 hour'
+      from generate_series(1, ${stanny.START_LIMIT}) g
+      returning id`)
+    ).rows as { id: string }[]
+    await open()
+    const dm = (
+      await db.execute(sql`
+      select count(*)::int n from stanny_sessions
+      where user_id = ${userId} and surface = 'dm' and revoked_at is null`)
+    ).rows as { n: number }[]
+    expect(dm[0].n).toBe(rows.length)
+  }
+)

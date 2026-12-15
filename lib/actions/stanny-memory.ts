@@ -93,17 +93,24 @@ export function memoryOpenTo(username: string | null | undefined) {
   return list.includes("*") || (!!username && list.includes(username))
 }
 
-/** Who this memory belongs to and what the caller may see of it. */
-async function scopeOf(actor: Actor): Promise<Scope> {
+/** Who this memory belongs to and what the caller may see of it. The
+ * budget and usage actions pass memory: false: they count money, not
+ * memory, so they work before the move. */
+async function scopeOf(
+  actor: Actor,
+  { memory = true }: { memory?: boolean } = {}
+): Promise<Scope> {
   if (actor.service || actor.agent === "account")
     throw new Refusal("只有成員自己和 Stanny 能用小昱宏的記憶")
-  const [member] = await db
-    .select({ username: user.username })
-    .from(user)
-    .where(eq(user.id, actor.userId))
-    .limit(1)
-  if (!memoryOpenTo(member?.username))
-    throw new Refusal("小昱宏的記憶還在搬家，搬完就能在這裡看與刪")
+  if (memory) {
+    const [member] = await db
+      .select({ username: user.username })
+      .from(user)
+      .where(eq(user.id, actor.userId))
+      .limit(1)
+    if (!memoryOpenTo(member?.username))
+      throw new Refusal("小昱宏的記憶還在搬家，搬完就能在這裡看與刪")
+  }
   if (actor.agent !== "stanny")
     return { userId: actor.userId, surface: "member", private: true }
   const [row] = actor.tokenId
@@ -522,7 +529,7 @@ export const recordStannyUsage = defineAction({
   }),
   run: async (actor, input) => {
     if (actor.agent !== "stanny") throw new Refusal("只有 Stanny 能記用量")
-    const scope = await scopeOf(actor)
+    const scope = await scopeOf(actor, { memory: false })
     const usd = priceOf(input.model, input)
     await db.insert(stannyUsage).values({
       userId: scope.userId,
@@ -546,5 +553,5 @@ export const getStannyBudget = defineAction({
     "How much of Stanny's Claude budget is used: the signed-in member's spend today (limit US$0.5, Taipei day) and the lab's spend this month (limit US$150). claude_allowed false means Stanny answers with the lab's own model until the limit resets.",
   kind: "query",
   input: z.object({}),
-  run: async (actor) => spent((await scopeOf(actor)).userId),
+  run: async (actor) => spent((await scopeOf(actor, { memory: false })).userId),
 })

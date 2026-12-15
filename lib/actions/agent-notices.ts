@@ -209,9 +209,11 @@ async function mentionedAgents(tx: Db | Tx, ids: string[], authorId: string) {
   const blockers = await blockersOf(
     tx,
     authorId,
-    rows.map((r) => r.ownerId)
+    rows.flatMap((r) => (r.ownerId ? [r.ownerId] : []))
   )
-  return rows.filter((r) => !blockers.has(r.ownerId)).map((r) => r.id)
+  return rows
+    .filter((r) => !r.ownerId || !blockers.has(r.ownerId))
+    .map((r) => r.id)
 }
 
 /** Whether an agent may reach this thread of this channel: it was granted
