@@ -9,6 +9,7 @@ import {
   whoOf,
   type Who,
 } from "@/lib/actions/chat"
+import { NAMES } from "@/lib/actions/chat-names"
 import { type Actor, defineAction, Refusal } from "@/lib/actions/define"
 import { queueChatEvents } from "@/lib/actions/inbox-events"
 import { reactionsFor } from "@/lib/actions/message-reactions"
@@ -46,6 +47,7 @@ async function readable(actor: Actor, id: string) {
       id: chatMessages.id,
       channelId: chatMessages.channelId,
       rootId: chatMessages.threadRootId,
+      system: chatMessages.system,
     })
     .from(chatMessages)
     .where(and(eq(chatMessages.id, id), isNull(chatMessages.deletedAt)))
@@ -75,6 +77,7 @@ async function reacting(
   await requireActive(actor)
   const found = await readable(actor, input.message_id)
   if (found.channel.archivedAt) throw new Refusal("頻道已封存")
+  if (found.message.system) throw new Refusal("這則不能加表情")
   const value = normalizeEmoji(input.emoji)
   if (!value) throw new Refusal("請給 1 個 emoji")
   return { ...found, emoji: value, who: whoOf(actor) }
@@ -100,7 +103,8 @@ export const listMessageReactions = defineAction({
   name: "list_message_reactions",
   title: "看誰加了表情",
   description:
-    "Every emoji on one chat message the member or agent can read, first used first: emoji, count, mine (whether the reader put it there) and people (everyone who did: kind, id, name, label, avatar version). list_messages shows the same with the first 10 people.",
+    "Every emoji on one chat message the member or agent can read, first used first: emoji, count, mine (whether the reader put it there) and people (everyone who did: kind, id, their names, avatar version). list_messages shows the same with the first 10 people. " +
+    NAMES,
   kind: "query",
   input: z.object({ message_id: messageId }),
   run: async (actor, input) => {

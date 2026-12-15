@@ -6,6 +6,7 @@ export type OfflineMessage = {
   id: string
   author: {
     name: string
+    original?: string | null
     image: string | null
     agent?: { owner: string }
   }

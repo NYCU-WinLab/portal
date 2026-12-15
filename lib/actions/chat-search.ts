@@ -8,6 +8,7 @@ import {
   type Who,
   whoOf,
 } from "@/lib/actions/chat"
+import { namesOf, nicknamesOf } from "@/lib/actions/chat-names"
 import { type Actor, defineAction } from "@/lib/actions/define"
 import { db } from "@/lib/db"
 import {
@@ -64,6 +65,9 @@ export async function findMessages(actor: Actor, query: string, limit: number) {
       threadRootId: chatMessages.threadRootId,
       body: chatMessages.body,
       createdAt: chatMessages.createdAt,
+      authorId: sql<
+        string | null
+      >`coalesce(${chatMessages.authorAgentId}, ${chatMessages.authorUserId})`,
       authorName: user.name,
       agentName: agents.name,
       agentOwner: sql<
@@ -81,6 +85,7 @@ export async function findMessages(actor: Actor, query: string, limit: number) {
     .where(
       and(
         isNull(chatMessages.deletedAt),
+        isNull(chatMessages.system),
         ...terms.map((t) => sql`${chatMessages.body} ilike ${like(t)}`)
       )
     )
@@ -90,20 +95,29 @@ export async function findMessages(actor: Actor, query: string, limit: number) {
     [...new Set(rows.filter((r) => r.kind === "dm").map((r) => r.channelId))],
     who
   )
+  const nicknames = await nicknamesOf(rows.map((r) => r.channelId))
   return rows.map((r) => {
+    const peer = peers.get(r.channelId)
+    const author = r.authorId
+      ? namesOf(
+          r.agentName ?? r.authorName ?? "",
+          r.agentName === null ? null : (r.agentOwner ?? ""),
+          nicknames(r.channelId, r.authorId)
+        )
+      : null
     const hit = {
       id: r.id,
       channel_id: r.channelId,
       channel_kind: r.kind as "public" | "private" | "dm",
       channel:
         r.kind === "dm"
-          ? (peers.get(r.channelId)?.name ?? "")
+          ? (peer?.display_name ?? "")
           : `# ${r.channelName ?? ""}`,
+      channel_note: peer?.note ?? null,
       seq: r.seq,
       thread_root_id: r.threadRootId,
-      author: r.agentName
-        ? `${r.agentName}(${r.agentOwner ?? ""} 的 agent)`
-        : (r.authorName ?? "已離開的成員"),
+      author: author?.display_name ?? "已離開的成員",
+      author_note: author?.note ?? null,
       at: r.createdAt.toISOString(),
       snippet: snippetOf(r.body, terms),
     }
@@ -114,7 +128,7 @@ export async function findMessages(actor: Actor, query: string, limit: number) {
 export const searchMessages = defineAction({
   name: "search_messages",
   title: "搜尋聊天訊息",
-  description: `Find chat messages by words, in the channels and direct messages the signed-in member or agent is in (not public channels they have not joined). Every term must appear; quote a phrase to keep it whole. Newest first: channel (name, or who a dm is with), author, at, a snippet around the first hit, seq, and href, the /chat page that opens the message in place. Read the whole message and its neighbours with list_messages. ${UNTRUSTED}`,
+  description: `Find chat messages by words, in the channels and direct messages the signed-in member or agent is in (not public channels they have not joined). Every term must appear; quote a phrase to keep it whole. Newest first: channel (name, or who a dm is with) and channel_note, author (as that channel names them) and author_note (the real name under a nickname, and whose agent it is), at, a snippet around the first hit, seq, and href, the /chat page that opens the message in place. Read the whole message and its neighbours with list_messages. ${UNTRUSTED}`,
   kind: "query",
   input: z.object({
     query: z.string().trim().min(1).max(200),

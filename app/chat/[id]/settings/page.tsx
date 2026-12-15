@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation"
 import { ZodError } from "zod"
 
+import { NameLine } from "@/components/name-line"
 import { PageHeader } from "@/components/page-header"
 import { PortalShell } from "@/components/portal-shell"
 import { Badge } from "@/components/ui/badge"
@@ -9,16 +10,18 @@ import { isAdmin } from "@/lib/actions/authz"
 import { getChannel } from "@/lib/actions/chat"
 import { Refusal, runAction } from "@/lib/actions/define"
 import { requireActor } from "@/lib/auth/session"
+import { removable } from "@/lib/chat/removable"
 
 import { chatNav, chatPage } from "../../nav"
 import { people } from "../../screen"
+import { when } from "../../../inbox/when"
+import { MemberActions } from "../member-actions"
 import {
   AddMembers,
   ArchiveChannel,
   ChannelDetails,
   LeaveChannel,
   NotifySelect,
-  RemoveMember,
 } from "./forms"
 
 export const dynamic = "force-dynamic"
@@ -99,23 +102,29 @@ export default async function ChannelSettingsPage({
                 className="flex min-h-14 items-center gap-4 border-b border-border py-2"
               >
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate">{m.label}</span>
-                  {m.handle && (
-                    <span className="truncate text-muted-foreground">
-                      @{m.handle}
-                    </span>
-                  )}
+                  <NameLine
+                    name={m.display_name}
+                    original={m.nickname && m.name}
+                    owner={m.owner}
+                  />
+                  <span className="truncate text-muted-foreground">
+                    {[
+                      m.handle && `@${m.handle}`,
+                      m.nickname_at &&
+                        `${m.nickname_by?.name ?? "已離開的成員"} 在 ${when(new Date(m.nickname_at))} 改名`,
+                    ]
+                      .filter(Boolean)
+                      .join("，")}
+                  </span>
                 </span>
                 {m.role === "owner" && <Badge variant="outline">擁有者</Badge>}
-                {((owner && (!project || m.kind === "agent")) ||
-                  (m.kind === "agent" && m.owner_id === actor.userId)) &&
-                  m.id !== actor.userId && (
-                    <RemoveMember
-                      channelId={id}
-                      member={m.kind === "agent" ? `@${m.handle}` : m.id}
-                      label={m.label}
-                    />
-                  )}
+                {channel.joined && !channel.archived && (
+                  <MemberActions
+                    channelId={id}
+                    who={m}
+                    remove={removable(channel, m, { id: actor.userId, owner })}
+                  />
+                )}
               </li>
             ))}
           </ul>

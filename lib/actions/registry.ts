@@ -375,7 +375,6 @@ import {
   listPhotoPeople,
 } from "@/lib/actions/gallery-faces"
 import {
-  addPhotoTag,
   listPhotoLabelRevisions,
   restorePhotoLabels,
   updatePhotoLabels,
@@ -434,6 +433,7 @@ import {
   setChannelNotify,
   updateChannel,
 } from "@/lib/actions/chat"
+import { setChannelNickname } from "@/lib/actions/chat-nicknames"
 import {
   addMessageReaction,
   listMessageReactions,
@@ -570,6 +570,7 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       endCall,
       markChannelRead,
       setChannelNotify,
+      setChannelNickname,
       openDm,
       createChannel,
       updateChannel,
@@ -987,7 +988,6 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       deletePhoto,
       setPhotoReaction,
       updatePhotoLabels,
-      addPhotoTag,
       listPhotoLabelRevisions,
       restorePhotoLabels,
       listPhotoPeople,

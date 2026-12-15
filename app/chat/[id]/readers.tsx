@@ -9,7 +9,13 @@ import { avatarSrc } from "@/lib/avatar-src"
 
 import { stamp } from "./text"
 
-type Reader = { id: string; name: string; avatar: string | null }
+type Reader = {
+  id: string
+  name: string
+  /** The name behind a nickname. */
+  original?: string | null
+  avatar: string | null
+}
 
 /** More rows than this get a filter. */
 const FILTER_FROM = 20
@@ -49,7 +55,9 @@ function Rows({
   const [query, setQuery] = React.useState("")
   const long = people.length > FILTER_FROM
   const wanted = long ? query.trim().toLowerCase() : ""
-  const shown = people.filter((p) => p.name.toLowerCase().includes(wanted))
+  const shown = people.filter((p) =>
+    `${p.name} ${p.original ?? ""}`.toLowerCase().includes(wanted)
+  )
   return (
     <>
       {long && (
@@ -70,6 +78,7 @@ function Rows({
               people: shown.map((p) => ({
                 id: p.id,
                 name: p.name,
+                original: p.original,
                 image: avatarSrc(p.id, p.avatar),
                 action: p.read_at && (
                   <time

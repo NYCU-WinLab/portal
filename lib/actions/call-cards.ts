@@ -2,6 +2,7 @@ import { and, eq, inArray, isNull, sql } from "drizzle-orm"
 import { TrackSource, type WebhookEvent } from "livekit-server-sdk"
 
 import { announceChange } from "@/lib/actions/changes"
+import { namesOf, nicknamesOf } from "@/lib/actions/chat-names"
 import { queueChatEvents } from "@/lib/actions/inbox-events"
 import { db } from "@/lib/db"
 import {
@@ -213,6 +214,9 @@ export async function shownCalls(rows: CallRow[], dm: Set<string>) {
         .where(inArray(user.id, ids))
     : []
   const byId = new Map(people.map((p) => [p.id, p]))
+  const nicknames = await nicknamesOf(rows.map((r) => r.channelId))
+  const named = (channel: string, id: string) =>
+    namesOf(byId.get(id)?.name ?? "", null, nicknames(channel, id))
   return rows.map((r) => {
     const others = r.joined.filter((id) => id !== r.startedBy)
     const isDm = dm.has(r.channelId)
@@ -235,7 +239,7 @@ export async function shownCalls(rows: CallRow[], dm: Set<string>) {
       message_id: r.messageId,
       state,
       started_by: r.startedBy
-        ? { id: r.startedBy, name: byId.get(r.startedBy)?.name ?? "" }
+        ? { id: r.startedBy, ...named(r.channelId, r.startedBy) }
         : null,
       started_at: r.startedAt.toISOString(),
       ended_at: r.endedAt?.toISOString() ?? null,
@@ -248,7 +252,7 @@ export async function shownCalls(rows: CallRow[], dm: Set<string>) {
         : null,
       in_call: inCall.map((id) => ({
         id,
-        name: byId.get(id)?.name ?? "",
+        ...named(r.channelId, id),
         avatar: byId.get(id)?.avatar ?? null,
       })),
     }

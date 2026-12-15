@@ -332,7 +332,8 @@ test.skipIf(!url)(
     })
     expect(thread.messages[1].author).toMatchObject({
       kind: "agent",
-      label: `Bot(${TAG}alice 的 agent)`,
+      label: "Bot",
+      note: `${TAG}alice 的 agent`,
     })
     expect((await listed(agentActor)).me).toMatchObject({
       kind: "agent",

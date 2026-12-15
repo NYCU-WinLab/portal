@@ -88,6 +88,7 @@ function AppShell({
   account,
   notice,
   layout = "column",
+  footer = true,
   corners,
   build,
   children,
@@ -112,6 +113,9 @@ function AppShell({
     >
   >
   layout?: "column" | "spotlight" | "wide" | "fill"
+  /** False leaves out both bottom corners, their band and the room kept for
+   * them, so the page runs to the bottom edge of the window: a photo wall. */
+  footer?: boolean
   /** The build running, read on the server at run time (see BuildVersion).
    * Without it the corner falls back to NEXT_PUBLIC_BUILD_*. */
   build?: Build
@@ -136,8 +140,8 @@ function AppShell({
     nav.some((item) => item.href === href) ? href === navCurrent : matches(href)
 
   const fill = layout === "fill"
-  const showBottomLeft = !fill && corners?.bottomLeft !== false
-  const showBottomRight = !fill && corners?.bottomRight !== false
+  const showBottomLeft = footer && !fill && corners?.bottomLeft !== false
+  const showBottomRight = footer && !fill && corners?.bottomRight !== false
   const bottomOff = !showBottomLeft && !showBottomRight
 
   return (
@@ -236,9 +240,16 @@ function AppShell({
           <div className="w-full max-w-2xl">{children}</div>
         </main>
       ) : layout === "wide" ? (
-        <main className="w-full px-4 pt-24 pb-24">{children}</main>
+        <main className={cn("w-full px-4 pt-24", footer ? "pb-24" : "pb-edge")}>
+          {children}
+        </main>
       ) : (
-        <main className="mx-auto w-full max-w-4xl px-6 pt-24 pb-24">
+        <main
+          className={cn(
+            "mx-auto w-full max-w-4xl px-6 pt-24",
+            footer ? "pb-24" : "pb-edge"
+          )}
+        >
           {children}
         </main>
       )}
