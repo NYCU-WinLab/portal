@@ -36,6 +36,7 @@ export function ChatLive({ channelId }: { channelId?: string }) {
     for (const type of [
       "chat.message.created",
       "chat.message.updated",
+      "chat.reaction.updated",
       "chat.channel.updated",
       "chat.read",
     ])
