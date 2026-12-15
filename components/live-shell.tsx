@@ -2,6 +2,7 @@
 
 import * as React from "react"
 
+import { AppBadge } from "@/components/app-badge"
 import { AppShell } from "@/components/app-shell"
 import { readUnread } from "@/components/unread-action"
 
@@ -50,5 +51,11 @@ export function LiveShell({
       source.close()
     }
   }, [signedIn])
-  return <AppShell {...props} notice={notice ?? undefined} />
+  return (
+    <>
+      {/* The installed app's icon shows the same number (issue 518). */}
+      {notice && <AppBadge count={notice.count} />}
+      <AppShell {...props} notice={notice ?? undefined} />
+    </>
+  )
 }
