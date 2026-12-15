@@ -191,97 +191,25 @@ test.skipIf(!url)(
 )
 
 test.skipIf(!url)(
-  "with hold on, an agent's post reaches nobody until the member lets it go",
+  "an agent's post goes out at once, and settings no longer hold it",
   async () => {
-    const me = web.p2
     const a = agent("p2")
-    await run(sf.setInboxSettings, a, { hold_agent_sends: true })
-    await refused(
-      run(sf.setInboxSettings, a, { hold_agent_sends: false }),
-      "網頁"
-    )
     const before = await ev.latestEventId(web.p3.userId)
     const sent = await run<Sent>(ib.sendMessage, a, {
       to: [u("p3")],
-      subject: "held",
-      body: "wait",
-      client_ref: "hold-1",
+      subject: "at once",
+      body: "x",
     })
-    expect(sent).toMatchObject({ held: true, thread_id: null })
-    const again = await run<Sent>(ib.sendMessage, a, {
-      to: [u("p3")],
-      subject: "held",
-      body: "wait",
-      client_ref: "hold-1",
-    })
-    expect(again).toMatchObject({
-      pending_id: sent.pending_id,
-      duplicate: true,
-    })
-    const { threads } = await run<{ threads: { subject: string }[] }>(
-      ib.listMyInbox,
-      web.p3,
-      {}
-    )
-    expect(threads.some((t) => t.subject === "held")).toBe(false)
-    expect(await ev.eventsAfter(web.p3.userId, before)).toEqual([])
-    // The agent cannot let it go.
-    await refused(
-      run(sf.releaseInboxSend, a, {
-        pending_id: sent.pending_id,
-        approve: true,
-      })
-    )
-    const settings = await run<{ held: { id: string; client: string }[] }>(
+    expect(sent).toMatchObject({ held: false, pending_id: null })
+    expect(await ev.eventsAfter(web.p3.userId, before)).toEqual([
+      expect.objectContaining({ type: "inbox.post.created", agent: true }),
+    ])
+    const settings = await run<Record<string, unknown>>(
       sf.getInboxSettings,
-      me,
+      web.p2,
       {}
     )
-    expect(settings.held).toEqual([
-      expect.objectContaining({ id: sent.pending_id, client: "test-agent" }),
-    ])
-    await run(sf.releaseInboxSend, me, {
-      pending_id: sent.pending_id,
-      approve: true,
-    })
-    const after = await ev.eventsAfter(web.p3.userId, before)
-    expect(after).toEqual([
-      expect.objectContaining({
-        type: "inbox.post.created",
-        subject: "held",
-        agent: true,
-        client: "test-agent",
-      }),
-    ])
-    // Released: the same ref now returns the post, not a new hold.
-    const third = await run<Sent>(ib.sendMessage, a, {
-      to: [u("p3")],
-      subject: "held",
-      body: "wait",
-      client_ref: "hold-1",
-    })
-    expect(third).toMatchObject({
-      held: false,
-      duplicate: true,
-      thread_id: after[0].thread_id,
-    })
-    // Dropping one sends nothing.
-    const dropped = await run<Sent>(ib.sendMessage, a, {
-      to: [u("p3")],
-      subject: "dropped",
-      body: "x",
-    })
-    await run(sf.releaseInboxSend, me, {
-      pending_id: dropped.pending_id,
-      approve: false,
-    })
-    expect(await ev.eventsAfter(web.p3.userId, after[0].id)).toEqual([])
-    // The member on the web is never held.
-    const own = await run<Sent>(ib.sendMessage, me, {
-      to: [u("p3")],
-      subject: "me",
-      body: "x",
-    })
-    expect(own.held).toBe(false)
+    expect(settings).not.toHaveProperty("hold_agent_sends")
+    expect(settings).not.toHaveProperty("held")
   }
 )

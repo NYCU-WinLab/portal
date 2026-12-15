@@ -402,27 +402,11 @@ test.skipIf(!url)(
 )
 
 test.skipIf(!url)(
-  "an agent is held by its owner's hold, and limited per hour",
+  "an agent's send goes out at once, and is limited per hour",
   async () => {
     const c = await channel("dave", "private", [`@${agentHandle}`])
-    await run(sf.setInboxSettings, web.alice, { hold_agent_sends: true })
-    const held = await send(agentActor, c.id, "wait for alice")
-    expect(held).toMatchObject({ held: true, message_id: null })
-    const empty = await run<Messages>(ch.listMessages, web.dave, {
-      channel_id: c.id,
-    })
-    expect(empty.messages).toHaveLength(0)
-    const out = await run<{ released: boolean; result: Sent }>(
-      sf.releaseInboxSend,
-      web.alice,
-      { pending_id: held.pending_id, approve: true }
-    )
-    expect(out.released).toBe(true)
-    const after = await run<Messages>(ch.listMessages, web.dave, {
-      channel_id: c.id,
-    })
-    expect(after.messages[0].author).toMatchObject({ kind: "agent" })
-    await run(sf.setInboxSettings, web.alice, { hold_agent_sends: false })
+    const sent = await send(agentActor, c.id, "no hold any more")
+    expect(sent).toMatchObject({ held: false, pending_id: null })
 
     // The hourly limit counts this agent's own messages.
     const { count, and, eq, gt, sql } = await import("drizzle-orm")

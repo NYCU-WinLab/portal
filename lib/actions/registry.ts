@@ -400,7 +400,6 @@ import {
 import {
   blockInboxSender,
   getInboxSettings,
-  releaseInboxSend,
   setInboxSettings,
   unblockInboxSender,
 } from "@/lib/actions/inbox-safety"
@@ -507,7 +506,6 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       setInboxSettings,
       blockInboxSender,
       unblockInboxSender,
-      releaseInboxSend,
     ],
   },
   {

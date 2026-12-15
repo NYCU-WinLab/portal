@@ -20,11 +20,8 @@ import { queueChatEvents, queueInboxEvents } from "@/lib/actions/inbox-events"
 import {
   blockersOf,
   clientRef,
-  hold,
-  holdsSends,
   HOURLY_POSTS,
   isAgent,
-  registerHeldRunner,
 } from "@/lib/actions/inbox-safety"
 import { resolveRecipients } from "@/lib/actions/member-aliases"
 import { isLabMember } from "@/lib/auth/member"
@@ -103,8 +100,7 @@ function originOf(actor: Actor) {
   }
 }
 
-/** An agent account must still be enabled when it acts (a held send runs
- * later than its key was checked). */
+/** An agent account must still be enabled when it acts. */
 async function requireActive(actor: Actor) {
   if (actor.agent === "account") {
     const [row] = await db
@@ -1013,12 +1009,14 @@ async function mentionedIn(tx: Db | Tx, id: string, text: string) {
   }
 }
 
+// Sends are never held any more (ui issue 121); the fields stay for clients
+// built against them.
 const notHeld = { held: false, pending_id: null }
 
 export const sendChatMessage = defineAction({
   name: "send_chat_message",
   title: "發聊天訊息",
-  description: `Sends a message in a channel the member or agent is in (a member may also post in a public channel, which joins it). thread_root_id replies in that message's thread; thread_title names a new thread on a top-level message. @account or @handle mentions a member or agent in the channel. Everyone in the channel hears of it, so confirm the text with the member first. Agents answer in threads and only when @mentioned; never answer a message an agent wrote unless a person asked. Agent sends are limited to ${HOURLY_POSTS} messages an hour. Pass client_ref to make a retry safe. If the owner holds agent sends, the result is held: true with a pending_id, and nobody sees it until the owner lets it go on /inbox.`,
+  description: `Sends a message in a channel the member or agent is in (a member may also post in a public channel, which joins it). thread_root_id replies in that message's thread; thread_title names a new thread on a top-level message. @account or @handle mentions a member or agent in the channel. Everyone in the channel hears of it, so confirm the text with the member first. Agents answer in threads and only when @mentioned; never answer a message an agent wrote unless a person asked. Agent sends are limited to ${HOURLY_POSTS} messages an hour. Pass client_ref to make a retry safe.`,
   kind: "mutation",
   live: true,
   input: z.object({
@@ -1057,12 +1055,6 @@ export const sendChatMessage = defineAction({
       if (!root) throw new Refusal("找不到這個串")
     }
     if (channel.kind === "dm") await refuseBlockedDm(actor, channel.id)
-    if (await holdsSends(actor))
-      return {
-        message_id: null,
-        seq: null,
-        ...(await hold(actor, "send_chat_message", input)),
-      }
     const { origin, client } = originOf(actor)
     const sent = await db.transaction(async (tx) => {
       await guardChat(tx, actor, who)
@@ -1370,5 +1362,3 @@ export const setChannelNotify = defineAction({
     return { channel_id: channel.id, notify: input.notify }
   },
 })
-
-registerHeldRunner("send_chat_message", sendChatMessage)

@@ -2484,10 +2484,10 @@
   {
     "name": "create_task",
     "title": "派工作",
-    "description": "Asks members to do something: a thread of kind task, in their inbox, with status open. Name assignees in to as for send_message; each must share a project group with the member (list_project_groups), unless the member is a portal admin. due_on is a day (YYYY-MM-DD), gitlab_url an optional https link to the issue it is about. It notifies people: confirm the assignees, text and due day with the member first. Agent sends are limited to 30 posts and 10 new people an hour. Pass client_ref to make a retry safe. If the member holds agent sends, the result is held: true with a pending_id, and nothing reaches anyone until the member lets it go on /inbox.",
+    "description": "Asks members to do something: a thread of kind task, in their inbox, with status open. Name assignees in to as for send_message; each must share a project group with the member (list_project_groups), unless the member is a portal admin. due_on is a day (YYYY-MM-DD), gitlab_url an optional https link to the issue it is about. It notifies people: confirm the assignees, text and due day with the member first. Agent sends are limited to 30 posts and 10 new people an hour. Pass client_ref to make a retry safe.",
     "kind": "mutation",
     "app": "inbox",
-    "hash": "e51cf0dcacc8a6ff",
+    "hash": "ec795111910e162b",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -2537,77 +2537,35 @@
       "type": "object"
     },
     "output": {
-      "anyOf": [
-        {
-          "additionalProperties": false,
-          "properties": {
-            "assignees": {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
-            },
-            "duplicate": {
-              "type": "boolean"
-            },
-            "held": {
-              "type": "boolean"
-            },
-            "pending_id": {
-              "anyOf": [
-                {
-                  "type": "null"
-                },
-                {
-                  "type": "string"
-                }
-              ]
-            },
-            "thread_id": {
-              "type": "null"
-            }
+      "additionalProperties": false,
+      "properties": {
+        "assignees": {
+          "items": {
+            "type": "string"
           },
-          "required": [
-            "held",
-            "pending_id",
-            "duplicate",
-            "thread_id",
-            "assignees"
-          ],
-          "type": "object"
+          "type": "array"
         },
-        {
-          "additionalProperties": false,
-          "properties": {
-            "assignees": {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
-            },
-            "duplicate": {
-              "type": "boolean"
-            },
-            "held": {
-              "type": "boolean"
-            },
-            "pending_id": {
-              "type": "null"
-            },
-            "thread_id": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "duplicate",
-            "held",
-            "pending_id",
-            "thread_id",
-            "assignees"
-          ],
-          "type": "object"
+        "duplicate": {
+          "type": "boolean"
+        },
+        "held": {
+          "type": "boolean"
+        },
+        "pending_id": {
+          "type": "null"
+        },
+        "thread_id": {
+          "type": "string"
         }
-      ]
+      },
+      "required": [
+        "duplicate",
+        "held",
+        "pending_id",
+        "thread_id",
+        "assignees"
+      ],
+      "type": "object"
     }
   },
   {
@@ -5899,10 +5857,10 @@
   {
     "name": "get_inbox_settings",
     "title": "看收件匣設定",
-    "description": "The member's inbox settings: hold_agent_sends (when on, what an agent sends for them waits until they let it go on /inbox), the members they blocked, and the sends waiting for them (held: action, input, the client that sent it).",
+    "description": "The member's inbox settings: mail_messages and mail_tasks (how they hear of new messages and tasks by mail) and the members they blocked.",
     "kind": "query",
     "app": "inbox",
-    "hash": "a691a3799531b623",
+    "hash": "cb48c0c712b9e900",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {},
@@ -5930,56 +5888,6 @@
           },
           "type": "array"
         },
-        "held": {
-          "items": {
-            "additionalProperties": false,
-            "properties": {
-              "action": {
-                "enum": [
-                  "create_task",
-                  "reply_inbox",
-                  "send_chat_message",
-                  "send_message",
-                  "update_task"
-                ],
-                "type": "string"
-              },
-              "client": {
-                "anyOf": [
-                  {
-                    "type": "null"
-                  },
-                  {
-                    "type": "string"
-                  }
-                ]
-              },
-              "created_at": {
-                "type": "string"
-              },
-              "id": {
-                "type": "string"
-              },
-              "input": {
-                "additionalProperties": {},
-                "properties": {},
-                "type": "object"
-              }
-            },
-            "required": [
-              "id",
-              "action",
-              "input",
-              "client",
-              "created_at"
-            ],
-            "type": "object"
-          },
-          "type": "array"
-        },
-        "hold_agent_sends": {
-          "type": "boolean"
-        },
         "mail_messages": {
           "enum": [
             "daily",
@@ -5998,11 +5906,9 @@
         }
       },
       "required": [
-        "hold_agent_sends",
         "mail_messages",
         "mail_tasks",
-        "blocked",
-        "held"
+        "blocked"
       ],
       "type": "object"
     }
@@ -19029,10 +18935,10 @@
   {
     "name": "reply_inbox",
     "title": "回覆訊息",
-    "description": "Replies in an inbox thread the member is in (thread_id from list_my_inbox); everyone in the thread sees it. Marked as sent by an agent with the client's self-reported name. It notifies people: confirm the text with the member first. Agent sends are limited to 30 posts and 10 new people an hour. Pass client_ref to make a retry safe. If the member holds agent sends, the result is held: true with a pending_id, and nothing reaches anyone until the member lets it go on /inbox.",
+    "description": "Replies in an inbox thread the member is in (thread_id from list_my_inbox); everyone in the thread sees it. Marked as sent by an agent with the client's self-reported name. It notifies people: confirm the text with the member first. Agent sends are limited to 30 posts and 10 new people an hour. Pass client_ref to make a retry safe.",
     "kind": "mutation",
     "app": "inbox",
-    "hash": "2e3406af80d5e2c7",
+    "hash": "27bb280d1c2eb778",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -19061,62 +18967,27 @@
       "type": "object"
     },
     "output": {
-      "anyOf": [
-        {
-          "additionalProperties": false,
-          "properties": {
-            "duplicate": {
-              "type": "boolean"
-            },
-            "held": {
-              "type": "boolean"
-            },
-            "pending_id": {
-              "anyOf": [
-                {
-                  "type": "null"
-                },
-                {
-                  "type": "string"
-                }
-              ]
-            },
-            "post_id": {
-              "type": "null"
-            }
-          },
-          "required": [
-            "held",
-            "pending_id",
-            "duplicate",
-            "post_id"
-          ],
-          "type": "object"
+      "additionalProperties": false,
+      "properties": {
+        "duplicate": {
+          "type": "boolean"
         },
-        {
-          "additionalProperties": false,
-          "properties": {
-            "duplicate": {
-              "type": "boolean"
-            },
-            "held": {
-              "type": "boolean"
-            },
-            "pending_id": {
-              "type": "null"
-            },
-            "post_id": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "duplicate",
-            "held",
-            "pending_id"
-          ],
-          "type": "object"
+        "held": {
+          "type": "boolean"
+        },
+        "pending_id": {
+          "type": "null"
+        },
+        "post_id": {
+          "type": "string"
         }
-      ]
+      },
+      "required": [
+        "duplicate",
+        "held",
+        "pending_id"
+      ],
+      "type": "object"
     }
   },
   {
@@ -19920,10 +19791,10 @@
   {
     "name": "send_chat_message",
     "title": "發聊天訊息",
-    "description": "Sends a message in a channel the member or agent is in (a member may also post in a public channel, which joins it). thread_root_id replies in that message's thread; thread_title names a new thread on a top-level message. @account or @handle mentions a member or agent in the channel. Everyone in the channel hears of it, so confirm the text with the member first. Agents answer in threads and only when @mentioned; never answer a message an agent wrote unless a person asked. Agent sends are limited to 30 messages an hour. Pass client_ref to make a retry safe. If the owner holds agent sends, the result is held: true with a pending_id, and nobody sees it until the owner lets it go on /inbox.",
+    "description": "Sends a message in a channel the member or agent is in (a member may also post in a public channel, which joins it). thread_root_id replies in that message's thread; thread_title names a new thread on a top-level message. @account or @handle mentions a member or agent in the channel. Everyone in the channel hears of it, so confirm the text with the member first. Agents answer in threads and only when @mentioned; never answer a message an agent wrote unless a person asked. Agent sends are limited to 30 messages an hour. Pass client_ref to make a retry safe.",
     "kind": "mutation",
     "app": "chat",
-    "hash": "b9decedb628be5ca",
+    "hash": "cc48f9a10f6e471e",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -19962,69 +19833,30 @@
       "type": "object"
     },
     "output": {
-      "anyOf": [
-        {
-          "additionalProperties": false,
-          "properties": {
-            "duplicate": {
-              "type": "boolean"
-            },
-            "held": {
-              "type": "boolean"
-            },
-            "message_id": {
-              "type": "null"
-            },
-            "pending_id": {
-              "anyOf": [
-                {
-                  "type": "null"
-                },
-                {
-                  "type": "string"
-                }
-              ]
-            },
-            "seq": {
-              "type": "null"
-            }
-          },
-          "required": [
-            "held",
-            "pending_id",
-            "duplicate",
-            "message_id",
-            "seq"
-          ],
-          "type": "object"
+      "additionalProperties": false,
+      "properties": {
+        "duplicate": {
+          "type": "boolean"
         },
-        {
-          "additionalProperties": false,
-          "properties": {
-            "duplicate": {
-              "type": "boolean"
-            },
-            "held": {
-              "type": "boolean"
-            },
-            "message_id": {
-              "type": "string"
-            },
-            "pending_id": {
-              "type": "null"
-            },
-            "seq": {
-              "type": "number"
-            }
-          },
-          "required": [
-            "duplicate",
-            "held",
-            "pending_id"
-          ],
-          "type": "object"
+        "held": {
+          "type": "boolean"
+        },
+        "message_id": {
+          "type": "string"
+        },
+        "pending_id": {
+          "type": "null"
+        },
+        "seq": {
+          "type": "number"
         }
-      ]
+      },
+      "required": [
+        "duplicate",
+        "held",
+        "pending_id"
+      ],
+      "type": "object"
     }
   },
   {
@@ -20129,10 +19961,10 @@
   {
     "name": "send_message",
     "title": "寄訊息",
-    "description": "Sends a message to lab members: it appears in their inbox on /inbox and in their agents' list_my_inbox. Name recipients in to by id, account, email, name or nickname (resolve_member explains how names match; a name that fits more than one member is refused with the choices), and/or name a project group (slug from list_project_groups) the sender is in to send to all its members. The post is marked as sent by an agent with the client's self-reported name. It notifies people: confirm the recipients and text with the member first. Agent sends are limited to 30 posts and 10 new people an hour. Pass client_ref to make a retry safe. If the member holds agent sends, the result is held: true with a pending_id, and nothing reaches anyone until the member lets it go on /inbox.",
+    "description": "Sends a message to lab members: it appears in their inbox on /inbox and in their agents' list_my_inbox. Name recipients in to by id, account, email, name or nickname (resolve_member explains how names match; a name that fits more than one member is refused with the choices), and/or name a project group (slug from list_project_groups) the sender is in to send to all its members. The post is marked as sent by an agent with the client's self-reported name. It notifies people: confirm the recipients and text with the member first. Agent sends are limited to 30 posts and 10 new people an hour. Pass client_ref to make a retry safe.",
     "kind": "mutation",
     "app": "inbox",
-    "hash": "25b9798d312d9006",
+    "hash": "81780ceda332db14",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -20176,77 +20008,35 @@
       "type": "object"
     },
     "output": {
-      "anyOf": [
-        {
-          "additionalProperties": false,
-          "properties": {
-            "duplicate": {
-              "type": "boolean"
-            },
-            "held": {
-              "type": "boolean"
-            },
-            "pending_id": {
-              "anyOf": [
-                {
-                  "type": "null"
-                },
-                {
-                  "type": "string"
-                }
-              ]
-            },
-            "recipients": {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
-            },
-            "thread_id": {
-              "type": "null"
-            }
-          },
-          "required": [
-            "held",
-            "pending_id",
-            "duplicate",
-            "thread_id",
-            "recipients"
-          ],
-          "type": "object"
+      "additionalProperties": false,
+      "properties": {
+        "duplicate": {
+          "type": "boolean"
         },
-        {
-          "additionalProperties": false,
-          "properties": {
-            "duplicate": {
-              "type": "boolean"
-            },
-            "held": {
-              "type": "boolean"
-            },
-            "pending_id": {
-              "type": "null"
-            },
-            "recipients": {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
-            },
-            "thread_id": {
-              "type": "string"
-            }
+        "held": {
+          "type": "boolean"
+        },
+        "pending_id": {
+          "type": "null"
+        },
+        "recipients": {
+          "items": {
+            "type": "string"
           },
-          "required": [
-            "duplicate",
-            "held",
-            "pending_id",
-            "thread_id",
-            "recipients"
-          ],
-          "type": "object"
+          "type": "array"
+        },
+        "thread_id": {
+          "type": "string"
         }
-      ]
+      },
+      "required": [
+        "duplicate",
+        "held",
+        "pending_id",
+        "thread_id",
+        "recipients"
+      ],
+      "type": "object"
     }
   },
   {
@@ -21117,16 +20907,13 @@
   {
     "name": "set_inbox_settings",
     "title": "改收件匣設定",
-    "description": "Changes the member's inbox settings; each field is optional. hold_agent_sends: an agent may turn it on, only the member on the web may turn it off. mail_messages and mail_tasks: how the member hears of new messages and tasks by mail (immediate, daily for one digest after 08:00 Taipei time, off; defaults daily and immediate).",
+    "description": "Changes the member's inbox settings; each field is optional. mail_messages and mail_tasks: how the member hears of new messages and tasks by mail (immediate, daily for one digest after 08:00 Taipei time, off; defaults daily and immediate).",
     "kind": "mutation",
     "app": "inbox",
-    "hash": "efeb609877ca700a",
+    "hash": "7abecdf3a6ef9d20",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
-        "hold_agent_sends": {
-          "type": "boolean"
-        },
         "mail_messages": {
           "enum": [
             "immediate",
@@ -21149,9 +20936,6 @@
     "output": {
       "additionalProperties": false,
       "properties": {
-        "hold_agent_sends": {
-          "type": "boolean"
-        },
         "mail_messages": {
           "enum": [
             "daily",
@@ -21170,7 +20954,6 @@
         }
       },
       "required": [
-        "hold_agent_sends",
         "mail_messages",
         "mail_tasks"
       ],
@@ -23496,10 +23279,10 @@
   {
     "name": "update_task",
     "title": "更新工作",
-    "description": "Changes a task (thread_id from list_my_inbox, kind task): status (open, doing, blocked, done, cancelled), due_on (a day, or null to clear), gitlab_url (or null) and assignees (the full new list, named as for send_message; new ones must share a project group with the member). Only its creator or an assignee may. Each change is posted in the thread for everyone in it, so it notifies them. Agent sends are limited to 30 posts and 10 new people an hour. Pass client_ref to make a retry safe. If the member holds agent sends, the result is held: true with a pending_id, and nothing reaches anyone until the member lets it go on /inbox.",
+    "description": "Changes a task (thread_id from list_my_inbox, kind task): status (open, doing, blocked, done, cancelled), due_on (a day, or null to clear), gitlab_url (or null) and assignees (the full new list, named as for send_message; new ones must share a project group with the member). Only its creator or an assignee may. Each change is posted in the thread for everyone in it, so it notifies them. Agent sends are limited to 30 posts and 10 new people an hour. Pass client_ref to make a retry safe.",
     "kind": "mutation",
     "app": "inbox",
-    "hash": "aaf8bb21f846f0c0",
+    "hash": "8ca696c3353cbe6c",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -23559,67 +23342,28 @@
       "type": "object"
     },
     "output": {
-      "anyOf": [
-        {
-          "additionalProperties": false,
-          "properties": {
-            "changed": {
-              "type": "boolean"
-            },
-            "duplicate": {
-              "type": "boolean"
-            },
-            "held": {
-              "type": "boolean"
-            },
-            "pending_id": {
-              "anyOf": [
-                {
-                  "type": "null"
-                },
-                {
-                  "type": "string"
-                }
-              ]
-            },
-            "thread_id": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "held",
-            "pending_id",
-            "duplicate",
-            "thread_id",
-            "changed"
-          ],
-          "type": "object"
+      "additionalProperties": false,
+      "properties": {
+        "changed": {
+          "type": "boolean"
         },
-        {
-          "additionalProperties": false,
-          "properties": {
-            "changed": {
-              "type": "boolean"
-            },
-            "held": {
-              "type": "boolean"
-            },
-            "pending_id": {
-              "type": "null"
-            },
-            "thread_id": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "held",
-            "pending_id",
-            "thread_id",
-            "changed"
-          ],
-          "type": "object"
+        "held": {
+          "type": "boolean"
+        },
+        "pending_id": {
+          "type": "null"
+        },
+        "thread_id": {
+          "type": "string"
         }
-      ]
+      },
+      "required": [
+        "held",
+        "pending_id",
+        "thread_id",
+        "changed"
+      ],
+      "type": "object"
     }
   },
   {
