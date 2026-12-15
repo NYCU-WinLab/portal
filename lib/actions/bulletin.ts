@@ -1,5 +1,5 @@
 import { Refusal } from "./define"
-import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm"
+import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm"
 
 import { queueAnnouncementNotices } from "@/lib/actions/agent-notices"
 import { queueChatEvents } from "@/lib/actions/inbox-events"
@@ -13,6 +13,7 @@ import { mailStatus } from "@/lib/mail-outbox"
 import { mailBody } from "@/lib/mail-body"
 import { db } from "@/lib/db"
 import {
+  admins,
   announcementReads,
   announcements,
   chatChannels,
@@ -257,8 +258,14 @@ export const deleteAnnouncement = defineAction({
   },
 })
 
-/** Announcements count as unread for this long, at most. */
+/** The inbox and the badges count an announcement as unread for this long, at
+ * most. In the channel it is unread until it is read, whatever its age. */
 const UNREAD_DAYS = 30
+
+/** Whether an announcement is new enough to call attention to (the badges,
+ * the bar on top of the channel). */
+export const isRecentAnnouncement = (at: string) =>
+  new Date(at).getTime() > Date.now() - UNREAD_DAYS * 864e5
 
 /** A member's unread announcements of the last 30 days, newest first. */
 export async function unreadAnnouncements(userId: string, since?: Date) {
@@ -347,9 +354,9 @@ export const getAnnouncement = defineAction({
 
 /**
  * The announcements among these WinLab messages, for one reader: the
- * announcement id, whether it is unread for them (the same 30-day rule as
- * the inbox) and, for its author or a portal admin, how many people in the
- * channel read it.
+ * announcement id, whether it is unread for them (at any age: the page marks
+ * only unread ones read, so an age limit here would lose their reads) and,
+ * for its author or a portal admin, how many people in the channel read it.
  */
 export async function announcementMarks(actor: Actor, messageIds: string[]) {
   const marks = new Map<
@@ -367,7 +374,6 @@ export async function announcementMarks(actor: Actor, messageIds: string[]) {
       messageId: announcements.messageId,
       authorId: announcements.authorId,
       channelId: chatMessages.channelId,
-      fresh: sql<boolean>`${announcements.createdAt} > now() - make_interval(days => ${UNREAD_DAYS})`,
       readAt: announcementReads.readAt,
     })
     .from(announcements)
@@ -419,7 +425,7 @@ export async function announcementMarks(actor: Actor, messageIds: string[]) {
     const c = countOf.get(r.id)
     marks.set(r.messageId!, {
       id: r.id,
-      unread: !r.readAt && r.fresh,
+      unread: !r.readAt,
       readers: c ? { read: c.read, members: c.members } : null,
     })
   }
@@ -460,28 +466,64 @@ export const markAnnouncementRead = defineAction({
     "Marks an announcement read (or unread, with unread true) for the signed-in member, as if they had opened it on /inbox. Only when the member says so: an agent reading an announcement is not the member reading it.",
   kind: "mutation",
   idempotent: true,
-  quiet: true,
+  live: true,
   input: z.object({ id, unread: z.boolean().default(false) }),
   run: async (actor, input) => {
-    const [exists] = await db
-      .select({ id: announcements.id })
+    const [post] = await db
+      .select({
+        authorId: announcements.authorId,
+        messageId: announcements.messageId,
+        channelId: chatMessages.channelId,
+      })
       .from(announcements)
+      .leftJoin(chatMessages, eq(chatMessages.id, announcements.messageId))
       .where(eq(announcements.id, input.id))
-    if (!exists) throw new Refusal("找不到這則公告")
-    if (input.unread)
-      await db
-        .delete(announcementReads)
+    if (!post) throw new Refusal("找不到這則公告")
+    await db.transaction(async (tx) => {
+      const changed = input.unread
+        ? await tx
+            .delete(announcementReads)
+            .where(
+              and(
+                eq(announcementReads.userId, actor.userId),
+                eq(announcementReads.announcementId, input.id)
+              )
+            )
+            .returning({ id: announcementReads.announcementId })
+        : await tx
+            .insert(announcementReads)
+            .values({ userId: actor.userId, announcementId: input.id })
+            .onConflictDoNothing()
+            .returning({ id: announcementReads.announcementId })
+      if (!changed.length || !post.channelId) return
+      // The open chat pages of the reader, and of those who see the count
+      // (its author and the portal admins in the channel), follow at once.
+      const followers = await tx
+        .select({ userId: chatMembers.userId })
+        .from(chatMembers)
         .where(
           and(
-            eq(announcementReads.userId, actor.userId),
-            eq(announcementReads.announcementId, input.id)
+            eq(chatMembers.channelId, post.channelId),
+            or(
+              eq(chatMembers.userId, actor.userId),
+              post.authorId ? eq(chatMembers.userId, post.authorId) : undefined,
+              inArray(
+                chatMembers.userId,
+                tx
+                  .select({ id: admins.userId })
+                  .from(admins)
+                  .where(eq(admins.app, "portal"))
+              )
+            )
           )
         )
-    else
-      await db
-        .insert(announcementReads)
-        .values({ userId: actor.userId, announcementId: input.id })
-        .onConflictDoNothing()
+      await queueChatEvents(
+        tx,
+        "chat.read",
+        { channelId: post.channelId, messageId: post.messageId },
+        { users: followers.flatMap((f) => f.userId ?? []), agents: [] }
+      )
+    })
     return { id: input.id, unread: input.unread }
   },
 })
