@@ -87,6 +87,8 @@ for (const root of roots) {
     if (path === join("lib", "mail-body.ts")) continue
     // Browser chrome reads no CSS variables: lib/theme-color.ts keeps hex.
     if (path === join("lib", "theme-color.ts")) continue
+    // Drawn to a PNG, where neither tokens nor the stylesheet exist.
+    if (path === join("app", "splash", "[name]", "route.tsx")) continue
     const lines = (await readFile(path, "utf8")).split("\n")
     const isComponent = !path.startsWith(pageRoot)
     const rules = isComponent ? patterns : [...patterns, ...pagePatterns]
