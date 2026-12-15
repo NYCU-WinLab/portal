@@ -223,6 +223,28 @@ test.skipIf(!url)("an agent in the channel sends a file", async () => {
 })
 
 test.skipIf(!url)(
+  "a browser that has the bytes is answered without storage, if it may read",
+  async () => {
+    const { id } = await channel("private", [u("bob")])
+    const file = await upload(web.alice, id)
+    await run(ch.sendChatMessage, web.alice, {
+      channel_id: id,
+      attachment_ids: [file.attachment_id],
+      client_ref: randomBytes(4).toString("hex"),
+    })
+    const ask = (actor: Actor) =>
+      run<{ body: unknown }>(at.openChatAttachment, actor, {
+        attachment_id: file.attachment_id,
+        variant: "thumb",
+        known: true,
+      })
+    stored.delete(file.attachment_id)
+    expect((await ask(web.bob)).body).toBeNull()
+    await refused(ask(web.carol))
+  }
+)
+
+test.skipIf(!url)(
   "nobody sends another's upload, or one from another channel",
   async () => {
     const c = await channel("private", [u("bob")])

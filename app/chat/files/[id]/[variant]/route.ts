@@ -20,24 +20,25 @@ export async function GET(
   const session = await getSession()
   if (!session) return new Response("Sign in first", { status: 401 })
 
+  // The bytes under an id never change.
+  const etag = `"${id}-${variant}"`
   const file = await runAction(
     openChatAttachment,
     { userId: session.user.id, via: "web" },
-    { attachment_id: id, variant: variant as "thumb" | "large" | "full" }
+    {
+      attachment_id: id,
+      variant: variant as "thumb" | "large" | "full",
+      known: request.headers.get("if-none-match")?.includes(etag) ?? false,
+    }
   ).catch(() => null)
   if (!file) return new Response("Not found", { status: 404 })
 
-  // The bytes under an id never change.
-  const etag = `"${id}-${variant}"`
   const common = {
     "cache-control": "private, no-cache",
     etag,
     "x-content-type-options": "nosniff",
   }
-  if (request.headers.get("if-none-match") === etag) {
-    await file.body.cancel()
-    return new Response(null, { status: 304, headers: common })
-  }
+  if (!file.body) return new Response(null, { status: 304, headers: common })
   const download =
     file.kind === "file" || new URL(request.url).searchParams.has("download")
   const headers = new Headers({
