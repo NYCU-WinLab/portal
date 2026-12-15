@@ -26,7 +26,6 @@ import {
   markChannelRead,
   openDm,
   removeChannelMember,
-  sendChatMessage,
   setChannelNotify,
   updateChannel,
 } from "@/lib/actions/chat"
@@ -54,14 +53,6 @@ async function call<T>(action: Action, input: unknown) {
   }
 }
 
-export const send = async (input: {
-  channel_id: string
-  body: string
-  attachment_ids?: string[]
-  thread_root_id?: string
-  thread_title?: string
-  client_ref?: string
-}) => call<{ message_id: string | null }>(sendChatMessage, input)
 export const removeFile = async (attachment_id: string) =>
   call(removeChatAttachment, { attachment_id })
 export const edit = async (message_id: string, body: string) =>
