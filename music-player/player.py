@@ -91,7 +91,7 @@ BILIBILI_MIXIN = [
 
 def page_url(video_id):
     """The page yt-dlp reads for an id: a YouTube id as is, twitch:<channel>
-    for a live channel. (Bilibili does not go through yt-dlp.)"""
+    for a live channel. (Bilibili and uploaded clips do not go through yt-dlp.)"""
     if video_id.startswith("twitch:"):
         return f"https://www.twitch.tv/{video_id.split(':', 1)[1]}"
     return f"https://www.youtube.com/watch?v={video_id}"
@@ -216,6 +216,16 @@ async def _fetch(video_id):
         if path.suffix not in (".part", ".ytdl"):
             path.touch()
             return path
+    if video_id.startswith("clip:"):
+        try:
+            path = await asyncio.wait_for(fetch_clip(video_id, name), DOWNLOAD_TIMEOUT_S)
+        except asyncio.TimeoutError:
+            raise RuntimeError("下載逾時")
+        finally:
+            for part in CACHE_DIR.glob(f"{name}.*.part"):
+                part.unlink(missing_ok=True)
+        trim_cache()
+        return path
     if video_id.startswith("bilibili:"):
         try:
             path = await asyncio.wait_for(fetch_bilibili(video_id, name), DOWNLOAD_TIMEOUT_S)
@@ -244,6 +254,36 @@ async def _fetch(video_id):
         raise RuntimeError(err.decode(errors="replace").strip().splitlines()[-1:][0] if err else "下載失敗")
     path = Path(out.decode().strip().splitlines()[-1])
     trim_cache()
+    return path
+
+
+# What the portal keeps an uploaded clip as, by its media type.
+CLIP_EXTENSIONS = {
+    "audio/mpeg": "mp3", "audio/mp4": "m4a", "video/mp4": "mp4", "audio/webm": "webm",
+    "video/webm": "webm", "audio/ogg": "ogg", "audio/wav": "wav", "audio/aac": "aac",
+    "audio/flac": "flac",
+}
+
+
+async def fetch_clip(video_id, name):
+    """Downloads a clip a member uploaded (clip:<id>) from the portal, which
+    keeps it; only the portal has it, not the backup server."""
+    url = f"{MUSIC_URL}/api/music/player/clip/{video_id.split(':', 1)[1]}"
+    headers = {"authorization": f"Bearer {PLAYER_TOKEN}"}
+    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=DOWNLOAD_TIMEOUT_S)) as session:
+        async with session.get(url, headers=headers) as response:
+            if response.status == 404:
+                raise RuntimeError("這個檔案已經刪除")
+            response.raise_for_status()
+            ext = CLIP_EXTENSIONS.get(response.content_type)
+            if not ext:
+                raise RuntimeError(f"不認得的檔案類型 {response.content_type}")
+            part_path = CACHE_DIR / f"{name}.{ext}.part"
+            with part_path.open("wb") as out:
+                async for chunk in response.content.iter_chunked(1 << 16):
+                    out.write(chunk)
+    path = CACHE_DIR / f"{name}.{ext}"
+    part_path.rename(path)
     return path
 
 
@@ -782,7 +822,7 @@ class Player:
                     source = ["-i", await live_url(item["videoId"])]
                 else:
                     path = path or await fetch(item["videoId"])
-                    source = ["-ss", f"{offset:.1f}", "-i", str(path)]
+                    source = ["-protocol_whitelist", "file", "-ss", f"{offset:.1f}", "-i", str(path)]
             except Exception as e:  # noqa: BLE001
                 log.warning("fetch %s: %s", item["videoId"], e)
                 self.state = "idle"

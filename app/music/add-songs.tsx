@@ -1,6 +1,6 @@
 "use client"
 
-import { ListPlusIcon, ListStartIcon, ZapIcon } from "lucide-react"
+import { ListPlusIcon, ListStartIcon, UploadIcon, ZapIcon } from "lucide-react"
 import * as React from "react"
 import { toast } from "sonner"
 
@@ -12,6 +12,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import type { searchMusic } from "@/lib/actions/music"
+import type { Track } from "@/lib/youtube"
 
 import { add, addList, newPlaylist, search } from "./actions"
 import { KeepButton } from "./keep"
@@ -22,7 +23,8 @@ type Found = Awaited<ReturnType<typeof searchMusic.run>>
 
 // One box for everything: type a song to search YouTube Music, or paste a
 // link (a YouTube song or playlist, a Bilibili video, a live Twitch channel).
-// Results come as you type.
+// Results come as you type. Beside it, upload an audio or video file; it
+// shows as the one result, to queue like any song.
 export function AddSongs() {
   const [query, setQuery] = React.useState("")
   const [found, setFound] = React.useState<Found | null>(null)
@@ -43,21 +45,39 @@ export function AddSongs() {
     return () => clearTimeout(timer)
   }, [query])
 
-  const shown = query.trim() ? found : null
+  const [uploaded, setUploaded] = React.useState<Track | null>(null)
+  const [uploading, setUploading] = React.useState(false)
+  const shown = uploaded
+    ? { tracks: [uploaded], playlist: null }
+    : query.trim()
+      ? found
+      : null
   const clear = () => {
     setQuery("")
     setFound(null)
+    setUploaded(null)
   }
 
   return (
     <section aria-label="點歌" className="flex flex-col gap-4">
-      <Input
-        type="search"
-        value={query}
-        onChange={(event) => setQuery(event.target.value)}
-        placeholder="搜尋歌名，或貼上 YouTube、Bilibili、Twitch 連結"
-        aria-label="搜尋歌曲"
-      />
+      <div className="flex gap-2">
+        <Input
+          type="search"
+          value={query}
+          onChange={(event) => {
+            setUploaded(null)
+            setQuery(event.target.value)
+          }}
+          placeholder="搜尋歌名，或貼上 YouTube、Bilibili、Twitch 連結"
+          aria-label="搜尋歌曲"
+        />
+        <Upload
+          pending={uploading}
+          onPending={setUploading}
+          onUploaded={setUploaded}
+        />
+      </div>
+      {uploading && <p className="text-muted-foreground">上傳中…</p>}
       {searching && !shown && <p className="text-muted-foreground">搜尋中…</p>}
       {shown && (
         <ul className="flex flex-col">
@@ -89,6 +109,69 @@ export function AddSongs() {
         </ul>
       )}
     </section>
+  )
+}
+
+/** Picks an audio or video file and uploads it; the page shows the result. */
+function Upload({
+  pending,
+  onPending: setPending,
+  onUploaded,
+}: {
+  pending: boolean
+  onPending: (pending: boolean) => void
+  onUploaded: (track: Track) => void
+}) {
+  const input = React.useRef<HTMLInputElement>(null)
+  const send = async (file: File) => {
+    setPending(true)
+    try {
+      const response = await fetch(
+        `/api/music/upload?name=${encodeURIComponent(file.name)}`,
+        { method: "PUT", body: file }
+      )
+      const body = (await response.json().catch(() => ({}))) as {
+        track?: Track
+        error?: string
+      }
+      if (!response.ok || !body.track) toast.error(body.error ?? "上傳失敗")
+      else onUploaded(body.track)
+    } catch {
+      toast.error("上傳失敗")
+    } finally {
+      setPending(false)
+    }
+  }
+  return (
+    <>
+      <input
+        ref={input}
+        type="file"
+        accept="audio/*,video/*"
+        hidden
+        onChange={(event) => {
+          const file = event.target.files?.[0]
+          event.target.value = ""
+          if (file) void send(file)
+        }}
+      />
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <Button
+              variant="outline"
+              size="icon"
+              aria-label="上傳音檔"
+              disabled={pending}
+              onClick={() => input.current?.click()}
+            />
+          }
+        >
+          <UploadIcon />
+        </TooltipTrigger>
+        <TooltipContent>上傳音檔或影片</TooltipContent>
+      </Tooltip>
+    </>
   )
 }
 

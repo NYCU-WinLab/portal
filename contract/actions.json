@@ -1089,10 +1089,10 @@
   {
     "name": "add_song",
     "title": "點歌",
-    "description": "Queue a song by id: a YouTube video id, bilibili:<bvid> (bilibili:<bvid>_p<n> for part n) or twitch:<channel> for a channel that is live now; search_music turns a link into one. as=queue adds it at the end, as=next plays it after the current song, as=cut_in plays it now and puts the current song back at the front to resume later. Waiting recommendations (added_as auto) give way and are taken out. A song already in the queue is not added twice: queue leaves it where it is, next moves it to the front, cut_in plays it now.",
+    "description": "Queue a song by id: a YouTube video id, bilibili:<bvid> (bilibili:<bvid>_p<n> for part n), twitch:<channel> for a channel that is live now, or clip:<id> for a file uploaded with upload_music_clip; search_music turns a link into one. as=queue adds it at the end, as=next plays it after the current song, as=cut_in plays it now and puts the current song back at the front to resume later. Waiting recommendations (added_as auto) give way and are taken out. A song already in the queue is not added twice: queue leaves it where it is, next moves it to the front, cut_in plays it now.",
     "kind": "mutation",
     "app": "music",
-    "hash": "01956075e8374be3",
+    "hash": "5fccf1c24435bee2",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -1117,6 +1117,10 @@
             },
             {
               "pattern": "^twitch:([a-z0-9_]{1,25})$",
+              "type": "string"
+            },
+            {
+              "pattern": "^clip:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$",
               "type": "string"
             }
           ]
@@ -1188,7 +1192,7 @@
     "description": "Add a song (video id, as add_song takes it) to the end of one of the caller's playlists. A song already in it stays where it is. At most 500 songs per playlist.",
     "kind": "mutation",
     "app": "music",
-    "hash": "5ad42f6ef9bf1f00",
+    "hash": "4f3f698dd8ed736f",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -1209,6 +1213,10 @@
             },
             {
               "pattern": "^twitch:([a-z0-9_]{1,25})$",
+              "type": "string"
+            },
+            {
+              "pattern": "^clip:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$",
               "type": "string"
             }
           ]
@@ -2626,7 +2634,7 @@
     "description": "Make a playlist of the caller's own. Give a title, and optionally the songs to start with (video ids, as add_song takes them) or a YouTube / YouTube Music playlist link or id to copy; a copy takes YouTube's title when none is given. visibility is private (default, only the caller sees it) or public (every member sees and may queue it). At most 100 playlists per member and 500 songs each.",
     "kind": "mutation",
     "app": "music",
-    "hash": "68e0730e2b1c6d72",
+    "hash": "aa8e3522b0ea9270",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -2649,6 +2657,10 @@
               },
               {
                 "pattern": "^twitch:([a-z0-9_]{1,25})$",
+                "type": "string"
+              },
+              {
+                "pattern": "^clip:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$",
                 "type": "string"
               }
             ]
@@ -7495,7 +7507,7 @@
     "description": "Lyrics of a queued or played song to follow along (the page and the WinLab Mac app show them): timed lines (start second and text) when LRCLIB has them, else plain lines, else none.",
     "kind": "query",
     "app": "music",
-    "hash": "2f8bb4a5b21db86a",
+    "hash": "5af96a4ab27d413e",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -7511,6 +7523,10 @@
             },
             {
               "pattern": "^twitch:([a-z0-9_]{1,25})$",
+              "type": "string"
+            },
+            {
+              "pattern": "^clip:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$",
               "type": "string"
             }
           ]
@@ -10593,7 +10609,7 @@
     "description": "Like a song by YouTube video id, so it is kept in the caller's own list (list_liked_songs). Likes are private to the caller and belong to the song, not to a queue item. Liking a liked song changes nothing. At most 500 songs per member.",
     "kind": "mutation",
     "app": "music",
-    "hash": "b6e410c0e49dc7d4",
+    "hash": "b1ddba2b8689159f",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -10609,6 +10625,10 @@
             },
             {
               "pattern": "^twitch:([a-z0-9_]{1,25})$",
+              "type": "string"
+            },
+            {
+              "pattern": "^clip:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$",
               "type": "string"
             }
           ]
@@ -20034,7 +20054,7 @@
     "description": "Move a song (video id) in one of the caller's playlists so it comes right before the song `before` (a video id in the same playlist), or to the end when `before` is left out.",
     "kind": "mutation",
     "app": "music",
-    "hash": "b806595765a6b406",
+    "hash": "ffde08a888497032",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -20050,6 +20070,10 @@
             },
             {
               "pattern": "^twitch:([a-z0-9_]{1,25})$",
+              "type": "string"
+            },
+            {
+              "pattern": "^clip:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$",
               "type": "string"
             }
           ]
@@ -20071,6 +20095,10 @@
             },
             {
               "pattern": "^twitch:([a-z0-9_]{1,25})$",
+              "type": "string"
+            },
+            {
+              "pattern": "^clip:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$",
               "type": "string"
             }
           ]
@@ -21401,7 +21429,7 @@
     "description": "Take a song (video id) out of one of the caller's playlists. Taking out a song that is not in it changes nothing.",
     "kind": "mutation",
     "app": "music",
-    "hash": "b60ef006f92c626e",
+    "hash": "7502f4a06ef6d129",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -21422,6 +21450,10 @@
             },
             {
               "pattern": "^twitch:([a-z0-9_]{1,25})$",
+              "type": "string"
+            },
+            {
+              "pattern": "^clip:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$",
               "type": "string"
             }
           ]
@@ -25695,7 +25727,7 @@
     "description": "Remove a song (YouTube video id) from the caller's liked songs. Unliking a song that is not liked changes nothing.",
     "kind": "mutation",
     "app": "music",
-    "hash": "b6e410c0e49dc7d4",
+    "hash": "b1ddba2b8689159f",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -25711,6 +25743,10 @@
             },
             {
               "pattern": "^twitch:([a-z0-9_]{1,25})$",
+              "type": "string"
+            },
+            {
+              "pattern": "^clip:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$",
               "type": "string"
             }
           ]
@@ -27679,6 +27715,86 @@
       "required": [
         "id",
         "on_my_playlist"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "upload_music_clip",
+    "title": "上傳音檔",
+    "description": "Uploads one file (base64, up to 10 MB) to play in the lab: audio or video with sound (MP3, M4A/AAC, Ogg/Opus, WAV, FLAC, MP4/MOV, WebM), known by its bytes, up to 10 minutes; a member keeps at most 20 clips, and one nobody queued for 30 days is deleted. Only its sound plays. The title is the file name. Returns the track; queue it with add_song and its video_id (clip:<id>).",
+    "kind": "mutation",
+    "app": "music",
+    "hash": "bc353c4a8d4a142b",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "base64": {
+          "contentEncoding": "base64",
+          "format": "base64",
+          "pattern": "^$|^(?:[0-9a-zA-Z+/]{4})*(?:(?:[0-9a-zA-Z+/]{2}==)|(?:[0-9a-zA-Z+/]{3}=))?$",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 500,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "base64"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "track": {
+          "additionalProperties": false,
+          "properties": {
+            "artist": {
+              "type": "string"
+            },
+            "durationS": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "thumbnail": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "title": {
+              "type": "string"
+            },
+            "videoId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "videoId",
+            "title",
+            "artist",
+            "durationS",
+            "thumbnail"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "track"
       ],
       "type": "object"
     }

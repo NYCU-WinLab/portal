@@ -21135,6 +21135,57 @@
     ],
     "type": "object"
   },
+  "upload_music_clip": {
+    "additionalProperties": false,
+    "properties": {
+      "track": {
+        "additionalProperties": false,
+        "properties": {
+          "artist": {
+            "type": "string"
+          },
+          "durationS": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "number"
+              }
+            ]
+          },
+          "thumbnail": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "videoId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "videoId",
+          "title",
+          "artist",
+          "durationS",
+          "thumbnail"
+        ],
+        "type": "object"
+      }
+    },
+    "required": [
+      "track"
+    ],
+    "type": "object"
+  },
   "upload_receipt": {
     "anyOf": [
       {
