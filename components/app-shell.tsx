@@ -4,6 +4,7 @@ import * as React from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { MenuIcon } from "lucide-react"
+import { CountBadge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
 
 import {
@@ -269,14 +270,17 @@ function Notice({
   label: string
 }) {
   return (
-    <Link
-      href={href}
-      data-slot="app-shell-notice"
-      aria-label={`${count} ${label}`}
-      className="flex h-6 min-w-6 items-center justify-center rounded-full bg-primary px-2 font-medium text-primary-foreground tabular-nums outline-none focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:-m-2 pointer-coarse:box-content pointer-coarse:border-8 pointer-coarse:border-transparent pointer-coarse:bg-clip-padding"
-    >
-      {count > 99 ? "99+" : count}
-    </Link>
+    <CountBadge
+      count={count}
+      render={
+        <Link
+          href={href}
+          data-slot="app-shell-notice"
+          aria-label={`${count} ${label}`}
+        />
+      }
+      className="outline-none focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:-m-2 pointer-coarse:box-content pointer-coarse:border-8 pointer-coarse:border-transparent pointer-coarse:bg-clip-padding"
+    />
   )
 }
 

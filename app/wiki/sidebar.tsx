@@ -1,5 +1,6 @@
 import Link from "next/link"
 
+import { CategoryName } from "@/components/category-name"
 import { categories } from "@/lib/wiki/pages"
 import { cn } from "@/lib/utils"
 
@@ -26,7 +27,7 @@ export function WikiSidebar({
             className="group"
           >
             <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between gap-2 font-medium">
-              {c.label}
+              <CategoryName category={c.key} />
               <span className="text-muted-foreground">{inside.length}</span>
             </summary>
             <ul className="flex flex-col border-l border-border pb-2">

@@ -34,8 +34,8 @@ export default async function Played() {
   const actor = await requireActor("/music/played")
   const { items } = await runAction(listPlayed, actor, { limit: 50 })
   return (
-    <PortalShell page={musicPage} nav={musicNav}>
-      <div className="flex flex-col gap-8">
+    <PortalShell page={musicPage} nav={musicNav} layout="wide" footer={false}>
+      <div className="flex flex-col gap-8 pb-20">
         <PageHeader title="播過的歌" />
         <Focus>
           <FocusLabel>上一首</FocusLabel>

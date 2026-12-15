@@ -4,20 +4,22 @@ import { z } from "zod"
 // sections, search scores and snippets. No database here, so it is easy to
 // test.
 
-/** The wiki's categories, in the order a member meets them. */
+/** The wiki's categories, in the order a member meets them. The emoji only
+ * decorates the name (CategoryName); none of them marks a service on the
+ * home page (lib/services.ts). */
 export const categories = [
-  { key: "start", label: "新成員入門" },
-  { key: "life", label: "日常" },
-  { key: "writing", label: "寫作與簡報" },
-  { key: "research", label: "研究與設備" },
-  { key: "projects", label: "計畫" },
-  { key: "infra", label: "機房與 Carrel" },
-  { key: "graduation", label: "畢業" },
-  { key: "tools", label: "好東西" },
-  { key: "people", label: "人物" },
-  { key: "events", label: "事件" },
-  { key: "places", label: "地點" },
-  { key: "lore", label: "梗" },
+  { key: "start", label: "新成員入門", emoji: "🌱" },
+  { key: "life", label: "日常", emoji: "☕" },
+  { key: "writing", label: "寫作與簡報", emoji: "📊" },
+  { key: "research", label: "研究與設備", emoji: "🔬" },
+  { key: "projects", label: "計畫", emoji: "📌" },
+  { key: "infra", label: "機房與 Carrel", emoji: "🗄️" },
+  { key: "graduation", label: "畢業", emoji: "🎓" },
+  { key: "tools", label: "好東西", emoji: "🎁" },
+  { key: "people", label: "人物", emoji: "🙋" },
+  { key: "events", label: "事件", emoji: "🎉" },
+  { key: "places", label: "地點", emoji: "📍" },
+  { key: "lore", label: "梗", emoji: "📜" },
 ] as const
 export type Category = (typeof categories)[number]["key"]
 export const categoryKeys = categories.map((c) => c.key) as [

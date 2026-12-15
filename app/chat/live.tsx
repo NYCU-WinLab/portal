@@ -8,16 +8,24 @@ import { afterLoad } from "@/components/after-load"
 import { markRead } from "./actions"
 
 // Chat follows its own events (/api/inbox/stream?chat=1), not the lab-wide
-// change stream: a message refreshes only the pages showing that channel,
-// or the channel list. Bursts refresh once.
+// change stream. A message refreshes the pages showing that channel at once,
+// and the others a moment later, for the numbers in the list beside them: they
+// have to agree with the header's. Bursts refresh once.
 export function ChatLive({ channelId }: { channelId?: string }) {
   const router = useRouter()
   React.useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined
-    let opened = false
-    const refresh = () => {
+    let due = 0
+    const refresh = (delay = 150) => {
+      const at = Date.now() + delay
+      // A refresh already coming sooner covers this one.
+      if (timer && due <= at) return
       clearTimeout(timer)
-      timer = setTimeout(() => router.refresh(), 150)
+      due = at
+      timer = setTimeout(() => {
+        timer = undefined
+        router.refresh()
+      }, delay)
     }
     const stop = afterLoad(() => {
       const source = new EventSource("/api/inbox/stream?chat=1")
@@ -34,6 +42,7 @@ export function ChatLive({ channelId }: { channelId?: string }) {
             event.type === "chat.channel.updated"
           )
             refresh()
+          else if (event.type !== "chat.reaction.updated") refresh(1000)
         } catch {}
       }
       for (const type of [
@@ -44,11 +53,10 @@ export function ChatLive({ channelId }: { channelId?: string }) {
         "chat.read",
       ])
         source.addEventListener(type, onEvent)
-      // Back after sleep or a dropped network: catch up once.
-      source.onopen = () => {
-        if (opened) refresh()
-        opened = true
-      }
+      // The stream opens after the load event, so events from before it (the
+      // read mark this page just set, a message) were missed. Catch up once
+      // when it opens, and again after sleep or a dropped network.
+      source.onopen = () => refresh()
       return () => source.close()
     })
     return () => {
@@ -72,17 +80,30 @@ export function MarkRead({
 }) {
   React.useEffect(() => {
     if (!seq) return
+    let done = false
+    // A failed request (offline, or a deploy moved the action) must not be an
+    // unhandled rejection: wait for the network or the tab, then try again.
     const read = () => {
-      if (document.visibilityState !== "visible") return false
-      void markRead(channelId, seq, threadRootId)
-      return true
+      if (done || document.visibilityState !== "visible") return
+      markRead(channelId, seq, threadRootId).then(
+        () => {
+          done = true
+          stop()
+        },
+        () => {}
+      )
     }
-    if (read()) return
-    const onVisible = () => {
-      if (read()) document.removeEventListener("visibilitychange", onVisible)
+    const stop = () => {
+      document.removeEventListener("visibilitychange", read)
+      window.removeEventListener("online", read)
     }
-    document.addEventListener("visibilitychange", onVisible)
-    return () => document.removeEventListener("visibilitychange", onVisible)
+    document.addEventListener("visibilitychange", read)
+    window.addEventListener("online", read)
+    read()
+    return () => {
+      done = true
+      stop()
+    }
   }, [channelId, seq, threadRootId])
   return null
 }

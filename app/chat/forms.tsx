@@ -111,7 +111,7 @@ export function ChannelFilter({ show }: { show: "all" | "tasks" }) {
     >
       <TabsList className="w-full">
         <TabsTrigger value="all">全部</TabsTrigger>
-        <TabsTrigger value="tasks">我的工作</TabsTrigger>
+        <TabsTrigger value="tasks">工作</TabsTrigger>
       </TabsList>
     </Tabs>
   )
