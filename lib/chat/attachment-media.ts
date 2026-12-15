@@ -105,7 +105,17 @@ const outputs: Record<string, string> = {
   "image/webp": "webp",
 }
 
-export async function prepareAttachment(input: Buffer): Promise<Prepared> {
+/** One image at a time: 10 photos picked at once would otherwise decode
+ * together, each a few hundred MB, on a machine with 2 GB. */
+let queue: Promise<unknown> = Promise.resolve()
+
+export function prepareAttachment(input: Buffer): Promise<Prepared> {
+  const next = queue.then(() => prepare(input))
+  queue = next.catch(() => {})
+  return next
+}
+
+async function prepare(input: Buffer): Promise<Prepared> {
   const type = sniffImage(input)
   if (!type)
     return {
