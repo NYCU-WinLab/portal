@@ -43,9 +43,8 @@ export async function sendMessage(
           error: "登入已過期，在新分頁登入後再按一次送出",
           unsent: "signed-out",
         }
-      if (answer.status < 500) {
+      if (answer.status < 500)
         return { error: said.error ?? "訊息送不出去，重新整理後再試" }
-      }
       failed = {
         error: "Portal 暫時沒有回應，內容還在，請稍後再按一次送出",
         unsent: "server",
@@ -56,7 +55,9 @@ export async function sendMessage(
         unsent: unreachable(error) ? "offline" : "server",
       }
     }
-    if (!navigator.onLine || tries >= waits.length) return failed
+    // A 502 came over the network, whatever the browser says of it.
+    const offline = failed.unsent === "offline" && !navigator.onLine
+    if (offline || tries >= waits.length) return failed
     await pause(waits[tries])
   }
 }

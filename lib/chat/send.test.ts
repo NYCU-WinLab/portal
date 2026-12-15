@@ -52,6 +52,12 @@ test("no network ends at once", async () => {
   expect(refs).toHaveLength(1)
 })
 
+test("a 502 is tried again even when the browser thinks it is offline", async () => {
+  Object.defineProperty(globalThis.navigator, "onLine", { value: false })
+  answers = [bad, json(200, { message_id: "m" })]
+  expect(await send()).toEqual({})
+})
+
 test("a refusal is final and keeps its own words", async () => {
   answers = [json(400, { error: "頻道已封存" })]
   expect(await send()).toEqual({ error: "頻道已封存" })
