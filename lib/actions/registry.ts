@@ -337,6 +337,10 @@ import {
 } from "@/lib/actions/music"
 import { musicHome } from "@/lib/actions/music-home"
 import {
+  getMusicSettings,
+  setMusicSettings,
+} from "@/lib/actions/music-settings"
+import {
   addToPlaylist,
   createPlaylist,
   deletePlaylist,
@@ -985,6 +989,8 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       removeFromPlaylist,
       movePlaylistSong,
       queuePlaylist,
+      getMusicSettings,
+      setMusicSettings,
     ],
   },
   {
