@@ -16,13 +16,21 @@ const body = (bytes: Uint8Array) =>
     },
   })
 
+// Reading the folder comes first, so a want opens some time after the request.
+async function wanted(videoId: string) {
+  const deadline = Date.now() + 4_000
+  while (!audio.wantedIds().includes(videoId)) {
+    if (Date.now() > deadline) throw new Error(`${videoId} was never wanted`)
+    await Bun.sleep(1)
+  }
+}
+
 afterAll(() => rmSync(dir, { recursive: true, force: true }))
 
 describe("music audio relay", () => {
   test("a wanted song is listed until the player posts it", async () => {
     const waiting = audio.fetchAudio("aaaaaaaaaaa")
-    // Reading the folder comes first, so the want opens a tick later.
-    await Bun.sleep(20)
+    await wanted("aaaaaaaaaaa")
     expect(audio.wantedIds()).toEqual(["aaaaaaaaaaa"])
     await audio.receiveAudio("aaaaaaaaaaa", "m4a", body(new Uint8Array(10)))
     const file = await waiting
@@ -40,7 +48,7 @@ describe("music audio relay", () => {
   test("browsers asking for one song share one want", async () => {
     const first = audio.fetchAudio("bilibili:BV1xx_p2")
     const second = audio.fetchAudio("bilibili:BV1xx_p2")
-    await Bun.sleep(20)
+    await wanted("bilibili:BV1xx_p2")
     expect(audio.wantedIds()).toEqual(["bilibili:BV1xx_p2"])
     const bytes = new Uint8Array([1, 2, 3])
     await audio.receiveAudio("bilibili:BV1xx_p2", "webm", body(bytes))
@@ -51,19 +59,18 @@ describe("music audio relay", () => {
 
   test("the player's failure reaches the browser that waits", async () => {
     const waiting = audio.fetchAudio("ccccccccccc")
-    await Bun.sleep(20)
+    await wanted("ccccccccccc")
     audio.failAudio("ccccccccccc", "下載失敗")
-    expect(waiting).rejects.toThrow("下載失敗")
-    await Bun.sleep(20)
+    await expect(waiting).rejects.toThrow("下載失敗")
     expect(audio.wantedIds()).toEqual([])
   })
 
   test("a browser that gives up stops waiting", async () => {
     const controller = new AbortController()
     const waiting = audio.fetchAudio("ddddddddddd", controller.signal)
-    await Bun.sleep(20)
+    await wanted("ddddddddddd")
     controller.abort()
-    expect(waiting).rejects.toThrow("已取消")
+    await expect(waiting).rejects.toThrow("已取消")
     // The want stays for the player to finish: another browser may come.
     expect(audio.wantedIds()).toEqual(["ddddddddddd"])
     audio.failAudio("ddddddddddd", "測試結束")
@@ -71,26 +78,27 @@ describe("music audio relay", () => {
 
   test("a file over the limit is refused and leaves nothing behind", async () => {
     const waiting = audio.fetchAudio("eeeeeeeeeee")
-    await Bun.sleep(20)
-    expect(
+    await wanted("eeeeeeeeeee")
+    await expect(
       audio.receiveAudio(
         "eeeeeeeeeee",
         "m4a",
         body(new Uint8Array(21 * 1024 * 1024))
       )
     ).rejects.toThrow("音檔太大")
-    await Bun.sleep(50)
     expect(await audio.cachedAudio("eeeeeeeeeee")).toBeNull()
     audio.failAudio("eeeeeeeeeee", "測試結束")
-    expect(waiting).rejects.toThrow()
+    await expect(waiting).rejects.toThrow()
   })
 
   test("an unknown format and an id that names a path are refused", async () => {
-    expect(
+    await expect(
       audio.receiveAudio("fffffffffff", "exe", body(new Uint8Array(1)))
     ).rejects.toThrow("不支援")
     // An extension that is a property of every object is not audio either.
     expect(audio.audioType("constructor")).toBeNull()
-    expect(audio.fetchAudio("../../etc/passwd")).rejects.toThrow("不是音檔")
+    await expect(audio.fetchAudio("../../etc/passwd")).rejects.toThrow(
+      "不是音檔"
+    )
   })
 })
