@@ -52,9 +52,7 @@ export function PushAsk({ publicKey }: { publicKey: string }) {
     >
       {state === "denied" ? (
         <>
-          <p role="alert" className="text-balance">
-            {pushHelp()}，再到 Chat 的「設定」打開通知
-          </p>
+          <p role="alert">{pushHelp()}，再到 Chat 的「設定」打開通知</p>
           <Button variant="outline" onClick={close}>
             知道了
           </Button>
@@ -63,7 +61,10 @@ export function PushAsk({ publicKey }: { publicKey: string }) {
         <>
           {/* The question being asked, in the wording approved in issue 518:
               without the first half nobody knows which notifications. */}
-          <p className="text-balance">有人傳私訊或 @ 你時，通知這台裝置？</p>
+          <p>
+            有人傳私訊或 @ 你時，
+            <span className="inline-block">通知這台裝置？</span>
+          </p>
           <div className="flex gap-2 *:flex-1">
             <Button
               variant="outline"
