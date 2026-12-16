@@ -625,10 +625,48 @@ async function selfDm(userId: string) {
   return { id: null, name: stub.display_name, peer: stub }
 }
 
+/** The key of a member's dm with an agent. */
+const agentDmKey = (userId: string, agentId: string) =>
+  [`u:${userId}`, `a:${agentId}`].sort().join("|")
+
+/** A member's dm with 小昱宏 (issue 596): listed for everyone it is open
+ * to, with its id once opened; the first visit makes it, like their own dm,
+ * so nobody gets a row they never use. */
+async function stannyDm(actor: Actor) {
+  if (!(await stannyChatOpen(actor))) return null
+  const id = await stannyAgentId()
+  if (!id) return null
+  const [opened] = await db
+    .select({ id: chatChannels.id })
+    .from(chatChannels)
+    .where(eq(chatChannels.dmKey, agentDmKey(actor.userId, id)))
+  const peer = opened
+    ? (await dmPeers([opened.id], { kind: "user", id: actor.userId })).get(
+        opened.id
+      )
+    : undefined
+  if (opened && peer) return { id: opened.id, name: peer.display_name, peer }
+  const [row] = await db
+    .select({ name: agents.name, avatar: agentAvatars.version })
+    .from(agents)
+    .leftJoin(agentAvatars, eq(agentAvatars.agentId, agents.id))
+    .where(eq(agents.id, id))
+  if (!row) return null
+  const stub: Peer = {
+    ...namesOf(row.name, "", null),
+    kind: "agent",
+    id,
+    handle: "stanny",
+    avatar: row.avatar ?? null,
+    self: false,
+  }
+  return { id: null, name: stub.display_name, peer: stub }
+}
+
 export const listChannels = defineAction({
   name: "list_channels",
   title: "聊天頻道",
-  description: `The channels the signed-in member (or agent) is in, newest activity first: id, kind (public, private or dm), name (a dm shows the other party's display_name), peer (a dm's other party: kind, id, its names, handle for an agent, avatar version (null without a picture), self (the member's own dm with themselves, notes to self); null otherwise), topic, winlab (the channel of the whole lab, where announcements are), unread (messages by others after their read mark, replies included), announcements (lab announcements the member has not read, in the WinLab channel only), mentions (messages that @mention them after their read mark), last_seq, last_read_seq, notify and archived. self_dm is the member's own dm with themselves (notes to self), always given to a member (null for an agent): its id, name and peer; id is null until it is first opened, which open_dm with their own id does. Once opened it is also in channels. browse lists public channels they have not joined (a member only). me says who is acting: a member, or an agent with its handle. ${NAMES} ${UNTRUSTED}`,
+  description: `The channels the signed-in member (or agent) is in, newest activity first: id, kind (public, private or dm), name (a dm shows the other party's display_name), peer (a dm's other party: kind, id, its names, handle for an agent, avatar version (null without a picture), self (the member's own dm with themselves, notes to self); null otherwise), topic, winlab (the channel of the whole lab, where announcements are), unread (messages by others after their read mark, replies included), announcements (lab announcements the member has not read, in the WinLab channel only), mentions (messages that @mention them after their read mark), last_seq, last_read_seq, notify and archived. self_dm is the member's own dm with themselves (notes to self), always given to a member (null for an agent): its id, name and peer; id is null until it is first opened, which open_dm with their own id does. Once opened it is also in channels. stanny_dm is the member's dm with 小昱宏 (handle stanny, the lab's assistant), given once it is open to them (null otherwise): its id is null until open_dm with "stanny" first opens it, then it is also in channels. browse lists public channels they have not joined (a member only). me says who is acting: a member, or an agent with its handle. ${NAMES} ${UNTRUSTED}`,
   kind: "query",
   input: z.object({
     kind: z.enum(["public", "private", "dm"]).optional(),
@@ -696,6 +734,7 @@ export const listChannels = defineAction({
     // A member's dm with themselves is always there (issue 635); until they
     // open it there is no row, and its id is null.
     const self_dm = who.kind === "user" ? await selfDm(who.id) : null
+    const stanny_dm = who.kind === "user" ? await stannyDm(actor) : null
     const browse =
       who.kind === "user" && (!input.kind || input.kind === "public")
         ? await db
@@ -740,6 +779,7 @@ export const listChannels = defineAction({
       me,
       channels,
       self_dm,
+      stanny_dm,
       browse: browse.map((b) => ({ ...b, name: b.name ?? "" })),
     }
   },

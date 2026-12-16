@@ -7,6 +7,7 @@ import {
   STANNY_ACTIONS,
   STANNY_APPS,
   STANNY_DM_ACTIONS,
+  STANNY_VOICE_ACTIONS,
   STANNY_DM_APPS,
   stannySessionAccess,
 } from "@/lib/actions/stanny"
@@ -85,10 +86,18 @@ describe("Stanny sessions by surface (issue 596)", () => {
     "record_stanny_usage",
   ]
 
-  test("voice keeps its list: its model's portal_action takes any name", () => {
-    expect(stannySessionAccess("voice").actions).toEqual([...STANNY_ACTIONS])
-    for (const name of memory)
-      expect(STANNY_ACTIONS as readonly string[]).not.toContain(name)
+  test("voice adds the memory, not the ledger or the dm", () => {
+    const voice = stannySessionAccess("voice").actions as string[]
+    expect(voice).toEqual([...STANNY_VOICE_ACTIONS])
+    for (const name of STANNY_ACTIONS) expect(voice).toContain(name)
+    expect(voice).toContain("get_stanny_memory")
+    expect(voice).toContain("forget_stanny_memory")
+    for (const name of ["record_stanny_usage", "list_stanny_dm", "post_stanny_reply"])
+      expect(voice).not.toContain(name)
+    for (const name of STANNY_VOICE_ACTIONS) {
+      expect(byName.get(name), name).toBeDefined()
+      expect(byName.get(name)!.admin, name).toBeUndefined()
+    }
   })
 
   test("the dm adds memory and the ledger, nothing admin", () => {

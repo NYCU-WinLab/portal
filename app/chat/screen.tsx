@@ -90,7 +90,7 @@ export async function ChatScreen({
   aside?: React.ReactNode
   children: React.ReactNode
 }) {
-  const [{ channels, browse, self_dm }, tasks, picks, { calls }] =
+  const [{ channels, browse, self_dm, stanny_dm }, tasks, picks, { calls }] =
     await Promise.all([
       runAction(listChannels, actor, {}),
       show === "tasks"
@@ -250,36 +250,42 @@ export async function ChatScreen({
                       end={callMark(c.id)}
                     />
                   ))}
-                  {self_dm && self_dm.id === null && (
-                    // One's own dm before it exists (issue 635): the first
-                    // visit opens it, through a route handler, so never
-                    // prefetched.
-                    <ChannelItem
-                      href="/chat/self"
-                      prefetch={false}
-                      icon={
-                        <Avatar aria-hidden className="-my-1">
-                          {self_dm.peer.avatar && (
-                            <AvatarImage
-                              src={avatarSrc(
-                                self_dm.peer.id,
-                                self_dm.peer.avatar
-                              )!}
-                              alt=""
-                            />
-                          )}
-                          <AvatarFallback>
-                            {Array.from(self_dm.name.trim())[0] ?? "?"}
-                          </AvatarFallback>
-                        </Avatar>
-                      }
-                      label={
-                        <NameLine
-                          name={self_dm.peer.display_name}
-                          note={SELF_NOTE}
+                  {[
+                    // 小昱宏 and one's own dm (issues 596, 635) are listed
+                    // before they exist: the first visit opens them through
+                    // a route handler, so never prefetched.
+                    { href: "/chat/stanny", dm: stanny_dm, note: null },
+                    { href: "/chat/self", dm: self_dm, note: SELF_NOTE },
+                  ].map(
+                    ({ href, dm, note }) =>
+                      dm &&
+                      dm.id === null && (
+                        <ChannelItem
+                          key={href}
+                          href={href}
+                          prefetch={false}
+                          icon={
+                            <Avatar aria-hidden className="-my-1">
+                              {dm.peer.avatar && (
+                                <AvatarImage
+                                  src={avatarSrc(
+                                    dm.peer.id,
+                                    dm.peer.avatar,
+                                    dm.peer.kind
+                                  )!}
+                                  alt=""
+                                />
+                              )}
+                              <AvatarFallback>
+                                {Array.from(dm.name.trim())[0] ?? "?"}
+                              </AvatarFallback>
+                            </Avatar>
+                          }
+                          label={
+                            <NameLine name={dm.peer.display_name} note={note} />
+                          }
                         />
-                      }
-                    />
+                      )
                   )}
                 </ChannelSection>
                 {browse.length > 0 && (
