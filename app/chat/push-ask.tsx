@@ -8,7 +8,7 @@ import { pushSupported } from "@/lib/push-subscription"
 
 import { turnOnPush } from "../inbox/turn-on-push"
 
-const CLOSED = "portal:push-ask-closed"
+const CLOSED = "portal:push-ask"
 
 const noChange = () => () => {}
 
