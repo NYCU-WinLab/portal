@@ -13,8 +13,9 @@ import { report } from "@/lib/report"
 import { addDevice } from "../inbox/actions"
 
 // Once per device, above the conversation list: asks whether to notify this
-// device about direct messages and mentions. 開啟 asks the browser straight
-// from the press; 不用 hides it for good here (the switch stays in settings).
+// device about direct messages and mentions. The 開啟 button asks the browser
+// straight from the press; 不用 hides it for good here (the switch stays in
+// settings).
 const SEEN = "portal:push-ask"
 
 const noSubscription = () => () => {}
@@ -82,8 +83,8 @@ export function PushAsk({ publicKey }: { publicKey: string }) {
       role={state === "help" ? "alert" : undefined}
       className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-3 text-muted-foreground"
     >
-      <p className="min-w-0 flex-1">
-        {state === "help" ? pushHelp() : "有人傳私訊或 @ 你時，通知這台裝置？"}
+      <p className="max-w-measure min-w-0 flex-1">
+        {state === "help" ? pushHelp() : "通知這台裝置？"}
       </p>
       {state === "ask" && (
         <Button disabled={busy} onClick={() => void turnOn()}>
