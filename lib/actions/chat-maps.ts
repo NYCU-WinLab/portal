@@ -5,8 +5,8 @@ import { defineAction, Refusal } from "@/lib/actions/define"
 import { mapLink } from "@/lib/chat/map-links"
 import { findPlace } from "@/lib/maps"
 
-// The place behind a short map link in a message, which the link itself
-// does not say. Nothing is kept: the reader's browser caches the answer.
+// What a map link in a message does not say itself: the place behind a short
+// link, and Google's id of one on Apple Maps. Nothing is kept: the reader's browser caches the answer.
 
 export const getMapPlace = defineAction({
   name: "get_map_place",

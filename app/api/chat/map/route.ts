@@ -6,7 +6,7 @@ import { noStore } from "@/lib/api-key-http"
 import { getSession } from "@/lib/auth/session"
 import { Refusal } from "@/lib/refusal"
 
-// GET /api/chat/map?url=: the place behind a short map link, for the card
+// GET /api/chat/map?link=: the place behind a short map link, for the card
 // under a message. Not a server action: those run one at a time, so a slow
 // answer from Google would hold up a reaction, and no browser caches them.
 export async function GET(request: Request) {
@@ -20,7 +20,7 @@ export async function GET(request: Request) {
     const result = await runAction(
       getMapPlace,
       { userId: session.user.id, via: "web" },
-      { url: new URL(request.url).searchParams.get("url") ?? "" }
+      { url: new URL(request.url).searchParams.get("link") ?? "" }
     )
     // A share link keeps pointing at the same place.
     return Response.json(result, {

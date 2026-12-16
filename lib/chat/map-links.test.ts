@@ -10,7 +10,11 @@ describe("Google Maps links", () => {
       place(
         "https://www.google.com/maps/place/The+British+Library/@51.5300013,-0.1288293,18z/data=!3m2!4b1!4m6!3m5!1s0x48761b3b70171395:0x18905479de0fdb25!8m2!3d51.5299717!4d-0.1276759!16zL20?entry=tts"
       )
-    ).toEqual({ query: "51.5299717,-0.1276759", name: "The British Library" })
+    ).toEqual({
+      query: "51.5299717,-0.1276759",
+      name: "The British Library",
+      cid: "1770007535949962021",
+    })
   })
 
   test("with several pins, the last one is the place", () => {
@@ -26,7 +30,7 @@ describe("Google Maps links", () => {
       place(
         "https://www.google.com.tw/maps/place/%E6%96%B0%E7%AB%B9%E8%BB%8A%E7%AB%99/data=!4m2!3m1!1s0x1:0x2"
       )
-    ).toEqual({ query: "新竹車站", name: "新竹車站" })
+    ).toEqual({ query: "新竹車站", name: "新竹車站", cid: "2" })
   })
 
   test.each([
@@ -39,9 +43,26 @@ describe("Google Maps links", () => {
       "coffee shop",
     ],
     ["https://www.google.com/maps/@24.787,120.997,15z", "24.787,120.997", null],
-    ["http://maps.google.com/?q=Hsinchu&ftid=0x1:0x2", "Hsinchu", "Hsinchu"],
   ])("%s", (url, query, name) => {
-    expect(place(url)).toEqual({ query, name })
+    expect(place(url)).toEqual({ query, name, cid: null })
+  })
+
+  test("the business is the last id in the link, not one seen on the way", () => {
+    expect(
+      place(
+        "https://www.google.com/maps/place/ONIBUS+COFFEE/@35.646407,139.6972208,1126m/data=!3m1!1e3!4m14!1m7!3m6!1s0x60188b4ecc010001:0xf4a3a9683ea17a82!2sTraveler's+Factory!8m2!3d35.6447453!4d139.6972329!16s%2Fg%2F1ptxbbhpc!3m5!1s0x60188b49101975bd:0xa4d389d765fd2d94!8m2!3d35.6431767!4d139.6980318!16s%2Fg%2F11cjk4g54r?hl=zh-TW"
+      )
+    ).toEqual({
+      query: "35.6431767,139.6980318",
+      name: "ONIBUS COFFEE",
+      cid: "11876988200528194964",
+    })
+  })
+
+  test("an id in the query counts too", () => {
+    expect(place("http://maps.google.com/?q=Hsinchu&ftid=0x1:0x2")?.cid).toBe(
+      "2"
+    )
   })
 
   test("directions and shared lists have no one place, and nothing to look up", () => {
@@ -73,22 +94,26 @@ describe("Apple Maps links", () => {
       "https://maps.apple.com/?q=Hsinchu+Station&ll=24.8016,120.9717",
       "24.8016,120.9717",
       "Hsinchu Station",
+      true,
     ],
     [
       "https://maps.apple.com/place?coordinate=24.8016%2C120.9717&name=Station",
       "24.8016,120.9717",
       "Station",
+      true,
     ],
+    ["https://maps.apple.com/?ll=24.8,120.9", "24.8,120.9", null, false],
     [
       "https://maps.apple.com/?address=1001+University+Road",
       "1001 University Road",
       "1001 University Road",
+      false,
     ],
-  ])("%s", (url, query, name) => {
+  ])("%s, with Google's id to look up: %p", (url, query, name, lookup) => {
     expect(mapLink(url)).toMatchObject({
       provider: "apple",
-      place: { query, name },
-      lookup: false,
+      place: { query, name, cid: null },
+      lookup,
     })
   })
 
@@ -162,9 +187,15 @@ describe("links in a message", () => {
 
 test("the map is always Google's, whatever the text says", () => {
   const url = new URL(
-    embedUrl({ query: "x&output=html#https://evil.tw", name: null })
+    embedUrl({ query: "x&output=html#https://evil.tw", name: null, cid: null })
   )
   expect(url.origin + url.pathname).toBe("https://maps.google.com/maps")
   expect(url.searchParams.get("q")).toBe("x&output=html#https://evil.tw")
   expect(url.searchParams.getAll("output")).toEqual(["embed"])
+})
+
+test("a business is asked for by its id, which shows its card", () => {
+  const url = new URL(embedUrl({ query: "24.8,120.9", name: "A", cid: "123" }))
+  expect(url.searchParams.get("cid")).toBe("123")
+  expect(url.searchParams.has("q")).toBe(false)
 })

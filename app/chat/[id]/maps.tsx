@@ -24,7 +24,7 @@ function LinkMap({ link }: { link: MapLink }) {
   React.useEffect(() => {
     if (!lookup) return
     const left = new AbortController()
-    fetch(`/api/chat/map?${new URLSearchParams({ url: href })}`, {
+    fetch(`/api/chat/map?${new URLSearchParams({ link: href })}`, {
       signal: left.signal,
     })
       .then((answer) => (answer.ok ? answer.json() : { place: null }))
@@ -35,15 +35,17 @@ function LinkMap({ link }: { link: MapLink }) {
       })
     return () => left.abort()
   }, [href, lookup])
-  const place = link.place ?? found
+  // The map waits for the answer, rather than change under the reader.
+  const loading = lookup && found === undefined
+  const place = found ?? link.place
   const app = apps[link.provider]
   return (
     <MapCard
       label={place?.name ?? place?.query ?? app}
       href={href}
       app={app}
-      src={place ? embedUrl(place) : undefined}
-      loading={lookup && found === undefined}
+      src={place && !loading ? embedUrl(place) : undefined}
+      loading={loading}
     />
   )
 }
