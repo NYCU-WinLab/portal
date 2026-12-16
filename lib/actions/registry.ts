@@ -460,6 +460,7 @@ import {
   listMessageReactions,
   removeMessageReaction,
 } from "@/lib/actions/chat-reactions"
+import { getMapPlace } from "@/lib/actions/chat-maps"
 import { searchMessages } from "@/lib/actions/chat-search"
 import {
   endCall,
@@ -589,6 +590,7 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       getChatAttachment,
       openChatAttachment,
       removeChatAttachment,
+      getMapPlace,
       listCalls,
       startCall,
       getCallToken,
