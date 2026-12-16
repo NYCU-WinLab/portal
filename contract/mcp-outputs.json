@@ -10,7 +10,10 @@
         "type": "number"
       }
     },
-    "required": ["ok", "version"],
+    "required": [
+      "ok",
+      "version"
+    ],
     "type": "object"
   },
   "add_bento_order_item": {
@@ -30,7 +33,11 @@
               "type": "number"
             }
           },
-          "required": ["id", "name", "price"],
+          "required": [
+            "id",
+            "name",
+            "price"
+          ],
           "type": "object"
         },
         "type": "array"
@@ -39,7 +46,10 @@
         "type": "number"
       }
     },
-    "required": ["lines", "total"],
+    "required": [
+      "lines",
+      "total"
+    ],
     "type": "object"
   },
   "add_calendar_source": {
@@ -52,7 +62,10 @@
         "type": "string"
       }
     },
-    "required": ["id", "events"],
+    "required": [
+      "id",
+      "events"
+    ],
     "type": "object"
   },
   "add_channel_members": {
@@ -68,7 +81,10 @@
         "type": "string"
       }
     },
-    "required": ["channel_id", "added"],
+    "required": [
+      "channel_id",
+      "added"
+    ],
     "type": "object"
   },
   "add_door_card": {
@@ -83,7 +99,9 @@
         "type": "string"
       }
     },
-    "required": ["id"],
+    "required": [
+      "id"
+    ],
     "type": "object"
   },
   "add_lab_meeting": {
@@ -93,7 +111,9 @@
         "type": "string"
       }
     },
-    "required": ["date"],
+    "required": [
+      "date"
+    ],
     "type": "object"
   },
   "add_mail_group_members": {
@@ -126,7 +146,10 @@
                   "type": "string"
                 }
               },
-              "required": ["email", "outcome"],
+              "required": [
+                "email",
+                "outcome"
+              ],
               "type": "object"
             },
             "type": "array"
@@ -136,7 +159,10 @@
             "type": "string"
           }
         },
-        "required": ["status", "data"],
+        "required": [
+          "status",
+          "data"
+        ],
         "type": "object"
       },
       {
@@ -146,7 +172,11 @@
             "type": "string"
           },
           "reason": {
-            "enum": ["denied", "google_permission", "not_managed"],
+            "enum": [
+              "denied",
+              "google_permission",
+              "not_managed"
+            ],
             "type": "string"
           },
           "results": {
@@ -174,7 +204,10 @@
                   "type": "string"
                 }
               },
-              "required": ["email", "outcome"],
+              "required": [
+                "email",
+                "outcome"
+              ],
               "type": "object"
             },
             "type": "array"
@@ -187,7 +220,11 @@
             "type": "string"
           }
         },
-        "required": ["status", "reason", "detail"],
+        "required": [
+          "status",
+          "reason",
+          "detail"
+        ],
         "type": "object"
       },
       {
@@ -221,7 +258,10 @@
                   "type": "string"
                 }
               },
-              "required": ["email", "outcome"],
+              "required": [
+                "email",
+                "outcome"
+              ],
               "type": "object"
             },
             "type": "array"
@@ -234,7 +274,10 @@
             "type": "string"
           }
         },
-        "required": ["status", "detail"],
+        "required": [
+          "status",
+          "detail"
+        ],
         "type": "object"
       },
       {
@@ -245,7 +288,9 @@
             "type": "string"
           }
         },
-        "required": ["status"],
+        "required": [
+          "status"
+        ],
         "type": "object"
       }
     ]
@@ -260,7 +305,10 @@
         "type": "string"
       }
     },
-    "required": ["user_id", "alias"],
+    "required": [
+      "user_id",
+      "alias"
+    ],
     "type": "object"
   },
   "add_message_reaction": {
@@ -303,7 +351,10 @@
                     "type": "string"
                   },
                   "kind": {
-                    "enum": ["agent", "member"],
+                    "enum": [
+                      "agent",
+                      "member"
+                    ],
                     "type": "string"
                   },
                   "label": {
@@ -359,13 +410,21 @@
               "type": "array"
             }
           },
-          "required": ["emoji", "count", "mine", "people"],
+          "required": [
+            "emoji",
+            "count",
+            "mine",
+            "people"
+          ],
           "type": "object"
         },
         "type": "array"
       }
     },
-    "required": ["message_id", "reactions"],
+    "required": [
+      "message_id",
+      "reactions"
+    ],
     "type": "object"
   },
   "add_paper": {
@@ -378,7 +437,10 @@
         "type": "string"
       }
     },
-    "required": ["id", "title"],
+    "required": [
+      "id",
+      "title"
+    ],
     "type": "object"
   },
   "add_paper_tag": {
@@ -391,7 +453,10 @@
         "type": "string"
       }
     },
-    "required": ["id", "name"],
+    "required": [
+      "id",
+      "name"
+    ],
     "type": "object"
   },
   "add_playlist": {
@@ -407,7 +472,11 @@
         "type": "number"
       }
     },
-    "required": ["added", "total", "title"],
+    "required": [
+      "added",
+      "total",
+      "title"
+    ],
     "type": "object"
   },
   "add_presenter": {
@@ -417,7 +486,9 @@
         "type": "string"
       }
     },
-    "required": ["userId"],
+    "required": [
+      "userId"
+    ],
     "type": "object"
   },
   "add_reimburse_egress": {
@@ -427,7 +498,9 @@
         "type": "string"
       }
     },
-    "required": ["id"],
+    "required": [
+      "id"
+    ],
     "type": "object"
   },
   "add_reimburse_ingress": {
@@ -437,7 +510,9 @@
         "type": "string"
       }
     },
-    "required": ["id"],
+    "required": [
+      "id"
+    ],
     "type": "object"
   },
   "add_song": {
@@ -450,7 +525,10 @@
         "type": "string"
       }
     },
-    "required": ["itemId", "already"],
+    "required": [
+      "itemId",
+      "already"
+    ],
     "type": "object"
   },
   "add_ssh_key": {
@@ -463,7 +541,10 @@
         "type": "string"
       }
     },
-    "required": ["id", "fingerprint"],
+    "required": [
+      "id",
+      "fingerprint"
+    ],
     "type": "object"
   },
   "add_stanny_episode": {
@@ -476,7 +557,10 @@
         "type": "string"
       }
     },
-    "required": ["id", "day"],
+    "required": [
+      "id",
+      "day"
+    ],
     "type": "object"
   },
   "add_to_playlist": {
@@ -489,7 +573,10 @@
         "type": "string"
       }
     },
-    "required": ["added", "title"],
+    "required": [
+      "added",
+      "title"
+    ],
     "type": "object"
   },
   "add_wiki_category": {
@@ -511,7 +598,13 @@
         "type": "string"
       }
     },
-    "required": ["slug", "title", "emoji", "order", "system"],
+    "required": [
+      "slug",
+      "title",
+      "emoji",
+      "order",
+      "system"
+    ],
     "type": "object"
   },
   "archive_inbox_item": {
@@ -524,7 +617,10 @@
         "type": "string"
       }
     },
-    "required": ["thread_id", "archived"],
+    "required": [
+      "thread_id",
+      "archived"
+    ],
     "type": "object"
   },
   "attach_file_to_chat": {
@@ -550,7 +646,10 @@
         "type": "string"
       },
       "kind": {
-        "enum": ["file", "image"],
+        "enum": [
+          "file",
+          "image"
+        ],
         "type": "string"
       },
       "name": {
@@ -595,11 +694,16 @@
             "type": "string"
           }
         },
-        "required": ["id", "name"],
+        "required": [
+          "id",
+          "name"
+        ],
         "type": "object"
       }
     },
-    "required": ["blocked"],
+    "required": [
+      "blocked"
+    ],
     "type": "object"
   },
   "book_appointment": {
@@ -631,7 +735,13 @@
         "type": "string"
       }
     },
-    "required": ["id", "with", "date", "start", "end"],
+    "required": [
+      "id",
+      "with",
+      "date",
+      "start",
+      "end"
+    ],
     "type": "object"
   },
   "book_meeting": {
@@ -667,7 +777,12 @@
             "type": "null"
           }
         },
-        "required": ["id", "booked", "errors", "standing_meeting"],
+        "required": [
+          "id",
+          "booked",
+          "errors",
+          "standing_meeting"
+        ],
         "type": "object"
       },
       {
@@ -696,7 +811,13 @@
             "type": "string"
           }
         },
-        "required": ["id", "room", "paid", "title", "attendees"],
+        "required": [
+          "id",
+          "room",
+          "paid",
+          "title",
+          "attendees"
+        ],
         "type": "object"
       }
     ]
@@ -711,7 +832,10 @@
         "type": "string"
       }
     },
-    "required": ["upload_id", "cancelled"],
+    "required": [
+      "upload_id",
+      "cancelled"
+    ],
     "type": "object"
   },
   "cancel_meeting": {
@@ -731,7 +855,10 @@
         ]
       }
     },
-    "required": ["cancelled", "teams_error"],
+    "required": [
+      "cancelled",
+      "teams_error"
+    ],
     "type": "object"
   },
   "clear_queue": {
@@ -741,7 +868,9 @@
         "type": "number"
       }
     },
-    "required": ["count"],
+    "required": [
+      "count"
+    ],
     "type": "object"
   },
   "close_bento_order": {
@@ -754,7 +883,10 @@
         "type": "string"
       }
     },
-    "required": ["id", "status"],
+    "required": [
+      "id",
+      "status"
+    ],
     "type": "object"
   },
   "compare_door_cards": {
@@ -777,7 +909,10 @@
               "type": "string"
             }
           },
-          "required": ["cardId", "name"],
+          "required": [
+            "cardId",
+            "name"
+          ],
           "type": "object"
         },
         "type": "array"
@@ -829,7 +964,10 @@
             "type": "boolean"
           }
         },
-        "required": ["ok", "already"],
+        "required": [
+          "ok",
+          "already"
+        ],
         "type": "object"
       },
       {
@@ -844,7 +982,10 @@
             "type": "boolean"
           }
         },
-        "required": ["ok", "code"],
+        "required": [
+          "ok",
+          "code"
+        ],
         "type": "object"
       }
     ]
@@ -856,7 +997,9 @@
         "type": "number"
       }
     },
-    "required": ["lines"],
+    "required": [
+      "lines"
+    ],
     "type": "object"
   },
   "create_agent": {
@@ -903,7 +1046,10 @@
             "type": "string"
           }
         },
-        "required": ["id", "name"],
+        "required": [
+          "id",
+          "name"
+        ],
         "type": "object"
       },
       "primary": {
@@ -940,7 +1086,10 @@
         "type": "string"
       }
     },
-    "required": ["agent_id", "token"],
+    "required": [
+      "agent_id",
+      "token"
+    ],
     "type": "object"
   },
   "create_announcement": {
@@ -956,7 +1105,9 @@
         "type": "string"
       }
     },
-    "required": ["mailedTo"],
+    "required": [
+      "mailedTo"
+    ],
     "type": "object"
   },
   "create_approve_document": {
@@ -966,7 +1117,9 @@
         "type": "string"
       }
     },
-    "required": ["id"],
+    "required": [
+      "id"
+    ],
     "type": "object"
   },
   "create_bento_order": {
@@ -979,7 +1132,10 @@
         "type": "string"
       }
     },
-    "required": ["id", "date"],
+    "required": [
+      "id",
+      "date"
+    ],
     "type": "object"
   },
   "create_bento_restaurant": {
@@ -992,7 +1148,10 @@
         "type": "string"
       }
     },
-    "required": ["id", "name"],
+    "required": [
+      "id",
+      "name"
+    ],
     "type": "object"
   },
   "create_channel": {
@@ -1005,7 +1164,11 @@
         "type": "string"
       },
       "kind": {
-        "enum": ["dm", "private", "public"],
+        "enum": [
+          "dm",
+          "private",
+          "public"
+        ],
         "type": "string"
       },
       "name": {
@@ -1022,7 +1185,13 @@
         ]
       }
     },
-    "required": ["id", "kind", "name", "topic", "archived"],
+    "required": [
+      "id",
+      "kind",
+      "name",
+      "topic",
+      "archived"
+    ],
     "type": "object"
   },
   "create_claim": {
@@ -1032,7 +1201,9 @@
         "type": "string"
       }
     },
-    "required": ["id"],
+    "required": [
+      "id"
+    ],
     "type": "object"
   },
   "create_door_phrase": {
@@ -1093,7 +1264,9 @@
         "type": "string"
       }
     },
-    "required": ["id"],
+    "required": [
+      "id"
+    ],
     "type": "object"
   },
   "create_file_link": {
@@ -1110,7 +1283,11 @@
         "type": "string"
       }
     },
-    "required": ["url", "expires", "id"],
+    "required": [
+      "url",
+      "expires",
+      "id"
+    ],
     "type": "object"
   },
   "create_folder": {
@@ -1120,7 +1297,10 @@
         "type": "string"
       },
       "kind": {
-        "enum": ["file", "folder"],
+        "enum": [
+          "file",
+          "folder"
+        ],
         "type": "string"
       },
       "modified": {
@@ -1134,7 +1314,13 @@
         "type": "number"
       }
     },
-    "required": ["id", "name", "kind", "size", "modified"],
+    "required": [
+      "id",
+      "name",
+      "kind",
+      "size",
+      "modified"
+    ],
     "type": "object"
   },
   "create_lab_application_invite": {
@@ -1150,7 +1336,11 @@
         "type": "string"
       }
     },
-    "required": ["id", "link", "expiresAt"],
+    "required": [
+      "id",
+      "link",
+      "expiresAt"
+    ],
     "type": "object"
   },
   "create_leave": {
@@ -1163,7 +1353,10 @@
         "type": "string"
       }
     },
-    "required": ["date", "reason"],
+    "required": [
+      "date",
+      "reason"
+    ],
     "type": "object"
   },
   "create_playlist": {
@@ -1179,7 +1372,11 @@
         "type": "string"
       }
     },
-    "required": ["playlistId", "title", "songs"],
+    "required": [
+      "playlistId",
+      "title",
+      "songs"
+    ],
     "type": "object"
   },
   "create_task": {
@@ -1204,7 +1401,13 @@
         "type": "string"
       }
     },
-    "required": ["duplicate", "held", "pending_id", "thread_id", "assignees"],
+    "required": [
+      "duplicate",
+      "held",
+      "pending_id",
+      "thread_id",
+      "assignees"
+    ],
     "type": "object"
   },
   "create_trip": {
@@ -1217,7 +1420,10 @@
         "type": "string"
       }
     },
-    "required": ["id", "name"],
+    "required": [
+      "id",
+      "name"
+    ],
     "type": "object"
   },
   "delete_announcement": {
@@ -1227,7 +1433,9 @@
         "type": "string"
       }
     },
-    "required": ["id"],
+    "required": [
+      "id"
+    ],
     "type": "object"
   },
   "delete_approve_document": {
@@ -1237,7 +1445,9 @@
         "type": "boolean"
       }
     },
-    "required": ["deleted"],
+    "required": [
+      "deleted"
+    ],
     "type": "object"
   },
   "delete_bento_order": {
@@ -1247,7 +1457,9 @@
         "type": "string"
       }
     },
-    "required": ["orderId"],
+    "required": [
+      "orderId"
+    ],
     "type": "object"
   },
   "delete_bento_restaurant": {
@@ -1257,7 +1469,9 @@
         "type": "string"
       }
     },
-    "required": ["restaurantId"],
+    "required": [
+      "restaurantId"
+    ],
     "type": "object"
   },
   "delete_chat_message": {
@@ -1270,7 +1484,10 @@
         "type": "string"
       }
     },
-    "required": ["message_id", "deleted"],
+    "required": [
+      "message_id",
+      "deleted"
+    ],
     "type": "object"
   },
   "delete_developer_app": {
@@ -1280,7 +1497,9 @@
         "type": "string"
       }
     },
-    "required": ["id"],
+    "required": [
+      "id"
+    ],
     "type": "object"
   },
   "delete_door_card": {
@@ -1295,7 +1514,9 @@
         "type": "string"
       }
     },
-    "required": ["id"],
+    "required": [
+      "id"
+    ],
     "type": "object"
   },
   "delete_door_sound": {
@@ -1305,7 +1526,9 @@
         "type": "boolean"
       }
     },
-    "required": ["deleted"],
+    "required": [
+      "deleted"
+    ],
     "type": "object"
   },
   "delete_door_sound_rule": {
@@ -1315,7 +1538,9 @@
         "type": "boolean"
       }
     },
-    "required": ["deleted"],
+    "required": [
+      "deleted"
+    ],
     "type": "object"
   },
   "delete_door_voice_clip": {
@@ -1331,7 +1556,11 @@
         "type": "string"
       }
     },
-    "required": ["id", "voice", "text"],
+    "required": [
+      "id",
+      "voice",
+      "text"
+    ],
     "type": "object"
   },
   "delete_expense": {
@@ -1341,7 +1570,9 @@
         "type": "string"
       }
     },
-    "required": ["id"],
+    "required": [
+      "id"
+    ],
     "type": "object"
   },
   "delete_file": {
@@ -1357,7 +1588,11 @@
         "type": "boolean"
       }
     },
-    "required": ["id", "name", "trashed"],
+    "required": [
+      "id",
+      "name",
+      "trashed"
+    ],
     "type": "object"
   },
   "delete_ip_user": {
@@ -1367,7 +1602,9 @@
         "type": "boolean"
       }
     },
-    "required": ["deleted"],
+    "required": [
+      "deleted"
+    ],
     "type": "object"
   },
   "delete_lab_meeting": {
@@ -1377,7 +1614,9 @@
         "type": "string"
       }
     },
-    "required": ["date"],
+    "required": [
+      "date"
+    ],
     "type": "object"
   },
   "delete_leave": {
@@ -1387,7 +1626,9 @@
         "type": "string"
       }
     },
-    "required": ["date"],
+    "required": [
+      "date"
+    ],
     "type": "object"
   },
   "delete_paper": {
@@ -1397,7 +1638,9 @@
         "type": "string"
       }
     },
-    "required": ["id"],
+    "required": [
+      "id"
+    ],
     "type": "object"
   },
   "delete_paper_tag": {
@@ -1407,7 +1650,9 @@
         "type": "string"
       }
     },
-    "required": ["id"],
+    "required": [
+      "id"
+    ],
     "type": "object"
   },
   "delete_photo": {
@@ -1417,7 +1662,9 @@
         "type": "string"
       }
     },
-    "required": ["id"],
+    "required": [
+      "id"
+    ],
     "type": "object"
   },
   "delete_playlist": {
@@ -1427,7 +1674,9 @@
         "type": "boolean"
       }
     },
-    "required": ["deleted"],
+    "required": [
+      "deleted"
+    ],
     "type": "object"
   },
   "delete_receipt": {
@@ -1437,7 +1686,9 @@
         "type": "string"
       }
     },
-    "required": ["id"],
+    "required": [
+      "id"
+    ],
     "type": "object"
   },
   "delete_reimburse_egress": {
@@ -1447,7 +1698,9 @@
         "type": "string"
       }
     },
-    "required": ["entryId"],
+    "required": [
+      "entryId"
+    ],
     "type": "object"
   },
   "delete_reimburse_ingress": {
@@ -1457,7 +1710,9 @@
         "type": "string"
       }
     },
-    "required": ["entryId"],
+    "required": [
+      "entryId"
+    ],
     "type": "object"
   },
   "delete_ssh_key": {
@@ -1467,7 +1722,9 @@
         "type": "boolean"
       }
     },
-    "required": ["deleted"],
+    "required": [
+      "deleted"
+    ],
     "type": "object"
   },
   "delete_ssh_service": {
@@ -1477,7 +1734,9 @@
         "type": "boolean"
       }
     },
-    "required": ["deleted"],
+    "required": [
+      "deleted"
+    ],
     "type": "object"
   },
   "delete_standing_meeting": {
@@ -1487,7 +1746,9 @@
         "type": "boolean"
       }
     },
-    "required": ["deleted"],
+    "required": [
+      "deleted"
+    ],
     "type": "object"
   },
   "delete_trip": {
@@ -1497,7 +1758,9 @@
         "type": "string"
       }
     },
-    "required": ["tripId"],
+    "required": [
+      "tripId"
+    ],
     "type": "object"
   },
   "delete_trip_file": {
@@ -1507,7 +1770,9 @@
         "type": "string"
       }
     },
-    "required": ["fileId"],
+    "required": [
+      "fileId"
+    ],
     "type": "object"
   },
   "disable_agent": {
@@ -1554,7 +1819,10 @@
             "type": "string"
           }
         },
-        "required": ["id", "name"],
+        "required": [
+          "id",
+          "name"
+        ],
         "type": "object"
       },
       "primary": {
@@ -1582,7 +1850,9 @@
         "type": "boolean"
       }
     },
-    "required": ["invited"],
+    "required": [
+      "invited"
+    ],
     "type": "object"
   },
   "edit_chat_message": {
@@ -1595,7 +1865,10 @@
         "type": "string"
       }
     },
-    "required": ["message_id", "edited"],
+    "required": [
+      "message_id",
+      "edited"
+    ],
     "type": "object"
   },
   "end_call": {
@@ -1605,7 +1878,9 @@
         "type": "boolean"
       }
     },
-    "required": ["ended"],
+    "required": [
+      "ended"
+    ],
     "type": "object"
   },
   "export_trip_files": {
@@ -1621,7 +1896,11 @@
         "type": "string"
       }
     },
-    "required": ["filename", "contentType", "base64"],
+    "required": [
+      "filename",
+      "contentType",
+      "base64"
+    ],
     "type": "object"
   },
   "fill_presenters": {
@@ -1631,7 +1910,9 @@
         "type": "number"
       }
     },
-    "required": ["filled"],
+    "required": [
+      "filled"
+    ],
     "type": "object"
   },
   "find_files": {
@@ -1655,7 +1936,10 @@
               "type": "string"
             },
             "kind": {
-              "enum": ["file", "folder"],
+              "enum": [
+                "file",
+                "folder"
+              ],
               "type": "string"
             },
             "modified": {
@@ -1686,7 +1970,9 @@
         "type": "array"
       }
     },
-    "required": ["entries"],
+    "required": [
+      "entries"
+    ],
     "type": "object"
   },
   "forget_stanny_memory": {
@@ -1698,7 +1984,9 @@
             "type": "null"
           }
         },
-        "required": ["forgotten"],
+        "required": [
+          "forgotten"
+        ],
         "type": "object"
       },
       {
@@ -1722,7 +2010,10 @@
         "type": "number"
       }
     },
-    "required": ["added", "skipped"],
+    "required": [
+      "added",
+      "skipped"
+    ],
     "type": "object"
   },
   "get_agent_avatar": {
@@ -1740,7 +2031,11 @@
             "type": "string"
           }
         },
-        "required": ["contentType", "version", "base64"],
+        "required": [
+          "contentType",
+          "version",
+          "base64"
+        ],
         "type": "object"
       },
       {
@@ -1761,7 +2056,11 @@
         "type": "boolean"
       }
     },
-    "required": ["tasks", "mentions", "direct_messages"],
+    "required": [
+      "tasks",
+      "mentions",
+      "direct_messages"
+    ],
     "type": "object"
   },
   "get_announcement": {
@@ -1844,7 +2143,12 @@
                       "type": "string"
                     }
                   },
-                  "required": ["read_at", "id", "name", "avatar"],
+                  "required": [
+                    "read_at",
+                    "id",
+                    "name",
+                    "avatar"
+                  ],
                   "type": "object"
                 },
                 "type": "array"
@@ -1870,13 +2174,22 @@
                       "type": "string"
                     }
                   },
-                  "required": ["id", "name", "avatar"],
+                  "required": [
+                    "id",
+                    "name",
+                    "avatar"
+                  ],
                   "type": "object"
                 },
                 "type": "array"
               }
             },
-            "required": ["read", "members", "unread", "read_by"],
+            "required": [
+              "read",
+              "members",
+              "unread",
+              "read_by"
+            ],
             "type": "object"
           },
           {
@@ -1936,7 +2249,11 @@
         ]
       }
     },
-    "required": ["applySiteUrl", "updatedAt", "updatedBy"],
+    "required": [
+      "applySiteUrl",
+      "updatedAt",
+      "updatedBy"
+    ],
     "type": "object"
   },
   "get_approve_document": {
@@ -2074,7 +2391,11 @@
               "type": "string"
             }
           },
-          "required": ["userId", "name", "signedAt"],
+          "required": [
+            "userId",
+            "name",
+            "signedAt"
+          ],
           "type": "object"
         },
         "type": "array"
@@ -2116,7 +2437,12 @@
               ]
             }
           },
-          "required": ["id", "category", "label", "prefill"],
+          "required": [
+            "id",
+            "category",
+            "label",
+            "prefill"
+          ],
           "type": "object"
         },
         "type": "array"
@@ -2149,7 +2475,11 @@
         "type": "string"
       }
     },
-    "required": ["filename", "contentType", "base64"],
+    "required": [
+      "filename",
+      "contentType",
+      "base64"
+    ],
     "type": "object"
   },
   "get_bento_menu_image": {
@@ -2167,7 +2497,10 @@
                 "type": "string"
               }
             },
-            "required": ["contentType", "base64"],
+            "required": [
+              "contentType",
+              "base64"
+            ],
             "type": "object"
           },
           {
@@ -2176,7 +2509,9 @@
         ]
       }
     },
-    "required": ["image"],
+    "required": [
+      "image"
+    ],
     "type": "object"
   },
   "get_bento_order": {
@@ -2203,7 +2538,11 @@
                     "type": "array"
                   }
                 },
-                "required": ["options", "count", "people"],
+                "required": [
+                  "options",
+                  "count",
+                  "people"
+                ],
                 "type": "object"
               },
               "type": "array"
@@ -2215,7 +2554,11 @@
               "type": "string"
             }
           },
-          "required": ["name", "count", "combos"],
+          "required": [
+            "name",
+            "count",
+            "combos"
+          ],
           "type": "object"
         },
         "type": "array"
@@ -2258,7 +2601,10 @@
                     "type": "string"
                   }
                 },
-                "required": ["group", "label"],
+                "required": [
+                  "group",
+                  "label"
+                ],
                 "type": "object"
               },
               "type": "array"
@@ -2314,7 +2660,14 @@
               "type": "number"
             }
           },
-          "required": ["ratings", "id", "category", "name", "price", "rating"],
+          "required": [
+            "ratings",
+            "id",
+            "category",
+            "name",
+            "price",
+            "rating"
+          ],
           "type": "object"
         },
         "type": "array"
@@ -2356,13 +2709,23 @@
                     "type": "number"
                   }
                 },
-                "required": ["id", "label", "priceDelta"],
+                "required": [
+                  "id",
+                  "label",
+                  "priceDelta"
+                ],
                 "type": "object"
               },
               "type": "array"
             }
           },
-          "required": ["id", "name", "required", "multiple", "values"],
+          "required": [
+            "id",
+            "name",
+            "required",
+            "multiple",
+            "values"
+          ],
           "type": "object"
         },
         "type": "array"
@@ -2461,7 +2824,10 @@
                           "type": "string"
                         }
                       },
-                      "required": ["group", "label"],
+                      "required": [
+                        "group",
+                        "label"
+                      ],
                       "type": "object"
                     },
                     "type": "array"
@@ -2497,7 +2863,12 @@
               "type": "string"
             }
           },
-          "required": ["userId", "name", "total", "lines"],
+          "required": [
+            "userId",
+            "name",
+            "total",
+            "lines"
+          ],
           "type": "object"
         },
         "type": "array"
@@ -2535,7 +2906,9 @@
             "type": "string"
           }
         },
-        "required": ["menuImage"],
+        "required": [
+          "menuImage"
+        ],
         "type": "object"
       },
       "totals": {
@@ -2551,7 +2924,11 @@
             "type": "number"
           }
         },
-        "required": ["people", "dishes", "total"],
+        "required": [
+          "people",
+          "dishes",
+          "total"
+        ],
         "type": "object"
       }
     },
@@ -2589,7 +2966,11 @@
                     "type": "number"
                   }
                 },
-                "required": ["date", "batches", "dishes"],
+                "required": [
+                  "date",
+                  "batches",
+                  "dishes"
+                ],
                 "type": "object"
               },
               "dish": {
@@ -2605,7 +2986,10 @@
                     "type": "string"
                   }
                 },
-                "required": ["dish", "count"],
+                "required": [
+                  "dish",
+                  "count"
+                ],
                 "type": "object"
               },
               "dishes": {
@@ -2624,14 +3008,20 @@
                     "type": "string"
                   }
                 },
-                "required": ["count"],
+                "required": [
+                  "count"
+                ],
                 "type": "object"
               },
               "spent": {
                 "type": "number"
               }
             },
-            "required": ["orders", "dishes", "spent"],
+            "required": [
+              "orders",
+              "dishes",
+              "spent"
+            ],
             "type": "object"
           },
           "me": {
@@ -2663,7 +3053,13 @@
                     "type": "number"
                   }
                 },
-                "required": ["fresh", "joined", "percent", "beats", "peers"],
+                "required": [
+                  "fresh",
+                  "joined",
+                  "percent",
+                  "beats",
+                  "peers"
+                ],
                 "type": "object"
               },
               "attendance": {
@@ -2731,7 +3127,10 @@
                     "type": "string"
                   }
                 },
-                "required": ["dish", "count"],
+                "required": [
+                  "dish",
+                  "count"
+                ],
                 "type": "object"
               },
               "first": {
@@ -2764,7 +3163,12 @@
                     ]
                   }
                 },
-                "required": ["count", "every", "rank", "peers"],
+                "required": [
+                  "count",
+                  "every",
+                  "rank",
+                  "peers"
+                ],
                 "type": "object"
               },
               "joined": {
@@ -2797,7 +3201,11 @@
                             "type": "string"
                           }
                         },
-                        "required": ["average", "dishes", "orders"],
+                        "required": [
+                          "average",
+                          "dishes",
+                          "orders"
+                        ],
                         "type": "object"
                       },
                       {
@@ -2818,11 +3226,17 @@
                         "type": "string"
                       }
                     },
-                    "required": ["average", "dishes"],
+                    "required": [
+                      "average",
+                      "dishes"
+                    ],
                     "type": "object"
                   }
                 },
-                "required": ["top", "bottom"],
+                "required": [
+                  "top",
+                  "bottom"
+                ],
                 "type": "object"
               },
               "solo": {
@@ -2842,13 +3256,18 @@
                           "type": "string"
                         }
                       },
-                      "required": ["dish"],
+                      "required": [
+                        "dish"
+                      ],
                       "type": "object"
                     },
                     "type": "array"
                   }
                 },
-                "required": ["count", "examples"],
+                "required": [
+                  "count",
+                  "examples"
+                ],
                 "type": "object"
               },
               "spent": {
@@ -2869,7 +3288,10 @@
                         "type": "string"
                       }
                     },
-                    "required": ["name", "every"],
+                    "required": [
+                      "name",
+                      "every"
+                    ],
                     "type": "object"
                   },
                   {
@@ -2900,7 +3322,12 @@
             "type": "number"
           }
         },
-        "required": ["year", "me", "lab", "seen"],
+        "required": [
+          "year",
+          "me",
+          "lab",
+          "seen"
+        ],
         "type": "object"
       },
       {
@@ -2922,7 +3349,11 @@
                     "type": "number"
                   }
                 },
-                "required": ["date", "batches", "dishes"],
+                "required": [
+                  "date",
+                  "batches",
+                  "dishes"
+                ],
                 "type": "object"
               },
               "dish": {
@@ -2938,7 +3369,10 @@
                     "type": "string"
                   }
                 },
-                "required": ["dish", "count"],
+                "required": [
+                  "dish",
+                  "count"
+                ],
                 "type": "object"
               },
               "dishes": {
@@ -2957,14 +3391,20 @@
                     "type": "string"
                   }
                 },
-                "required": ["count"],
+                "required": [
+                  "count"
+                ],
                 "type": "object"
               },
               "spent": {
                 "type": "number"
               }
             },
-            "required": ["orders", "dishes", "spent"],
+            "required": [
+              "orders",
+              "dishes",
+              "spent"
+            ],
             "type": "object"
           },
           "me": {
@@ -2977,7 +3417,12 @@
             "type": "number"
           }
         },
-        "required": ["year", "me", "lab", "seen"],
+        "required": [
+          "year",
+          "me",
+          "lab",
+          "seen"
+        ],
         "type": "object"
       }
     ]
@@ -3015,7 +3460,14 @@
               "type": "number"
             }
           },
-          "required": ["ratings", "id", "category", "name", "price", "rating"],
+          "required": [
+            "ratings",
+            "id",
+            "category",
+            "name",
+            "price",
+            "rating"
+          ],
           "type": "object"
         },
         "type": "array"
@@ -3050,13 +3502,23 @@
                     "type": "number"
                   }
                 },
-                "required": ["id", "label", "priceDelta"],
+                "required": [
+                  "id",
+                  "label",
+                  "priceDelta"
+                ],
                 "type": "object"
               },
               "type": "array"
             }
           },
-          "required": ["id", "name", "required", "multiple", "values"],
+          "required": [
+            "id",
+            "name",
+            "required",
+            "multiple",
+            "values"
+          ],
           "type": "object"
         },
         "type": "array"
@@ -3106,7 +3568,11 @@
         "type": "object"
       }
     },
-    "required": ["restaurant", "menu", "optionGroups"],
+    "required": [
+      "restaurant",
+      "menu",
+      "optionGroups"
+    ],
     "type": "object"
   },
   "get_bento_stats": {
@@ -3131,7 +3597,10 @@
                       "type": "string"
                     }
                   },
-                  "required": ["name", "count"],
+                  "required": [
+                    "name",
+                    "count"
+                  ],
                   "type": "object"
                 },
                 {
@@ -3165,7 +3634,9 @@
         "type": "array"
       }
     },
-    "required": ["members"],
+    "required": [
+      "members"
+    ],
     "type": "object"
   },
   "get_booking_agenda": {
@@ -3205,7 +3676,10 @@
           "additionalProperties": false,
           "properties": {
             "source": {
-              "enum": ["booking", "issue"],
+              "enum": [
+                "booking",
+                "issue"
+              ],
               "type": "string"
             },
             "text": {
@@ -3215,7 +3689,10 @@
               "type": "string"
             }
           },
-          "required": ["text", "source"],
+          "required": [
+            "text",
+            "source"
+          ],
           "type": "object"
         },
         "type": "array"
@@ -3309,7 +3786,11 @@
         "type": "array"
       }
     },
-    "required": ["recording", "recorded", "recordings"],
+    "required": [
+      "recording",
+      "recorded",
+      "recordings"
+    ],
     "type": "object"
   },
   "get_channel": {
@@ -3335,7 +3816,11 @@
         "type": "boolean"
       },
       "kind": {
-        "enum": ["dm", "private", "public"],
+        "enum": [
+          "dm",
+          "private",
+          "public"
+        ],
         "type": "string"
       },
       "last_read_seq": {
@@ -3418,7 +3903,10 @@
                           "type": "string"
                         }
                       },
-                      "required": ["id", "name"],
+                      "required": [
+                        "id",
+                        "name"
+                      ],
                       "type": "object"
                     },
                     {
@@ -3457,7 +3945,10 @@
                   ]
                 },
                 "role": {
-                  "enum": ["member", "owner"],
+                  "enum": [
+                    "member",
+                    "owner"
+                  ],
                   "type": "string"
                 }
               },
@@ -3550,7 +4041,10 @@
                           "type": "string"
                         }
                       },
-                      "required": ["id", "name"],
+                      "required": [
+                        "id",
+                        "name"
+                      ],
                       "type": "object"
                     },
                     {
@@ -3582,7 +4076,10 @@
                   "type": "null"
                 },
                 "role": {
-                  "enum": ["member", "owner"],
+                  "enum": [
+                    "member",
+                    "owner"
+                  ],
                   "type": "string"
                 }
               },
@@ -3614,7 +4111,11 @@
       "notify": {
         "anyOf": [
           {
-            "enum": ["all", "mentions", "none"],
+            "enum": [
+              "all",
+              "mentions",
+              "none"
+            ],
             "type": "string"
           },
           {
@@ -3654,7 +4155,10 @@
                 "type": "string"
               },
               "kind": {
-                "enum": ["agent", "member"],
+                "enum": [
+                  "agent",
+                  "member"
+                ],
                 "type": "string"
               },
               "label": {
@@ -3720,7 +4224,10 @@
       "role": {
         "anyOf": [
           {
-            "enum": ["member", "owner"],
+            "enum": [
+              "member",
+              "owner"
+            ],
             "type": "string"
           },
           {
@@ -3779,7 +4286,13 @@
         "type": "number"
       }
     },
-    "required": ["attachment_id", "name", "content_type", "size", "base64"],
+    "required": [
+      "attachment_id",
+      "name",
+      "content_type",
+      "size",
+      "base64"
+    ],
     "type": "object"
   },
   "get_cloud_file": {
@@ -3795,7 +4308,11 @@
         "type": "number"
       }
     },
-    "required": ["name", "size", "base64"],
+    "required": [
+      "name",
+      "size",
+      "base64"
+    ],
     "type": "object"
   },
   "get_cloud_usage": {
@@ -3818,7 +4335,11 @@
               "type": "string"
             }
           },
-          "required": ["bytes", "user_id", "name"],
+          "required": [
+            "bytes",
+            "user_id",
+            "name"
+          ],
           "type": "object"
         },
         "type": "array"
@@ -3996,7 +4517,12 @@
         "type": "array"
       }
     },
-    "required": ["app", "requests", "activeGrants", "movable"],
+    "required": [
+      "app",
+      "requests",
+      "activeGrants",
+      "movable"
+    ],
     "type": "object"
   },
   "get_developer_integration": {
@@ -4019,13 +4545,19 @@
               "type": "string"
             }
           },
-          "required": ["title", "code"],
+          "required": [
+            "title",
+            "code"
+          ],
           "type": "object"
         },
         "type": "array"
       }
     },
-    "required": ["steps", "rules"],
+    "required": [
+      "steps",
+      "rules"
+    ],
     "type": "object"
   },
   "get_door_sound": {
@@ -4041,7 +4573,11 @@
         "type": "string"
       }
     },
-    "required": ["contentType", "version", "base64"],
+    "required": [
+      "contentType",
+      "version",
+      "base64"
+    ],
     "type": "object"
   },
   "get_door_status": {
@@ -4054,7 +4590,10 @@
         "type": "boolean"
       }
     },
-    "required": ["configured", "online"],
+    "required": [
+      "configured",
+      "online"
+    ],
     "type": "object"
   },
   "get_door_voice_clip": {
@@ -4067,7 +4606,10 @@
         "type": "string"
       }
     },
-    "required": ["contentType", "base64"],
+    "required": [
+      "contentType",
+      "base64"
+    ],
     "type": "object"
   },
   "get_epic_deliverables": {
@@ -4109,17 +4651,29 @@
               ]
             }
           },
-          "required": ["title", "url", "deliverables"],
+          "required": [
+            "title",
+            "url",
+            "deliverables"
+          ],
           "type": "object"
         },
         "type": "array"
       },
       "kind": {
-        "enum": ["meeting", "report", "sync"],
+        "enum": [
+          "meeting",
+          "report",
+          "sync"
+        ],
         "type": "string"
       }
     },
-    "required": ["kind", "deliverables", "issues"],
+    "required": [
+      "kind",
+      "deliverables",
+      "issues"
+    ],
     "type": "object"
   },
   "get_file": {
@@ -4138,7 +4692,12 @@
         "type": "number"
       }
     },
-    "required": ["name", "size", "sha256", "base64"],
+    "required": [
+      "name",
+      "size",
+      "sha256",
+      "base64"
+    ],
     "type": "object"
   },
   "get_file_download": {
@@ -4160,7 +4719,13 @@
         "type": "string"
       }
     },
-    "required": ["url", "expires_in", "name", "size", "sha256"],
+    "required": [
+      "url",
+      "expires_in",
+      "name",
+      "size",
+      "sha256"
+    ],
     "type": "object"
   },
   "get_inbox_settings": {
@@ -4177,24 +4742,40 @@
               "type": "string"
             }
           },
-          "required": ["id", "name"],
+          "required": [
+            "id",
+            "name"
+          ],
           "type": "object"
         },
         "type": "array"
       },
       "mail_messages": {
-        "enum": ["daily", "immediate", "off"],
+        "enum": [
+          "daily",
+          "immediate",
+          "off"
+        ],
         "type": "string"
       },
       "mail_tasks": {
-        "enum": ["daily", "immediate", "off"],
+        "enum": [
+          "daily",
+          "immediate",
+          "off"
+        ],
         "type": "string"
       },
       "push_preview": {
         "type": "boolean"
       }
     },
-    "required": ["mail_messages", "mail_tasks", "push_preview", "blocked"],
+    "required": [
+      "mail_messages",
+      "mail_tasks",
+      "push_preview",
+      "blocked"
+    ],
     "type": "object"
   },
   "get_inbox_thread": {
@@ -4240,11 +4821,20 @@
               "type": "boolean"
             },
             "role": {
-              "enum": ["assignee", "from", "to"],
+              "enum": [
+                "assignee",
+                "from",
+                "to"
+              ],
               "type": "string"
             }
           },
-          "required": ["id", "name", "role", "read"],
+          "required": [
+            "id",
+            "name",
+            "role",
+            "read"
+          ],
           "type": "object"
         },
         "type": "array"
@@ -4269,7 +4859,10 @@
                       "type": "string"
                     }
                   },
-                  "required": ["id", "name"],
+                  "required": [
+                    "id",
+                    "name"
+                  ],
                   "type": "object"
                 },
                 {
@@ -4294,11 +4887,21 @@
               "type": "string"
             },
             "origin": {
-              "enum": ["agent", "human"],
+              "enum": [
+                "agent",
+                "human"
+              ],
               "type": "string"
             }
           },
-          "required": ["id", "author", "origin", "client", "body", "at"],
+          "required": [
+            "id",
+            "author",
+            "origin",
+            "client",
+            "body",
+            "at"
+          ],
           "type": "object"
         },
         "type": "array"
@@ -4314,11 +4917,21 @@
               "due_on": {},
               "gitlab_url": {},
               "status": {
-                "enum": ["blocked", "cancelled", "doing", "done", "open"],
+                "enum": [
+                  "blocked",
+                  "cancelled",
+                  "doing",
+                  "done",
+                  "open"
+                ],
                 "type": "string"
               }
             },
-            "required": ["status", "due_on", "gitlab_url"],
+            "required": [
+              "status",
+              "due_on",
+              "gitlab_url"
+            ],
             "type": "object"
           },
           {
@@ -4409,7 +5022,9 @@
         ]
       }
     },
-    "required": ["webhook"],
+    "required": [
+      "webhook"
+    ],
     "type": "object"
   },
   "get_lab_application_for_confirm": {
@@ -4434,7 +5049,10 @@
         "type": "string"
       },
       "requestedStatus": {
-        "enum": ["doctoral", "master"],
+        "enum": [
+          "doctoral",
+          "master"
+        ],
         "type": "string"
       },
       "studentId": {
@@ -4487,7 +5105,11 @@
             ]
           }
         },
-        "required": ["note", "dueAt", "expired"],
+        "required": [
+          "note",
+          "dueAt",
+          "expired"
+        ],
         "type": "object"
       },
       "profile": {
@@ -4571,11 +5193,18 @@
         "type": "object"
       },
       "requestedStatus": {
-        "enum": ["doctoral", "master"],
+        "enum": [
+          "doctoral",
+          "master"
+        ],
         "type": "string"
       }
     },
-    "required": ["profile", "requestedStatus", "changeRequest"],
+    "required": [
+      "profile",
+      "requestedStatus",
+      "changeRequest"
+    ],
     "type": "object"
   },
   "get_lab_application_invite": {
@@ -4588,7 +5217,10 @@
         "type": "string"
       }
     },
-    "required": ["name", "expiresAt"],
+    "required": [
+      "name",
+      "expiresAt"
+    ],
     "type": "object"
   },
   "get_lab_application_status": {
@@ -4616,7 +5248,11 @@
                 ]
               }
             },
-            "required": ["note", "dueAt", "expired"],
+            "required": [
+              "note",
+              "dueAt",
+              "expired"
+            ],
             "type": "object"
           },
           {
@@ -4644,7 +5280,9 @@
                 "type": "string"
               }
             },
-            "required": ["kind"],
+            "required": [
+              "kind"
+            ],
             "type": "object"
           },
           {
@@ -4665,7 +5303,10 @@
                 ]
               }
             },
-            "required": ["kind", "note"],
+            "required": [
+              "kind",
+              "note"
+            ],
             "type": "object"
           },
           {
@@ -4676,7 +5317,9 @@
                 "type": "string"
               }
             },
-            "required": ["kind"],
+            "required": [
+              "kind"
+            ],
             "type": "object"
           },
           {
@@ -4747,7 +5390,10 @@
                   "type": "string"
                 }
               },
-              "required": ["atS", "text"],
+              "required": [
+                "atS",
+                "text"
+              ],
               "type": "object"
             },
             "type": "array"
@@ -4756,7 +5402,10 @@
             "type": "boolean"
           }
         },
-        "required": ["timed", "lines"],
+        "required": [
+          "timed",
+          "lines"
+        ],
         "type": "object"
       },
       {
@@ -4773,7 +5422,10 @@
                   "type": "string"
                 }
               },
-              "required": ["atS", "text"],
+              "required": [
+                "atS",
+                "text"
+              ],
               "type": "object"
             },
             "type": "array"
@@ -4782,7 +5434,10 @@
             "type": "boolean"
           }
         },
-        "required": ["timed", "lines"],
+        "required": [
+          "timed",
+          "lines"
+        ],
         "type": "object"
       }
     ]
@@ -4808,7 +5463,11 @@
                     "type": "string"
                   }
                 },
-                "required": ["id", "email", "name"],
+                "required": [
+                  "id",
+                  "email",
+                  "name"
+                ],
                 "type": "object"
               },
               "members": {
@@ -4859,13 +5518,22 @@
                       ]
                     }
                   },
-                  "required": ["id", "email", "role", "type", "status"],
+                  "required": [
+                    "id",
+                    "email",
+                    "role",
+                    "type",
+                    "status"
+                  ],
                   "type": "object"
                 },
                 "type": "array"
               }
             },
-            "required": ["group", "members"],
+            "required": [
+              "group",
+              "members"
+            ],
             "type": "object"
           },
           "status": {
@@ -4873,7 +5541,10 @@
             "type": "string"
           }
         },
-        "required": ["status", "data"],
+        "required": [
+          "status",
+          "data"
+        ],
         "type": "object"
       },
       {
@@ -4883,7 +5554,11 @@
             "type": "string"
           },
           "reason": {
-            "enum": ["denied", "google_permission", "not_managed"],
+            "enum": [
+              "denied",
+              "google_permission",
+              "not_managed"
+            ],
             "type": "string"
           },
           "results": {
@@ -4911,7 +5586,10 @@
                   "type": "string"
                 }
               },
-              "required": ["email", "outcome"],
+              "required": [
+                "email",
+                "outcome"
+              ],
               "type": "object"
             },
             "type": "array"
@@ -4924,7 +5602,11 @@
             "type": "string"
           }
         },
-        "required": ["status", "reason", "detail"],
+        "required": [
+          "status",
+          "reason",
+          "detail"
+        ],
         "type": "object"
       },
       {
@@ -4958,7 +5640,10 @@
                   "type": "string"
                 }
               },
-              "required": ["email", "outcome"],
+              "required": [
+                "email",
+                "outcome"
+              ],
               "type": "object"
             },
             "type": "array"
@@ -4971,7 +5656,10 @@
             "type": "string"
           }
         },
-        "required": ["status", "detail"],
+        "required": [
+          "status",
+          "detail"
+        ],
         "type": "object"
       },
       {
@@ -4982,7 +5670,9 @@
             "type": "string"
           }
         },
-        "required": ["status"],
+        "required": [
+          "status"
+        ],
         "type": "object"
       }
     ]
@@ -5002,7 +5692,11 @@
             "type": "string"
           }
         },
-        "required": ["contentType", "version", "base64"],
+        "required": [
+          "contentType",
+          "version",
+          "base64"
+        ],
         "type": "object"
       },
       {
@@ -5094,7 +5788,11 @@
         "type": "string"
       },
       "visibility": {
-        "enum": ["mixed", "private", "public"],
+        "enum": [
+          "mixed",
+          "private",
+          "public"
+        ],
         "type": "string"
       }
     },
@@ -5119,7 +5817,9 @@
         "type": "boolean"
       }
     },
-    "required": ["showEverywhere"],
+    "required": [
+      "showEverywhere"
+    ],
     "type": "object"
   },
   "get_my_appointment_schedule": {
@@ -5153,13 +5853,21 @@
                       "type": "number"
                     }
                   },
-                  "required": ["weekday", "start", "end"],
+                  "required": [
+                    "weekday",
+                    "start",
+                    "end"
+                  ],
                   "type": "object"
                 },
                 "type": "array"
               }
             },
-            "required": ["windows", "slotMinutes", "aheadDays"],
+            "required": [
+              "windows",
+              "slotMinutes",
+              "aheadDays"
+            ],
             "type": "object"
           },
           {
@@ -5168,7 +5876,10 @@
         ]
       }
     },
-    "required": ["linked", "schedule"],
+    "required": [
+      "linked",
+      "schedule"
+    ],
     "type": "object"
   },
   "get_my_calendar": {
@@ -5209,7 +5920,12 @@
                 ]
               }
             },
-            "required": ["email", "canList", "syncedAt", "syncError"],
+            "required": [
+              "email",
+              "canList",
+              "syncedAt",
+              "syncError"
+            ],
             "type": "object"
           },
           {
@@ -5244,7 +5960,12 @@
               "type": "string"
             },
             "kind": {
-              "enum": ["file", "google", "ics", "portal"],
+              "enum": [
+                "file",
+                "google",
+                "ics",
+                "portal"
+              ],
               "type": "string"
             },
             "label": {
@@ -5274,7 +5995,10 @@
               ]
             },
             "visibility": {
-              "enum": ["private", "public"],
+              "enum": [
+                "private",
+                "public"
+              ],
               "type": "string"
             }
           },
@@ -5296,7 +6020,11 @@
         "type": "array"
       }
     },
-    "required": ["configured", "google", "sources"],
+    "required": [
+      "configured",
+      "google",
+      "sources"
+    ],
     "type": "object"
   },
   "get_my_door_greeting": {
@@ -5316,7 +6044,11 @@
               "type": "string"
             }
           },
-          "required": ["id", "version", "label"],
+          "required": [
+            "id",
+            "version",
+            "label"
+          ],
           "type": "object"
         },
         "type": "array"
@@ -5335,7 +6067,11 @@
         ]
       }
     },
-    "required": ["suffix", "speak_name", "playlist"],
+    "required": [
+      "suffix",
+      "speak_name",
+      "playlist"
+    ],
     "type": "object"
   },
   "get_my_signature": {
@@ -5362,7 +6098,12 @@
         ]
       }
     },
-    "required": ["hasImage", "stamp", "corner", "updatedAt"],
+    "required": [
+      "hasImage",
+      "stamp",
+      "corner",
+      "updatedAt"
+    ],
     "type": "object"
   },
   "get_next_lab_meeting": {
@@ -5400,7 +6141,12 @@
                 ]
               },
               "kind": {
-                "enum": ["holiday", "regular", "speaker", "thesis"],
+                "enum": [
+                  "holiday",
+                  "regular",
+                  "speaker",
+                  "thesis"
+                ],
                 "type": "string"
               },
               "label": {
@@ -5458,7 +6204,12 @@
                         ]
                       }
                     },
-                    "required": ["id", "title", "url", "venue"],
+                    "required": [
+                      "id",
+                      "title",
+                      "url",
+                      "venue"
+                    ],
                     "type": "object"
                   },
                   {
@@ -5478,7 +6229,10 @@
                         "type": "string"
                       }
                     },
-                    "required": ["id", "name"],
+                    "required": [
+                      "id",
+                      "name"
+                    ],
                     "type": "object"
                   },
                   {
@@ -5500,7 +6254,11 @@
                       "type": "string"
                     }
                   },
-                  "required": ["id", "name", "manual"],
+                  "required": [
+                    "id",
+                    "name",
+                    "manual"
+                  ],
                   "type": "object"
                 },
                 "type": "array"
@@ -5568,7 +6326,9 @@
         ]
       }
     },
-    "required": ["meeting"],
+    "required": [
+      "meeting"
+    ],
     "type": "object"
   },
   "get_photo": {
@@ -5668,7 +6428,11 @@
               "type": "string"
             }
           },
-          "required": ["memberId", "name", "faceIds"],
+          "required": [
+            "memberId",
+            "name",
+            "faceIds"
+          ],
           "type": "object"
         },
         "type": "array"
@@ -5687,7 +6451,11 @@
               "type": "string"
             }
           },
-          "required": ["reaction", "userId", "name"],
+          "required": [
+            "reaction",
+            "userId",
+            "name"
+          ],
           "type": "object"
         },
         "type": "array"
@@ -5709,7 +6477,12 @@
               "type": "number"
             }
           },
-          "required": ["id", "mediaType", "width", "height"],
+          "required": [
+            "id",
+            "mediaType",
+            "width",
+            "height"
+          ],
           "type": "object"
         },
         "type": "array"
@@ -5822,11 +6595,21 @@
             "type": "string"
           },
           "visibility": {
-            "enum": ["private", "public"],
+            "enum": [
+              "private",
+              "public"
+            ],
             "type": "string"
           }
         },
-        "required": ["id", "title", "source", "visibility", "owner", "mine"],
+        "required": [
+          "id",
+          "title",
+          "source",
+          "visibility",
+          "owner",
+          "mine"
+        ],
         "type": "object"
       },
       "songs": {
@@ -5884,13 +6667,19 @@
               "type": "object"
             }
           },
-          "required": ["track", "liked"],
+          "required": [
+            "track",
+            "liked"
+          ],
           "type": "object"
         },
         "type": "array"
       }
     },
-    "required": ["playlist", "songs"],
+    "required": [
+      "playlist",
+      "songs"
+    ],
     "type": "object"
   },
   "get_profile": {
@@ -5980,7 +6769,11 @@
         "type": "string"
       }
     },
-    "required": ["filename", "contentType", "base64"],
+    "required": [
+      "filename",
+      "contentType",
+      "base64"
+    ],
     "type": "object"
   },
   "get_reimburse_balance": {
@@ -6053,7 +6846,13 @@
               "type": "number"
             }
           },
-          "required": ["applicantId", "name", "entries", "total", "owed"],
+          "required": [
+            "applicantId",
+            "name",
+            "entries",
+            "total",
+            "owed"
+          ],
           "type": "object"
         },
         "type": "array"
@@ -6072,13 +6871,20 @@
               "type": "number"
             }
           },
-          "required": ["month", "in", "out"],
+          "required": [
+            "month",
+            "in",
+            "out"
+          ],
           "type": "object"
         },
         "type": "array"
       }
     },
-    "required": ["months", "applicants"],
+    "required": [
+      "months",
+      "applicants"
+    ],
     "type": "object"
   },
   "get_stanny_budget": {
@@ -6139,7 +6945,12 @@
                       "type": "string"
                     }
                   },
-                  "required": ["level", "key", "text", "rolled"],
+                  "required": [
+                    "level",
+                    "key",
+                    "text",
+                    "rolled"
+                  ],
                   "type": "object"
                 },
                 "type": "array"
@@ -6161,7 +6972,12 @@
                       "type": "string"
                     }
                   },
-                  "required": ["id", "day", "surface", "summary"],
+                  "required": [
+                    "id",
+                    "day",
+                    "surface",
+                    "summary"
+                  ],
                   "type": "object"
                 },
                 "type": "array"
@@ -6184,7 +7000,12 @@
                       "type": "number"
                     }
                   },
-                  "required": ["id", "fact", "importance", "at"],
+                  "required": [
+                    "id",
+                    "fact",
+                    "importance",
+                    "at"
+                  ],
                   "type": "object"
                 },
                 "type": "array"
@@ -6242,17 +7063,33 @@
                   "type": "boolean"
                 }
               },
-              "required": ["id", "fact", "author", "mine", "at"],
+              "required": [
+                "id",
+                "fact",
+                "author",
+                "mine",
+                "at"
+              ],
               "type": "object"
             },
             "type": "array"
           },
           "scope": {
-            "enum": ["channel", "dm", "meeting", "member", "voice"],
+            "enum": [
+              "channel",
+              "dm",
+              "meeting",
+              "member",
+              "voice"
+            ],
             "type": "string"
           }
         },
-        "required": ["scope", "public", "private"],
+        "required": [
+          "scope",
+          "public",
+          "private"
+        ],
         "type": "object"
       },
       {
@@ -6282,17 +7119,33 @@
                   "type": "boolean"
                 }
               },
-              "required": ["id", "fact", "author", "mine", "at"],
+              "required": [
+                "id",
+                "fact",
+                "author",
+                "mine",
+                "at"
+              ],
               "type": "object"
             },
             "type": "array"
           },
           "scope": {
-            "enum": ["channel", "dm", "meeting", "member", "voice"],
+            "enum": [
+              "channel",
+              "dm",
+              "meeting",
+              "member",
+              "voice"
+            ],
             "type": "string"
           }
         },
-        "required": ["scope", "public", "private"],
+        "required": [
+          "scope",
+          "public",
+          "private"
+        ],
         "type": "object"
       }
     ]
@@ -6454,7 +7307,12 @@
               ]
             }
           },
-          "required": ["userId", "name", "remindable", "files"],
+          "required": [
+            "userId",
+            "name",
+            "remindable",
+            "files"
+          ],
           "type": "object"
         },
         "type": "array"
@@ -6519,7 +7377,12 @@
         "type": "object"
       }
     },
-    "required": ["trip", "admin", "mine", "people"],
+    "required": [
+      "trip",
+      "admin",
+      "mine",
+      "people"
+    ],
     "type": "object"
   },
   "get_trip_file": {
@@ -6535,7 +7398,11 @@
         "type": "string"
       }
     },
-    "required": ["filename", "contentType", "base64"],
+    "required": [
+      "filename",
+      "contentType",
+      "base64"
+    ],
     "type": "object"
   },
   "get_trip_stats": {
@@ -6568,13 +7435,21 @@
               ]
             }
           },
-          "required": ["userId", "name", "trips", "files", "bytes"],
+          "required": [
+            "userId",
+            "name",
+            "trips",
+            "files",
+            "bytes"
+          ],
           "type": "object"
         },
         "type": "array"
       }
     },
-    "required": ["members"],
+    "required": [
+      "members"
+    ],
     "type": "object"
   },
   "get_unread": {
@@ -6595,7 +7470,10 @@
                 "type": "number"
               }
             },
-            "required": ["channel_id", "last_read_seq"],
+            "required": [
+              "channel_id",
+              "last_read_seq"
+            ],
             "type": "object"
           },
           {
@@ -6604,7 +7482,10 @@
         ]
       }
     },
-    "required": ["count", "first"],
+    "required": [
+      "count",
+      "first"
+    ],
     "type": "object"
   },
   "get_unseen_release_notes": {
@@ -6628,13 +7509,20 @@
               "type": "string"
             }
           },
-          "required": ["slug", "body", "sha", "publishedAt"],
+          "required": [
+            "slug",
+            "body",
+            "sha",
+            "publishedAt"
+          ],
           "type": "object"
         },
         "type": "array"
       }
     },
-    "required": ["notes"],
+    "required": [
+      "notes"
+    ],
     "type": "object"
   },
   "get_wiki_page": {
@@ -6695,7 +7583,12 @@
               "type": "string"
             }
           },
-          "required": ["path", "category", "title", "happenedOn"],
+          "required": [
+            "path",
+            "category",
+            "title",
+            "happenedOn"
+          ],
           "type": "object"
         },
         "type": "array"
@@ -6712,7 +7605,10 @@
                 "type": "string"
               }
             },
-            "required": ["id", "name"],
+            "required": [
+              "id",
+              "name"
+            ],
             "type": "object"
           },
           {
@@ -6742,7 +7638,10 @@
                 "type": "string"
               }
             },
-            "required": ["person", "hidden"],
+            "required": [
+              "person",
+              "hidden"
+            ],
             "type": "object"
           },
           {
@@ -6773,7 +7672,11 @@
               "type": "string"
             }
           },
-          "required": ["level", "text", "slug"],
+          "required": [
+            "level",
+            "text",
+            "slug"
+          ],
           "type": "object"
         },
         "type": "array"
@@ -6805,7 +7708,11 @@
               "type": "string"
             }
           },
-          "required": ["page", "url", "stored"],
+          "required": [
+            "page",
+            "url",
+            "stored"
+          ],
           "type": "object"
         },
         "type": "array"
@@ -6890,7 +7797,10 @@
         "type": "string"
       }
     },
-    "required": ["userId", "app"],
+    "required": [
+      "userId",
+      "app"
+    ],
     "type": "object"
   },
   "grant_ssh_service": {
@@ -6900,7 +7810,9 @@
         "type": "boolean"
       }
     },
-    "required": ["granted"],
+    "required": [
+      "granted"
+    ],
     "type": "object"
   },
   "import_door_cards": {
@@ -6910,7 +7822,9 @@
         "type": "number"
       }
     },
-    "required": ["added"],
+    "required": [
+      "added"
+    ],
     "type": "object"
   },
   "import_ssh_keys": {
@@ -6923,7 +7837,10 @@
         "type": "number"
       }
     },
-    "required": ["added", "skipped"],
+    "required": [
+      "added",
+      "skipped"
+    ],
     "type": "object"
   },
   "import_wiki_page": {
@@ -6939,7 +7856,11 @@
         "type": "boolean"
       }
     },
-    "required": ["path", "revision", "sensitive"],
+    "required": [
+      "path",
+      "revision",
+      "sensitive"
+    ],
     "type": "object"
   },
   "invite_stanny_to_call": {
@@ -6949,7 +7870,9 @@
         "type": "boolean"
       }
     },
-    "required": ["invited"],
+    "required": [
+      "invited"
+    ],
     "type": "object"
   },
   "join_channel": {
@@ -6962,7 +7885,10 @@
         "type": "boolean"
       }
     },
-    "required": ["channel_id", "joined"],
+    "required": [
+      "channel_id",
+      "joined"
+    ],
     "type": "object"
   },
   "label_faces": {
@@ -6975,7 +7901,10 @@
         "type": "number"
       }
     },
-    "required": ["named", "matched"],
+    "required": [
+      "named",
+      "matched"
+    ],
     "type": "object"
   },
   "leave_channel": {
@@ -6988,7 +7917,10 @@
         "type": "boolean"
       }
     },
-    "required": ["channel_id", "left"],
+    "required": [
+      "channel_id",
+      "left"
+    ],
     "type": "object"
   },
   "like_song": {
@@ -6998,7 +7930,9 @@
         "type": "boolean"
       }
     },
-    "required": ["liked"],
+    "required": [
+      "liked"
+    ],
     "type": "object"
   },
   "list_activity": {
@@ -7096,7 +8030,9 @@
         "type": "array"
       }
     },
-    "required": ["activities"],
+    "required": [
+      "activities"
+    ],
     "type": "object"
   },
   "list_admins": {
@@ -7117,7 +8053,10 @@
                     "type": "string"
                   }
                 },
-                "required": ["userId", "name"],
+                "required": [
+                  "userId",
+                  "name"
+                ],
                 "type": "object"
               },
               "type": "array"
@@ -7153,13 +8092,19 @@
               "type": "string"
             }
           },
-          "required": ["app", "label", "admins"],
+          "required": [
+            "app",
+            "label",
+            "admins"
+          ],
           "type": "object"
         },
         "type": "array"
       }
     },
-    "required": ["apps"],
+    "required": [
+      "apps"
+    ],
     "type": "object"
   },
   "list_agent_notices": {
@@ -7193,7 +8138,11 @@
                           "type": "string"
                         }
                       },
-                      "required": ["id", "handle", "name"],
+                      "required": [
+                        "id",
+                        "handle",
+                        "name"
+                      ],
                       "type": "object"
                     },
                     {
@@ -7284,7 +8233,10 @@
                       "type": "string"
                     }
                   },
-                  "required": ["id", "name"],
+                  "required": [
+                    "id",
+                    "name"
+                  ],
                   "type": "object"
                 },
                 {
@@ -7298,7 +8250,10 @@
             "kind": {
               "anyOf": [
                 {
-                  "enum": ["message", "task"],
+                  "enum": [
+                    "message",
+                    "task"
+                  ],
                   "type": "string"
                 },
                 {
@@ -7313,18 +8268,30 @@
               "additionalProperties": false,
               "properties": {
                 "about": {
-                  "enum": ["agent", "owner"],
+                  "enum": [
+                    "agent",
+                    "owner"
+                  ],
                   "type": "string"
                 },
                 "kind": {
-                  "enum": ["announcement", "direct_message", "mention", "task"],
+                  "enum": [
+                    "announcement",
+                    "direct_message",
+                    "mention",
+                    "task"
+                  ],
                   "type": "string"
                 },
                 "text": {
                   "type": "string"
                 }
               },
-              "required": ["about", "kind", "text"],
+              "required": [
+                "about",
+                "kind",
+                "text"
+              ],
               "type": "object"
             },
             "subject": {
@@ -7386,7 +8353,9 @@
         "type": "array"
       }
     },
-    "required": ["notices"],
+    "required": [
+      "notices"
+    ],
     "type": "object"
   },
   "list_agents": {
@@ -7431,7 +8400,10 @@
                   "type": "string"
                 }
               },
-              "required": ["id", "name"],
+              "required": [
+                "id",
+                "name"
+              ],
               "type": "object"
             }
           },
@@ -7449,7 +8421,9 @@
         "type": "array"
       }
     },
-    "required": ["agents"],
+    "required": [
+      "agents"
+    ],
     "type": "object"
   },
   "list_announcements": {
@@ -7488,11 +8462,18 @@
                       "type": "number"
                     },
                     "status": {
-                      "enum": ["failed", "queued", "sent"],
+                      "enum": [
+                        "failed",
+                        "queued",
+                        "sent"
+                      ],
                       "type": "string"
                     }
                   },
-                  "required": ["status", "recipients"],
+                  "required": [
+                    "status",
+                    "recipients"
+                  ],
                   "type": "object"
                 },
                 {
@@ -7522,7 +8503,9 @@
         "type": "array"
       }
     },
-    "required": ["announcements"],
+    "required": [
+      "announcements"
+    ],
     "type": "object"
   },
   "list_api_keys": {
@@ -7584,7 +8567,9 @@
         "type": "array"
       }
     },
-    "required": ["keys"],
+    "required": [
+      "keys"
+    ],
     "type": "object"
   },
   "list_application_settings": {
@@ -7608,7 +8593,10 @@
               "type": "string"
             }
           },
-          "required": ["groupId", "address"],
+          "required": [
+            "groupId",
+            "address"
+          ],
           "type": "object"
         },
         "type": "array"
@@ -7627,7 +8615,11 @@
               "type": "string"
             }
           },
-          "required": ["userId", "name", "email"],
+          "required": [
+            "userId",
+            "name",
+            "email"
+          ],
           "type": "object"
         },
         "type": "array"
@@ -7643,7 +8635,10 @@
               "type": "string"
             }
           },
-          "required": ["groupId", "address"],
+          "required": [
+            "groupId",
+            "address"
+          ],
           "type": "object"
         },
         "type": "array"
@@ -7658,11 +8653,19 @@
             "type": "boolean"
           }
         },
-        "required": ["noProcessors", "noNotifiees"],
+        "required": [
+          "noProcessors",
+          "noNotifiees"
+        ],
         "type": "object"
       }
     },
-    "required": ["notifiees", "mailGroups", "offerableGroups", "warnings"],
+    "required": [
+      "notifiees",
+      "mailGroups",
+      "offerableGroups",
+      "warnings"
+    ],
     "type": "object"
   },
   "list_appointment_slots": {
@@ -7682,7 +8685,10 @@
               "type": "array"
             }
           },
-          "required": ["date", "starts"],
+          "required": [
+            "date",
+            "starts"
+          ],
           "type": "object"
         },
         "type": "array"
@@ -7700,7 +8706,13 @@
         "type": "boolean"
       }
     },
-    "required": ["name", "schedule", "synced", "slotMinutes", "days"],
+    "required": [
+      "name",
+      "schedule",
+      "synced",
+      "slotMinutes",
+      "days"
+    ],
     "type": "object"
   },
   "list_approve_documents": {
@@ -7756,7 +8768,11 @@
                     "type": "string"
                   }
                 },
-                "required": ["userId", "name", "signedAt"],
+                "required": [
+                  "userId",
+                  "name",
+                  "signedAt"
+                ],
                 "type": "object"
               },
               "type": "array"
@@ -7787,7 +8803,9 @@
         "type": "array"
       }
     },
-    "required": ["documents"],
+    "required": [
+      "documents"
+    ],
     "type": "object"
   },
   "list_assets": {
@@ -7826,7 +8844,10 @@
               "type": "string"
             },
             "kind": {
-              "enum": ["nonconsumable", "property"],
+              "enum": [
+                "nonconsumable",
+                "property"
+              ],
               "type": "string"
             },
             "location": {
@@ -7884,7 +8905,10 @@
         "type": "boolean"
       }
     },
-    "required": ["configured", "assets"],
+    "required": [
+      "configured",
+      "assets"
+    ],
     "type": "object"
   },
   "list_bento_orders": {
@@ -7945,7 +8969,9 @@
         "type": "array"
       }
     },
-    "required": ["orders"],
+    "required": [
+      "orders"
+    ],
     "type": "object"
   },
   "list_bento_restaurants": {
@@ -8009,7 +9035,9 @@
         "type": "array"
       }
     },
-    "required": ["restaurants"],
+    "required": [
+      "restaurants"
+    ],
     "type": "object"
   },
   "list_calendars": {
@@ -8042,7 +9070,11 @@
               "type": "string"
             },
             "visibility": {
-              "enum": ["mixed", "private", "public"],
+              "enum": [
+                "mixed",
+                "private",
+                "public"
+              ],
               "type": "string"
             }
           },
@@ -8059,7 +9091,9 @@
         "type": "array"
       }
     },
-    "required": ["calendars"],
+    "required": [
+      "calendars"
+    ],
     "type": "object"
   },
   "list_calls": {
@@ -8288,7 +9322,11 @@
         "type": "number"
       }
     },
-    "required": ["calls", "max_people", "max_cameras"],
+    "required": [
+      "calls",
+      "max_people",
+      "max_cameras"
+    ],
     "type": "object"
   },
   "list_channels": {
@@ -8315,7 +9353,11 @@
               ]
             }
           },
-          "required": ["name", "id", "topic"],
+          "required": [
+            "name",
+            "id",
+            "topic"
+          ],
           "type": "object"
         },
         "type": "array"
@@ -8344,7 +9386,11 @@
               "type": "string"
             },
             "kind": {
-              "enum": ["dm", "private", "public"],
+              "enum": [
+                "dm",
+                "private",
+                "public"
+              ],
               "type": "string"
             },
             "last_at": {
@@ -8370,7 +9416,11 @@
               "type": "string"
             },
             "notify": {
-              "enum": ["all", "mentions", "none"],
+              "enum": [
+                "all",
+                "mentions",
+                "none"
+              ],
               "type": "string"
             },
             "peer": {
@@ -8405,7 +9455,10 @@
                       "type": "string"
                     },
                     "kind": {
-                      "enum": ["agent", "member"],
+                      "enum": [
+                        "agent",
+                        "member"
+                      ],
                       "type": "string"
                     },
                     "label": {
@@ -8532,7 +9585,12 @@
                 "type": "string"
               }
             },
-            "required": ["kind", "id", "handle", "name"],
+            "required": [
+              "kind",
+              "id",
+              "handle",
+              "name"
+            ],
             "type": "object"
           },
           {
@@ -8552,7 +9610,12 @@
                 "type": "string"
               }
             },
-            "required": ["kind", "id", "handle", "name"],
+            "required": [
+              "kind",
+              "id",
+              "handle",
+              "name"
+            ],
             "type": "object"
           }
         ]
@@ -8598,7 +9661,10 @@
                     "type": "string"
                   },
                   "kind": {
-                    "enum": ["agent", "member"],
+                    "enum": [
+                      "agent",
+                      "member"
+                    ],
                     "type": "string"
                   },
                   "label": {
@@ -8657,7 +9723,11 @@
                 "type": "object"
               }
             },
-            "required": ["id", "name", "peer"],
+            "required": [
+              "id",
+              "name",
+              "peer"
+            ],
             "type": "object"
           },
           {
@@ -8699,7 +9769,10 @@
                     "type": "string"
                   },
                   "kind": {
-                    "enum": ["agent", "member"],
+                    "enum": [
+                      "agent",
+                      "member"
+                    ],
                     "type": "string"
                   },
                   "label": {
@@ -8758,7 +9831,11 @@
                 "type": "object"
               }
             },
-            "required": ["id", "name", "peer"],
+            "required": [
+              "id",
+              "name",
+              "peer"
+            ],
             "type": "object"
           },
           {
@@ -8807,7 +9884,10 @@
                     "type": "string"
                   },
                   "kind": {
-                    "enum": ["agent", "member"],
+                    "enum": [
+                      "agent",
+                      "member"
+                    ],
                     "type": "string"
                   },
                   "label": {
@@ -8866,7 +9946,11 @@
                 "type": "object"
               }
             },
-            "required": ["id", "name", "peer"],
+            "required": [
+              "id",
+              "name",
+              "peer"
+            ],
             "type": "object"
           },
           {
@@ -8908,7 +9992,10 @@
                     "type": "string"
                   },
                   "kind": {
-                    "enum": ["agent", "member"],
+                    "enum": [
+                      "agent",
+                      "member"
+                    ],
                     "type": "string"
                   },
                   "label": {
@@ -8967,7 +10054,11 @@
                 "type": "object"
               }
             },
-            "required": ["id", "name", "peer"],
+            "required": [
+              "id",
+              "name",
+              "peer"
+            ],
             "type": "object"
           },
           {
@@ -8976,7 +10067,13 @@
         ]
       }
     },
-    "required": ["me", "channels", "self_dm", "stanny_dm", "browse"],
+    "required": [
+      "me",
+      "channels",
+      "self_dm",
+      "stanny_dm",
+      "browse"
+    ],
     "type": "object"
   },
   "list_claims": {
@@ -8989,7 +10086,10 @@
             "depositAccount": {
               "anyOf": [
                 {
-                  "enum": ["esun", "post"],
+                  "enum": [
+                    "esun",
+                    "post"
+                  ],
                   "type": "string"
                 },
                 {
@@ -9005,14 +10105,22 @@
                     "type": "string"
                   },
                   "kind": {
-                    "enum": ["card_statement", "merged_invoice", "receipt"],
+                    "enum": [
+                      "card_statement",
+                      "merged_invoice",
+                      "receipt"
+                    ],
                     "type": "string"
                   },
                   "name": {
                     "type": "string"
                   }
                 },
-                "required": ["id", "name", "kind"],
+                "required": [
+                  "id",
+                  "name",
+                  "kind"
+                ],
                 "type": "object"
               },
               "type": "array"
@@ -9042,7 +10150,10 @@
                     ]
                   },
                   "currency": {
-                    "enum": ["TWD", "USD"],
+                    "enum": [
+                      "TWD",
+                      "USD"
+                    ],
                     "type": "string"
                   },
                   "id": {
@@ -9145,7 +10256,10 @@
               ]
             },
             "status": {
-              "enum": ["approved", "in_review"],
+              "enum": [
+                "approved",
+                "in_review"
+              ],
               "type": "string"
             }
           },
@@ -9163,7 +10277,9 @@
         "type": "array"
       }
     },
-    "required": ["claims"],
+    "required": [
+      "claims"
+    ],
     "type": "object"
   },
   "list_cloud_files": {
@@ -9194,7 +10310,13 @@
                   "type": "number"
                 }
               },
-              "required": ["name", "path", "folder", "size", "modified"],
+              "required": [
+                "name",
+                "path",
+                "folder",
+                "size",
+                "modified"
+              ],
               "type": "object"
             },
             "type": "array"
@@ -9207,7 +10329,12 @@
             "type": "string"
           }
         },
-        "required": ["configured", "linked", "path", "entries"],
+        "required": [
+          "configured",
+          "linked",
+          "path",
+          "entries"
+        ],
         "type": "object"
       },
       {
@@ -9228,7 +10355,12 @@
             "type": "string"
           }
         },
-        "required": ["configured", "linked", "path", "entries"],
+        "required": [
+          "configured",
+          "linked",
+          "path",
+          "entries"
+        ],
         "type": "object"
       }
     ]
@@ -9280,7 +10412,12 @@
                         ]
                       }
                     },
-                    "required": ["id", "email", "name", "username"],
+                    "required": [
+                      "id",
+                      "email",
+                      "name",
+                      "username"
+                    ],
                     "type": "object"
                   },
                   "type": "array"
@@ -9289,7 +10426,10 @@
                   "type": "string"
                 }
               },
-              "required": ["members", "name"],
+              "required": [
+                "members",
+                "name"
+              ],
               "type": "object"
             },
             "type": "array"
@@ -9300,7 +10440,9 @@
         ]
       }
     },
-    "required": ["cohorts"],
+    "required": [
+      "cohorts"
+    ],
     "type": "object"
   },
   "list_developer_apps": {
@@ -9373,7 +10515,9 @@
         "type": "array"
       }
     },
-    "required": ["apps"],
+    "required": [
+      "apps"
+    ],
     "type": "object"
   },
   "list_developer_scope_requests": {
@@ -9423,7 +10567,9 @@
         "type": "array"
       }
     },
-    "required": ["requests"],
+    "required": [
+      "requests"
+    ],
     "type": "object"
   },
   "list_door_card_changes": {
@@ -9504,7 +10650,9 @@
         "type": "array"
       }
     },
-    "required": ["changes"],
+    "required": [
+      "changes"
+    ],
     "type": "object"
   },
   "list_door_cards": {
@@ -9613,7 +10761,12 @@
                 "type": "boolean"
               }
             },
-            "required": ["at", "ok", "error", "detail"],
+            "required": [
+              "at",
+              "ok",
+              "error",
+              "detail"
+            ],
             "type": "object"
           },
           {
@@ -9633,13 +10786,20 @@
               "type": "string"
             }
           },
-          "required": ["cardId", "at"],
+          "required": [
+            "cardId",
+            "at"
+          ],
           "type": "object"
         },
         "type": "array"
       }
     },
-    "required": ["cards", "strangers", "lastCompare"],
+    "required": [
+      "cards",
+      "strangers",
+      "lastCompare"
+    ],
     "type": "object"
   },
   "list_door_events": {
@@ -9710,7 +10870,12 @@
               ]
             },
             "source": {
-              "enum": ["api", "card", "mcp", "web"],
+              "enum": [
+                "api",
+                "card",
+                "mcp",
+                "web"
+              ],
               "type": "string"
             },
             "userId": {
@@ -9741,7 +10906,9 @@
         "type": "array"
       }
     },
-    "required": ["events"],
+    "required": [
+      "events"
+    ],
     "type": "object"
   },
   "list_door_phrases": {
@@ -9865,7 +11032,12 @@
         "type": "array"
       }
     },
-    "required": ["mine", "defaults", "now", "can_edit_defaults"],
+    "required": [
+      "mine",
+      "defaults",
+      "now",
+      "can_edit_defaults"
+    ],
     "type": "object"
   },
   "list_door_sound_rules": {
@@ -9881,7 +11053,10 @@
         "type": "array"
       },
       "now_from": {
-        "enum": ["defaults", "schedule"],
+        "enum": [
+          "defaults",
+          "schedule"
+        ],
         "type": "string"
       },
       "now_sounds": {
@@ -9895,7 +11070,10 @@
               "type": "string"
             }
           },
-          "required": ["id", "label"],
+          "required": [
+            "id",
+            "label"
+          ],
           "type": "object"
         },
         "type": "array"
@@ -9930,7 +11108,10 @@
                     "type": "string"
                   }
                 },
-                "required": ["id", "label"],
+                "required": [
+                  "id",
+                  "label"
+                ],
                 "type": "object"
               },
               "type": "array"
@@ -9952,7 +11133,13 @@
         "type": "array"
       }
     },
-    "required": ["rules", "now", "now_sounds", "now_from", "can_edit"],
+    "required": [
+      "rules",
+      "now",
+      "now_sounds",
+      "now_from",
+      "can_edit"
+    ],
     "type": "object"
   },
   "list_door_sounds": {
@@ -10017,7 +11204,10 @@
         "type": "array"
       }
     },
-    "required": ["sounds", "can_edit_all"],
+    "required": [
+      "sounds",
+      "can_edit_all"
+    ],
     "type": "object"
   },
   "list_door_voice_clips": {
@@ -10041,7 +11231,12 @@
               "type": "string"
             }
           },
-          "required": ["id", "voice", "text", "createdAt"],
+          "required": [
+            "id",
+            "voice",
+            "text",
+            "createdAt"
+          ],
           "type": "object"
         },
         "type": "array"
@@ -10079,7 +11274,13 @@
             ]
           }
         },
-        "required": ["online", "voice", "text", "step", "steps"],
+        "required": [
+          "online",
+          "voice",
+          "text",
+          "step",
+          "steps"
+        ],
         "type": "object"
       },
       "missing": {
@@ -10093,7 +11294,10 @@
               "type": "string"
             }
           },
-          "required": ["voice", "text"],
+          "required": [
+            "voice",
+            "text"
+          ],
           "type": "object"
         },
         "type": "array"
@@ -10106,7 +11310,12 @@
         "type": "object"
       }
     },
-    "required": ["clips", "missing", "job", "voice_names"],
+    "required": [
+      "clips",
+      "missing",
+      "job",
+      "voice_names"
+    ],
     "type": "object"
   },
   "list_door_voices": {
@@ -10126,13 +11335,19 @@
               "type": "string"
             }
           },
-          "required": ["username", "name"],
+          "required": [
+            "username",
+            "name"
+          ],
           "type": "object"
         },
         "type": "array"
       }
     },
-    "required": ["lab", "voices"],
+    "required": [
+      "lab",
+      "voices"
+    ],
     "type": "object"
   },
   "list_expenses": {
@@ -10173,7 +11388,10 @@
               ]
             },
             "currency": {
-              "enum": ["TWD", "USD"],
+              "enum": [
+                "TWD",
+                "USD"
+              ],
               "type": "string"
             },
             "id": {
@@ -10223,7 +11441,10 @@
                     "type": "string"
                   }
                 },
-                "required": ["id", "name"],
+                "required": [
+                  "id",
+                  "name"
+                ],
                 "type": "object"
               },
               "type": "array"
@@ -10252,7 +11473,11 @@
               "type": "string"
             },
             "status": {
-              "enum": ["approved", "draft", "in_review"],
+              "enum": [
+                "approved",
+                "draft",
+                "in_review"
+              ],
               "type": "string"
             }
           },
@@ -10288,7 +11513,12 @@
         "type": "number"
       }
     },
-    "required": ["expenses", "projects", "totalTwd", "withoutTwd"],
+    "required": [
+      "expenses",
+      "projects",
+      "totalTwd",
+      "withoutTwd"
+    ],
     "type": "object"
   },
   "list_face_groups": {
@@ -10306,7 +11536,10 @@
                 "type": "string"
               }
             },
-            "required": ["id", "photoId"],
+            "required": [
+              "id",
+              "photoId"
+            ],
             "type": "object"
           },
           "type": "array"
@@ -10317,7 +11550,10 @@
         "type": "number"
       }
     },
-    "required": ["unnamed", "groups"],
+    "required": [
+      "unnamed",
+      "groups"
+    ],
     "type": "object"
   },
   "list_file_shares": {
@@ -10339,7 +11575,10 @@
                 "type": "string"
               }
             },
-            "required": ["url", "expires"],
+            "required": [
+              "url",
+              "expires"
+            ],
             "type": "object"
           },
           {
@@ -10362,14 +11601,20 @@
               ]
             },
             "kind": {
-              "enum": ["group", "member"],
+              "enum": [
+                "group",
+                "member"
+              ],
               "type": "string"
             },
             "name": {
               "type": "string"
             },
             "role": {
-              "enum": ["editor", "viewer"],
+              "enum": [
+                "editor",
+                "viewer"
+              ],
               "type": "string"
             },
             "share_id": {
@@ -10386,13 +11631,24 @@
               ]
             }
           },
-          "required": ["share_id", "kind", "user_id", "group", "name", "role"],
+          "required": [
+            "share_id",
+            "kind",
+            "user_id",
+            "group",
+            "name",
+            "role"
+          ],
           "type": "object"
         },
         "type": "array"
       }
     },
-    "required": ["id", "shares", "link"],
+    "required": [
+      "id",
+      "shares",
+      "link"
+    ],
     "type": "object"
   },
   "list_files": {
@@ -10406,7 +11662,10 @@
               "type": "string"
             },
             "kind": {
-              "enum": ["file", "folder"],
+              "enum": [
+                "file",
+                "folder"
+              ],
               "type": "string"
             },
             "modified": {
@@ -10423,7 +11682,14 @@
               "type": "number"
             }
           },
-          "required": ["shared", "id", "name", "kind", "size", "modified"],
+          "required": [
+            "shared",
+            "id",
+            "name",
+            "kind",
+            "size",
+            "modified"
+          ],
           "type": "object"
         },
         "type": "array"
@@ -10439,7 +11705,11 @@
         ]
       },
       "role": {
-        "enum": ["editor", "owner", "viewer"],
+        "enum": [
+          "editor",
+          "owner",
+          "viewer"
+        ],
         "type": "string"
       },
       "trail": {
@@ -10453,13 +11723,21 @@
               "type": "string"
             }
           },
-          "required": ["id", "name"],
+          "required": [
+            "id",
+            "name"
+          ],
           "type": "object"
         },
         "type": "array"
       }
     },
-    "required": ["folder_id", "role", "trail", "entries"],
+    "required": [
+      "folder_id",
+      "role",
+      "trail",
+      "entries"
+    ],
     "type": "object"
   },
   "list_game_leaderboard": {
@@ -10486,13 +11764,21 @@
               "type": "string"
             }
           },
-          "required": ["userId", "name", "score", "finishTimeMs", "at"],
+          "required": [
+            "userId",
+            "name",
+            "score",
+            "finishTimeMs",
+            "at"
+          ],
           "type": "object"
         },
         "type": "array"
       }
     },
-    "required": ["scores"],
+    "required": [
+      "scores"
+    ],
     "type": "object"
   },
   "list_group_epics": {
@@ -10516,7 +11802,11 @@
               "type": "number"
             },
             "kind": {
-              "enum": ["meeting", "report", "sync"],
+              "enum": [
+                "meeting",
+                "report",
+                "sync"
+              ],
               "type": "string"
             },
             "reviewIteration": {
@@ -10556,7 +11846,9 @@
         "type": "array"
       }
     },
-    "required": ["epics"],
+    "required": [
+      "epics"
+    ],
     "type": "object"
   },
   "list_home_pins": {
@@ -10569,7 +11861,9 @@
         "type": "array"
       }
     },
-    "required": ["services"],
+    "required": [
+      "services"
+    ],
     "type": "object"
   },
   "list_invited_bookings": {
@@ -10582,7 +11876,9 @@
         "type": "array"
       }
     },
-    "required": ["bookings"],
+    "required": [
+      "bookings"
+    ],
     "type": "object"
   },
   "list_ip_users": {
@@ -10648,7 +11944,11 @@
                 "type": "string"
               }
             },
-            "required": ["subnet", "dnsServers", "sourceUpdatedOn"],
+            "required": [
+              "subnet",
+              "dnsServers",
+              "sourceUpdatedOn"
+            ],
             "type": "object"
           },
           {
@@ -10657,7 +11957,10 @@
         ]
       }
     },
-    "required": ["settings", "entries"],
+    "required": [
+      "settings",
+      "entries"
+    ],
     "type": "object"
   },
   "list_lab_application_invites": {
@@ -10714,7 +12017,12 @@
           ]
         },
         "status": {
-          "enum": ["active", "expired", "revoked", "used"],
+          "enum": [
+            "active",
+            "expired",
+            "revoked",
+            "used"
+          ],
           "type": "string"
         },
         "usedAt": {
@@ -10760,7 +12068,13 @@
       "properties": {
         "assignableStatuses": {
           "items": {
-            "enum": ["assistant", "doctoral", "master", "teacher", "undergrad"],
+            "enum": [
+              "assistant",
+              "doctoral",
+              "master",
+              "teacher",
+              "undergrad"
+            ],
             "type": "string"
           },
           "type": "array"
@@ -10801,7 +12115,11 @@
                         "type": "string"
                       }
                     },
-                    "required": ["groupId", "address", "addedAt"],
+                    "required": [
+                      "groupId",
+                      "address",
+                      "addedAt"
+                    ],
                     "type": "object"
                   },
                   "type": "array"
@@ -10820,7 +12138,12 @@
                   "type": "string"
                 }
               },
-              "required": ["status", "cohort", "username", "mailGroups"],
+              "required": [
+                "status",
+                "cohort",
+                "username",
+                "mailGroups"
+              ],
               "type": "object"
             },
             {
@@ -10850,7 +12173,11 @@
                   ]
                 }
               },
-              "required": ["note", "dueAt", "expired"],
+              "required": [
+                "note",
+                "dueAt",
+                "expired"
+              ],
               "type": "object"
             },
             {
@@ -10891,7 +12218,11 @@
               "type": "array"
             }
           },
-          "required": ["labStatus", "cohort", "mailGroups"],
+          "required": [
+            "labStatus",
+            "cohort",
+            "mailGroups"
+          ],
           "type": "object"
         },
         "email": {
@@ -10919,7 +12250,11 @@
                 ]
               },
               "actorKind": {
-                "enum": ["admin", "applicant", "system"],
+                "enum": [
+                  "admin",
+                  "applicant",
+                  "system"
+                ],
                 "type": "string"
               },
               "at": {
@@ -10962,7 +12297,14 @@
                 "type": "string"
               }
             },
-            "required": ["id", "kind", "actorKind", "actorId", "changes", "at"],
+            "required": [
+              "id",
+              "kind",
+              "actorKind",
+              "actorId",
+              "changes",
+              "at"
+            ],
             "type": "object"
           },
           "type": "array"
@@ -11000,7 +12342,12 @@
                 "type": "string"
               }
             },
-            "required": ["id", "status", "createdAt", "closedAt"],
+            "required": [
+              "id",
+              "status",
+              "createdAt",
+              "closedAt"
+            ],
             "type": "object"
           },
           "type": "array"
@@ -11034,7 +12381,10 @@
                   ]
                 }
               },
-              "required": ["name", "createdBy"],
+              "required": [
+                "name",
+                "createdBy"
+              ],
               "type": "object"
             },
             {
@@ -11190,7 +12540,10 @@
                         "type": "string"
                       }
                     },
-                    "required": ["name", "completedAt"],
+                    "required": [
+                      "name",
+                      "completedAt"
+                    ],
                     "type": "object"
                   },
                   "type": "array"
@@ -11213,7 +12566,10 @@
           ]
         },
         "requestedStatus": {
-          "enum": ["doctoral", "master"],
+          "enum": [
+            "doctoral",
+            "master"
+          ],
           "type": "string"
         },
         "reviewNote": {
@@ -11337,7 +12693,9 @@
         "type": "array"
       }
     },
-    "required": ["members"],
+    "required": [
+      "members"
+    ],
     "type": "object"
   },
   "list_lab_meetings": {
@@ -11374,7 +12732,12 @@
               ]
             },
             "kind": {
-              "enum": ["holiday", "regular", "speaker", "thesis"],
+              "enum": [
+                "holiday",
+                "regular",
+                "speaker",
+                "thesis"
+              ],
               "type": "string"
             },
             "label": {
@@ -11432,7 +12795,12 @@
                       ]
                     }
                   },
-                  "required": ["id", "title", "url", "venue"],
+                  "required": [
+                    "id",
+                    "title",
+                    "url",
+                    "venue"
+                  ],
                   "type": "object"
                 },
                 {
@@ -11452,7 +12820,10 @@
                       "type": "string"
                     }
                   },
-                  "required": ["id", "name"],
+                  "required": [
+                    "id",
+                    "name"
+                  ],
                   "type": "object"
                 },
                 {
@@ -11474,7 +12845,11 @@
                     "type": "string"
                   }
                 },
-                "required": ["id", "name", "manual"],
+                "required": [
+                  "id",
+                  "name",
+                  "manual"
+                ],
                 "type": "object"
               },
               "type": "array"
@@ -11539,7 +12914,9 @@
         "type": "array"
       }
     },
-    "required": ["meetings"],
+    "required": [
+      "meetings"
+    ],
     "type": "object"
   },
   "list_lab_members": {
@@ -11689,19 +13066,28 @@
                     "type": "string"
                   }
                 },
-                "required": ["userId", "name", "reason"],
+                "required": [
+                  "userId",
+                  "name",
+                  "reason"
+                ],
                 "type": "object"
               },
               "type": "array"
             }
           },
-          "required": ["date", "members"],
+          "required": [
+            "date",
+            "members"
+          ],
           "type": "object"
         },
         "type": "array"
       }
     },
-    "required": ["dates"],
+    "required": [
+      "dates"
+    ],
     "type": "object"
   },
   "list_liked_songs": {
@@ -11763,13 +13149,18 @@
               "type": "object"
             }
           },
-          "required": ["track", "likedAt"],
+          "required": [
+            "track",
+            "likedAt"
+          ],
           "type": "object"
         },
         "type": "array"
       }
     },
-    "required": ["songs"],
+    "required": [
+      "songs"
+    ],
     "type": "object"
   },
   "list_mail_group_changes": {
@@ -11813,13 +13204,22 @@
               "type": "string"
             }
           },
-          "required": ["at", "actor", "email", "action", "outcome", "detail"],
+          "required": [
+            "at",
+            "actor",
+            "email",
+            "action",
+            "outcome",
+            "detail"
+          ],
           "type": "object"
         },
         "type": "array"
       }
     },
-    "required": ["changes"],
+    "required": [
+      "changes"
+    ],
     "type": "object"
   },
   "list_mail_group_managers": {
@@ -11836,13 +13236,18 @@
               "type": "string"
             }
           },
-          "required": ["userId", "name"],
+          "required": [
+            "userId",
+            "name"
+          ],
           "type": "object"
         },
         "type": "array"
       }
     },
-    "required": ["managers"],
+    "required": [
+      "managers"
+    ],
     "type": "object"
   },
   "list_mail_groups": {
@@ -11864,7 +13269,11 @@
                   "type": "string"
                 }
               },
-              "required": ["id", "email", "name"],
+              "required": [
+                "id",
+                "email",
+                "name"
+              ],
               "type": "object"
             },
             "type": "array"
@@ -11874,7 +13283,10 @@
             "type": "string"
           }
         },
-        "required": ["status", "data"],
+        "required": [
+          "status",
+          "data"
+        ],
         "type": "object"
       },
       {
@@ -11885,7 +13297,9 @@
             "type": "string"
           }
         },
-        "required": ["status"],
+        "required": [
+          "status"
+        ],
         "type": "object"
       }
     ]
@@ -11946,7 +13360,11 @@
               ]
             },
             "status": {
-              "enum": ["failed", "queued", "sent"],
+              "enum": [
+                "failed",
+                "queued",
+                "sent"
+              ],
               "type": "string"
             },
             "subject": {
@@ -11977,7 +13395,9 @@
         "type": "array"
       }
     },
-    "required": ["mails"],
+    "required": [
+      "mails"
+    ],
     "type": "object"
   },
   "list_meeting_changes": {
@@ -12119,7 +13539,9 @@
         "type": "array"
       }
     },
-    "required": ["changes"],
+    "required": [
+      "changes"
+    ],
     "type": "object"
   },
   "list_meetings": {
@@ -12153,7 +13575,10 @@
                     "type": "string"
                   }
                 },
-                "required": ["name", "email"],
+                "required": [
+                  "name",
+                  "email"
+                ],
                 "type": "object"
               },
               "type": "array"
@@ -12234,11 +13659,19 @@
                       ]
                     },
                     "status": {
-                      "enum": ["failed", "pending", "success"],
+                      "enum": [
+                        "failed",
+                        "pending",
+                        "success"
+                      ],
                       "type": "string"
                     }
                   },
-                  "required": ["status", "joinUrl", "error"],
+                  "required": [
+                    "status",
+                    "joinUrl",
+                    "error"
+                  ],
                   "type": "object"
                 },
                 {
@@ -12332,7 +13765,9 @@
         "type": "array"
       }
     },
-    "required": ["bookings"],
+    "required": [
+      "bookings"
+    ],
     "type": "object"
   },
   "list_member_aliases": {
@@ -12348,7 +13783,10 @@
         "type": "string"
       }
     },
-    "required": ["user_id", "aliases"],
+    "required": [
+      "user_id",
+      "aliases"
+    ],
     "type": "object"
   },
   "list_member_ssh_keys": {
@@ -12385,7 +13823,12 @@
               ]
             }
           },
-          "required": ["label", "machine", "description", "fingerprint"],
+          "required": [
+            "label",
+            "machine",
+            "description",
+            "fingerprint"
+          ],
           "type": "object"
         },
         "type": "array"
@@ -12403,7 +13846,12 @@
         "type": "string"
       }
     },
-    "required": ["username", "name", "keys", "details"],
+    "required": [
+      "username",
+      "name",
+      "keys",
+      "details"
+    ],
     "type": "object"
   },
   "list_members": {
@@ -12443,7 +13891,14 @@
           ]
         }
       },
-      "required": ["id", "name", "username", "email", "avatar", "active"],
+      "required": [
+        "id",
+        "name",
+        "username",
+        "email",
+        "avatar",
+        "active"
+      ],
       "type": "object"
     },
     "type": "array"
@@ -12488,7 +13943,10 @@
                     "type": "string"
                   },
                   "kind": {
-                    "enum": ["agent", "member"],
+                    "enum": [
+                      "agent",
+                      "member"
+                    ],
                     "type": "string"
                   },
                   "label": {
@@ -12544,13 +14002,21 @@
               "type": "array"
             }
           },
-          "required": ["emoji", "count", "mine", "people"],
+          "required": [
+            "emoji",
+            "count",
+            "mine",
+            "people"
+          ],
           "type": "object"
         },
         "type": "array"
       }
     },
-    "required": ["message_id", "reactions"],
+    "required": [
+      "message_id",
+      "reactions"
+    ],
     "type": "object"
   },
   "list_messages": {
@@ -12594,7 +14060,10 @@
                     "type": "string"
                   },
                   "kind": {
-                    "enum": ["file", "image"],
+                    "enum": [
+                      "file",
+                      "image"
+                    ],
                     "type": "string"
                   },
                   "name": {
@@ -13041,7 +14510,10 @@
               "type": "string"
             },
             "origin": {
-              "enum": ["agent", "human"],
+              "enum": [
+                "agent",
+                "human"
+              ],
               "type": "string"
             },
             "reactions": {
@@ -13078,7 +14550,10 @@
                           "type": "string"
                         },
                         "kind": {
-                          "enum": ["agent", "member"],
+                          "enum": [
+                            "agent",
+                            "member"
+                          ],
                           "type": "string"
                         },
                         "label": {
@@ -13134,7 +14609,12 @@
                     "type": "array"
                   }
                 },
-                "required": ["emoji", "count", "mine", "people"],
+                "required": [
+                  "emoji",
+                  "count",
+                  "mine",
+                  "people"
+                ],
                 "type": "object"
               },
               "type": "array"
@@ -13158,7 +14638,10 @@
                       ]
                     }
                   },
-                  "required": ["count", "last_at"],
+                  "required": [
+                    "count",
+                    "last_at"
+                  ],
                   "type": "object"
                 },
                 {
@@ -13225,7 +14708,9 @@
             "system": {
               "anyOf": [
                 {
-                  "enum": ["nickname"],
+                  "enum": [
+                    "nickname"
+                  ],
                   "type": "string"
                 },
                 {
@@ -13323,7 +14808,11 @@
                       "type": "string"
                     }
                   },
-                  "required": ["status", "due_on", "assignees"],
+                  "required": [
+                    "status",
+                    "due_on",
+                    "assignees"
+                  ],
                   "type": "object"
                 },
                 {
@@ -13378,7 +14867,12 @@
         "type": "array"
       }
     },
-    "required": ["channel_id", "last_seq", "last_read_seq", "messages"],
+    "required": [
+      "channel_id",
+      "last_seq",
+      "last_read_seq",
+      "messages"
+    ],
     "type": "object"
   },
   "list_my_agents": {
@@ -13455,7 +14949,10 @@
                             "type": "string"
                           }
                         },
-                        "required": ["client", "via"],
+                        "required": [
+                          "client",
+                          "via"
+                        ],
                         "type": "object"
                       },
                       {
@@ -13495,7 +14992,10 @@
                   "type": "string"
                 }
               },
-              "required": ["id", "name"],
+              "required": [
+                "id",
+                "name"
+              ],
               "type": "object"
             },
             "primary": {
@@ -13585,7 +15085,9 @@
         "type": "array"
       }
     },
-    "required": ["agents"],
+    "required": [
+      "agents"
+    ],
     "type": "object"
   },
   "list_my_appointments": {
@@ -13678,7 +15180,10 @@
         "type": "array"
       }
     },
-    "required": ["withMe", "byMe"],
+    "required": [
+      "withMe",
+      "byMe"
+    ],
     "type": "object"
   },
   "list_my_authorizations": {
@@ -13709,7 +15214,13 @@
               "type": "array"
             }
           },
-          "required": ["id", "app", "scopes", "createdAt", "expiresAt"],
+          "required": [
+            "id",
+            "app",
+            "scopes",
+            "createdAt",
+            "expiresAt"
+          ],
           "type": "object"
         },
         "type": "array"
@@ -13718,7 +15229,10 @@
         "type": "string"
       }
     },
-    "required": ["keycloakConsole", "grants"],
+    "required": [
+      "keycloakConsole",
+      "grants"
+    ],
     "type": "object"
   },
   "list_my_door_cards": {
@@ -13752,13 +15266,21 @@
               "type": "string"
             }
           },
-          "required": ["card", "holderName", "note", "syncState", "createdAt"],
+          "required": [
+            "card",
+            "holderName",
+            "note",
+            "syncState",
+            "createdAt"
+          ],
           "type": "object"
         },
         "type": "array"
       }
     },
-    "required": ["cards"],
+    "required": [
+      "cards"
+    ],
     "type": "object"
   },
   "list_my_door_events": {
@@ -13826,7 +15348,12 @@
               ]
             },
             "source": {
-              "enum": ["api", "card", "mcp", "web"],
+              "enum": [
+                "api",
+                "card",
+                "mcp",
+                "web"
+              ],
               "type": "string"
             }
           },
@@ -13845,7 +15372,9 @@
         "type": "array"
       }
     },
-    "required": ["events"],
+    "required": [
+      "events"
+    ],
     "type": "object"
   },
   "list_my_inbox": {
@@ -13878,7 +15407,13 @@
               "type": "string"
             }
           },
-          "required": ["id", "title", "author", "at", "snippet"],
+          "required": [
+            "id",
+            "title",
+            "author",
+            "at",
+            "snippet"
+          ],
           "type": "object"
         },
         "type": "array"
@@ -13905,7 +15440,10 @@
                       "type": "string"
                     }
                   },
-                  "required": ["id", "name"],
+                  "required": [
+                    "id",
+                    "name"
+                  ],
                   "type": "object"
                 },
                 {
@@ -13949,11 +15487,20 @@
                       ]
                     },
                     "status": {
-                      "enum": ["blocked", "cancelled", "doing", "done", "open"],
+                      "enum": [
+                        "blocked",
+                        "cancelled",
+                        "doing",
+                        "done",
+                        "open"
+                      ],
                       "type": "string"
                     }
                   },
-                  "required": ["status", "due_on"],
+                  "required": [
+                    "status",
+                    "due_on"
+                  ],
                   "type": "object"
                 },
                 {
@@ -13982,7 +15529,10 @@
         "type": "array"
       }
     },
-    "required": ["announcements", "threads"],
+    "required": [
+      "announcements",
+      "threads"
+    ],
     "type": "object"
   },
   "list_my_mail_groups": {
@@ -14014,7 +15564,11 @@
                   ]
                 }
               },
-              "required": ["email", "name", "via"],
+              "required": [
+                "email",
+                "name",
+                "via"
+              ],
               "type": "object"
             },
             "type": "array"
@@ -14024,7 +15578,11 @@
             "type": "string"
           }
         },
-        "required": ["status", "address", "data"],
+        "required": [
+          "status",
+          "address",
+          "data"
+        ],
         "type": "object"
       },
       {
@@ -14035,7 +15593,9 @@
             "type": "string"
           }
         },
-        "required": ["status"],
+        "required": [
+          "status"
+        ],
         "type": "object"
       }
     ]
@@ -14149,7 +15709,12 @@
               "type": "string"
             }
           },
-          "required": ["keyId", "keyIds", "slug", "name"],
+          "required": [
+            "keyId",
+            "keyIds",
+            "slug",
+            "name"
+          ],
           "type": "object"
         },
         "type": "array"
@@ -14165,7 +15730,12 @@
         ]
       }
     },
-    "required": ["username", "name", "keys", "services"],
+    "required": [
+      "username",
+      "name",
+      "keys",
+      "services"
+    ],
     "type": "object"
   },
   "list_paper_tags": {
@@ -14185,13 +15755,19 @@
               "type": "number"
             }
           },
-          "required": ["id", "name", "papers"],
+          "required": [
+            "id",
+            "name",
+            "papers"
+          ],
           "type": "object"
         },
         "type": "array"
       }
     },
-    "required": ["tags"],
+    "required": [
+      "tags"
+    ],
     "type": "object"
   },
   "list_papers": {
@@ -14215,7 +15791,10 @@
                     "type": "string"
                   }
                 },
-                "required": ["id", "name"],
+                "required": [
+                  "id",
+                  "name"
+                ],
                 "type": "object"
               },
               "type": "array"
@@ -14254,7 +15833,11 @@
                     ]
                   }
                 },
-                "required": ["date", "presenter", "past"],
+                "required": [
+                  "date",
+                  "presenter",
+                  "past"
+                ],
                 "type": "object"
               },
               "type": "array"
@@ -14270,7 +15853,14 @@
               ]
             }
           },
-          "required": ["tags", "uses", "id", "title", "url", "venue"],
+          "required": [
+            "tags",
+            "uses",
+            "id",
+            "title",
+            "url",
+            "venue"
+          ],
           "type": "object"
         },
         "type": "array"
@@ -14279,7 +15869,10 @@
         "type": "boolean"
       }
     },
-    "required": ["showPresented", "papers"],
+    "required": [
+      "showPresented",
+      "papers"
+    ],
     "type": "object"
   },
   "list_photo_label_revisions": {
@@ -14315,7 +15908,10 @@
                       "type": "string"
                     }
                   },
-                  "required": ["id", "name"],
+                  "required": [
+                    "id",
+                    "name"
+                  ],
                   "type": "object"
                 },
                 {
@@ -14333,13 +15929,21 @@
               "type": "array"
             }
           },
-          "required": ["editedBy", "id", "description", "tags", "editedAt"],
+          "required": [
+            "editedBy",
+            "id",
+            "description",
+            "tags",
+            "editedAt"
+          ],
           "type": "object"
         },
         "type": "array"
       }
     },
-    "required": ["revisions"],
+    "required": [
+      "revisions"
+    ],
     "type": "object"
   },
   "list_photo_people": {
@@ -14359,7 +15963,12 @@
           "type": "number"
         }
       },
-      "required": ["memberId", "name", "photoCount", "coverFaceId"],
+      "required": [
+        "memberId",
+        "name",
+        "photoCount",
+        "coverFaceId"
+      ],
       "type": "object"
     },
     "type": "array"
@@ -14378,7 +15987,11 @@
           "type": "string"
         }
       },
-      "required": ["id", "name", "count"],
+      "required": [
+        "id",
+        "name",
+        "count"
+      ],
       "type": "object"
     },
     "type": "array"
@@ -14489,7 +16102,10 @@
         "type": "array"
       }
     },
-    "required": ["photos", "nextOffset"],
+    "required": [
+      "photos",
+      "nextOffset"
+    ],
     "type": "object"
   },
   "list_played": {
@@ -14500,7 +16116,12 @@
           "additionalProperties": false,
           "properties": {
             "addedAs": {
-              "enum": ["auto", "cut_in", "next", "queue"],
+              "enum": [
+                "auto",
+                "cut_in",
+                "next",
+                "queue"
+              ],
               "type": "string"
             },
             "addedBy": {
@@ -14555,7 +16176,13 @@
               ]
             },
             "status": {
-              "enum": ["done", "playing", "queued", "removed", "skipped"],
+              "enum": [
+                "done",
+                "playing",
+                "queued",
+                "removed",
+                "skipped"
+              ],
               "type": "string"
             },
             "track": {
@@ -14623,7 +16250,9 @@
         "type": "array"
       }
     },
-    "required": ["items"],
+    "required": [
+      "items"
+    ],
     "type": "object"
   },
   "list_playlists": {
@@ -14656,7 +16285,10 @@
               "type": "string"
             },
             "visibility": {
-              "enum": ["private", "public"],
+              "enum": [
+                "private",
+                "public"
+              ],
               "type": "string"
             }
           },
@@ -14700,7 +16332,10 @@
               "type": "string"
             },
             "visibility": {
-              "enum": ["private", "public"],
+              "enum": [
+                "private",
+                "public"
+              ],
               "type": "string"
             }
           },
@@ -14718,7 +16353,10 @@
         "type": "array"
       }
     },
-    "required": ["playlists", "shared"],
+    "required": [
+      "playlists",
+      "shared"
+    ],
     "type": "object"
   },
   "list_presenters": {
@@ -14793,7 +16431,9 @@
         "type": "array"
       }
     },
-    "required": ["presenters"],
+    "required": [
+      "presenters"
+    ],
     "type": "object"
   },
   "list_project_groups": {
@@ -14823,7 +16463,11 @@
                     "type": "string"
                   }
                 },
-                "required": ["name", "email", "username"],
+                "required": [
+                  "name",
+                  "email",
+                  "username"
+                ],
                 "type": "object"
               },
               "type": "array"
@@ -14850,7 +16494,9 @@
         "type": "array"
       }
     },
-    "required": ["groups"],
+    "required": [
+      "groups"
+    ],
     "type": "object"
   },
   "list_push_devices": {
@@ -14886,7 +16532,12 @@
               ]
             }
           },
-          "required": ["id", "device", "added_at", "last_push_at"],
+          "required": [
+            "id",
+            "device",
+            "added_at",
+            "last_push_at"
+          ],
           "type": "object"
         },
         "type": "array"
@@ -14902,7 +16553,11 @@
         ]
       }
     },
-    "required": ["available", "public_key", "devices"],
+    "required": [
+      "available",
+      "public_key",
+      "devices"
+    ],
     "type": "object"
   },
   "list_queue": {
@@ -14913,7 +16568,12 @@
           "additionalProperties": false,
           "properties": {
             "addedAs": {
-              "enum": ["auto", "cut_in", "next", "queue"],
+              "enum": [
+                "auto",
+                "cut_in",
+                "next",
+                "queue"
+              ],
               "type": "string"
             },
             "addedBy": {
@@ -14968,7 +16628,13 @@
               ]
             },
             "status": {
-              "enum": ["done", "playing", "queued", "removed", "skipped"],
+              "enum": [
+                "done",
+                "playing",
+                "queued",
+                "removed",
+                "skipped"
+              ],
               "type": "string"
             },
             "track": {
@@ -15036,7 +16702,9 @@
         "type": "array"
       }
     },
-    "required": ["items"],
+    "required": [
+      "items"
+    ],
     "type": "object"
   },
   "list_receipts": {
@@ -15067,7 +16735,11 @@
               "type": "string"
             },
             "kind": {
-              "enum": ["card_statement", "merged_invoice", "receipt"],
+              "enum": [
+                "card_statement",
+                "merged_invoice",
+                "receipt"
+              ],
               "type": "string"
             },
             "name": {
@@ -15102,7 +16774,9 @@
         "type": "array"
       }
     },
-    "required": ["receipts"],
+    "required": [
+      "receipts"
+    ],
     "type": "object"
   },
   "list_reimburse_entries": {
@@ -15201,7 +16875,13 @@
                   ]
                 }
               },
-              "required": ["kind", "id", "date", "amount", "note"],
+              "required": [
+                "kind",
+                "id",
+                "date",
+                "amount",
+                "note"
+              ],
               "type": "object"
             }
           ]
@@ -15209,7 +16889,9 @@
         "type": "array"
       }
     },
-    "required": ["entries"],
+    "required": [
+      "entries"
+    ],
     "type": "object"
   },
   "list_release_notes": {
@@ -15233,13 +16915,20 @@
               "type": "string"
             }
           },
-          "required": ["slug", "body", "sha", "publishedAt"],
+          "required": [
+            "slug",
+            "body",
+            "sha",
+            "publishedAt"
+          ],
           "type": "object"
         },
         "type": "array"
       }
     },
-    "required": ["notes"],
+    "required": [
+      "notes"
+    ],
     "type": "object"
   },
   "list_room_availability": {
@@ -15329,7 +17018,12 @@
                         "type": "string"
                       },
                       "tier": {
-                        "enum": ["free", "full", "lab", "paid"],
+                        "enum": [
+                          "free",
+                          "full",
+                          "lab",
+                          "paid"
+                        ],
                         "type": "string"
                       }
                     },
@@ -15346,7 +17040,11 @@
                   "type": "array"
                 }
               },
-              "required": ["labBookings", "runs", "date"],
+              "required": [
+                "labBookings",
+                "runs",
+                "date"
+              ],
               "type": "object"
             },
             {
@@ -15442,7 +17140,11 @@
                   "type": "array"
                 }
               },
-              "required": ["labBookings", "slots", "date"],
+              "required": [
+                "labBookings",
+                "slots",
+                "date"
+              ],
               "type": "object"
             }
           ]
@@ -15450,7 +17152,9 @@
         "type": "array"
       }
     },
-    "required": ["days"],
+    "required": [
+      "days"
+    ],
     "type": "object"
   },
   "list_service_keys": {
@@ -15515,7 +17219,9 @@
         "type": "array"
       }
     },
-    "required": ["keys"],
+    "required": [
+      "keys"
+    ],
     "type": "object"
   },
   "list_shared_files": {
@@ -15529,7 +17235,10 @@
               "type": "string"
             },
             "kind": {
-              "enum": ["file", "folder"],
+              "enum": [
+                "file",
+                "folder"
+              ],
               "type": "string"
             },
             "modified": {
@@ -15543,7 +17252,11 @@
               "type": "string"
             },
             "role": {
-              "enum": ["editor", "owner", "viewer"],
+              "enum": [
+                "editor",
+                "owner",
+                "viewer"
+              ],
               "type": "string"
             },
             "size": {
@@ -15564,7 +17277,9 @@
         "type": "array"
       }
     },
-    "required": ["entries"],
+    "required": [
+      "entries"
+    ],
     "type": "object"
   },
   "list_ssh_key_changes": {
@@ -15635,7 +17350,9 @@
         "type": "array"
       }
     },
-    "required": ["changes"],
+    "required": [
+      "changes"
+    ],
     "type": "object"
   },
   "list_ssh_key_members": {
@@ -15701,13 +17418,19 @@
               "type": "string"
             }
           },
-          "required": ["username", "name", "keys"],
+          "required": [
+            "username",
+            "name",
+            "keys"
+          ],
           "type": "object"
         },
         "type": "array"
       }
     },
-    "required": ["members"],
+    "required": [
+      "members"
+    ],
     "type": "object"
   },
   "list_ssh_services": {
@@ -15732,7 +17455,10 @@
                     "type": "string"
                   }
                 },
-                "required": ["userId", "name"],
+                "required": [
+                  "userId",
+                  "name"
+                ],
                 "type": "object"
               },
               "type": "array"
@@ -15779,7 +17505,9 @@
         "type": "array"
       }
     },
-    "required": ["services"],
+    "required": [
+      "services"
+    ],
     "type": "object"
   },
   "list_standing_meetings": {
@@ -15819,7 +17547,10 @@
                     "type": "string"
                   }
                 },
-                "required": ["name", "email"],
+                "required": [
+                  "name",
+                  "email"
+                ],
                 "type": "object"
               },
               "type": "array"
@@ -15903,7 +17634,11 @@
                       "type": "string"
                     }
                   },
-                  "required": ["date", "startTime", "endTime"],
+                  "required": [
+                    "date",
+                    "startTime",
+                    "endTime"
+                  ],
                   "type": "object"
                 },
                 {
@@ -15970,7 +17705,9 @@
         "type": "array"
       }
     },
-    "required": ["series"],
+    "required": [
+      "series"
+    ],
     "type": "object"
   },
   "list_stanny_dm": {
@@ -15991,7 +17728,10 @@
               "type": "string"
             },
             "from": {
-              "enum": ["member", "stanny"],
+              "enum": [
+                "member",
+                "stanny"
+              ],
               "type": "string"
             },
             "id": {
@@ -16001,13 +17741,22 @@
               "type": "number"
             }
           },
-          "required": ["id", "seq", "from", "body", "at"],
+          "required": [
+            "id",
+            "seq",
+            "from",
+            "body",
+            "at"
+          ],
           "type": "object"
         },
         "type": "array"
       }
     },
-    "required": ["channel_id", "messages"],
+    "required": [
+      "channel_id",
+      "messages"
+    ],
     "type": "object"
   },
   "list_trash": {
@@ -16025,7 +17774,10 @@
               "type": "string"
             },
             "kind": {
-              "enum": ["file", "folder"],
+              "enum": [
+                "file",
+                "folder"
+              ],
               "type": "string"
             },
             "modified": {
@@ -16057,7 +17809,9 @@
         "type": "array"
       }
     },
-    "required": ["entries"],
+    "required": [
+      "entries"
+    ],
     "type": "object"
   },
   "list_trips": {
@@ -16186,7 +17940,10 @@
         "type": "array"
       }
     },
-    "required": ["admin", "trips"],
+    "required": [
+      "admin",
+      "trips"
+    ],
     "type": "object"
   },
   "list_wiki_categories": {
@@ -16215,13 +17972,22 @@
               "type": "string"
             }
           },
-          "required": ["pages", "slug", "title", "emoji", "order", "system"],
+          "required": [
+            "pages",
+            "slug",
+            "title",
+            "emoji",
+            "order",
+            "system"
+          ],
           "type": "object"
         },
         "type": "array"
       }
     },
-    "required": ["categories"],
+    "required": [
+      "categories"
+    ],
     "type": "object"
   },
   "list_wiki_pages": {
@@ -16306,7 +18072,14 @@
           "type": "string"
         }
       },
-      "required": ["revision", "title", "author", "via", "reason", "createdAt"],
+      "required": [
+        "revision",
+        "title",
+        "author",
+        "via",
+        "reason",
+        "createdAt"
+      ],
       "type": "object"
     },
     "type": "array"
@@ -16335,7 +18108,12 @@
           "type": "string"
         }
       },
-      "required": ["path", "title", "summary", "happenedOn"],
+      "required": [
+        "path",
+        "title",
+        "summary",
+        "happenedOn"
+      ],
       "type": "object"
     },
     "type": "array"
@@ -16350,7 +18128,10 @@
         "type": "number"
       }
     },
-    "required": ["checked", "loaded"],
+    "required": [
+      "checked",
+      "loaded"
+    ],
     "type": "object"
   },
   "load_my_gravatar": {
@@ -16360,7 +18141,9 @@
         "type": "string"
       }
     },
-    "required": ["version"],
+    "required": [
+      "version"
+    ],
     "type": "object"
   },
   "mark_announcement_read": {
@@ -16373,7 +18156,10 @@
         "type": "boolean"
       }
     },
-    "required": ["id", "unread"],
+    "required": [
+      "id",
+      "unread"
+    ],
     "type": "object"
   },
   "mark_bento_recap_seen": {
@@ -16383,7 +18169,9 @@
         "type": "number"
       }
     },
-    "required": ["year"],
+    "required": [
+      "year"
+    ],
     "type": "object"
   },
   "mark_channel_read": {
@@ -16396,7 +18184,10 @@
         "type": "number"
       }
     },
-    "required": ["channel_id", "seq"],
+    "required": [
+      "channel_id",
+      "seq"
+    ],
     "type": "object"
   },
   "mark_inbox_read": {
@@ -16409,7 +18200,10 @@
         "type": "boolean"
       }
     },
-    "required": ["thread_id", "unread"],
+    "required": [
+      "thread_id",
+      "unread"
+    ],
     "type": "object"
   },
   "mark_release_notes_seen": {
@@ -16419,7 +18213,9 @@
         "type": "boolean"
       }
     },
-    "required": ["ok"],
+    "required": [
+      "ok"
+    ],
     "type": "object"
   },
   "move_file": {
@@ -16429,7 +18225,10 @@
         "type": "string"
       },
       "kind": {
-        "enum": ["file", "folder"],
+        "enum": [
+          "file",
+          "folder"
+        ],
         "type": "string"
       },
       "modified": {
@@ -16443,7 +18242,13 @@
         "type": "number"
       }
     },
-    "required": ["id", "name", "kind", "size", "modified"],
+    "required": [
+      "id",
+      "name",
+      "kind",
+      "size",
+      "modified"
+    ],
     "type": "object"
   },
   "move_in_playlist": {
@@ -16453,7 +18258,9 @@
         "type": "boolean"
       }
     },
-    "required": ["moved"],
+    "required": [
+      "moved"
+    ],
     "type": "object"
   },
   "move_meeting": {
@@ -16524,7 +18331,9 @@
         "type": "string"
       }
     },
-    "required": ["userId"],
+    "required": [
+      "userId"
+    ],
     "type": "object"
   },
   "music_home": {
@@ -16564,7 +18373,13 @@
               "type": "string"
             }
           },
-          "required": ["videoId", "title", "artist", "durationS", "thumbnail"],
+          "required": [
+            "videoId",
+            "title",
+            "artist",
+            "durationS",
+            "thumbnail"
+          ],
           "type": "object"
         },
         "type": "array"
@@ -16583,7 +18398,10 @@
                   "type": "string"
                 }
               },
-              "required": ["id", "name"],
+              "required": [
+                "id",
+                "name"
+              ],
               "type": "object"
             },
             "type": "array"
@@ -16602,7 +18420,10 @@
                       "type": "string"
                     }
                   },
-                  "required": ["id", "name"],
+                  "required": [
+                    "id",
+                    "name"
+                  ],
                   "type": "object"
                 },
                 "track": {
@@ -16648,13 +18469,19 @@
                   "type": "object"
                 }
               },
-              "required": ["track", "by"],
+              "required": [
+                "track",
+                "by"
+              ],
               "type": "object"
             },
             "type": "array"
           }
         },
-        "required": ["people", "songs"],
+        "required": [
+          "people",
+          "songs"
+        ],
         "type": "object"
       },
       "playlists": {
@@ -16684,7 +18511,10 @@
               "type": "string"
             },
             "visibility": {
-              "enum": ["private", "public"],
+              "enum": [
+                "private",
+                "public"
+              ],
               "type": "string"
             }
           },
@@ -16735,7 +18565,13 @@
               "type": "string"
             }
           },
-          "required": ["videoId", "title", "artist", "durationS", "thumbnail"],
+          "required": [
+            "videoId",
+            "title",
+            "artist",
+            "durationS",
+            "thumbnail"
+          ],
           "type": "object"
         },
         "type": "array"
@@ -16774,13 +18610,25 @@
               "type": "string"
             }
           },
-          "required": ["videoId", "title", "artist", "durationS", "thumbnail"],
+          "required": [
+            "videoId",
+            "title",
+            "artist",
+            "durationS",
+            "thumbnail"
+          ],
           "type": "object"
         },
         "type": "array"
       }
     },
-    "required": ["favorites", "playlists", "recommended", "recent", "lab"],
+    "required": [
+      "favorites",
+      "playlists",
+      "recommended",
+      "recent",
+      "lab"
+    ],
     "type": "object"
   },
   "now_playing": {
@@ -16795,7 +18643,12 @@
             "additionalProperties": false,
             "properties": {
               "addedAs": {
-                "enum": ["auto", "cut_in", "next", "queue"],
+                "enum": [
+                  "auto",
+                  "cut_in",
+                  "next",
+                  "queue"
+                ],
                 "type": "string"
               },
               "addedBy": {
@@ -16850,7 +18703,13 @@
                 ]
               },
               "status": {
-                "enum": ["done", "playing", "queued", "removed", "skipped"],
+                "enum": [
+                  "done",
+                  "playing",
+                  "queued",
+                  "removed",
+                  "skipped"
+                ],
                 "type": "string"
               },
               "track": {
@@ -16940,7 +18799,13 @@
         "type": "number"
       },
       "state": {
-        "enum": ["error", "idle", "loading", "playing", "waiting"],
+        "enum": [
+          "error",
+          "idle",
+          "loading",
+          "playing",
+          "waiting"
+        ],
         "type": "string"
       },
       "volume": {
@@ -16969,7 +18834,10 @@
         "type": "boolean"
       }
     },
-    "required": ["channel_id", "created"],
+    "required": [
+      "channel_id",
+      "created"
+    ],
     "type": "object"
   },
   "open_door": {
@@ -16979,7 +18847,9 @@
         "type": "boolean"
       }
     },
-    "required": ["opened"],
+    "required": [
+      "opened"
+    ],
     "type": "object"
   },
   "ping_agent_webhook": {
@@ -16989,7 +18859,9 @@
         "type": "boolean"
       }
     },
-    "required": ["ok"],
+    "required": [
+      "ok"
+    ],
     "type": "object"
   },
   "ping_inbox_events": {
@@ -16999,7 +18871,9 @@
         "type": "boolean"
       }
     },
-    "required": ["ok"],
+    "required": [
+      "ok"
+    ],
     "type": "object"
   },
   "play_next": {
@@ -17009,7 +18883,9 @@
         "type": "boolean"
       }
     },
-    "required": ["ok"],
+    "required": [
+      "ok"
+    ],
     "type": "object"
   },
   "post_stanny_reply": {
@@ -17022,7 +18898,9 @@
         "type": "string"
       }
     },
-    "required": ["duplicate"],
+    "required": [
+      "duplicate"
+    ],
     "type": "object"
   },
   "previous_song": {
@@ -17032,7 +18910,9 @@
         "type": "string"
       }
     },
-    "required": ["itemId"],
+    "required": [
+      "itemId"
+    ],
     "type": "object"
   },
   "purge_file": {
@@ -17045,7 +18925,10 @@
         "type": "boolean"
       }
     },
-    "required": ["id", "purged"],
+    "required": [
+      "id",
+      "purged"
+    ],
     "type": "object"
   },
   "queue_playlist": {
@@ -17061,7 +18944,11 @@
         "type": "number"
       }
     },
-    "required": ["added", "total", "title"],
+    "required": [
+      "added",
+      "total",
+      "title"
+    ],
     "type": "object"
   },
   "rate_bento_dish": {
@@ -17074,7 +18961,10 @@
         "type": "number"
       }
     },
-    "required": ["menuItemId", "score"],
+    "required": [
+      "menuItemId",
+      "score"
+    ],
     "type": "object"
   },
   "record_stanny_usage": {
@@ -17116,7 +19006,9 @@
         "type": "string"
       }
     },
-    "required": ["id"],
+    "required": [
+      "id"
+    ],
     "type": "object"
   },
   "register_agent": {
@@ -17166,7 +19058,10 @@
                 "type": "string"
               }
             },
-            "required": ["id", "name"],
+            "required": [
+              "id",
+              "name"
+            ],
             "type": "object"
           },
           "primary": {
@@ -17197,14 +19092,21 @@
             "type": "string"
           }
         },
-        "required": ["claude_code", "key_file"],
+        "required": [
+          "claude_code",
+          "key_file"
+        ],
         "type": "object"
       },
       "expires_at": {
         "type": "string"
       }
     },
-    "required": ["agent", "expires_at", "commands"],
+    "required": [
+      "agent",
+      "expires_at",
+      "commands"
+    ],
     "type": "object"
   },
   "register_developer_app": {
@@ -17224,7 +19126,10 @@
         ]
       }
     },
-    "required": ["id", "secret"],
+    "required": [
+      "id",
+      "secret"
+    ],
     "type": "object"
   },
   "reject_lab_application": {
@@ -17235,7 +19140,9 @@
         "type": "boolean"
       }
     },
-    "required": ["ok"],
+    "required": [
+      "ok"
+    ],
     "type": "object"
   },
   "remember_stanny_fact": {
@@ -17248,7 +19155,10 @@
         "type": "boolean"
       }
     },
-    "required": ["id", "public"],
+    "required": [
+      "id",
+      "public"
+    ],
     "type": "object"
   },
   "remind_expense_uploader": {
@@ -17258,7 +19168,9 @@
         "type": "string"
       }
     },
-    "required": ["id"],
+    "required": [
+      "id"
+    ],
     "type": "object"
   },
   "remind_trip_member": {
@@ -17271,7 +19183,10 @@
         "type": "string"
       }
     },
-    "required": ["tripId", "userId"],
+    "required": [
+      "tripId",
+      "userId"
+    ],
     "type": "object"
   },
   "remove_agent_avatar": {
@@ -17281,7 +19196,9 @@
         "type": "boolean"
       }
     },
-    "required": ["removed"],
+    "required": [
+      "removed"
+    ],
     "type": "object"
   },
   "remove_agent_webhook": {
@@ -17291,7 +19208,9 @@
         "type": "boolean"
       }
     },
-    "required": ["removed"],
+    "required": [
+      "removed"
+    ],
     "type": "object"
   },
   "remove_bento_order_item": {
@@ -17301,7 +19220,9 @@
         "type": "string"
       }
     },
-    "required": ["lineId"],
+    "required": [
+      "lineId"
+    ],
     "type": "object"
   },
   "remove_calendar_source": {
@@ -17311,7 +19232,9 @@
         "type": "boolean"
       }
     },
-    "required": ["removed"],
+    "required": [
+      "removed"
+    ],
     "type": "object"
   },
   "remove_channel_member": {
@@ -17324,7 +19247,10 @@
         "type": "string"
       }
     },
-    "required": ["channel_id", "removed"],
+    "required": [
+      "channel_id",
+      "removed"
+    ],
     "type": "object"
   },
   "remove_chat_attachment": {
@@ -17337,7 +19263,10 @@
         "type": "boolean"
       }
     },
-    "required": ["attachment_id", "removed"],
+    "required": [
+      "attachment_id",
+      "removed"
+    ],
     "type": "object"
   },
   "remove_file_link": {
@@ -17350,7 +19279,10 @@
         "type": "null"
       }
     },
-    "required": ["id", "link"],
+    "required": [
+      "id",
+      "link"
+    ],
     "type": "object"
   },
   "remove_from_playlist": {
@@ -17360,7 +19292,9 @@
         "type": "boolean"
       }
     },
-    "required": ["removed"],
+    "required": [
+      "removed"
+    ],
     "type": "object"
   },
   "remove_inbox_webhook": {
@@ -17370,7 +19304,9 @@
         "type": "boolean"
       }
     },
-    "required": ["removed"],
+    "required": [
+      "removed"
+    ],
     "type": "object"
   },
   "remove_mail_group_member": {
@@ -17402,7 +19338,10 @@
                 "type": "string"
               }
             },
-            "required": ["email", "outcome"],
+            "required": [
+              "email",
+              "outcome"
+            ],
             "type": "object"
           },
           "status": {
@@ -17410,7 +19349,10 @@
             "type": "string"
           }
         },
-        "required": ["status", "data"],
+        "required": [
+          "status",
+          "data"
+        ],
         "type": "object"
       },
       {
@@ -17420,7 +19362,11 @@
             "type": "string"
           },
           "reason": {
-            "enum": ["denied", "google_permission", "not_managed"],
+            "enum": [
+              "denied",
+              "google_permission",
+              "not_managed"
+            ],
             "type": "string"
           },
           "results": {
@@ -17448,7 +19394,10 @@
                   "type": "string"
                 }
               },
-              "required": ["email", "outcome"],
+              "required": [
+                "email",
+                "outcome"
+              ],
               "type": "object"
             },
             "type": "array"
@@ -17461,7 +19410,11 @@
             "type": "string"
           }
         },
-        "required": ["status", "reason", "detail"],
+        "required": [
+          "status",
+          "reason",
+          "detail"
+        ],
         "type": "object"
       },
       {
@@ -17495,7 +19448,10 @@
                   "type": "string"
                 }
               },
-              "required": ["email", "outcome"],
+              "required": [
+                "email",
+                "outcome"
+              ],
               "type": "object"
             },
             "type": "array"
@@ -17508,7 +19464,10 @@
             "type": "string"
           }
         },
-        "required": ["status", "detail"],
+        "required": [
+          "status",
+          "detail"
+        ],
         "type": "object"
       },
       {
@@ -17519,7 +19478,9 @@
             "type": "string"
           }
         },
-        "required": ["status"],
+        "required": [
+          "status"
+        ],
         "type": "object"
       }
     ]
@@ -17531,7 +19492,9 @@
         "type": "boolean"
       }
     },
-    "required": ["removed"],
+    "required": [
+      "removed"
+    ],
     "type": "object"
   },
   "remove_member_avatar": {
@@ -17541,7 +19504,9 @@
         "type": "boolean"
       }
     },
-    "required": ["removed"],
+    "required": [
+      "removed"
+    ],
     "type": "object"
   },
   "remove_message_reaction": {
@@ -17584,7 +19549,10 @@
                     "type": "string"
                   },
                   "kind": {
-                    "enum": ["agent", "member"],
+                    "enum": [
+                      "agent",
+                      "member"
+                    ],
                     "type": "string"
                   },
                   "label": {
@@ -17640,13 +19608,21 @@
               "type": "array"
             }
           },
-          "required": ["emoji", "count", "mine", "people"],
+          "required": [
+            "emoji",
+            "count",
+            "mine",
+            "people"
+          ],
           "type": "object"
         },
         "type": "array"
       }
     },
-    "required": ["message_id", "reactions"],
+    "required": [
+      "message_id",
+      "reactions"
+    ],
     "type": "object"
   },
   "remove_my_avatar": {
@@ -17656,7 +19632,9 @@
         "type": "boolean"
       }
     },
-    "required": ["removed"],
+    "required": [
+      "removed"
+    ],
     "type": "object"
   },
   "remove_presenter": {
@@ -17666,7 +19644,9 @@
         "type": "string"
       }
     },
-    "required": ["userId"],
+    "required": [
+      "userId"
+    ],
     "type": "object"
   },
   "remove_push_device": {
@@ -17676,7 +19656,9 @@
         "type": "number"
       }
     },
-    "required": ["removed"],
+    "required": [
+      "removed"
+    ],
     "type": "object"
   },
   "remove_song": {
@@ -17686,7 +19668,9 @@
         "type": "boolean"
       }
     },
-    "required": ["ok"],
+    "required": [
+      "ok"
+    ],
     "type": "object"
   },
   "remove_wiki_category": {
@@ -17699,7 +19683,10 @@
         "type": "string"
       }
     },
-    "required": ["slug", "removed"],
+    "required": [
+      "slug",
+      "removed"
+    ],
     "type": "object"
   },
   "rename_approve_document": {
@@ -17709,7 +19696,9 @@
         "type": "string"
       }
     },
-    "required": ["id"],
+    "required": [
+      "id"
+    ],
     "type": "object"
   },
   "rename_door_sound": {
@@ -17722,7 +19711,10 @@
         "type": "string"
       }
     },
-    "required": ["id", "label"],
+    "required": [
+      "id",
+      "label"
+    ],
     "type": "object"
   },
   "rename_file": {
@@ -17732,7 +19724,10 @@
         "type": "string"
       },
       "kind": {
-        "enum": ["file", "folder"],
+        "enum": [
+          "file",
+          "folder"
+        ],
         "type": "string"
       },
       "modified": {
@@ -17746,7 +19741,13 @@
         "type": "number"
       }
     },
-    "required": ["id", "name", "kind", "size", "modified"],
+    "required": [
+      "id",
+      "name",
+      "kind",
+      "size",
+      "modified"
+    ],
     "type": "object"
   },
   "rename_paper_tag": {
@@ -17759,7 +19760,10 @@
         "type": "string"
       }
     },
-    "required": ["id", "name"],
+    "required": [
+      "id",
+      "name"
+    ],
     "type": "object"
   },
   "rename_playlist": {
@@ -17772,7 +19776,10 @@
         "type": "string"
       }
     },
-    "required": ["playlistId", "title"],
+    "required": [
+      "playlistId",
+      "title"
+    ],
     "type": "object"
   },
   "renew_file_upload": {
@@ -17791,7 +19798,12 @@
         "type": "string"
       }
     },
-    "required": ["url", "ticket", "expires_in", "upload_id"],
+    "required": [
+      "url",
+      "ticket",
+      "expires_in",
+      "upload_id"
+    ],
     "type": "object"
   },
   "reopen_bento_order": {
@@ -17804,7 +19816,10 @@
         "type": "string"
       }
     },
-    "required": ["id", "status"],
+    "required": [
+      "id",
+      "status"
+    ],
     "type": "object"
   },
   "replace_door_sound": {
@@ -17817,7 +19832,10 @@
         "type": "string"
       }
     },
-    "required": ["id", "version"],
+    "required": [
+      "id",
+      "version"
+    ],
     "type": "object"
   },
   "reply_inbox": {
@@ -17836,7 +19854,11 @@
         "type": "string"
       }
     },
-    "required": ["duplicate", "held", "pending_id"],
+    "required": [
+      "duplicate",
+      "held",
+      "pending_id"
+    ],
     "type": "object"
   },
   "request_developer_scopes": {
@@ -17846,7 +19868,9 @@
         "type": "string"
       }
     },
-    "required": ["id"],
+    "required": [
+      "id"
+    ],
     "type": "object"
   },
   "request_lab_application_changes": {
@@ -17860,7 +19884,10 @@
         "type": "number"
       }
     },
-    "required": ["ok", "version"],
+    "required": [
+      "ok",
+      "version"
+    ],
     "type": "object"
   },
   "resolve_member": {
@@ -17940,7 +19967,10 @@
         "type": "array"
       }
     },
-    "required": ["exact", "members"],
+    "required": [
+      "exact",
+      "members"
+    ],
     "type": "object"
   },
   "restore_file": {
@@ -17960,7 +19990,10 @@
         "type": "string"
       },
       "kind": {
-        "enum": ["file", "folder"],
+        "enum": [
+          "file",
+          "folder"
+        ],
         "type": "string"
       },
       "modified": {
@@ -17974,7 +20007,14 @@
         "type": "number"
       }
     },
-    "required": ["folder_id", "id", "name", "kind", "size", "modified"],
+    "required": [
+      "folder_id",
+      "id",
+      "name",
+      "kind",
+      "size",
+      "modified"
+    ],
     "type": "object"
   },
   "restore_photo_labels": {
@@ -17984,7 +20024,9 @@
         "type": "string"
       }
     },
-    "required": ["id"],
+    "required": [
+      "id"
+    ],
     "type": "object"
   },
   "resubmit_lab_application": {
@@ -17998,7 +20040,10 @@
         "type": "number"
       }
     },
-    "required": ["ok", "version"],
+    "required": [
+      "ok",
+      "version"
+    ],
     "type": "object"
   },
   "retry_lab_application_provisioning": {
@@ -18009,7 +20054,9 @@
         "type": "boolean"
       }
     },
-    "required": ["ok"],
+    "required": [
+      "ok"
+    ],
     "type": "object"
   },
   "revoke_admin": {
@@ -18034,7 +20081,10 @@
         "type": "string"
       }
     },
-    "required": ["userId", "app"],
+    "required": [
+      "userId",
+      "app"
+    ],
     "type": "object"
   },
   "revoke_agent_key": {
@@ -18047,7 +20097,10 @@
         "type": "string"
       }
     },
-    "required": ["id", "name"],
+    "required": [
+      "id",
+      "name"
+    ],
     "type": "object"
   },
   "revoke_api_key": {
@@ -18060,7 +20113,10 @@
         "type": "string"
       }
     },
-    "required": ["id", "name"],
+    "required": [
+      "id",
+      "name"
+    ],
     "type": "object"
   },
   "revoke_lab_application_invite": {
@@ -18071,7 +20127,9 @@
         "type": "boolean"
       }
     },
-    "required": ["ok"],
+    "required": [
+      "ok"
+    ],
     "type": "object"
   },
   "revoke_my_authorization": {
@@ -18081,7 +20139,9 @@
         "type": "boolean"
       }
     },
-    "required": ["revoked"],
+    "required": [
+      "revoked"
+    ],
     "type": "object"
   },
   "revoke_service_key": {
@@ -18094,7 +20154,10 @@
         "type": "string"
       }
     },
-    "required": ["id", "service"],
+    "required": [
+      "id",
+      "service"
+    ],
     "type": "object"
   },
   "revoke_ssh_service_grant": {
@@ -18104,7 +20167,9 @@
         "type": "boolean"
       }
     },
-    "required": ["revoked"],
+    "required": [
+      "revoked"
+    ],
     "type": "object"
   },
   "rotate_calendar_feeds": {
@@ -18114,7 +20179,9 @@
         "type": "number"
       }
     },
-    "required": ["version"],
+    "required": [
+      "version"
+    ],
     "type": "object"
   },
   "save_ip_user": {
@@ -18127,7 +20194,10 @@
         "type": "number"
       }
     },
-    "required": ["id", "revision"],
+    "required": [
+      "id",
+      "revision"
+    ],
     "type": "object"
   },
   "save_stanny_profile": {
@@ -18137,7 +20207,9 @@
         "type": "boolean"
       }
     },
-    "required": ["saved"],
+    "required": [
+      "saved"
+    ],
     "type": "object"
   },
   "save_wiki_page": {
@@ -18153,7 +20225,11 @@
         "type": "boolean"
       }
     },
-    "required": ["path", "revision", "sensitive"],
+    "required": [
+      "path",
+      "revision",
+      "sensitive"
+    ],
     "type": "object"
   },
   "search": {
@@ -18184,7 +20260,9 @@
                 "run": {
                   "anyOf": [
                     {
-                      "enum": ["open_door"],
+                      "enum": [
+                        "open_door"
+                      ],
                       "type": "string"
                     },
                     {
@@ -18206,7 +20284,12 @@
                   "type": "string"
                 }
               },
-              "required": ["title", "href", "run", "danger"],
+              "required": [
+                "title",
+                "href",
+                "run",
+                "danger"
+              ],
               "type": "object"
             },
             {
@@ -18225,7 +20308,12 @@
                   "type": "string"
                 }
               },
-              "required": ["title", "href", "run", "danger"],
+              "required": [
+                "title",
+                "href",
+                "run",
+                "danger"
+              ],
               "type": "object"
             }
           ]
@@ -18259,7 +20347,11 @@
               "type": "string"
             },
             "channel_kind": {
-              "enum": ["dm", "private", "public"],
+              "enum": [
+                "dm",
+                "private",
+                "public"
+              ],
               "type": "string"
             },
             "channel_note": {
@@ -18327,7 +20419,11 @@
               "type": "string"
             }
           },
-          "required": ["kind", "title", "href"],
+          "required": [
+            "kind",
+            "title",
+            "href"
+          ],
           "type": "object"
         },
         "type": "array"
@@ -18355,7 +20451,13 @@
                   "type": "string"
                 }
               },
-              "required": ["kind", "title", "detail", "href", "thumb"],
+              "required": [
+                "kind",
+                "title",
+                "detail",
+                "href",
+                "thumb"
+              ],
               "type": "object"
             },
             {
@@ -18378,7 +20480,13 @@
                   "type": "string"
                 }
               },
-              "required": ["kind", "title", "detail", "href", "thumb"],
+              "required": [
+                "kind",
+                "title",
+                "detail",
+                "href",
+                "thumb"
+              ],
               "type": "object"
             }
           ]
@@ -18426,7 +20534,10 @@
                       "type": "string"
                     }
                   },
-                  "required": ["slug", "title"],
+                  "required": [
+                    "slug",
+                    "title"
+                  ],
                   "type": "object"
                 },
                 {
@@ -18470,7 +20581,13 @@
         "type": "array"
       }
     },
-    "required": ["actions", "wiki", "pages", "photos", "messages"],
+    "required": [
+      "actions",
+      "wiki",
+      "pages",
+      "photos",
+      "messages"
+    ],
     "type": "object"
   },
   "search_messages": {
@@ -18503,7 +20620,11 @@
               "type": "string"
             },
             "channel_kind": {
-              "enum": ["dm", "private", "public"],
+              "enum": [
+                "dm",
+                "private",
+                "public"
+              ],
               "type": "string"
             },
             "channel_note": {
@@ -18558,7 +20679,9 @@
         "type": "array"
       }
     },
-    "required": ["messages"],
+    "required": [
+      "messages"
+    ],
     "type": "object"
   },
   "search_music": {
@@ -18579,7 +20702,11 @@
                 "type": "string"
               }
             },
-            "required": ["id", "title", "count"],
+            "required": [
+              "id",
+              "title",
+              "count"
+            ],
             "type": "object"
           },
           "tracks": {
@@ -18628,7 +20755,10 @@
             "type": "array"
           }
         },
-        "required": ["tracks", "playlist"],
+        "required": [
+          "tracks",
+          "playlist"
+        ],
         "type": "object"
       },
       {
@@ -18683,7 +20813,10 @@
             "type": "array"
           }
         },
-        "required": ["tracks", "playlist"],
+        "required": [
+          "tracks",
+          "playlist"
+        ],
         "type": "object"
       }
     ]
@@ -18707,7 +20840,11 @@
         "type": "number"
       }
     },
-    "required": ["duplicate", "held", "pending_id"],
+    "required": [
+      "duplicate",
+      "held",
+      "pending_id"
+    ],
     "type": "object"
   },
   "send_invitation": {
@@ -18720,7 +20857,10 @@
         "type": "boolean"
       }
     },
-    "required": ["id", "queued"],
+    "required": [
+      "id",
+      "queued"
+    ],
     "type": "object"
   },
   "send_lab_application_link": {
@@ -18731,7 +20871,9 @@
         "type": "boolean"
       }
     },
-    "required": ["ok"],
+    "required": [
+      "ok"
+    ],
     "type": "object"
   },
   "send_message": {
@@ -18756,7 +20898,13 @@
         "type": "string"
       }
     },
-    "required": ["duplicate", "held", "pending_id", "thread_id", "recipients"],
+    "required": [
+      "duplicate",
+      "held",
+      "pending_id",
+      "thread_id",
+      "recipients"
+    ],
     "type": "object"
   },
   "set_agent_avatar": {
@@ -18769,7 +20917,10 @@
         "type": "string"
       }
     },
-    "required": ["agent_id", "version"],
+    "required": [
+      "agent_id",
+      "version"
+    ],
     "type": "object"
   },
   "set_agent_notice_settings": {
@@ -18785,7 +20936,11 @@
         "type": "boolean"
       }
     },
-    "required": ["tasks", "mentions", "direct_messages"],
+    "required": [
+      "tasks",
+      "mentions",
+      "direct_messages"
+    ],
     "type": "object"
   },
   "set_agent_webhook": {
@@ -18798,7 +20953,10 @@
         "type": "string"
       }
     },
-    "required": ["url", "secret"],
+    "required": [
+      "url",
+      "secret"
+    ],
     "type": "object"
   },
   "set_application_mail_group": {
@@ -18847,17 +21005,27 @@
                       "type": "number"
                     }
                   },
-                  "required": ["weekday", "start", "end"],
+                  "required": [
+                    "weekday",
+                    "start",
+                    "end"
+                  ],
                   "type": "object"
                 },
                 "type": "array"
               }
             },
-            "required": ["windows", "slotMinutes", "aheadDays"],
+            "required": [
+              "windows",
+              "slotMinutes",
+              "aheadDays"
+            ],
             "type": "object"
           }
         },
-        "required": ["schedule"],
+        "required": [
+          "schedule"
+        ],
         "type": "object"
       },
       {
@@ -18867,7 +21035,9 @@
             "type": "null"
           }
         },
-        "required": ["schedule"],
+        "required": [
+          "schedule"
+        ],
         "type": "object"
       }
     ]
@@ -18879,7 +21049,9 @@
         "type": "number"
       }
     },
-    "required": ["fields"],
+    "required": [
+      "fields"
+    ],
     "type": "object"
   },
   "set_autoplay": {
@@ -18889,7 +21061,9 @@
         "type": "boolean"
       }
     },
-    "required": ["autoplay"],
+    "required": [
+      "autoplay"
+    ],
     "type": "object"
   },
   "set_bento_menu": {
@@ -18902,7 +21076,10 @@
         "type": "string"
       }
     },
-    "required": ["restaurantId", "dishes"],
+    "required": [
+      "restaurantId",
+      "dishes"
+    ],
     "type": "object"
   },
   "set_bento_menu_image": {
@@ -18915,7 +21092,10 @@
         "type": "string"
       }
     },
-    "required": ["restaurantId", "image"],
+    "required": [
+      "restaurantId",
+      "image"
+    ],
     "type": "object"
   },
   "set_bento_option_groups": {
@@ -18928,7 +21108,10 @@
         "type": "string"
       }
     },
-    "required": ["restaurantId", "groups"],
+    "required": [
+      "restaurantId",
+      "groups"
+    ],
     "type": "object"
   },
   "set_calendar_source": {
@@ -18944,11 +21127,19 @@
         "type": "string"
       },
       "visibility": {
-        "enum": ["private", "public"],
+        "enum": [
+          "private",
+          "public"
+        ],
         "type": "string"
       }
     },
-    "required": ["id", "enabled", "visibility", "label"],
+    "required": [
+      "id",
+      "enabled",
+      "visibility",
+      "label"
+    ],
     "type": "object"
   },
   "set_channel_nickname": {
@@ -18977,7 +21168,10 @@
         "type": "string"
       },
       "kind": {
-        "enum": ["agent", "member"],
+        "enum": [
+          "agent",
+          "member"
+        ],
         "type": "string"
       },
       "label": {
@@ -19039,11 +21233,18 @@
         "type": "string"
       },
       "notify": {
-        "enum": ["all", "mentions", "none"],
+        "enum": [
+          "all",
+          "mentions",
+          "none"
+        ],
         "type": "string"
       }
     },
-    "required": ["channel_id", "notify"],
+    "required": [
+      "channel_id",
+      "notify"
+    ],
     "type": "object"
   },
   "set_developer_app_enabled": {
@@ -19056,7 +21257,10 @@
         "type": "string"
       }
     },
-    "required": ["id", "enabled"],
+    "required": [
+      "id",
+      "enabled"
+    ],
     "type": "object"
   },
   "set_door_playlist": {
@@ -19069,7 +21273,9 @@
         "type": "array"
       }
     },
-    "required": ["sound_ids"],
+    "required": [
+      "sound_ids"
+    ],
     "type": "object"
   },
   "set_door_sound_default": {
@@ -19082,7 +21288,10 @@
         "type": "boolean"
       }
     },
-    "required": ["id", "is_default"],
+    "required": [
+      "id",
+      "is_default"
+    ],
     "type": "object"
   },
   "set_door_speak_name": {
@@ -19092,7 +21301,9 @@
         "type": "boolean"
       }
     },
-    "required": ["speak_name"],
+    "required": [
+      "speak_name"
+    ],
     "type": "object"
   },
   "set_door_suffix": {
@@ -19109,7 +21320,9 @@
         ]
       }
     },
-    "required": ["suffix"],
+    "required": [
+      "suffix"
+    ],
     "type": "object"
   },
   "set_home_pin": {
@@ -19122,25 +21335,40 @@
         "type": "string"
       }
     },
-    "required": ["service", "pinned"],
+    "required": [
+      "service",
+      "pinned"
+    ],
     "type": "object"
   },
   "set_inbox_settings": {
     "additionalProperties": false,
     "properties": {
       "mail_messages": {
-        "enum": ["daily", "immediate", "off"],
+        "enum": [
+          "daily",
+          "immediate",
+          "off"
+        ],
         "type": "string"
       },
       "mail_tasks": {
-        "enum": ["daily", "immediate", "off"],
+        "enum": [
+          "daily",
+          "immediate",
+          "off"
+        ],
         "type": "string"
       },
       "push_preview": {
         "type": "boolean"
       }
     },
-    "required": ["mail_messages", "mail_tasks", "push_preview"],
+    "required": [
+      "mail_messages",
+      "mail_tasks",
+      "push_preview"
+    ],
     "type": "object"
   },
   "set_inbox_webhook": {
@@ -19153,7 +21381,10 @@
         "type": "string"
       }
     },
-    "required": ["url", "secret"],
+    "required": [
+      "url",
+      "secret"
+    ],
     "type": "object"
   },
   "set_mail_group_manager": {
@@ -19169,7 +21400,11 @@
         "type": "string"
       }
     },
-    "required": ["groupId", "userId", "manager"],
+    "required": [
+      "groupId",
+      "userId",
+      "manager"
+    ],
     "type": "object"
   },
   "set_music_settings": {
@@ -19179,7 +21414,9 @@
         "type": "boolean"
       }
     },
-    "required": ["showEverywhere"],
+    "required": [
+      "showEverywhere"
+    ],
     "type": "object"
   },
   "set_my_avatar": {
@@ -19189,7 +21426,9 @@
         "type": "string"
       }
     },
-    "required": ["version"],
+    "required": [
+      "version"
+    ],
     "type": "object"
   },
   "set_my_wiki_mention": {
@@ -19202,7 +21441,10 @@
         "type": "string"
       }
     },
-    "required": ["path", "hidden"],
+    "required": [
+      "path",
+      "hidden"
+    ],
     "type": "object"
   },
   "set_paused": {
@@ -19212,7 +21454,9 @@
         "type": "boolean"
       }
     },
-    "required": ["paused"],
+    "required": [
+      "paused"
+    ],
     "type": "object"
   },
   "set_photo_reaction": {
@@ -19242,7 +21486,10 @@
         ]
       }
     },
-    "required": ["photoId", "reaction"],
+    "required": [
+      "photoId",
+      "reaction"
+    ],
     "type": "object"
   },
   "set_playlist_visibility": {
@@ -19252,11 +21499,17 @@
         "type": "string"
       },
       "visibility": {
-        "enum": ["private", "public"],
+        "enum": [
+          "private",
+          "public"
+        ],
         "type": "string"
       }
     },
-    "required": ["playlistId", "visibility"],
+    "required": [
+      "playlistId",
+      "visibility"
+    ],
     "type": "object"
   },
   "set_primary_agent": {
@@ -19273,7 +21526,9 @@
         ]
       }
     },
-    "required": ["primary"],
+    "required": [
+      "primary"
+    ],
     "type": "object"
   },
   "set_questioners": {
@@ -19283,7 +21538,9 @@
         "type": "string"
       }
     },
-    "required": ["date"],
+    "required": [
+      "date"
+    ],
     "type": "object"
   },
   "set_show_presented_papers": {
@@ -19293,14 +21550,21 @@
         "type": "boolean"
       }
     },
-    "required": ["show"],
+    "required": [
+      "show"
+    ],
     "type": "object"
   },
   "set_signature_settings": {
     "additionalProperties": false,
     "properties": {
       "corner": {
-        "enum": ["bl", "br", "tl", "tr"],
+        "enum": [
+          "bl",
+          "br",
+          "tl",
+          "tr"
+        ],
         "type": "string"
       },
       "stamp": {
@@ -19322,7 +21586,10 @@
         "type": "string"
       }
     },
-    "required": ["service", "keyIds"],
+    "required": [
+      "service",
+      "keyIds"
+    ],
     "type": "object"
   },
   "set_standing_meeting_active": {
@@ -19335,7 +21602,10 @@
         "type": "string"
       }
     },
-    "required": ["id", "active"],
+    "required": [
+      "id",
+      "active"
+    ],
     "type": "object"
   },
   "set_volume": {
@@ -19345,7 +21615,9 @@
         "type": "number"
       }
     },
-    "required": ["volume"],
+    "required": [
+      "volume"
+    ],
     "type": "object"
   },
   "share_file": {
@@ -19367,7 +21639,10 @@
                 "type": "string"
               }
             },
-            "required": ["url", "expires"],
+            "required": [
+              "url",
+              "expires"
+            ],
             "type": "object"
           },
           {
@@ -19390,14 +21665,20 @@
               ]
             },
             "kind": {
-              "enum": ["group", "member"],
+              "enum": [
+                "group",
+                "member"
+              ],
               "type": "string"
             },
             "name": {
               "type": "string"
             },
             "role": {
-              "enum": ["editor", "viewer"],
+              "enum": [
+                "editor",
+                "viewer"
+              ],
               "type": "string"
             },
             "share_id": {
@@ -19414,13 +21695,24 @@
               ]
             }
           },
-          "required": ["share_id", "kind", "user_id", "group", "name", "role"],
+          "required": [
+            "share_id",
+            "kind",
+            "user_id",
+            "group",
+            "name",
+            "role"
+          ],
           "type": "object"
         },
         "type": "array"
       }
     },
-    "required": ["id", "shares", "link"],
+    "required": [
+      "id",
+      "shares",
+      "link"
+    ],
     "type": "object"
   },
   "sign_approve_document": {
@@ -19433,7 +21725,10 @@
         "type": "boolean"
       }
     },
-    "required": ["signed", "completed"],
+    "required": [
+      "signed",
+      "completed"
+    ],
     "type": "object"
   },
   "skip_song": {
@@ -19443,7 +21738,9 @@
         "type": "boolean"
       }
     },
-    "required": ["ok"],
+    "required": [
+      "ok"
+    ],
     "type": "object"
   },
   "start_call": {
@@ -19459,7 +21756,11 @@
         "type": "boolean"
       }
     },
-    "required": ["call_id", "channel_id", "existing"],
+    "required": [
+      "call_id",
+      "channel_id",
+      "existing"
+    ],
     "type": "object"
   },
   "start_call_recording": {
@@ -19469,7 +21770,9 @@
         "type": "boolean"
       }
     },
-    "required": ["recording"],
+    "required": [
+      "recording"
+    ],
     "type": "object"
   },
   "start_file_upload": {
@@ -19491,7 +21794,13 @@
         "type": "string"
       }
     },
-    "required": ["upload_id", "url", "ticket", "expires_in", "curl"],
+    "required": [
+      "upload_id",
+      "url",
+      "ticket",
+      "expires_in",
+      "curl"
+    ],
     "type": "object"
   },
   "stop_call_recording": {
@@ -19501,7 +21810,9 @@
         "type": "boolean"
       }
     },
-    "required": ["recording"],
+    "required": [
+      "recording"
+    ],
     "type": "object"
   },
   "submit_approve_document": {
@@ -19514,7 +21825,10 @@
         "type": "number"
       }
     },
-    "required": ["id", "signers"],
+    "required": [
+      "id",
+      "signers"
+    ],
     "type": "object"
   },
   "submit_lab_application": {
@@ -19525,7 +21839,9 @@
         "type": "boolean"
       }
     },
-    "required": ["ok"],
+    "required": [
+      "ok"
+    ],
     "type": "object"
   },
   "swap_lab_meetings": {
@@ -19538,7 +21854,10 @@
         "type": "string"
       }
     },
-    "required": ["first", "second"],
+    "required": [
+      "first",
+      "second"
+    ],
     "type": "object"
   },
   "unblock_inbox_sender": {
@@ -19554,11 +21873,16 @@
             "type": "string"
           }
         },
-        "required": ["id", "name"],
+        "required": [
+          "id",
+          "name"
+        ],
         "type": "object"
       }
     },
-    "required": ["unblocked"],
+    "required": [
+      "unblocked"
+    ],
     "type": "object"
   },
   "unlike_song": {
@@ -19568,7 +21892,9 @@
         "type": "boolean"
       }
     },
-    "required": ["liked"],
+    "required": [
+      "liked"
+    ],
     "type": "object"
   },
   "unlink_cloud": {
@@ -19578,7 +21904,9 @@
         "type": "boolean"
       }
     },
-    "required": ["linked"],
+    "required": [
+      "linked"
+    ],
     "type": "object"
   },
   "unlink_google_calendar": {
@@ -19588,7 +21916,9 @@
         "type": "boolean"
       }
     },
-    "required": ["unlinked"],
+    "required": [
+      "unlinked"
+    ],
     "type": "object"
   },
   "unshare_file": {
@@ -19610,7 +21940,10 @@
                 "type": "string"
               }
             },
-            "required": ["url", "expires"],
+            "required": [
+              "url",
+              "expires"
+            ],
             "type": "object"
           },
           {
@@ -19633,14 +21966,20 @@
               ]
             },
             "kind": {
-              "enum": ["group", "member"],
+              "enum": [
+                "group",
+                "member"
+              ],
               "type": "string"
             },
             "name": {
               "type": "string"
             },
             "role": {
-              "enum": ["editor", "viewer"],
+              "enum": [
+                "editor",
+                "viewer"
+              ],
               "type": "string"
             },
             "share_id": {
@@ -19657,13 +21996,24 @@
               ]
             }
           },
-          "required": ["share_id", "kind", "user_id", "group", "name", "role"],
+          "required": [
+            "share_id",
+            "kind",
+            "user_id",
+            "group",
+            "name",
+            "role"
+          ],
           "type": "object"
         },
         "type": "array"
       }
     },
-    "required": ["id", "shares", "link"],
+    "required": [
+      "id",
+      "shares",
+      "link"
+    ],
     "type": "object"
   },
   "update_agent": {
@@ -19710,7 +22060,10 @@
             "type": "string"
           }
         },
-        "required": ["id", "name"],
+        "required": [
+          "id",
+          "name"
+        ],
         "type": "object"
       },
       "primary": {
@@ -19738,7 +22091,9 @@
         "type": "string"
       }
     },
-    "required": ["id"],
+    "required": [
+      "id"
+    ],
     "type": "object"
   },
   "update_bento_restaurant": {
@@ -19751,7 +22106,10 @@
         "type": "string"
       }
     },
-    "required": ["id", "name"],
+    "required": [
+      "id",
+      "name"
+    ],
     "type": "object"
   },
   "update_channel": {
@@ -19764,7 +22122,11 @@
         "type": "string"
       },
       "kind": {
-        "enum": ["dm", "private", "public"],
+        "enum": [
+          "dm",
+          "private",
+          "public"
+        ],
         "type": "string"
       },
       "name": {
@@ -19781,7 +22143,13 @@
         ]
       }
     },
-    "required": ["id", "kind", "name", "topic", "archived"],
+    "required": [
+      "id",
+      "kind",
+      "name",
+      "topic",
+      "archived"
+    ],
     "type": "object"
   },
   "update_claim": {
@@ -19797,7 +22165,10 @@
             "type": "string"
           }
         },
-        "required": ["id", "status"],
+        "required": [
+          "id",
+          "status"
+        ],
         "type": "object"
       },
       {
@@ -19807,11 +22178,16 @@
             "type": "string"
           },
           "status": {
-            "enum": ["approved", "in_review"],
+            "enum": [
+              "approved",
+              "in_review"
+            ],
             "type": "string"
           }
         },
-        "required": ["id"],
+        "required": [
+          "id"
+        ],
         "type": "object"
       }
     ]
@@ -19823,7 +22199,9 @@
         "type": "string"
       }
     },
-    "required": ["id"],
+    "required": [
+      "id"
+    ],
     "type": "object"
   },
   "update_door_card": {
@@ -19889,7 +22267,9 @@
         "type": "string"
       }
     },
-    "required": ["id"],
+    "required": [
+      "id"
+    ],
     "type": "object"
   },
   "update_expense": {
@@ -19899,7 +22279,9 @@
         "type": "string"
       }
     },
-    "required": ["id"],
+    "required": [
+      "id"
+    ],
     "type": "object"
   },
   "update_lab_application": {
@@ -19913,7 +22295,10 @@
         "type": "number"
       }
     },
-    "required": ["ok", "version"],
+    "required": [
+      "ok",
+      "version"
+    ],
     "type": "object"
   },
   "update_lab_meeting": {
@@ -19923,7 +22308,9 @@
         "type": "string"
       }
     },
-    "required": ["date"],
+    "required": [
+      "date"
+    ],
     "type": "object"
   },
   "update_meeting": {
@@ -19967,7 +22354,10 @@
             "type": "boolean"
           }
         },
-        "required": ["bookings", "meet_errors"],
+        "required": [
+          "bookings",
+          "meet_errors"
+        ],
         "type": "object"
       },
       {
@@ -20009,7 +22399,11 @@
             "type": "string"
           }
         },
-        "required": ["bookings", "meet_errors", "series"],
+        "required": [
+          "bookings",
+          "meet_errors",
+          "series"
+        ],
         "type": "object"
       }
     ]
@@ -20021,7 +22415,9 @@
         "type": "string"
       }
     },
-    "required": ["date"],
+    "required": [
+      "date"
+    ],
     "type": "object"
   },
   "update_paper": {
@@ -20031,7 +22427,9 @@
         "type": "string"
       }
     },
-    "required": ["id"],
+    "required": [
+      "id"
+    ],
     "type": "object"
   },
   "update_photo": {
@@ -20041,7 +22439,9 @@
         "type": "string"
       }
     },
-    "required": ["id"],
+    "required": [
+      "id"
+    ],
     "type": "object"
   },
   "update_photo_labels": {
@@ -20054,7 +22454,10 @@
         "type": "string"
       }
     },
-    "required": ["id", "changed"],
+    "required": [
+      "id",
+      "changed"
+    ],
     "type": "object"
   },
   "update_receipt": {
@@ -20064,7 +22467,9 @@
         "type": "string"
       }
     },
-    "required": ["id"],
+    "required": [
+      "id"
+    ],
     "type": "object"
   },
   "update_reimburse_egress": {
@@ -20074,7 +22479,9 @@
         "type": "string"
       }
     },
-    "required": ["id"],
+    "required": [
+      "id"
+    ],
     "type": "object"
   },
   "update_reimburse_ingress": {
@@ -20084,7 +22491,9 @@
         "type": "string"
       }
     },
-    "required": ["id"],
+    "required": [
+      "id"
+    ],
     "type": "object"
   },
   "update_ssh_key": {
@@ -20094,7 +22503,9 @@
         "type": "boolean"
       }
     },
-    "required": ["updated"],
+    "required": [
+      "updated"
+    ],
     "type": "object"
   },
   "update_task": {
@@ -20113,7 +22524,12 @@
         "type": "string"
       }
     },
-    "required": ["held", "pending_id", "thread_id", "changed"],
+    "required": [
+      "held",
+      "pending_id",
+      "thread_id",
+      "changed"
+    ],
     "type": "object"
   },
   "update_trip": {
@@ -20126,7 +22542,10 @@
         "type": "string"
       }
     },
-    "required": ["id", "status"],
+    "required": [
+      "id",
+      "status"
+    ],
     "type": "object"
   },
   "update_trip_file": {
@@ -20136,7 +22555,9 @@
         "type": "string"
       }
     },
-    "required": ["fileId"],
+    "required": [
+      "fileId"
+    ],
     "type": "object"
   },
   "update_wiki_category": {
@@ -20158,7 +22579,13 @@
         "type": "string"
       }
     },
-    "required": ["slug", "title", "emoji", "order", "system"],
+    "required": [
+      "slug",
+      "title",
+      "emoji",
+      "order",
+      "system"
+    ],
     "type": "object"
   },
   "upload_chat_attachment": {
@@ -20184,7 +22611,10 @@
         "type": "string"
       },
       "kind": {
-        "enum": ["file", "image"],
+        "enum": [
+          "file",
+          "image"
+        ],
         "type": "string"
       },
       "name": {
@@ -20226,7 +22656,10 @@
         "type": "boolean"
       }
     },
-    "required": ["id", "on_my_playlist"],
+    "required": [
+      "id",
+      "on_my_playlist"
+    ],
     "type": "object"
   },
   "upload_file": {
@@ -20236,7 +22669,10 @@
         "type": "string"
       },
       "kind": {
-        "enum": ["file", "folder"],
+        "enum": [
+          "file",
+          "folder"
+        ],
         "type": "string"
       },
       "modified": {
@@ -20250,7 +22686,13 @@
         "type": "number"
       }
     },
-    "required": ["id", "name", "kind", "size", "modified"],
+    "required": [
+      "id",
+      "name",
+      "kind",
+      "size",
+      "modified"
+    ],
     "type": "object"
   },
   "upload_music_clip": {
@@ -20289,11 +22731,19 @@
             "type": "string"
           }
         },
-        "required": ["videoId", "title", "artist", "durationS", "thumbnail"],
+        "required": [
+          "videoId",
+          "title",
+          "artist",
+          "durationS",
+          "thumbnail"
+        ],
         "type": "object"
       }
     },
-    "required": ["track"],
+    "required": [
+      "track"
+    ],
     "type": "object"
   },
   "upload_receipt": {
@@ -20311,7 +22761,11 @@
             "type": "string"
           }
         },
-        "required": ["expenseId", "id", "name"],
+        "required": [
+          "expenseId",
+          "id",
+          "name"
+        ],
         "type": "object"
       },
       {
@@ -20327,7 +22781,11 @@
             "type": "string"
           }
         },
-        "required": ["expenseId", "id", "name"],
+        "required": [
+          "expenseId",
+          "id",
+          "name"
+        ],
         "type": "object"
       }
     ]
@@ -20345,7 +22803,11 @@
         "type": "boolean"
       }
     },
-    "required": ["id", "filename", "stamped"],
+    "required": [
+      "id",
+      "filename",
+      "stamped"
+    ],
     "type": "object"
   },
   "upload_wiki_file": {
@@ -20361,7 +22823,11 @@
         "type": "string"
       }
     },
-    "required": ["name", "url", "bytes"],
+    "required": [
+      "name",
+      "url",
+      "bytes"
+    ],
     "type": "object"
   },
   "whoami": {
@@ -20387,7 +22853,12 @@
         ]
       }
     },
-    "required": ["id", "name", "email", "username"],
+    "required": [
+      "id",
+      "name",
+      "email",
+      "username"
+    ],
     "type": "object"
   },
   "withdraw_lab_application": {
@@ -20402,7 +22873,10 @@
         "type": "string"
       }
     },
-    "required": ["ok", "status"],
+    "required": [
+      "ok",
+      "status"
+    ],
     "type": "object"
   }
 }

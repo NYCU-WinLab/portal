@@ -654,7 +654,7 @@ function More({ call, say }: { call: Call; say: (text: string) => void }) {
   // the recorder.
   const was = React.useRef(recording)
   React.useEffect(() => {
-    if (was.current && !recording) say("錄影已停止，通話結束後在通話卡片上看")
+    if (was.current && !recording) say("錄影已停止")
     was.current = recording
   }, [recording, say])
   const stanny = useRemoteParticipants().some(

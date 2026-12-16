@@ -20,9 +20,7 @@ const passed = [
 
 export async function GET(
   request: Request,
-  {
-    params,
-  }: RouteContext<"/api/chat/calls/[id]/recordings/[recording]/[file]">
+  { params }: RouteContext<"/api/chat/calls/[id]/recordings/[recording]/[file]">
 ) {
   const session = await getSession()
   if (!session) return new Response(null, { status: 401 })
