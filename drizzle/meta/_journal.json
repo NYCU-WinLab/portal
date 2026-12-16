@@ -862,6 +862,13 @@
       "when": 1797323545101,
       "tag": "0122_stanny_agent",
       "breakpoints": true
+    },
+    {
+      "idx": 123,
+      "version": "7",
+      "when": 1797399918503,
+      "tag": "0123_own_cloud",
+      "breakpoints": true
     }
   ]
 }

@@ -1,0 +1,672 @@
+import { afterAll, beforeAll, expect, mock, test } from "bun:test"
+import { createHash, randomBytes } from "node:crypto"
+import { once } from "node:events"
+import { mkdtemp, readdir, rm } from "node:fs/promises"
+import type { AddressInfo } from "node:net"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+
+// The lab's own cloud (issue 667) against a real, migrated Postgres named by
+// FILES_TEST_DATABASE_URL and the real file service on a temporary folder,
+// with its receipts coming back through the portal's own route. Skipped
+// without a database.
+const url = process.env.FILES_TEST_DATABASE_URL
+if (url) process.env.DATABASE_URL = url
+process.env.BETTER_AUTH_SECRET ??= "files-test-secret"
+process.env.BETTER_AUTH_URL = "https://portal.test"
+
+const TAG = `cloud${randomBytes(3).toString("hex")}`
+const PROJECT = { id: `${TAG}-gid`, name: `${TAG}-project`, label: "衛星" }
+const KEYS = ["owner", "editor", "viewer", "member", "outsider", "robot"]
+const sub = (key: string) => `${TAG}-sub-${key}`
+/** What Keycloak says now; tests change it. */
+const keycloakNow = { inProject: new Set<string>(), down: false }
+
+if (url) {
+  const keycloak = await import("@/lib/keycloak")
+  const up = <T>(value: T) => {
+    if (keycloakNow.down) throw new Error("Keycloak is down")
+    return value
+  }
+  mock.module("@/lib/keycloak", () => ({
+    ...keycloak,
+    enabledAccountIds: async () => new Set(KEYS.map(sub)),
+    systemAccountIds: async () => new Set([sub("robot")]),
+    projectGroups: async () =>
+      up([
+        {
+          ...PROJECT,
+          gitlabPath: null,
+          members: [],
+          unmailable: [],
+          memberIds: [...keycloakNow.inProject],
+        },
+      ]),
+    getKeycloakUserGroupPaths: async (id: string) =>
+      up(
+        keycloakNow.inProject.has(id)
+          ? [`/winlab-projects/${PROJECT.name}`]
+          : []
+      ),
+  }))
+}
+
+const { db } = await import("@/lib/db")
+const { and, eq, inArray, sql } = await import("drizzle-orm")
+const schema = await import("@/lib/db/schema")
+const { Refusal, runAction } = await import("@/lib/actions/define")
+const f = await import("@/lib/actions/files")
+const s = await import("@/lib/actions/files-share")
+const space = await import("@/lib/actions/files-space")
+const { parseKeys, signTicket } = await import("@/files/ticket")
+const { createFileService } = await import("@/files/server")
+const { DirectoryStorage } = await import("@/files/storage")
+const { POST: receiptRoute } = await import("@/app/api/cloud/receipts/route")
+
+type Actor = { userId: string; via: "web" | "mcp"; agent?: "account" }
+type Entry = { id: string; name: string; kind: string; size: number }
+type List = {
+  role: string
+  trail: { id: string; name: string }[]
+  entries: (Entry & { shared: boolean })[]
+}
+type Started = { upload_id: string; url: string; ticket: string }
+type Shares = {
+  shares: { share_id: string; name: string; role: string }[]
+  link: { url: string } | null
+}
+
+const me: Record<string, Actor> = {}
+const run = <O>(action: unknown, actor: Actor, input: unknown = {}) =>
+  runAction(action as never, actor, input) as Promise<O>
+async function refused(promise: Promise<unknown>, message?: string) {
+  const error = await promise.then(
+    () => null,
+    (e: unknown) => e
+  )
+  expect(error).toBeInstanceOf(Refusal)
+  if (message) expect((error as Error).message).toContain(message)
+}
+const gone = (promise: Promise<unknown>) => refused(promise, "找不到")
+
+const folder = (actor: Actor, name: string, folder_id: string | null = null) =>
+  run<Entry>(f.createFolder, actor, { name, folder_id })
+const put = (
+  actor: Actor,
+  name: string,
+  text: string,
+  folder_id: string | null = null
+) =>
+  run<Entry>(f.uploadFile, actor, {
+    name,
+    folder_id,
+    base64: Buffer.from(text).toString("base64"),
+  })
+const read = async (actor: Actor, id: string) =>
+  Buffer.from(
+    (await run<{ base64: string }>(f.getFile, actor, { id })).base64,
+    "base64"
+  ).toString()
+const list = (actor: Actor, folder_id: string | null = null) =>
+  run<List>(f.listFiles, actor, { folder_id })
+const names = async (actor: Actor, folder_id: string | null = null) =>
+  (await list(actor, folder_id)).entries.map((e) => e.name)
+const share = (id: string, input: object) =>
+  run<Shares>(s.shareFile, me.owner, { id, ...input })
+
+async function until(check: () => Promise<boolean>) {
+  for (let i = 0; i < 100; i += 1) {
+    if (await check()) return
+    await Bun.sleep(50)
+  }
+  throw new Error("Waited 5 seconds")
+}
+
+let root: string
+let close = () => {}
+const objects = async () =>
+  (await readdir(join(root, "objects"), { recursive: true })).filter((n) =>
+    /[0-9a-f]{32}$/.test(n)
+  )
+const objectOf = async (id: string) =>
+  (
+    await db
+      .select({ object: schema.cloudNodes.objectId })
+      .from(schema.cloudNodes)
+      .where(eq(schema.cloudNodes.id, id))
+  )[0]?.object
+const stored = async (object: string) =>
+  (await objects()).some((path) => path.endsWith(object))
+
+beforeAll(async () => {
+  if (!url) return
+  root = await mkdtemp(join(tmpdir(), "cloud-test-"))
+  const key = `t:${randomBytes(32).toString("base64")}`
+  process.env.FILES_KEYS = key
+  const portal = Bun.serve({ port: 0, fetch: (r) => receiptRoute(r) })
+  const storage = new DirectoryStorage(root)
+  await storage.prepare()
+  const config = {
+    storage,
+    keys: parseKeys(key),
+    url: "http://files.test",
+    portalOrigin: "https://portal.test",
+    receiptsUrl: `http://127.0.0.1:${portal.port}/api/cloud/receipts`,
+    receiptEvery: 200,
+    log: () => {},
+  }
+  const { server, receipts } = createFileService(config)
+  server.listen(0, "127.0.0.1")
+  await once(server, "listening")
+  receipts.start()
+  process.env.FILES_URL = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+  close = () => {
+    receipts.stop()
+    server.close()
+    portal.stop(true)
+  }
+  for (const key of KEYS) {
+    const [row] = await db
+      .insert(schema.user)
+      .values({
+        name: `${TAG} ${key}`,
+        username: `${TAG}-${key}`,
+        email: `${key}@${TAG}.test`,
+        emailVerified: true,
+      })
+      .returning({ id: schema.user.id })
+    await db.insert(schema.account).values({
+      userId: row.id,
+      providerId: "keycloak",
+      accountId: sub(key),
+      updatedAt: new Date(),
+    })
+    me[key] = { userId: row.id, via: "web" }
+  }
+})
+
+afterAll(async () => {
+  if (!url) return
+  close()
+  const ids = Object.values(me).map((a) => a.userId)
+  const spaces = db
+    .select({ id: schema.cloudSpaces.id })
+    .from(schema.cloudSpaces)
+    .where(inArray(schema.cloudSpaces.userId, ids))
+  await db
+    .delete(schema.cloudUploads)
+    .where(inArray(schema.cloudUploads.spaceId, spaces))
+  await db
+    .delete(schema.cloudNodes)
+    .where(inArray(schema.cloudNodes.spaceId, spaces))
+  await db
+    .delete(schema.cloudSpaces)
+    .where(inArray(schema.cloudSpaces.userId, ids))
+  await db.delete(schema.cloudWarnings)
+  await db
+    .delete(schema.mailOutbox)
+    .where(eq(schema.mailOutbox.kind, "cloud_space"))
+  await db.delete(schema.user).where(inArray(schema.user.id, ids))
+  await rm(root, { recursive: true, force: true })
+})
+
+test.skipIf(!url)("a member's own files, start to end", async () => {
+  const { owner } = me
+  expect(await names(owner)).toEqual([])
+  const docs = await folder(owner, "文件")
+  await refused(folder(owner, "文件"), "同名")
+  const file = await put(owner, "Notes.txt", "hello", docs.id)
+  expect(await read(owner, file.id)).toBe("hello")
+  // The same name, in any case, gets a number; nothing is replaced.
+  const second = await put(owner, "notes.txt", "other", docs.id)
+  expect(second.name).toBe("notes (2).txt")
+  expect(await read(owner, file.id)).toBe("hello")
+  await refused(
+    run(f.renameFile, owner, { id: second.id, name: "NOTES.txt" }),
+    "同名"
+  )
+  const renamed = await run<Entry>(f.renameFile, owner, {
+    id: second.id,
+    name: "b.txt",
+  })
+  expect(renamed.name).toBe("b.txt")
+  await run(f.moveFile, owner, { id: second.id })
+  expect(await names(owner)).toEqual(["文件", "b.txt"])
+  expect(await names(owner, docs.id)).toEqual(["Notes.txt"])
+
+  // A download address works on its own, and only as a download.
+  const { url: address } = await run<{ url: string }>(
+    f.getFileDownload,
+    owner,
+    { id: file.id }
+  )
+  const response = await fetch(address)
+  expect(await response.text()).toBe("hello")
+  expect(response.headers.get("content-disposition")).toContain("attachment")
+})
+
+test.skipIf(!url)("a folder cannot go inside itself", async () => {
+  const a = await folder(me.owner, "a")
+  const b = await folder(me.owner, "b", a.id)
+  for (const folder_id of [a.id, b.id])
+    await refused(run(f.moveFile, me.owner, { id: a.id, folder_id }), "自己")
+  // Two moves at once that would make a loop together: one is refused.
+  const c = await folder(me.owner, "c")
+  const d = await folder(me.owner, "d")
+  const results = await Promise.allSettled([
+    run(f.moveFile, me.owner, { id: c.id, folder_id: d.id }),
+    run(f.moveFile, me.owner, { id: d.id, folder_id: c.id }),
+  ])
+  expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1)
+})
+
+test.skipIf(!url)(
+  "names that hide or look like paths are refused",
+  async () => {
+    const bad = ["../x", "a/b", "a\\b", ".", "..", "  ", "a‮txt.exe", "a\u0000"]
+    for (const name of bad) {
+      const error = await folder(me.owner, name).catch((e: unknown) => e)
+      expect(error).toBeInstanceOf(Error)
+    }
+  }
+)
+
+test.skipIf(!url)("each role does what it may and no more", async () => {
+  const { owner, editor, viewer, outsider } = me
+  const top = await folder(owner, "專案")
+  const shared = await folder(owner, "共用", top.id)
+  const file = await put(owner, "plan.txt", "v1", shared.id)
+  await share(shared.id, { user_id: viewer.userId, role: "viewer" })
+  await share(shared.id, { user_id: editor.userId, role: "editor" })
+
+  // Seen from the shared folder down; what is above it stays unknown.
+  const seen = await list(viewer, shared.id)
+  expect(seen.role).toBe("viewer")
+  expect(seen.trail.map((t) => t.name)).toEqual(["共用"])
+  await gone(list(viewer, top.id))
+  const { entries } = await run<{ entries: (Entry & { role: string })[] }>(
+    f.listSharedFiles,
+    viewer
+  )
+  expect(entries).toMatchObject([{ id: shared.id, role: "viewer" }])
+
+  expect(await read(viewer, file.id)).toBe("v1")
+  const changes = (actor: Actor) => [
+    () => run(f.renameFile, actor, { id: file.id, name: "x.txt" }),
+    () => run(f.moveFile, actor, { id: file.id }),
+    () => run(f.deleteFile, actor, { id: file.id }),
+    () => put(actor, "new.txt", "n", shared.id),
+    () => folder(actor, "new", shared.id),
+    () =>
+      run(f.startFileUpload, actor, {
+        folder_id: shared.id,
+        name: "n",
+        size: 1,
+      }),
+  ]
+  const owning = (actor: Actor) => [
+    () => run(s.listFileShares, actor, { id: file.id }),
+    () =>
+      run(s.shareFile, actor, {
+        id: file.id,
+        user_id: outsider.userId,
+        role: "viewer",
+      }),
+    () => run(s.createFileLink, actor, { id: file.id }),
+    () => run(s.removeFileLink, actor, { id: file.id }),
+  ]
+  for (const call of changes(viewer)) await refused(call(), "檢視")
+  for (const call of owning(viewer)) await refused(call(), "擁有者")
+  for (const call of owning(editor)) await refused(call(), "擁有者")
+  // To someone else it does not exist, whatever they try.
+  for (const call of [
+    ...changes(outsider),
+    ...owning(outsider),
+    () => read(outsider, file.id),
+    () => run(f.getFileDownload, outsider, { id: file.id }),
+    () => list(outsider, shared.id),
+  ])
+    await gone(call())
+
+  // What an editor adds is in the owner's space and fills the owner's.
+  const added = await put(editor, "from-editor.txt", "e", shared.id)
+  expect(await read(owner, added.id)).toBe("e")
+  await refused(run(f.moveFile, editor, { id: added.id }), "別人")
+  await run(f.deleteFile, editor, { id: added.id })
+  await refused(run(f.purgeFile, editor, { id: added.id }), "擁有者")
+  await run(f.restoreFile, editor, { id: added.id })
+
+  // Ending the share ends it at once.
+  const { shares } = await run<Shares>(s.listFileShares, owner, {
+    id: shared.id,
+  })
+  for (const { share_id } of shares)
+    await run(s.unshareFile, owner, { id: shared.id, share_id })
+  await gone(read(viewer, file.id))
+  await gone(put(editor, "late.txt", "l", shared.id))
+})
+
+test.skipIf(!url)("a project group follows Keycloak", async () => {
+  const { owner, member } = me
+  const dir = await folder(owner, "群組資料夾")
+  const file = await put(owner, "g.txt", "group", dir.id)
+  await share(dir.id, { group: PROJECT.name, role: "editor" })
+  await gone(read(member, file.id))
+
+  keycloakNow.inProject.add(sub("member"))
+  expect(await read(member, file.id)).toBe("group")
+  await put(member, "m.txt", "m", dir.id)
+
+  // Down: the group's files close, a member's own stay open.
+  keycloakNow.down = true
+  await gone(read(member, file.id))
+  expect(await read(owner, file.id)).toBe("group")
+  keycloakNow.down = false
+
+  keycloakNow.inProject.delete(sub("member"))
+  await gone(read(member, file.id))
+  await gone(put(member, "late.txt", "l", dir.id))
+})
+
+test.skipIf(!url)("test accounts and people never meet", async () => {
+  const file = await put(me.owner, "people.txt", "p")
+  await gone(share(file.id, { user_id: me.robot.userId, role: "viewer" }))
+  const theirs = await put(me.robot, "robot.txt", "r")
+  const from = (input: object) =>
+    run(s.shareFile, me.robot, { id: theirs.id, role: "viewer", ...input })
+  await gone(from({ user_id: me.owner.userId }))
+  await refused(from({ group: PROJECT.name }), "測試帳號")
+  await refused(run(f.listFiles, { ...me.owner, agent: "account" }, {}))
+})
+
+test.skipIf(!url)("a large upload arrives by receipt", async () => {
+  const body = randomBytes(300_000)
+  const started = await run<Started>(f.startFileUpload, me.owner, {
+    name: "big.bin",
+    size: body.length,
+  })
+  // Someone else cannot renew or cancel it.
+  for (const action of [f.renewFileUpload, f.cancelFileUpload])
+    await gone(run(action, me.editor, { upload_id: started.upload_id }))
+  const tus = { "tus-resumable": "1.0.0" }
+  const type = { "content-type": "application/offset+octet-stream" }
+  const first = await fetch(started.url, {
+    method: "POST",
+    headers: {
+      ...tus,
+      ...type,
+      authorization: `Bearer ${started.ticket}`,
+      "upload-length": String(body.length),
+    },
+    body: body.subarray(0, 100_000),
+  })
+  expect(first.status).toBe(201)
+  expect(await names(me.owner)).not.toContain("big.bin")
+  const { ticket } = await run<Started>(f.renewFileUpload, me.owner, {
+    upload_id: started.upload_id,
+  })
+  const rest = await fetch(`${started.url}/${started.upload_id}`, {
+    method: "PATCH",
+    headers: {
+      ...tus,
+      ...type,
+      authorization: `Bearer ${ticket}`,
+      "upload-offset": "100000",
+    },
+    body: body.subarray(100_000),
+  })
+  expect(rest.status).toBe(204)
+  await until(async () => (await names(me.owner)).includes("big.bin"))
+  const entry = (await list(me.owner)).entries.find(
+    (e) => e.name === "big.bin"
+  )!
+  const got = await run<{ sha256: string; size: number }>(
+    f.getFileDownload,
+    me.owner,
+    { id: entry.id }
+  )
+  expect(got).toMatchObject({
+    size: body.length,
+    sha256: createHash("sha256").update(body).digest("hex"),
+  })
+
+  // The same receipt again changes nothing; an unknown one is gone.
+  const again = { id: started.upload_id, size: 1, sha256: "0".repeat(64) }
+  expect((await f.completeUpload(again)).state).toBe("stored")
+  expect((await f.completeUpload({ ...again, id: "0".repeat(32) })).state).toBe(
+    "gone"
+  )
+  const forged = await receiptRoute(
+    new Request("http://x", {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${await signTicket(
+          parseKeys(`t:${randomBytes(32).toString("base64")}`),
+          { op: "receipt", ...again }
+        )}`,
+      },
+    })
+  )
+  expect(forged.status).toBe(401)
+})
+
+test.skipIf(!url)("a cancelled upload leaves nothing", async () => {
+  const started = await run<Started>(f.startFileUpload, me.owner, {
+    name: "never.bin",
+    size: 10,
+  })
+  await run(f.cancelFileUpload, me.owner, { upload_id: started.upload_id })
+  // Its ticket is still good, so the bytes may come: they are let go.
+  const late = await fetch(started.url, {
+    method: "POST",
+    headers: {
+      "tus-resumable": "1.0.0",
+      "content-type": "application/offset+octet-stream",
+      authorization: `Bearer ${started.ticket}`,
+      "upload-length": "10",
+    },
+    body: "0123456789",
+  })
+  expect(late.status).toBe(201)
+  await until(async () => !(await stored(started.upload_id)))
+  expect(await names(me.owner)).not.toContain("never.bin")
+})
+
+test.skipIf(!url)("the trash hides, restores and purges", async () => {
+  const { owner, viewer } = me
+  const dir = await folder(owner, "舊的")
+  const inner = await folder(owner, "裡面", dir.id)
+  const file = await put(owner, "old.txt", "old", inner.id)
+  await share(file.id, { user_id: viewer.userId, role: "viewer" })
+  const { url: link } = await run<{ url: string }>(s.createFileLink, owner, {
+    id: file.id,
+  })
+  const token = link.split("/").at(-1)!
+  expect((await s.openLink(token))?.node.name).toBe("old.txt")
+
+  await run(f.deleteFile, owner, { id: dir.id })
+  // Deleted with its folder, for everyone and every way in.
+  await gone(read(owner, file.id))
+  await gone(read(viewer, file.id))
+  expect(await s.openLink(token)).toBeNull()
+  const shared = await run<{ entries: Entry[] }>(f.listSharedFiles, viewer)
+  expect(shared.entries.map((e) => e.id)).not.toContain(file.id)
+
+  // Its name was used meanwhile.
+  await folder(owner, "舊的")
+  const back = await run<Entry>(f.restoreFile, owner, { id: dir.id })
+  expect(back.name).toBe("舊的 (2)")
+  expect(await read(viewer, file.id)).toBe("old")
+
+  const object = (await objectOf(file.id))!
+  await gone(run(f.purgeFile, owner, { id: dir.id }))
+  await run(f.deleteFile, owner, { id: dir.id })
+  await run(f.purgeFile, owner, { id: dir.id })
+  expect(await stored(object)).toBe(false)
+  await gone(run(f.restoreFile, owner, { id: dir.id }))
+})
+
+test.skipIf(!url)("the sweep removes only what is old", async () => {
+  const keep = await put(me.owner, "keep.txt", "k")
+  const old = await put(me.owner, "drop.txt", "d")
+  for (const { id } of [keep, old]) await run(f.deleteFile, me.owner, { id })
+  await db
+    .update(schema.cloudNodes)
+    .set({ trashedAt: sql`now() - interval '31 days'` })
+    .where(eq(schema.cloudNodes.id, old.id))
+  const started = await run<Started>(f.startFileUpload, me.owner, {
+    name: "late.bin",
+    size: 5,
+  })
+  await db
+    .update(schema.cloudUploads)
+    .set({ expiresAt: sql`now() - interval '1 minute'` })
+    .where(eq(schema.cloudUploads.id, started.upload_id))
+  await f.sweepFiles()
+  const { entries } = await run<{ entries: Entry[] }>(f.listTrash, me.owner)
+  const left = entries.map((e) => e.id)
+  expect(left).toContain(keep.id)
+  expect(left).not.toContain(old.id)
+  await gone(run(f.renewFileUpload, me.owner, { upload_id: started.upload_id }))
+})
+
+test.skipIf(!url)("a link opens its folder and nothing beside it", async () => {
+  const { owner } = me
+  const dir = await folder(owner, "公開")
+  const file = await put(owner, "in.txt", "in", dir.id)
+  const beside = await put(owner, "beside.txt", "no")
+  const make = (days?: number) =>
+    run<{ url: string }>(s.createFileLink, owner, { id: dir.id, days })
+  const { url: link } = await make()
+  const token = link.split("/").at(-1)!
+  const open = await s.openLink(token)
+  expect(open?.entries.map((e) => e.name)).toEqual(["in.txt"])
+  const inside = await s.openLink(token, file.id)
+  expect(inside?.trail.map((t) => t.name)).toEqual(["公開", "in.txt"])
+  const { url: address } = (await inside!.download())!
+  expect(await (await fetch(address)).text()).toBe("in")
+
+  expect(await s.openLink(token, beside.id)).toBeNull()
+  expect(await s.openLink(token, "not-an-id")).toBeNull()
+  // Another id, and the right id with another signature.
+  for (const at of [0, 40]) {
+    const other = token[at] === "0" ? "1" : "0"
+    const changed = token.slice(0, at) + other + token.slice(at + 1)
+    expect(await s.openLink(changed)).toBeNull()
+  }
+
+  // The same address until it ends; then never again.
+  expect((await make(7)).url).toBe(link)
+  await db
+    .update(schema.cloudLinks)
+    .set({ expiresAt: sql`now() - interval '1 minute'` })
+    .where(eq(schema.cloudLinks.nodeId, dir.id))
+  expect(await s.openLink(token)).toBeNull()
+  const fresh = (await make()).url
+  expect(fresh).not.toBe(link)
+  expect(await s.openLink(token)).toBeNull()
+  await run(s.removeFileLink, owner, { id: dir.id })
+  expect(await s.openLink(fresh.split("/").at(-1)!)).toBeNull()
+})
+
+test.skipIf(!url)("without the file service, names stay readable", async () => {
+  const file = await put(me.owner, "there.txt", "t")
+  const real = process.env.FILES_URL
+  const down = Bun.serve({
+    port: 0,
+    fetch: () => new Response("", { status: 503 }),
+  })
+  try {
+    for (const address of [
+      `http://127.0.0.1:${down.port}`,
+      "http://127.0.0.1:1",
+    ]) {
+      process.env.FILES_URL = address
+      expect(await names(me.owner)).toContain("there.txt")
+      await refused(read(me.owner, file.id), "連不上")
+      await refused(put(me.owner, "lost.txt", "l"), "連不上")
+    }
+    await run(f.deleteFile, me.owner, { id: file.id })
+    await refused(run(f.purgeFile, me.owner, { id: file.id }), "連不上")
+  } finally {
+    process.env.FILES_URL = real
+    down.stop(true)
+  }
+  // Nothing was half removed, and no failed upload keeps its space.
+  await run(f.restoreFile, me.owner, { id: file.id })
+  expect(await read(me.owner, file.id)).toBe("t")
+})
+
+test.skipIf(!url)("the total limit holds and warns admins once", async () => {
+  const { owner, viewer } = me
+  const usage = async () => {
+    const { rows } = await db.execute<{ n: string }>(
+      sql`select (select coalesce(sum(size), 0) from cloud.nodes) + (select coalesce(sum(size), 0) from cloud.uploads) as n`
+    )
+    return Number(rows[0].n)
+  }
+  const warnings = () =>
+    db
+      .select({ to: schema.mailOutbox.to, subject: schema.mailOutbox.subject })
+      .from(schema.mailOutbox)
+      .where(eq(schema.mailOutbox.kind, "cloud_space"))
+  const total = (bytes: number) =>
+    (process.env.FILES_TOTAL_TB = String(bytes / 1e12))
+  await refused(run(space.getCloudUsage, viewer), "管理員")
+  await db
+    .insert(schema.admins)
+    .values({ userId: viewer.userId, app: "portal" })
+  try {
+    const before = await usage()
+    total(before + 1000)
+    await refused(put(owner, "over.bin", "x".repeat(1001)), "滿了")
+    const one = () =>
+      run(f.startFileUpload, owner, { name: "half.bin", size: 600 })
+    const both = await Promise.allSettled([one(), one()])
+    expect(both.filter((r) => r.status === "fulfilled")).toHaveLength(1)
+
+    const { rows } = await db.execute<{ n: string }>(
+      sql`select coalesce(sum(size), 0) as n from cloud.nodes`
+    )
+    const held = Number(rows[0].n)
+    total(held * 2)
+    await space.checkSpace()
+    expect(await warnings()).toHaveLength(0)
+    total(held * 1.4)
+    await Promise.all([space.checkSpace(), space.checkSpace()])
+    await space.checkSpace()
+    const sent = await warnings()
+    expect(sent).toHaveLength(1)
+    expect(sent[0].to).toContain(`viewer@${TAG}.test`)
+    expect(sent[0].subject).toContain("71%")
+    // Just under the line it stays quiet; well under, it is ready again.
+    total(held / 0.68)
+    await space.checkSpace()
+    total(held * 1.4)
+    await space.checkSpace()
+    expect(await warnings()).toHaveLength(1)
+    total(held * 2)
+    await space.checkSpace()
+    total(held * 1.4)
+    await space.checkSpace()
+    expect(await warnings()).toHaveLength(2)
+
+    const seen = await run<{
+      total: number
+      stored: number
+      members: { user_id: string; bytes: number }[]
+    }>(space.getCloudUsage, viewer)
+    expect(seen.stored).toBe(held)
+    expect(seen.members.map((m) => m.user_id)).toContain(owner.userId)
+  } finally {
+    delete process.env.FILES_TOTAL_TB
+    await db
+      .delete(schema.admins)
+      .where(
+        and(
+          eq(schema.admins.userId, viewer.userId),
+          eq(schema.admins.app, "portal")
+        )
+      )
+  }
+})

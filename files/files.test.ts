@@ -62,6 +62,7 @@ async function start() {
       PORT: String(port),
       FILES_ROOT: root,
       FILES_KEYS: `${NEW},${OLD}`,
+      FILES_TOTAL_TB: "0.00005",
       FILES_URL: base,
       FILES_PORTAL_ORIGIN: PAGE,
       FILES_RECEIPTS_URL: `http://127.0.0.1:${(portal.address() as AddressInfo).port}/receipts`,
@@ -336,6 +337,29 @@ describe("upload", () => {
     const over = await patch(id, 10, 0, randomBytes(50)).catch(() => null)
     expect(over?.status ?? 413).toBeGreaterThanOrEqual(400)
     expect(receiptOf(id)).toBeUndefined()
+  })
+
+  test("the total is never passed, and a delete gives space back", async () => {
+    // The service holds at most 50 MB here.
+    const big = newId()
+    expect((await create(big, 45_000_000)).status).toBe(201)
+    const more = newId()
+    expect((await create(more, 10_000_000)).status).toBe(507)
+    await kill()
+    await start()
+    expect((await create(more, 10_000_000)).status).toBe(507)
+    for (let i = 0; i < 2; i += 1)
+      await fetch(`${base}/objects/${big}`, {
+        method: "DELETE",
+        headers: auth(await ticket({ op: "delete", id: big })),
+      })
+    expect((await create(more, 10_000_000)).status).toBe(201)
+    // Deleted twice, given back once.
+    expect((await create(newId(), 45_000_000)).status).toBe(507)
+    await fetch(`${base}/objects/${more}`, {
+      method: "DELETE",
+      headers: auth(await ticket({ op: "delete", id: more })),
+    })
   })
 
   test("a finished file cannot be written again", async () => {

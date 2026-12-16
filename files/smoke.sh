@@ -17,7 +17,7 @@ test "$(code localhost:18080/healthz)" = 200
 test "$(code -X POST localhost:18080/uploads)" = 401
 test "$(code localhost:18080/objects/00000000000000000000000000000000)" = 401
 test -d "$FILES_STORAGE/objects"
-if docker run --rm -e FILES_ROOT=/tmp/x -e FILES_KEYS= -e FILES_URL=http://x -e FILES_PORTAL_ORIGIN=http://x -e FILES_RECEIPTS_URL=http://x \
+if docker run --rm -e FILES_ROOT=/tmp/x -e FILES_KEYS= -e FILES_TOTAL_TB=1 -e FILES_URL=http://x -e FILES_PORTAL_ORIGIN=http://x -e FILES_RECEIPTS_URL=http://x \
   ghcr.io/nycu-winlab/portal-files:ci; then
   echo "started without keys"
   exit 1

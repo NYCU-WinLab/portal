@@ -17,6 +17,9 @@ services:
       # <kid>:<base64 of 32 bytes>, the same value as the portal's. To rotate,
       # put the new one in front on both, then drop the old one.
       FILES_KEYS: ${FILES_KEYS:?set FILES_KEYS}
+      # Never holds more than this, in TB of 10^12 bytes. Keep it equal to
+      # the portal's.
+      FILES_TOTAL_TB: ${FILES_TOTAL_TB:-2}
       FILES_URL: ${FILES_URL:?set FILES_URL}
       FILES_PORTAL_ORIGIN: ${FILES_PORTAL_ORIGIN:?set FILES_PORTAL_ORIGIN}
       FILES_RECEIPTS_URL: ${FILES_RECEIPTS_URL:?set FILES_RECEIPTS_URL}

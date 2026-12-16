@@ -40,8 +40,10 @@ export const config = {
   // the path), the about and privacy pages Google links to, the offline page (no data in it), discovery documents and static files,
   // including the portal's and the door's home-screen manifests, icons and launch screens, the service worker (a redirected one is refused and the old one stays), and the lab SSH
   // certificate setup script (public/ssh-ca/setup.sh) and the S/MIME script (public/ca/smime.sh),
-  // and LiveKit's webhooks about chat calls (signed with the LiveKit key).
+  // and LiveKit's webhooks about chat calls (signed with the LiveKit key),
+  // the file service's receipts (signed too) and the cloud's share links
+  // (the token in the path).
   matcher: [
-    "/((?!(?:sign-in|consent|privacy|about|offline|api/auth|api/(?:chat|gallery|music)/upload|api/keycloak/backchannel-logout|api/door/(?:events|greetings|meeting|sounds|voice|open)|api/version|api/rooms|api/chat/calls/webhook|api/agents/claim|api/actions|api/ssh-keys|api/ssh-ca|api/calendar/feed|api/music/player|api/stanny/worker|api/developers|rooms/join|mcp|oauth|\\.well-known|_next/static|_next/image)(?:/|$)|icon\\.png$|apple-icon\\.png$|ssh-ca/setup\\.sh$|ca/smime\\.sh$|manifest\\.webmanifest$|sw\\.js$|icon-[\\w-]+\\.png$|splash/[\\w-]+\\.png$|door/(?:manifest\\.webmanifest|[\\w-]+\\.png)$).*)",
+    "/((?!(?:sign-in|consent|privacy|about|offline|api/auth|api/(?:chat|gallery|music)/upload|api/keycloak/backchannel-logout|api/door/(?:events|greetings|meeting|sounds|voice|open)|api/version|api/rooms|api/chat/calls/webhook|api/agents/claim|api/actions|api/ssh-keys|api/ssh-ca|api/calendar/feed|api/music/player|api/stanny/worker|api/cloud/receipts|cloud/link|api/developers|rooms/join|mcp|oauth|\\.well-known|_next/static|_next/image)(?:/|$)|icon\\.png$|apple-icon\\.png$|ssh-ca/setup\\.sh$|ca/smime\\.sh$|manifest\\.webmanifest$|sw\\.js$|icon-[\\w-]+\\.png$|splash/[\\w-]+\\.png$|door/(?:manifest\\.webmanifest|[\\w-]+\\.png)$).*)",
   ],
 }
