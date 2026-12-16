@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from "node:crypto"
+import { createHash, createHmac, timingSafeEqual } from "node:crypto"
 
 import { parseKeys, signTicket, TTL } from "@/files/ticket"
 import { Refusal } from "@/lib/refusal"
@@ -97,6 +97,29 @@ export async function removeObject(id: string) {
   )
   if (response.status !== 204)
     throw new Error(`File service delete failed: ${response.status}`)
+}
+
+/** Keeps a list of every file beside them, one list a day. */
+export async function putManifest(text: string) {
+  const data = Buffer.from(text)
+  const sha256 = createHash("sha256").update(data).digest("hex")
+  const ticket = await signTicket(config().keys, {
+    op: "manifest",
+    id: newObjectId(),
+    size: data.length,
+    sha256,
+  })
+  const response = await ask(
+    "/manifest",
+    {
+      method: "PUT",
+      headers: { authorization: `Bearer ${ticket}` },
+      body: data,
+    },
+    60
+  )
+  if (response.status !== 204)
+    throw new Error(`File service manifest failed: ${response.status}`)
 }
 
 function linkMac(id: string) {

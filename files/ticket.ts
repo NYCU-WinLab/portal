@@ -15,6 +15,8 @@ export type Ticket =
   | { op: "download"; id: string; name: string }
   | { op: "delete"; id: string }
   | { op: "receipt"; id: string; size: number; sha256: string }
+  /** Keep exactly this list of every file beside them. Its id names nothing. */
+  | { op: "manifest"; id: string; size: number; sha256: string }
 
 export type Op = Ticket["op"]
 
@@ -26,6 +28,7 @@ export const TTL: Record<Op, number> = {
   download: 300,
   delete: 60,
   receipt: 60,
+  manifest: 60,
 }
 
 /** Receipts go to Portal and everything else to the service, so neither
@@ -94,11 +97,11 @@ export async function readTicket<O extends Op>(
     if (payload.op !== op) return null
     if (typeof payload.id !== "string" || !OBJECT_ID.test(payload.id))
       return null
-    if ((op === "upload" || op === "receipt") && !isSize(payload.size))
+    if (op !== "download" && op !== "delete" && !isSize(payload.size))
       return null
     if (op === "download" && typeof payload.name !== "string") return null
-    if (op === "receipt" && !/^[0-9a-f]{64}$/.test(String(payload.sha256)))
-      return null
+    const hashed = op === "receipt" || op === "manifest"
+    if (hashed && !/^[0-9a-f]{64}$/.test(String(payload.sha256))) return null
     return payload as unknown as Extract<Ticket, { op: O }>
   } catch {
     return null

@@ -21,6 +21,7 @@ import {
   downloadUrl,
   filesConfigured,
   newObjectId,
+  putManifest,
   putObject,
   readObject,
   removeObject,
@@ -971,8 +972,52 @@ export async function sweepFiles() {
   await checkSpace()
 }
 
+/** Whose each stored file is, its path and its hash, one JSON a line. The
+ * files are stored by id, so without this they have no names once the
+ * database is gone. */
+export async function writeManifest() {
+  return db.transaction(async (tx) => {
+    // Two versions run together in a deploy: one of them writes the file.
+    const lock = await tx.execute<{ ok: boolean }>(
+      sql`select pg_try_advisory_xact_lock(hashtext('cloud_manifest')) as ok`
+    )
+    if (!lock.rows[0].ok) return false
+    const { rows } = await tx.execute<{ line: string }>(sql`
+    with recursive down as (
+      select n.id, n.name as path, n.space_id, n.object_id, n.size, n.sha256,
+        n.trashed_at is not null as trashed
+      from ${nodes} n where n.parent_id is null
+      union all
+      select c.id, down.path || '/' || c.name, c.space_id, c.object_id, c.size,
+        c.sha256, down.trashed or c.trashed_at is not null
+      from ${nodes} c join down on c.parent_id = down.id
+    )
+    select json_build_object('id', down.object_id, 'owner', coalesce(u.username, p.group_id),
+      'path', down.path, 'size', down.size, 'sha256', down.sha256,
+      'trashed', down.trashed)::text as line
+    from down join ${spaces} p on p.id = down.space_id
+    left join ${user} u on u.id = p.user_id
+    where down.object_id is not null
+    order by 1`)
+    await putManifest(rows.map((r) => `${r.line}\n`).join(""))
+    return true
+  })
+}
+
+/** The day the list was last written. A restart writes it once more. */
+let listed = ""
+
+async function dailyManifest() {
+  const today = new Date().toISOString().slice(0, 10)
+  if (!filesConfigured() || listed === today) return
+  if (await writeManifest()) listed = today
+}
+
 export function startFileSweep() {
-  const tick = () => void sweepFiles().catch((error) => emitErrorLog(error, {}))
+  const tick = () => {
+    for (const job of [sweepFiles, dailyManifest])
+      void job().catch((error) => emitErrorLog(error, {}))
+  }
   setInterval(tick, 3600_000).unref()
   tick()
 }

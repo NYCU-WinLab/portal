@@ -215,7 +215,7 @@ describe("tickets", () => {
     const id = newId()
     const t = await ticket({ op: "download", id, name: "x" })
     expect(await readTicket(keys, t, "download")).toMatchObject({ id })
-    for (const op of ["upload", "delete", "receipt"] as const)
+    for (const op of ["upload", "delete", "receipt", "manifest"] as const)
       expect(await readTicket(keys, t, op)).toBeNull()
   })
 
@@ -590,6 +590,47 @@ describe("download", () => {
     expect((await del(right)).status).toBe(204)
     expect((await del(right)).status).toBe(204)
     expect((await fetchObject(id)).status).toBe(404)
+  })
+})
+
+describe("manifest", () => {
+  const put = async (text: string, said = text, t?: string) =>
+    fetch(`${base}/manifest`, {
+      method: "PUT",
+      headers: auth(
+        t ??
+          (await ticket({
+            op: "manifest",
+            id: newId(),
+            size: Buffer.byteLength(said),
+            sha256: sha(Buffer.from(said)),
+          }))
+      ),
+      body: text,
+    }).then((r) => r.status)
+  const kept = async () => (await readdir(join(root, "manifests"))).sort()
+
+  test("one a day, the newest 30, and only what the ticket says", async () => {
+    const today = `${new Date().toISOString().slice(0, 10)}.jsonl`
+    expect(await put("first\n")).toBe(204)
+    expect(await put("路徑\n")).toBe(204)
+    expect(await kept()).toEqual([today])
+    for (let i = 0; i < 31; i += 1) {
+      const day = new Date(Date.UTC(2020, 0, 1 + i)).toISOString().slice(0, 10)
+      await writeFile(join(root, "manifests", `${day}.jsonl`), "")
+    }
+    expect(await put("路徑\n")).toBe(204)
+    const left = await kept()
+    expect(left).toHaveLength(30)
+    expect(left[0]).toBe("2020-01-03.jsonl")
+    expect(left.at(-1)).toBe(today)
+
+    expect(await put("other!\n", "first!\n")).toBe(400)
+    const remove = await ticket({ op: "delete", id: newId() })
+    expect(await put("x", "x", remove)).toBe(401)
+    expect(await readFile(join(root, "manifests", today), "utf8")).toBe(
+      "路徑\n"
+    )
   })
 })
 
