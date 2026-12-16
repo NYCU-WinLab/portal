@@ -173,7 +173,8 @@ export function createFileService(config: Config) {
 
   const server = createServer(async (req, res) => {
     res.setHeader("x-content-type-options", "nosniff")
-    res.setHeader("referrer-policy", "no-referrer")
+    // A ticket in the address never reaches another site.
+    res.setHeader("referrer-policy", "same-origin")
     res.setHeader(
       "content-security-policy",
       "sandbox; default-src 'none'; frame-ancestors 'none'"
