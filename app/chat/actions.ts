@@ -39,6 +39,7 @@ import {
   addMessageReaction,
   removeMessageReaction,
 } from "@/lib/actions/chat-reactions"
+import { closePoll, createPoll, votePoll } from "@/lib/actions/chat-polls"
 import { endCall, getCallToken, startCall } from "@/lib/actions/calls"
 import {
   dismissStannyFromCall,
@@ -87,6 +88,11 @@ export const remove = async (message_id: string) =>
   call(deleteChatMessage, { message_id })
 export const react = async (message_id: string, emoji: string, on: boolean) =>
   call(on ? addMessageReaction : removeMessageReaction, { message_id, emoji })
+export const newPoll = async (input: unknown) => call(createPoll, input)
+export const vote = async (message_id: string, option_ids: string[]) =>
+  call(votePoll, { message_id, option_ids })
+export const endPoll = async (message_id: string) =>
+  call(closePoll, { message_id })
 export const dm = async (who: string) =>
   call<{ channel_id: string }>(openDm, { with: who })
 export const newChannel = async (input: unknown) =>

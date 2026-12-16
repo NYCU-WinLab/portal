@@ -494,6 +494,7 @@ import {
   removeMessageReaction,
 } from "@/lib/actions/chat-reactions"
 import { getMapPlace } from "@/lib/actions/chat-maps"
+import { closePoll, createPoll, votePoll } from "@/lib/actions/chat-polls"
 import { searchMessages } from "@/lib/actions/chat-search"
 import {
   endCall,
@@ -627,6 +628,9 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       listMessageReactions,
       addMessageReaction,
       removeMessageReaction,
+      createPoll,
+      votePoll,
+      closePoll,
       uploadChatAttachment,
       attachFileToChat,
       receiveChatUpload,

@@ -33,6 +33,7 @@ export function ChatLive({ channelId }: { channelId?: string }) {
         "chat.message.created",
         "chat.message.updated",
         "chat.reaction.updated",
+        "chat.poll.updated",
         "chat.channel.updated",
         "chat.read",
       ],
@@ -49,7 +50,11 @@ export function ChatLive({ channelId }: { channelId?: string }) {
             event.type === "chat.channel.updated"
           )
             refresh()
-          else if (event.type !== "chat.reaction.updated") refresh(1000)
+          else if (
+            event.type !== "chat.reaction.updated" &&
+            event.type !== "chat.poll.updated"
+          )
+            refresh(1000)
         } catch {}
       },
       // The stream opens after the load event, so events from before it (the

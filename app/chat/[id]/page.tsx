@@ -63,6 +63,7 @@ export default async function ChannelPage({
     f?: string
     call?: string
     recording?: string
+    poll?: string
   }>
 }) {
   const { id } = await params
@@ -75,6 +76,7 @@ export default async function ChannelPage({
     f,
     call,
     recording,
+    poll: pollId,
   } = await searchParams
   // ?m=<seq>: a search hit, shown in place and lit once.
   const hit = /^\d{1,15}$/.test(m ?? "") ? Number(m) : undefined
@@ -148,6 +150,20 @@ export default async function ChannelPage({
         messages: [...before.messages, ...after.messages],
       }))
     : newest
+  // ?poll=<message>: who voted for what, also when newer messages have pushed
+  // the poll off this page.
+  const polled = pollId
+    ? (main.messages.find((m) => m.id === pollId) ??
+      (await runAction(listMessages, actor, {
+        channel_id: id,
+        thread_root_id: pollId,
+        after_seq: 0,
+        limit: 1,
+      }).then(
+        ({ messages }) => messages[0],
+        () => undefined
+      )))
+    : undefined
   // Each card as this member may see it. Their own messages keep the text as
   // written, to edit; in the others a link gives way to its card.
   const cards = await readCards(
@@ -156,7 +172,8 @@ export default async function ChannelPage({
   )
   const items = main.messages.map((m) => ({
     ...m,
-    body: withoutCards(m.body, m.refs),
+    // A poll's body is its question, shown whole.
+    body: m.poll ? m.body : withoutCards(m.body, m.refs),
     ...(m.refs.length > 0 &&
       m.author?.kind === "member" &&
       m.author.id === actor.userId && { written: m.body }),
@@ -175,7 +192,12 @@ export default async function ChannelPage({
   const meRow = channel.members.find(
     (m) => m.kind === "member" && m.id === actor.userId
   )
-  const me = { id: actor.userId, username: meRow?.handle ?? null }
+  const me = {
+    id: actor.userId,
+    username: meRow?.handle ?? null,
+    name: meRow?.display_name ?? "",
+    avatar: meRow?.avatar ?? null,
+  }
   const mentions = channel.members
     .filter((m) => m.id !== actor.userId && m.handle)
     .map((m) => ({
@@ -278,6 +300,19 @@ export default async function ChannelPage({
         key={post.id}
         unread={post.readers.unread.map(asHere)}
         read={post.readers.read_by.map(asHere)}
+      />
+    </ChatPane>
+  ) : polled?.poll ? (
+    <ChatPane title={polled.body} actions={icon(here, "關閉", <XIcon />)}>
+      <MemberList
+        groups={polled.poll.options.map((o) => ({
+          title: o.text,
+          people: o.people.map((p) => ({
+            id: p.id,
+            ...shownName(p),
+            image: avatarSrc(p.id, p.avatar),
+          })),
+        }))}
       />
     </ChatPane>
   ) : showSettings && channel.kind !== "dm" ? (

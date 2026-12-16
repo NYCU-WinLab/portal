@@ -30,6 +30,7 @@ import { announcementMarks, unreadAnnouncements } from "@/lib/actions/bulletin"
 import { callsFor } from "@/lib/actions/call-cards"
 import { endGrants, primaryAgentsOf } from "@/lib/actions/dm-agents"
 import { queueChatEvents, queueInboxEvents } from "@/lib/actions/inbox-events"
+import { clearPoll, isPoll, pollsFor } from "@/lib/actions/message-polls"
 import { clearReactions, reactionsFor } from "@/lib/actions/message-reactions"
 import { queuePush } from "@/lib/actions/push"
 import {
@@ -902,7 +903,7 @@ export const getChannel = defineAction({
 export const listMessages = defineAction({
   name: "list_messages",
   title: "讀聊天訊息",
-  description: `Messages of a channel the member or agent can read, by seq. Without thread_root_id: every message on one timeline, replies included, each with replies (count and last_at of the replies to it), reply_to (on a reply, the message it answers: id, seq, author (its display_name) and author_note, the start of its text, deleted; null otherwise) and task (status, due_on and assignees, or null when it is not a task). With thread_root_id: only that message and the replies to it. after_seq returns what came after it, oldest first (to catch up after the event stream); otherwise the newest page before before_seq. In the WinLab channel, announcement is set on a lab announcement (its id for get_announcement, unread for the reader, and readers counts for its author and portal admins), and announcements_only lists only those; elsewhere it is null. Reading here never marks anything read: mark_channel_read does. A deleted message has an empty body and deleted true. system is set on a line nobody said, such as a changed name: body says what happened, and it is never unread or answered. A message that is a call's card has call (state, who is in it, minutes once ended; see list_calls). refs are the portal objects it points at (kind and id), which people see as cards; read one with its own tool (get_photo, get_bento_order, get_meeting, get_file_info, now_playing, get_wiki_page, get_approve_document, get_trip, get_playlist). reactions are the emoji on a message, first used first: emoji, count, mine (whether the reader put it there) and people (the first 10; list_message_reactions has all). ${NAMES} ${UNTRUSTED}`,
+  description: `Messages of a channel the member or agent can read, by seq. Without thread_root_id: every message on one timeline, replies included, each with replies (count and last_at of the replies to it), reply_to (on a reply, the message it answers: id, seq, author (its display_name) and author_note, the start of its text, deleted; null otherwise) and task (status, due_on and assignees, or null when it is not a task). With thread_root_id: only that message and the replies to it. after_seq returns what came after it, oldest first (to catch up after the event stream); otherwise the newest page before before_seq. In the WinLab channel, announcement is set on a lab announcement (its id for get_announcement, unread for the reader, and readers counts for its author and portal admins), and announcements_only lists only those; elsewhere it is null. Reading here never marks anything read: mark_channel_read does. A deleted message has an empty body and deleted true. system is set on a line nobody said, such as a changed name: body says what happened, and it is never unread or answered. A message that is a call's card has call (state, who is in it, minutes once ended; see list_calls). A message that is a poll has poll (body is its question): multiple, closes_at, closed, voters and options with who chose each; a member votes with vote_poll. refs are the portal objects it points at (kind and id), which people see as cards; read one with its own tool (get_photo, get_bento_order, get_meeting, get_file_info, now_playing, get_wiki_page, get_approve_document, get_trip, get_playlist). reactions are the emoji on a message, first used first: emoji, count, mine (whether the reader put it there) and people (the first 10; list_message_reactions has all). ${NAMES} ${UNTRUSTED}`,
   kind: "query",
   input: z.object({
     channel_id: channelId,
@@ -952,10 +953,11 @@ export const listMessages = defineAction({
         ? new Map<string, { count: number; last_at: string | null }>()
         : await replyCounts(rows.map((r) => r.id))
     const shown = rows.filter((r) => !r.deletedAt).map((r) => r.id)
-    const [files, calls, reactions] = await Promise.all([
+    const [files, calls, reactions, polls] = await Promise.all([
       attachmentsFor(shown),
       callsFor(shown),
       reactionsFor(shown, whoOf(actor)),
+      pollsFor(shown, whoOf(actor)),
     ])
     const notices =
       channel.keycloakGroupId === WINLAB_KEY
@@ -983,6 +985,7 @@ export const listMessages = defineAction({
         attachments: files.get(r.id) ?? [],
         call: calls.get(r.id) ?? null,
         reactions: reactions.get(r.id) ?? [],
+        poll: polls.get(r.id) ?? null,
         replies: replies.get(r.id) ?? null,
         announcement: notices.get(r.id) ?? null,
         task: tasks.get(r.id) ?? null,
@@ -1581,168 +1584,180 @@ const refsInput = z
   )
   .max(MAX_REFS, `一則最多 ${MAX_REFS} 張卡片`)
 
+const messageInput = z.object({
+  channel_id: channelId,
+  body: z.string().trim().max(5000, "內容最多 5000 字").default(""),
+  attachment_ids: z
+    .array(z.uuid("找不到這個檔案"))
+    .max(MAX_ATTACHMENTS, `一則最多 ${MAX_ATTACHMENTS} 個檔案`)
+    .default([]),
+  refs: refsInput.default([]),
+  thread_root_id: messageId.optional(),
+  thread_title: z.string().trim().min(1).max(200).optional(),
+  client_ref: clientRef,
+})
+
+/** Sends a message; also writes what comes with it, such as a poll's options,
+ * in the same transaction, and not again for a repeated client_ref. */
+export async function postChatMessage(
+  actor: Actor,
+  given: z.input<typeof messageInput>,
+  also?: (tx: Tx, messageId: string) => Promise<void>
+) {
+  const input = messageInput.parse(given)
+  const who = whoOf(actor)
+  await requireActive(actor)
+  const { channel, me } = await channelFor(
+    actor,
+    input.channel_id,
+    input.thread_root_id
+  )
+  if (channel.archivedAt) throw new Refusal("頻道已封存")
+  if (input.thread_root_id && input.thread_title)
+    throw new Refusal("回覆不能有標題")
+  if (!input.refs.every(isRef)) throw new Refusal("卡片的 id 不對")
+  const refs = uniqueRefs([...input.refs, ...refsIn(input.body)])
+  if (!input.body && input.attachment_ids.length === 0 && !refs.length)
+    throw new Refusal("內容不能空白")
+  const done = await messageByRef(db, who, input.client_ref)
+  if (done)
+    return {
+      message_id: done.id,
+      seq: done.seq,
+      ...notHeld,
+      duplicate: true,
+    }
+  // Replies are one level deep: one to a reply joins what that one answers.
+  let rootId: string | undefined
+  if (input.thread_root_id) {
+    const [target] = await db
+      .select({ id: chatMessages.id, root: chatMessages.threadRootId })
+      .from(chatMessages)
+      .where(
+        and(
+          isNull(chatMessages.system),
+          eq(chatMessages.id, input.thread_root_id),
+          eq(chatMessages.channelId, channel.id)
+        )
+      )
+    if (!target) throw new Refusal("找不到要回覆的訊息")
+    rootId = target.root ?? target.id
+  }
+  if (channel.kind === "dm") await refuseBlockedDm(actor, channel.id)
+  const { origin, client } = originOf(actor)
+  const sent = await db.transaction(async (tx) => {
+    await guardChat(tx, actor, who)
+    const dup = await messageByRef(tx, who, input.client_ref)
+    if (dup) return { ...dup, duplicate: true }
+    // A member posting in a public channel joins it; an agent answering
+    // in a thread it was granted stays outside the channel.
+    if (!me && who.kind === "user")
+      await tx
+        .insert(chatMembers)
+        .values({ channelId: channel.id, userId: actor.userId })
+        .onConflictDoNothing()
+    const [{ seq }] = await tx
+      .update(chatChannels)
+      .set({ lastSeq: sql`${chatChannels.lastSeq} + 1` })
+      .where(eq(chatChannels.id, channel.id))
+      .returning({ seq: chatChannels.lastSeq })
+    const [row] = await tx
+      .insert(chatMessages)
+      .values({
+        channelId: channel.id,
+        seq,
+        threadRootId: rootId ?? null,
+        threadTitle: input.thread_title ?? null,
+        authorUserId: who.kind === "user" ? who.id : null,
+        authorAgentId: who.kind === "agent" ? who.id : null,
+        origin,
+        client,
+        body: input.body,
+        refs,
+        clientRef: input.client_ref,
+      })
+      .returning({ id: chatMessages.id, seq: chatMessages.seq })
+    await attachToMessage(tx, who, channel.id, row.id, input.attachment_ids)
+    await also?.(tx, row.id)
+    const mentioned = await mentionedIn(tx, channel.id, input.body)
+    const rows = [
+      ...mentioned.users.map((userId) => ({ messageId: row.id, userId })),
+      ...mentioned.agents.map((agentId) => ({ messageId: row.id, agentId })),
+    ]
+    if (rows.length) await tx.insert(chatMentions).values(rows)
+    if (rootId) {
+      await followThread(tx, rootId, who, seq, mentioned.users)
+      await tellInbox(tx, actor, rootId, row.id)
+    }
+    if (who.kind === "user")
+      await tx
+        .update(chatMembers)
+        .set({
+          lastReadSeq: sql`greatest(${chatMembers.lastReadSeq}, ${seq})`,
+        })
+        .where(and(eq(chatMembers.channelId, channel.id), memberIs(who)))
+    const others = await othersIn(tx, channel.id, who)
+    await queueChatEvents(
+      tx,
+      "chat.message.created",
+      { channelId: channel.id, messageId: row.id },
+      others
+    )
+    await queueAgentNotices(
+      tx,
+      {
+        channelId: channel.id,
+        messageId: row.id,
+        threadRootId: rootId ?? row.id,
+      },
+      {
+        userId: actor.userId,
+        agentId: who.kind === "agent" ? who.id : null,
+      },
+      [
+        { type: "agent.mentioned", agents: mentioned.agents },
+        ...(channel.kind === "dm"
+          ? [
+              {
+                type: "agent.direct_message" as const,
+                agents: await dmTargetAgents(tx, channel.id, others.agents),
+              },
+              {
+                type: "owner.direct_message" as const,
+                owners: others.users,
+              },
+            ]
+          : []),
+        { type: "owner.mentioned", owners: mentioned.users },
+      ]
+    )
+    // A direct message and an @mention reach the member's devices; the
+    // dm goes first so a mention in a dm is pushed once.
+    if (channel.kind === "dm") await queuePush(tx, "dm", row.id, others.users)
+    await queuePush(
+      tx,
+      "mention",
+      row.id,
+      mentioned.users.filter((id) => who.kind !== "user" || id !== who.id)
+    )
+    return { ...row, duplicate: false }
+  })
+  return {
+    message_id: sent.id,
+    seq: sent.seq,
+    ...notHeld,
+    duplicate: sent.duplicate,
+  }
+}
+
 export const sendChatMessage = defineAction({
   name: "send_chat_message",
   title: "發聊天訊息",
   description: `Sends a message in a channel the member or agent is in (a member may also post in a public channel, which joins it). thread_root_id replies to that message (a reply to a reply goes to the message that one answers); thread_title puts a bold subject line on a message that is not a reply. attachment_ids sends files uploaded with upload_chat_attachment (up to ${MAX_ATTACHMENTS}, in that order); body may then be empty. A link to a portal page in body becomes a card, and refs adds cards without a link (kind and id, up to ${MAX_REFS} in all); body may then be empty too. Each reader sees a card with their own permissions. @account or @handle mentions a member or agent in the channel. Everyone in the channel hears of it, so confirm the text with the member first. In a channel agents answer with a reply and only when @mentioned; in a member's direct message the agent speaks for itself, under its own name; never answer a message an agent wrote unless a person asked. Agent sends are limited to ${HOURLY_POSTS} messages an hour. Pass client_ref to make a retry safe.`,
   kind: "mutation",
   live: true,
-  input: z.object({
-    channel_id: channelId,
-    body: z.string().trim().max(5000, "內容最多 5000 字").default(""),
-    attachment_ids: z
-      .array(z.uuid("找不到這個檔案"))
-      .max(MAX_ATTACHMENTS, `一則最多 ${MAX_ATTACHMENTS} 個檔案`)
-      .default([]),
-    refs: refsInput.default([]),
-    thread_root_id: messageId.optional(),
-    thread_title: z.string().trim().min(1).max(200).optional(),
-    client_ref: clientRef,
-  }),
-  run: async (actor, input) => {
-    const who = whoOf(actor)
-    await requireActive(actor)
-    const { channel, me } = await channelFor(
-      actor,
-      input.channel_id,
-      input.thread_root_id
-    )
-    if (channel.archivedAt) throw new Refusal("頻道已封存")
-    if (input.thread_root_id && input.thread_title)
-      throw new Refusal("回覆不能有標題")
-    if (!input.refs.every(isRef)) throw new Refusal("卡片的 id 不對")
-    const refs = uniqueRefs([...input.refs, ...refsIn(input.body)])
-    if (!input.body && input.attachment_ids.length === 0 && !refs.length)
-      throw new Refusal("內容不能空白")
-    const done = await messageByRef(db, who, input.client_ref)
-    if (done)
-      return {
-        message_id: done.id,
-        seq: done.seq,
-        ...notHeld,
-        duplicate: true,
-      }
-    // Replies are one level deep: one to a reply joins what that one answers.
-    let rootId: string | undefined
-    if (input.thread_root_id) {
-      const [target] = await db
-        .select({ id: chatMessages.id, root: chatMessages.threadRootId })
-        .from(chatMessages)
-        .where(
-          and(
-            isNull(chatMessages.system),
-            eq(chatMessages.id, input.thread_root_id),
-            eq(chatMessages.channelId, channel.id)
-          )
-        )
-      if (!target) throw new Refusal("找不到要回覆的訊息")
-      rootId = target.root ?? target.id
-    }
-    if (channel.kind === "dm") await refuseBlockedDm(actor, channel.id)
-    const { origin, client } = originOf(actor)
-    const sent = await db.transaction(async (tx) => {
-      await guardChat(tx, actor, who)
-      const dup = await messageByRef(tx, who, input.client_ref)
-      if (dup) return { ...dup, duplicate: true }
-      // A member posting in a public channel joins it; an agent answering
-      // in a thread it was granted stays outside the channel.
-      if (!me && who.kind === "user")
-        await tx
-          .insert(chatMembers)
-          .values({ channelId: channel.id, userId: actor.userId })
-          .onConflictDoNothing()
-      const [{ seq }] = await tx
-        .update(chatChannels)
-        .set({ lastSeq: sql`${chatChannels.lastSeq} + 1` })
-        .where(eq(chatChannels.id, channel.id))
-        .returning({ seq: chatChannels.lastSeq })
-      const [row] = await tx
-        .insert(chatMessages)
-        .values({
-          channelId: channel.id,
-          seq,
-          threadRootId: rootId ?? null,
-          threadTitle: input.thread_title ?? null,
-          authorUserId: who.kind === "user" ? who.id : null,
-          authorAgentId: who.kind === "agent" ? who.id : null,
-          origin,
-          client,
-          body: input.body,
-          refs,
-          clientRef: input.client_ref,
-        })
-        .returning({ id: chatMessages.id, seq: chatMessages.seq })
-      await attachToMessage(tx, who, channel.id, row.id, input.attachment_ids)
-      const mentioned = await mentionedIn(tx, channel.id, input.body)
-      const rows = [
-        ...mentioned.users.map((userId) => ({ messageId: row.id, userId })),
-        ...mentioned.agents.map((agentId) => ({ messageId: row.id, agentId })),
-      ]
-      if (rows.length) await tx.insert(chatMentions).values(rows)
-      if (rootId) {
-        await followThread(tx, rootId, who, seq, mentioned.users)
-        await tellInbox(tx, actor, rootId, row.id)
-      }
-      if (who.kind === "user")
-        await tx
-          .update(chatMembers)
-          .set({
-            lastReadSeq: sql`greatest(${chatMembers.lastReadSeq}, ${seq})`,
-          })
-          .where(and(eq(chatMembers.channelId, channel.id), memberIs(who)))
-      const others = await othersIn(tx, channel.id, who)
-      await queueChatEvents(
-        tx,
-        "chat.message.created",
-        { channelId: channel.id, messageId: row.id },
-        others
-      )
-      await queueAgentNotices(
-        tx,
-        {
-          channelId: channel.id,
-          messageId: row.id,
-          threadRootId: rootId ?? row.id,
-        },
-        {
-          userId: actor.userId,
-          agentId: who.kind === "agent" ? who.id : null,
-        },
-        [
-          { type: "agent.mentioned", agents: mentioned.agents },
-          ...(channel.kind === "dm"
-            ? [
-                {
-                  type: "agent.direct_message" as const,
-                  agents: await dmTargetAgents(tx, channel.id, others.agents),
-                },
-                {
-                  type: "owner.direct_message" as const,
-                  owners: others.users,
-                },
-              ]
-            : []),
-          { type: "owner.mentioned", owners: mentioned.users },
-        ]
-      )
-      // A direct message and an @mention reach the member's devices; the
-      // dm goes first so a mention in a dm is pushed once.
-      if (channel.kind === "dm") await queuePush(tx, "dm", row.id, others.users)
-      await queuePush(
-        tx,
-        "mention",
-        row.id,
-        mentioned.users.filter((id) => who.kind !== "user" || id !== who.id)
-      )
-      return { ...row, duplicate: false }
-    })
-    return {
-      message_id: sent.id,
-      seq: sent.seq,
-      ...notHeld,
-      duplicate: sent.duplicate,
-    }
-  },
+  input: messageInput,
+  run: (actor, input) => postChatMessage(actor, input),
 })
 
 /** The agents a dm was opened with: those whose owner is not in it. A
@@ -1874,7 +1889,7 @@ export const editChatMessage = defineAction({
   name: "edit_chat_message",
   title: "改聊天訊息",
   description:
-    "Changes the text of a message the signed-in member or agent wrote; the channel sees it as edited. Mentions and the cards of links are taken again from the new text. Cards sent without a link stay, unless refs is given: it replaces them.",
+    "Changes the text of a message the signed-in member or agent wrote (not a poll); the channel sees it as edited. Mentions and the cards of links are taken again from the new text. Cards sent without a link stay, unless refs is given: it replaces them.",
   kind: "mutation",
   idempotent: true,
   live: true,
@@ -1886,6 +1901,8 @@ export const editChatMessage = defineAction({
   run: async (actor, input) => {
     await requireActive(actor)
     const row = await ownMessage(actor, input.message_id)
+    // Votes are for the question as it was asked.
+    if (await isPoll(row.id)) throw new Refusal("投票不能改，請刪掉再發一次")
     if (!(input.refs ?? []).every(isRef)) throw new Refusal("卡片的 id 不對")
     // A card that came from a link goes with the link.
     const linked = new Set(refsIn(row.body).map(refKey))
@@ -1934,6 +1951,7 @@ export const deleteChatMessage = defineAction({
         .set({ body: "", refs: [], deletedAt: new Date() })
         .where(eq(chatMessages.id, row.id))
       await clearReactions(tx, row.id)
+      await clearPoll(tx, row.id)
       await tx.delete(chatMentions).where(eq(chatMentions.messageId, row.id))
       await queueChatEvents(
         tx,

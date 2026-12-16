@@ -268,8 +268,12 @@ export const listAgentNotices = defineAction({
       input.limit,
       { notices: true }
     )
-    // Agents are never told of reactions, so that type is not in the answer.
-    type Told = Exclude<InboxEvent["type"], "chat.reaction.updated">
+    // Agents are never told of reactions or votes, so those types are not in
+    // the answer.
+    type Told = Exclude<
+      InboxEvent["type"],
+      "chat.reaction.updated" | "chat.poll.updated"
+    >
     return {
       notices: notices as (Omit<InboxEvent, "type"> & { type: Told })[],
     }
