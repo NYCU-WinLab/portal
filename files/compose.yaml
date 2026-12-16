@@ -1,0 +1,41 @@
+# The file service, the only thing that mounts the storage. Its own compose
+# project, so a portal deploy never restarts it. Run one: the upload locks
+# are in its memory. Deploy by hand:
+#   FILES_VERSION=tree-<tree> docker compose up -d
+name: portal-files
+
+services:
+  files:
+    image: ghcr.io/nycu-winlab/portal-files:${FILES_VERSION:?set FILES_VERSION}
+    restart: unless-stopped
+    init: true
+    # The user that owns the storage directory.
+    user: ${FILES_USER:-1000:1000}
+    read_only: true
+    environment:
+      FILES_ROOT: /storage
+      # <kid>:<base64 of 32 bytes>, the same value as the portal's. To rotate,
+      # put the new one in front on both, then drop the old one.
+      FILES_KEYS: ${FILES_KEYS:?set FILES_KEYS}
+      FILES_URL: ${FILES_URL:?set FILES_URL}
+      FILES_PORTAL_ORIGIN: ${FILES_PORTAL_ORIGIN:?set FILES_PORTAL_ORIGIN}
+      FILES_RECEIPTS_URL: ${FILES_RECEIPTS_URL:?set FILES_RECEIPTS_URL}
+    ports:
+      - ${FILES_BIND:-127.0.0.1}:${FILES_PORT:-8080}:8080
+    volumes:
+      # bind with create_host_path false: an NFS mount that is missing stops
+      # the start instead of filling the machine's own disk.
+      - type: bind
+        source: ${FILES_STORAGE:?set FILES_STORAGE}
+        target: /storage
+        bind:
+          create_host_path: false
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - fetch('http://localhost:8080/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))
+      interval: 10s
+      start_period: 30s
+      start_interval: 1s

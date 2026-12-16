@@ -1,0 +1,30 @@
+name: files
+
+# The file service of /cloud (files/) is its own image, so a portal deploy
+# never restarts it. Built only when its files change and deployed by hand
+# (files/compose.yaml), so nothing here ships it. Its tests run in ci.
+on:
+  pull_request:
+    paths: ["files/**", "bun.lock", ".github/workflows/files.yml"]
+  push:
+    branches: [main]
+    paths: ["files/**", "bun.lock", ".github/workflows/files.yml"]
+
+jobs:
+  image:
+    uses: zyx1121/.github/.github/workflows/image.yml@main
+    permissions:
+      contents: read
+      packages: write
+    with:
+      images: '[{"name": "ghcr.io/nycu-winlab/portal-files", "file": "files/Dockerfile"}]'
+      smoke: bash files/smoke.sh
+
+  promote:
+    needs: [image]
+    uses: zyx1121/.github/.github/workflows/promote.yml@main
+    permissions:
+      contents: read
+      packages: write
+    with:
+      images: '["ghcr.io/nycu-winlab/portal-files"]'

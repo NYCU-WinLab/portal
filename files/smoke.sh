@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# The image as deployed: it starts on an empty directory, refuses a call
+# without a ticket, and does not start without its keys.
+set -euo pipefail
+cd "$(dirname "$0")"
+FILES_STORAGE=$(mktemp -d)
+chmod 777 "$FILES_STORAGE"
+export FILES_STORAGE FILES_VERSION=ci FILES_PORT=18080
+export FILES_URL=http://localhost:18080 FILES_PORTAL_ORIGIN=http://localhost:3000
+export FILES_RECEIPTS_URL=http://localhost:3000/api/cloud/receipts
+FILES_KEYS="ci:$(openssl rand -base64 32)"
+export FILES_KEYS
+trap 'docker compose logs; docker compose down' EXIT
+docker compose up -d --wait
+code() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
+test "$(code localhost:18080/healthz)" = 200
+test "$(code -X POST localhost:18080/uploads)" = 401
+test "$(code localhost:18080/objects/00000000000000000000000000000000)" = 401
+test -d "$FILES_STORAGE/objects"
+if docker run --rm -e FILES_ROOT=/tmp/x -e FILES_KEYS= -e FILES_URL=http://x -e FILES_PORTAL_ORIGIN=http://x -e FILES_RECEIPTS_URL=http://x \
+  ghcr.io/nycu-winlab/portal-files:ci; then
+  echo "started without keys"
+  exit 1
+fi
+echo "smoke passed"

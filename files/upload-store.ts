@@ -1,0 +1,139 @@
+import { createHash, type Hash } from "node:crypto"
+import type { Readable } from "node:stream"
+
+import { DataStore, ERRORS, Upload } from "@tus/server"
+
+import type { Storage } from "./storage"
+
+/** Bytes between two syncs. After a restart an upload continues from the
+ * last one, so this is also the most a client sends twice. */
+const SYNC_EVERY = 64 * 1024 * 1024
+
+/** The running hash of an upload, and how many bytes it has seen. */
+type Progress = { hash: Hash; offset: number }
+
+/**
+ * tus on our storage. Each chunk is written, then hashed, so the hash and
+ * the file agree wherever a connection drops. The hash lives in memory: the
+ * first request after a restart drops what was never synced (a crash may
+ * have left holes there) and hashes the rest again.
+ */
+export class UploadStore extends DataStore {
+  private progress = new Map<string, Progress>()
+
+  constructor(
+    private storage: Storage,
+    private finished: () => void
+  ) {
+    super()
+    this.extensions = ["creation", "creation-with-upload"]
+  }
+
+  async create(upload: Upload) {
+    if (!(await this.storage.create(upload.id, upload.size!)))
+      throw { status_code: 409, body: "This upload exists already\n" }
+    this.progress.set(upload.id, { hash: createHash("sha256"), offset: 0 })
+    return upload
+  }
+
+  async getUpload(id: string) {
+    // Finished, but the answer may have been lost on the way: the client
+    // asks for the offset and learns that everything arrived.
+    const done = await this.storage.size(id)
+    if (done !== null) return new Upload({ id, size: done, offset: done })
+    const partial = await this.storage.partial(id)
+    if (!partial) throw ERRORS.FILE_NOT_FOUND
+    const offset = this.progress.get(id)?.offset ?? partial.synced
+    return new Upload({
+      id,
+      size: partial.size,
+      offset: Math.min(offset, partial.offset),
+      creation_date: partial.createdAt,
+    })
+  }
+
+  async write(stream: Readable, id: string, offset: number) {
+    const partial = await this.storage.partial(id)
+    if (!partial) {
+      // A finished upload sent again at its end has nothing left to write.
+      if ((await this.storage.size(id)) === offset) return offset
+      throw ERRORS.FILE_NOT_FOUND
+    }
+    const file = await this.storage.openPartial(id)
+    try {
+      let progress = this.progress.get(id)
+      if (progress?.offset !== offset) {
+        await file.truncate(offset)
+        progress = { hash: createHash("sha256"), offset: 0 }
+        if (offset > 0)
+          for await (const chunk of file.createReadStream({
+            start: 0,
+            end: offset - 1,
+            autoClose: false,
+          })) {
+            progress.hash.update(chunk as Buffer)
+            progress.offset += (chunk as Buffer).length
+          }
+        if (progress.offset !== offset) throw ERRORS.FILE_WRITE_ERROR
+        this.progress.set(id, progress)
+      }
+
+      let synced = offset
+      try {
+        for await (const chunk of stream) {
+          const bytes = chunk as Buffer
+          if (progress.offset + bytes.length > partial.size)
+            throw ERRORS.ERR_SIZE_EXCEEDED
+          let done = 0
+          while (done < bytes.length) {
+            const { bytesWritten } = await file.write(
+              bytes,
+              done,
+              bytes.length - done,
+              progress.offset + done
+            )
+            done += bytesWritten
+          }
+          progress.hash.update(bytes)
+          progress.offset += bytes.length
+          if (progress.offset - synced >= SYNC_EVERY) {
+            await file.datasync()
+            synced = progress.offset
+            await this.storage.setSynced(id, synced)
+          }
+        }
+      } catch (error) {
+        // A failed write may have left part of a chunk: forget the hash, so
+        // the next request starts from what is known to be good.
+        if ((error as NodeJS.ErrnoException)?.syscall === "write")
+          this.progress.delete(id)
+        throw error
+      } finally {
+        if (this.progress.has(id) && progress.offset > synced) {
+          await file.sync()
+          await this.storage.setSynced(id, progress.offset)
+        }
+      }
+
+      if (progress.offset === partial.size) {
+        // Removed while its last bytes came in: there is nothing to finish.
+        if (!this.progress.has(id)) throw ERRORS.FILE_NOT_FOUND
+        await this.storage.finish({
+          id,
+          size: partial.size,
+          sha256: progress.hash.digest("hex"),
+        })
+        this.progress.delete(id)
+        this.finished()
+      }
+      return progress.offset
+    } finally {
+      await file.close()
+    }
+  }
+
+  async remove(id: string) {
+    this.progress.delete(id)
+    await this.storage.remove(id)
+  }
+}
