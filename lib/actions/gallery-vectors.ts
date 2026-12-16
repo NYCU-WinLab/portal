@@ -22,6 +22,10 @@ import { searchTerms } from "@/lib/wiki/pages"
 // the uploader, then the model's tags and description. By meaning, a photo
 // scores (q dot image) + 0.3 (q dot name) + TEXT_WEIGHT (q dot its words).
 // Cards that hold every term come first, then the rest by the sum of both.
+// Meaning only ranks photos against each other: some photo is always nearest,
+// even to a word that means nothing, and its raw scores for such a word
+// overlap those of real ones. A caller that must be able to find nothing asks
+// for wordsOnly.
 const NAME_WEIGHT = 0.3
 const TEXT_WEIGHT = 0.6
 const KEEP_ABOVE_SD = 1.5
@@ -40,11 +44,13 @@ const FIELD_WEIGHT = {
 const MEANING_WEIGHT = 1.5
 
 /** Cards that match query, best first: the id each wall card shows (a
- * sequence's first photo's sequence, or the photo). */
-export async function searchCards(query: string) {
+ * sequence's first photo's sequence, or the photo). wordsOnly keeps just the
+ * cards that hold every term, and never asks the embed service. */
+export async function searchCards(query: string, wordsOnly = false) {
   const terms = searchTerms(query)
   let vector: number[] | null = null
-  if (embedEnabled()) vector = await embedQuery(query).catch(() => null)
+  if (!wordsOnly && embedEnabled())
+    vector = await embedQuery(query).catch(() => null)
   const q = vector && sql`${`{${vector.join(",")}}`}::real[]`
   const dot = (column: SQLWrapper) =>
     q
@@ -116,6 +122,7 @@ export async function searchCards(query: string) {
     // while the cutoff is off: that is the text-only fallback.
     if (found === 0 && (z === -Infinity || z < cutoff)) continue
     const all = terms.length > 0 && found === terms.length
+    if (wordsOnly && !all) continue
     const card = cards.get(row.card)
     if (!card) cards.set(row.card, { all, words, z })
     else {

@@ -55,7 +55,8 @@ const reactionCounts = sql<
 >`(select coalesce(jsonb_object_agg(reaction, n), '{}'::jsonb) from (select reaction, count(*)::int n from gallery_photo_reactions r where r.photo_id = ${photos.id} group by reaction) c)`
 
 const wallInput = z.object({
-  query: z.string().trim().max(100).optional(),
+  query: z.string().trim().max(200).optional(),
+  wordsOnly: z.boolean().default(false),
   uploaderId: z.uuid().optional(),
   memberId: z.uuid().optional(),
   offset: z.number().int().min(0).default(0),
@@ -64,15 +65,16 @@ const wallInput = z.object({
 export const listPhotos = defineAction({
   name: "list_photos",
   title: "照片牆",
-  description: `The wall, newest taken first, ${PAGE} cards per page (pass offset for the next page; nextOffset is null at the end). A card is a photo, or the first photo of a sequence uploaded together (sequenceSize > 1; get_photo lists the rest). Filters: query (each word is looked for in the photo name, the people in it, the uploader and the photo's tags and description, and the whole query is matched by meaning, e.g. \"birthday cake\" or \"Alice drinking\"; best matches first), uploaderId, memberId (photos that show this member, from list_photo_people).`,
+  description: `The wall, newest taken first, ${PAGE} cards per page (pass offset for the next page; nextOffset is null at the end). A card is a photo, or the first photo of a sequence uploaded together (sequenceSize > 1; get_photo lists the rest). Filters: query (each word is looked for in the photo name, the people in it, the uploader and the photo's tags and description, and the whole query is matched by meaning, e.g. \"birthday cake\" or \"Alice drinking\"; best matches first), wordsOnly (with query: only photos whose words hold every term, so a word found nowhere gives no photos; without it the photos nearest in meaning always come back), uploaderId, memberId (photos that show this member, from list_photo_people).`,
   kind: "query",
   input: wallInput,
   run: async (actor, input) => {
     const filters: SQL[] = [isCover]
-    // A search ranks cards by its words and by meaning (searchCards).
+    // A search ranks cards by its words and, unless wordsOnly, by meaning
+    // (searchCards).
     let ranking: SQL[] = []
     if (input.query) {
-      const found = await searchCards(input.query)
+      const found = await searchCards(input.query, input.wordsOnly)
       const cards = sql`${`{${found.join(",")}}`}::uuid[]`
       const cardId = sql`coalesce(${photos.sequenceId}, ${photos.id})`
       filters.push(sql`${cardId} = any(${cards})`)
