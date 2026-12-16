@@ -221,11 +221,10 @@ export function Messages({
   }
   // A reply to a reply answers the message that one answers (send_chat_message),
   // so that is what the composer and the quote show.
-  const [replying, setReplying] = React.useState<{
-    id: string
-    name: string
-    text: string
-  } | null>(null)
+  // Kept in this tab with the unsent text, so a reload (a new build) brings
+  // back what the half-written message answers, not only its words.
+  const draft = [me.id, channelId].join(":")
+  const [replying, setReplying] = useKeptReply(`chat-reply:${draft}`)
   const reply = (m: Item) =>
     setReplying(
       m.reply_to
@@ -539,6 +538,8 @@ export function Messages({
       )}
       {canSend && (
         <Composer
+          key={draft}
+          draft={draft}
           placeholder={placeholder}
           mentions={mentions}
           onSend={post}
@@ -745,4 +746,42 @@ function NewTask({
       </FormField>
     </FormDialog>
   )
+}
+
+type Reply = { id: string; name: string; text: string }
+
+const neverChanges = () => () => {}
+
+// Storage can be off or full: the reply then lives as long as the page.
+function readKept(key: string) {
+  try {
+    return sessionStorage.getItem(key) ?? ""
+  } catch {
+    return ""
+  }
+}
+
+function useKeptReply(key: string) {
+  const kept = React.useSyncExternalStore(
+    neverChanges,
+    () => readKept(key),
+    () => ""
+  )
+  // undefined: nothing chosen on this page yet, so the kept one shows.
+  const [chosen, setChosen] = React.useState<Reply | null>()
+  const restored = React.useMemo(() => {
+    try {
+      return kept ? (JSON.parse(kept) as Reply) : null
+    } catch {
+      return null
+    }
+  }, [kept])
+  const set = (next: Reply | null) => {
+    setChosen(next)
+    try {
+      if (next) sessionStorage.setItem(key, JSON.stringify(next))
+      else sessionStorage.removeItem(key)
+    } catch {}
+  }
+  return [chosen === undefined ? restored : chosen, set] as const
 }
