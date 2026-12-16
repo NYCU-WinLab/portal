@@ -1,19 +1,21 @@
+import { EllipsisIcon } from "lucide-react"
 import { notFound } from "next/navigation"
 import { z } from "zod"
 
 import { EmptyState } from "@/components/empty-state"
 import { PageHeader } from "@/components/page-header"
 import { PortalShell } from "@/components/portal-shell"
+import { Button } from "@/components/ui/button"
 import { runAction } from "@/lib/actions/define"
 import { getPlaylistSongs } from "@/lib/actions/music-playlists"
 import { Refusal } from "@/lib/refusal"
 import { requireActor } from "@/lib/auth/session"
 
-import { AddButtons } from "../../add-songs"
 import { LikeButton } from "../../like-button"
 import { musicPage } from "../../nav"
+import { SongMenu } from "../../shelves"
 import { Cover, length } from "../../song"
-import { MoveSong, PlaylistActions, RemoveSong } from "./playlist-actions"
+import { PlaylistActions, SongItems } from "./playlist-actions"
 import { SearchIntoPlaylist } from "./search-into-playlist"
 
 export const dynamic = "force-dynamic"
@@ -86,25 +88,35 @@ export default async function PlaylistPage({
                   </span>
                 </div>
                 <LikeButton videoId={track.videoId} liked={liked} />
-                <AddButtons videoId={track.videoId} />
-                {playlist.mine && (
-                  <>
-                    <MoveSong
-                      playlistId={playlist.id}
-                      videoId={track.videoId}
-                      up={songs[i - 1]?.track.videoId ?? null}
-                      down={
-                        i === songs.length - 1
-                          ? null
-                          : (songs[i + 2]?.track.videoId ?? "end")
-                      }
+                <SongMenu
+                  videoId={track.videoId}
+                  liked={liked}
+                  align="end"
+                  trigger={
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="size-10"
+                      aria-label="更多"
                     />
-                    <RemoveSong
-                      playlistId={playlist.id}
-                      videoId={track.videoId}
-                    />
-                  </>
-                )}
+                  }
+                  extra={
+                    playlist.mine && (
+                      <SongItems
+                        playlistId={playlist.id}
+                        videoId={track.videoId}
+                        up={songs[i - 1]?.track.videoId ?? null}
+                        down={
+                          i === songs.length - 1
+                            ? null
+                            : (songs[i + 2]?.track.videoId ?? "end")
+                        }
+                      />
+                    )
+                  }
+                >
+                  <EllipsisIcon />
+                </SongMenu>
               </li>
             ))}
           </ol>

@@ -134,37 +134,10 @@ export function PlaylistActions({
   )
 }
 
-/** Takes one song out of the playlist. */
-export function RemoveSong({
-  playlistId,
-  videoId,
-}: {
-  playlistId: string
-  videoId: string
-}) {
-  const [pending, setPending] = React.useState(false)
-  return (
-    <Button
-      variant="ghost"
-      size="icon"
-      className="size-10"
-      aria-label="移出歌單"
-      disabled={pending}
-      onClick={async () => {
-        setPending(true)
-        const result = await unkeep({ playlistId, videoId })
-        setPending(false)
-        if (ok(result)) toast.success("已移出歌單")
-      }}
-    >
-      <XIcon />
-    </Button>
-  )
-}
-
-/** Moves one song a step up or down: before names the song it lands in front
- * of, and none means the end. */
-export function MoveSong({
+/** The owner's items in a song's menu: move it a step up or down, or take it
+ * out. Up names the song it lands in front of when moving up; down is where
+ * moving down lands, "end" for the end; null hides the item. */
+export function SongItems({
   playlistId,
   videoId,
   up,
@@ -178,34 +151,43 @@ export function MoveSong({
    * last. */
   down: string | null
 }) {
-  const [pending, setPending] = React.useState(false)
-  async function move(before: string | undefined) {
-    setPending(true)
-    ok(await moveSong({ playlistId, videoId, before }))
-    setPending(false)
-  }
   return (
     <>
-      <Button
-        variant="ghost"
-        size="icon"
-        className="size-10"
-        aria-label="上移"
-        disabled={pending || !up}
-        onClick={() => move(up!)}
+      {up && (
+        <DropdownMenuItem
+          onClick={async () =>
+            ok(await moveSong({ playlistId, videoId, before: up }))
+          }
+        >
+          <ArrowUpIcon />
+          上移
+        </DropdownMenuItem>
+      )}
+      {down && (
+        <DropdownMenuItem
+          onClick={async () =>
+            ok(
+              await moveSong({
+                playlistId,
+                videoId,
+                before: down === "end" ? undefined : down,
+              })
+            )
+          }
+        >
+          <ArrowDownIcon />
+          下移
+        </DropdownMenuItem>
+      )}
+      <DropdownMenuItem
+        onClick={async () => {
+          if (ok(await unkeep({ playlistId, videoId })))
+            toast.success("已移出歌單")
+        }}
       >
-        <ArrowUpIcon />
-      </Button>
-      <Button
-        variant="ghost"
-        size="icon"
-        className="size-10"
-        aria-label="下移"
-        disabled={pending || !down}
-        onClick={() => move(down === "end" ? undefined : down!)}
-      >
-        <ArrowDownIcon />
-      </Button>
+        <XIcon />
+        移出歌單
+      </DropdownMenuItem>
     </>
   )
 }
