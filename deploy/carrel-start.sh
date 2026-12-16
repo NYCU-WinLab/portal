@@ -20,10 +20,12 @@ tmp=$(mktemp .env.XXXXXX)
 sed "s/^PORTAL_VERSION=.*/PORTAL_VERSION=$version/" .env >"$tmp"
 mv "$tmp" .env
 
-# Caddy knows the live slot. No answer: web is still a portal without slots
-# (the first deploy with them, or after a rollback past it).
-live=$(docker compose exec -T web wget -qO- http://127.0.0.1:2019/reverse_proxy/upstreams 2>/dev/null |
-  grep -o 'app-[a-z]*' | head -n 1) || true
+# The config Caddy runs names the live slot. Its upstream list does not: a
+# slot that still finishes requests of the deploy before is on it too.
+# No answer: web is still a portal without slots (the first deploy with
+# them, or after a rollback past it).
+live=$(docker compose exec -T web wget -qO- http://127.0.0.1:2019/config/ 2>/dev/null |
+  grep -o '"dial":"app-[a-z]*' | grep -o 'app-[a-z]*' | head -n 1) || true
 case $live in
   app-blue) next=app-green ;;
   *) next=app-blue ;;
@@ -32,6 +34,9 @@ esac
 docker compose pull --quiet migrate "$next"
 docker compose up -d --wait postgres
 docker compose run --rm -T --no-deps migrate
+# When the deploy before was under a minute ago, this slot may still finish
+# its requests: wait for that, then start it new.
+docker compose rm -sf "$next" || true
 docker compose up -d --wait --no-deps --force-recreate "$next"
 
 # Starts web the first time. Later it changes nothing, unless the release
