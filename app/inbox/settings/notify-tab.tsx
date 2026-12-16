@@ -13,6 +13,7 @@ import {
   SettingsSwitch,
 } from "@/components/settings-list"
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
+import { deviceName, key } from "@/lib/push-device"
 import { pushHelp } from "@/lib/push-help"
 import { pushSubscription, pushSupported } from "@/lib/push-subscription"
 import { report } from "@/lib/report"
@@ -25,34 +26,6 @@ type Device = {
   device: string
   endpoint?: string
   last_push_at: string | null
-}
-
-// What the member calls this browser in the list.
-function deviceName() {
-  const ua = navigator.userAgent
-  if (/iPhone/.test(ua)) return "iPhone"
-  if (/iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1))
-    return "iPad"
-  const os = /Android/.test(ua)
-    ? "Android"
-    : /Mac OS X/.test(ua)
-      ? "macOS"
-      : /Windows/.test(ua)
-        ? "Windows"
-        : "Linux"
-  const browser = /Edg\//.test(ua)
-    ? "Edge"
-    : /Firefox\//.test(ua)
-      ? "Firefox"
-      : /Chrome\//.test(ua)
-        ? "Chrome"
-        : "Safari"
-  return `${browser}，${os}`
-}
-
-const key = (base64url: string) => {
-  const raw = atob(base64url.replace(/-/g, "+").replace(/_/g, "/"))
-  return Uint8Array.from(raw, (c) => c.charCodeAt(0))
 }
 
 const modes = [

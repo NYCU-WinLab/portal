@@ -27,9 +27,12 @@ import { avatarSrc } from "@/lib/avatar-src"
 import { type PickerMember } from "@/components/member-picker"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 
+import { pushPublicKey } from "@/lib/web-push"
+
 import { ChannelFilter, NewChannel, NewDm } from "./forms"
 import { ChatLive } from "./live"
 import { chatNav, chatPage } from "./nav"
+import { PushAsk } from "./push-ask"
 
 export const taskBadge: Record<
   TaskStatus,
@@ -133,6 +136,7 @@ export async function ChatScreen({
         aside={aside}
         channels={
           <ChannelList>
+            {pushPublicKey() && <PushAsk publicKey={pushPublicKey()!} />}
             <ChannelFilter show={show} />
             {show === "tasks" ? (
               <ChannelSection title="工作">
