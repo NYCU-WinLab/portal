@@ -629,7 +629,7 @@ async function selfDm(userId: string) {
 const agentDmKey = (userId: string, agentId: string) =>
   [`u:${userId}`, `a:${agentId}`].sort().join("|")
 
-/** A member's dm with 小昱宏 (issue 596): listed for everyone it is open
+/** A member's dm with Stanny (issue 596): listed for everyone it is open
  * to, with its id once opened; the first visit makes it, like their own dm,
  * so nobody gets a row they never use. */
 async function stannyDm(actor: Actor) {

@@ -251,7 +251,7 @@ export async function ChatScreen({
                     />
                   ))}
                   {[
-                    // 小昱宏 and one's own dm (issues 596, 635) are listed
+                    // Stanny's dm and one's own dm (issues 596, 635) are listed
                     // before they exist: the first visit opens them through
                     // a route handler, so never prefetched.
                     { href: "/chat/stanny", dm: stanny_dm, note: null },
