@@ -1,99 +1,81 @@
 "use client"
 
 import * as React from "react"
-import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
-import { installedApp } from "@/lib/installed-app"
-import { deviceName, key } from "@/lib/push-device"
 import { pushHelp } from "@/lib/push-help"
 import { pushSupported } from "@/lib/push-subscription"
-import { report } from "@/lib/report"
 
-import { addDevice } from "../inbox/actions"
+import { turnOnPush } from "../inbox/turn-on-push"
 
-// Once per device, above the conversation list: asks whether to notify this
-// device about direct messages and mentions. The turn-on button asks the
-// browser straight from the press; the dismiss button hides it for good here
-// (the switch stays in settings).
-const SEEN = "portal:push-ask"
+const CLOSED = "portal:push-ask"
 
-const noSubscription = () => () => {}
+const noChange = () => () => {}
 
-const ios = () =>
-  /iPhone|iPad|iPod/.test(navigator.userAgent) ||
-  (navigator.userAgent.includes("Macintosh") && navigator.maxTouchPoints > 1)
-
+// Asks once per device whether to notify it, above the conversation list
+// (issue 665). Only where a push can arrive and the browser was never asked:
+// Safari on an iPhone has no push outside the home-screen app, so there this
+// stays away and the install hint speaks. The switch is on the settings page.
 export function PushAsk({ publicKey }: { publicKey: string }) {
-  // "ask" until pressed; "help" after a refusal, where to allow it.
-  const [state, setState] = React.useState<"ask" | "help" | "hidden">("ask")
-  const [busy, setBusy] = React.useState(false)
-  // Read from the browser, so never on the server.
-  const eligible = React.useSyncExternalStore(
-    noSubscription,
+  // Only the browser knows; the server's page goes without.
+  const unasked = React.useSyncExternalStore(
+    noChange,
     () =>
-      // Safari tabs on iPhone cannot get pushes: only the home-screen app can.
       pushSupported() &&
-      (!ios() || installedApp()) &&
       Notification.permission === "default" &&
-      !localStorage.getItem(SEEN),
+      !localStorage.getItem(CLOSED),
     () => false
   )
+  const [state, setState] = React.useState<
+    "ask" | "busy" | "failed" | "denied" | "closed"
+  >("ask")
+
+  // After a press the browser may have been asked, and this still has to say
+  // that it is working, offer another try, or say where to allow it.
+  if (state === "closed" || (state === "ask" && !unasked)) return null
+
+  const close = () => {
+    localStorage.setItem(CLOSED, "1")
+    setState("closed")
+  }
 
   async function turnOn() {
-    setBusy(true)
-    try {
-      // First, with nothing awaited before it: WebKit answers "denied"
-      // without asking unless the call comes straight from the press.
-      const answer = await Notification.requestPermission()
-      if (answer === "denied") return setState("help")
-      if (answer !== "granted") return toast.error("還沒允許通知，請再按一次")
-      const reg = await navigator.serviceWorker.register("/sw.js")
-      await navigator.serviceWorker.ready
-      const sub = await reg.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: key(publicKey),
-      })
-      const json = sub.toJSON()
-      await report(
-        addDevice({
-          endpoint: sub.endpoint,
-          p256dh: json.keys?.p256dh ?? "",
-          auth: json.keys?.auth ?? "",
-          device: deviceName(),
-        }),
-        "已開啟通知"
-      )
-      setState("hidden")
-    } catch {
-      toast.error("沒有開成，請再試一次")
-    } finally {
-      setBusy(false)
-    }
+    setState("busy")
+    const result = await turnOnPush(publicKey)
+    setState(typeof result === "object" ? "closed" : result)
   }
 
-  function dismiss() {
-    localStorage.setItem(SEEN, "1")
-    setState("hidden")
-  }
-
-  if (state === "hidden" || !(eligible || state === "help")) return null
   return (
-    <div
-      role={state === "help" ? "alert" : undefined}
-      className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-3 text-muted-foreground"
+    <section
+      aria-label="通知"
+      className="flex flex-col gap-3 border-b border-border px-3 pb-4"
     >
-      <p className="max-w-measure min-w-0 flex-1">
-        {state === "help" ? pushHelp() : "通知這台裝置？"}
-      </p>
-      {state === "ask" && (
-        <Button disabled={busy} onClick={() => void turnOn()}>
-          開啟
-        </Button>
+      {state === "denied" ? (
+        <>
+          <p role="alert" className="max-w-measure">
+            {pushHelp()}，再到 Chat 的「設定」打開通知
+          </p>
+          <Button variant="outline" onClick={close}>
+            知道了
+          </Button>
+        </>
+      ) : (
+        <>
+          <p>通知這台裝置？</p>
+          <div className="flex gap-2 *:flex-1">
+            <Button
+              variant="outline"
+              disabled={state === "busy"}
+              onClick={close}
+            >
+              不用
+            </Button>
+            <Button disabled={state === "busy"} onClick={() => void turnOn()}>
+              {state === "busy" ? "開啟中…" : "開啟"}
+            </Button>
+          </div>
+        </>
       )}
-      <Button variant="ghost" onClick={dismiss}>
-        {state === "ask" ? "不用" : "關閉"}
-      </Button>
-    </div>
+    </section>
   )
 }

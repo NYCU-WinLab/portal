@@ -2,7 +2,6 @@
 
 import { LaptopIcon, SmartphoneIcon } from "lucide-react"
 import * as React from "react"
-import { toast } from "sonner"
 
 import { ConfirmDialog } from "@/components/confirm-dialog"
 import { RowMenu } from "@/components/row-menu"
@@ -13,12 +12,12 @@ import {
   SettingsSwitch,
 } from "@/components/settings-list"
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
-import { deviceName, key } from "@/lib/push-device"
 import { pushHelp } from "@/lib/push-help"
 import { pushSubscription, pushSupported } from "@/lib/push-subscription"
 import { report } from "@/lib/report"
 
-import { addDevice, removeDevice, setMail, setPushPreview } from "../actions"
+import { removeDevice, setMail, setPushPreview } from "../actions"
+import { deviceName, turnOnPush } from "../turn-on-push"
 import { when } from "../when"
 
 type Device = {
@@ -42,6 +41,8 @@ const shown = (a: string, b: string) =>
     : [a, b].includes("daily")
       ? "daily"
       : "off"
+
+const settingsHelp = () => `${pushHelp()}，再打開這個開關`
 
 const phone = (device: string) => /iPhone|iPad|Android/.test(device)
 
@@ -75,7 +76,7 @@ export function NotifyTab({
             : "unsupported"
       )
       if (pushSupported() && Notification.permission === "denied")
-        setHelp(pushHelp())
+        setHelp(settingsHelp())
     })
   }, [])
 
@@ -86,37 +87,10 @@ export function NotifyTab({
 
   async function turnOn() {
     setBusy(true)
-    try {
-      // First, with nothing awaited before it: WebKit answers "denied"
-      // without asking unless the call comes straight from the press.
-      const answer = await Notification.requestPermission()
-      setHelp(answer === "denied" ? pushHelp() : null)
-      if (answer !== "granted") {
-        if (answer !== "denied") toast.error("還沒允許通知，請再按一次")
-        return
-      }
-      const reg = await navigator.serviceWorker.register("/sw.js")
-      await navigator.serviceWorker.ready
-      const sub = await reg.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: key(push?.publicKey ?? ""),
-      })
-      const json = sub.toJSON()
-      await report(
-        addDevice({
-          endpoint: sub.endpoint,
-          p256dh: json.keys?.p256dh ?? "",
-          auth: json.keys?.auth ?? "",
-          device: deviceName(),
-        }),
-        "已開啟通知"
-      )
-      setHere({ endpoint: sub.endpoint })
-    } catch {
-      toast.error("沒有開成，請再試一次")
-    } finally {
-      setBusy(false)
-    }
+    const result = await turnOnPush(push?.publicKey ?? "")
+    setHelp(result === "denied" ? settingsHelp() : null)
+    if (typeof result === "object") setHere(result)
+    setBusy(false)
   }
 
   async function turnOff(device: Device) {
