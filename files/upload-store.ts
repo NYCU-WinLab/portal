@@ -30,8 +30,10 @@ export class UploadStore extends DataStore {
   }
 
   async create(upload: Upload) {
-    if (!(await this.storage.create(upload.id, upload.size!)))
+    const answer = await this.storage.create(upload.id, upload.size!)
+    if (answer === "taken")
       throw { status_code: 409, body: "This upload exists already\n" }
+    if (answer === "full") throw { status_code: 507, body: "Storage is full\n" }
     this.progress.set(upload.id, { hash: createHash("sha256"), offset: 0 })
     return upload
   }

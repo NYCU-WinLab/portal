@@ -21,8 +21,8 @@ export type Receipt = { id: string; size: number; sha256: string }
 /** Where the bytes live. The service reaches storage only through this, so
  * tests use a temp directory and production the NFS mount. */
 export interface Storage {
-  /** Starts an upload; false when the id is taken. */
-  create(id: string, size: number): Promise<boolean>
+  /** Starts an upload and holds its space. */
+  create(id: string, size: number): Promise<"created" | "taken" | "full">
   partial(id: string): Promise<(Partial & { offset: number }) | null>
   /** The partial file, open for reading and writing. */
   openPartial(id: string): Promise<FileHandle>
@@ -66,7 +66,13 @@ async function syncDir(dir: string) {
  * All three are on one mount, so moving a file into place is one rename.
  */
 export class DirectoryStorage implements Storage {
-  constructor(private root: string) {}
+  /** Bytes held: finished files, and the full size of each upload. */
+  private used = 0
+
+  constructor(
+    private root: string,
+    private maxBytes = Infinity
+  ) {}
 
   /** Every path is built here from an id of 32 hex characters. */
   private at(kind: "objects" | "incoming" | "receipts", id: string) {
@@ -80,6 +86,26 @@ export class DirectoryStorage implements Storage {
   async prepare() {
     for (const dir of ["objects", "incoming", "receipts"])
       await mkdir(join(this.root, dir), { recursive: true })
+    this.used = await this.measure()
+  }
+
+  /** Adds up what is there, once, when the service starts. */
+  private async measure() {
+    let total = 0
+    const objects = join(this.root, "objects")
+    for (const shard of await readdir(objects)) {
+      const ids = (await readdir(join(objects, shard))).filter((n) =>
+        OBJECT_ID.test(n)
+      )
+      for (let i = 0; i < ids.length; i += 32)
+        for (const size of await Promise.all(
+          ids.slice(i, i + 32).map((id) => this.size(id))
+        ))
+          total += size ?? 0
+    }
+    for (const name of await readdir(join(this.root, "incoming")))
+      if (OBJECT_ID.test(name)) total += (await this.partial(name))?.size ?? 0
+    return total
   }
 
   /** Written aside, synced, then renamed: never half a file. */
@@ -96,22 +122,31 @@ export class DirectoryStorage implements Storage {
   }
 
   async create(id: string, size: number) {
-    if ((await this.size(id)) !== null) return false
-    const handle = await open(this.at("incoming", id), "wx").catch(
-      (error: NodeJS.ErrnoException) => {
-        if (error.code === "EEXIST") return null
-        throw error
+    // Counted before the first await, so two at once cannot both fit.
+    if (this.used + size > this.maxBytes) return "full"
+    this.used += size
+    let created = false
+    try {
+      if ((await this.size(id)) !== null) return "taken"
+      const handle = await open(this.at("incoming", id), "wx").catch(
+        (error: NodeJS.ErrnoException) => {
+          if (error.code === "EEXIST") return null
+          throw error
+        }
+      )
+      if (!handle) return "taken"
+      await handle.close()
+      const info: Partial = {
+        size,
+        createdAt: new Date().toISOString(),
+        synced: 0,
       }
-    )
-    if (!handle) return false
-    await handle.close()
-    const info: Partial = {
-      size,
-      createdAt: new Date().toISOString(),
-      synced: 0,
+      await this.writeJson(this.info(id), info)
+      created = true
+      return "created"
+    } finally {
+      if (!created) this.used -= size
     }
-    await this.writeJson(this.info(id), info)
-    return true
   }
 
   async partial(id: string) {
@@ -189,8 +224,14 @@ export class DirectoryStorage implements Storage {
 
   async remove(id: string) {
     await this.dropReceipt(id)
+    const held = (await this.partial(id))?.size ?? 0
+    const size = (await this.size(id)) ?? 0
+    // Only the call that takes the file away gives its space back.
+    if (await this.unlink(this.at("incoming", id))) this.used -= held
+    if (await this.unlink(this.at("objects", id))) this.used -= size
     await rm(this.info(id), { force: true })
-    await rm(this.at("incoming", id), { force: true })
-    await rm(this.at("objects", id), { force: true })
   }
+
+  private unlink = async (path: string) =>
+    (await orNull(rm(path).then(() => true))) ?? false
 }

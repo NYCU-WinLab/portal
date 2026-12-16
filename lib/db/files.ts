@@ -1,0 +1,159 @@
+import { sql } from "drizzle-orm"
+import {
+  type AnyPgColumn,
+  bigint,
+  check,
+  index,
+  pgSchema,
+  text,
+  timestamp,
+  unique,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core"
+
+import { user } from "@/lib/db/auth-schema"
+
+// The lab's own cloud (issue 667). Names, folders and who may see them live
+// here; the bytes live in storage behind the file service (files/), under
+// object_id. Nothing here holds file content, and no name becomes a path.
+export const cloudSchema = pgSchema("cloud")
+
+/** Whose files: everything in the cloud is in one space. A member has one,
+ * made at their first file. group_id, a Keycloak project group, is for the
+ * shared folder each project gets later (issue 667, layer 1). Other parts of
+ * the portal that keep files here later point at nodes.id, with no cascade:
+ * a purge then stops rather than break them. */
+export const cloudSpaces = cloudSchema.table(
+  "spaces",
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    // No cascade: deleting an account must not drop rows whose bytes stay.
+    userId: uuid()
+      .unique()
+      .references(() => user.id),
+    groupId: text().unique(),
+    createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    check(
+      "spaces_whose",
+      sql`(${table.userId} is null) <> (${table.groupId} is null)`
+    ),
+  ]
+)
+
+/** One file or folder. space_id is the same for a whole tree: what someone
+ * adds to a shared folder goes to that folder's space; created_by keeps who.
+ * trashed_at is set only on the row that was deleted; what is inside it is
+ * in the trash because a folder above it is. */
+export const cloudNodes = cloudSchema.table(
+  "nodes",
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    spaceId: uuid()
+      .notNull()
+      .references(() => cloudSpaces.id),
+    parentId: uuid().references((): AnyPgColumn => cloudNodes.id),
+    kind: text().notNull(),
+    name: text().notNull(),
+    objectId: text().unique(),
+    size: bigint({ mode: "number" }).default(0).notNull(),
+    sha256: text(),
+    createdBy: uuid().references(() => user.id, { onDelete: "set null" }),
+    createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+    trashedAt: timestamp({ withTimezone: true }),
+  },
+  (table) => [
+    // One name per folder, whatever its case; the top folder is the space.
+    uniqueIndex("nodes_name")
+      .on(
+        sql`coalesce(${table.parentId}, ${table.spaceId})`,
+        sql`lower(${table.name})`
+      )
+      .where(sql`${table.trashedAt} is null`),
+    index().on(table.parentId),
+    index().on(table.spaceId),
+    check("nodes_kind", sql`${table.kind} in ('folder', 'file')`),
+    check(
+      "nodes_name_length",
+      sql`char_length(${table.name}) between 1 and 255`
+    ),
+    check(
+      "nodes_object",
+      sql`(${table.kind} = 'file') = (${table.objectId} is not null and ${table.sha256} is not null)`
+    ),
+  ]
+)
+
+/** An upload that has not finished. id becomes the file's object_id. */
+export const cloudUploads = cloudSchema.table(
+  "uploads",
+  {
+    id: text().primaryKey(),
+    userId: uuid()
+      .notNull()
+      .references(() => user.id),
+    spaceId: uuid()
+      .notNull()
+      .references(() => cloudSpaces.id),
+    parentId: uuid().references(() => cloudNodes.id),
+    name: text().notNull(),
+    size: bigint({ mode: "number" }).notNull(),
+    expiresAt: timestamp({ withTimezone: true }).notNull(),
+    createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index().on(table.spaceId),
+    index().on(table.parentId),
+    index().on(table.expiresAt),
+    check("uploads_id", sql`${table.id} ~ '^[0-9a-f]{32}$'`),
+  ]
+)
+
+/** Who else may use a file or folder, and everything in it: a member, or a
+ * Keycloak project group by its id, which a rename keeps. */
+export const cloudShares = cloudSchema.table(
+  "shares",
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    nodeId: uuid()
+      .notNull()
+      .references(() => cloudNodes.id, { onDelete: "cascade" }),
+    userId: uuid().references(() => user.id, { onDelete: "cascade" }),
+    groupId: text(),
+    role: text().notNull(),
+    createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    unique("shares_user").on(table.nodeId, table.userId),
+    unique("shares_group").on(table.nodeId, table.groupId),
+    index().on(table.userId),
+    index().on(table.groupId),
+    check("shares_role", sql`${table.role} in ('viewer', 'editor')`),
+    check(
+      "shares_who",
+      sql`(${table.userId} is null) <> (${table.groupId} is null)`
+    ),
+  ]
+)
+
+/** Warnings already given, so each is given once until it clears: "space"
+ * while the cloud is over its warning line. */
+export const cloudWarnings = cloudSchema.table("warnings", {
+  key: text().primaryKey(),
+  raisedAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+})
+
+/** A link anyone can open, read only. The token is the id with an HMAC
+ * (lib/files.ts), so it is not stored: a copy of this table opens nothing. */
+export const cloudLinks = cloudSchema.table("links", {
+  id: uuid().defaultRandom().primaryKey(),
+  nodeId: uuid()
+    .notNull()
+    .unique()
+    .references(() => cloudNodes.id, { onDelete: "cascade" }),
+  expiresAt: timestamp({ withTimezone: true }).notNull(),
+  createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+})

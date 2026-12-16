@@ -54,6 +54,9 @@ export async function register() {
     // Calls in chat follow LiveKit even when its webhooks were lost.
     const { startCallReconcile } = await import("@/lib/actions/call-cards")
     startCallReconcile()
+    // The cloud's old trash and unfinished uploads, when it is set up.
+    const { startFileSweep } = await import("@/lib/actions/files")
+    startFileSweep()
   }
 
   const endpoint = process.env.OTEL_EXPORTER_OTLP_ENDPOINT?.replace(/\/+$/, "")
@@ -89,6 +92,12 @@ export async function register() {
     ? [`${process.env.NEXTCLOUD_URL.replace(/\/$/, "")}/remote.php/dav/`]
     : []
 
+  // Reads from the file service carry their ticket in the URL.
+  const fileService = [
+    process.env.FILES_INTERNAL_URL,
+    process.env.FILES_URL,
+  ].flatMap((url) => (url ? [url.replace(/\/+$/, "") + "/"] : []))
+
   registerOTel({
     serviceName: process.env.OTEL_SERVICE_NAME ?? "portal",
     // LRCLIB answers 503 now and then and lrclib.ts retries it, so each failed
@@ -99,6 +108,7 @@ export async function register() {
           /^https:\/\/lrclib\.net\//,
           ...keycloakLookups,
           ...nextcloudFiles,
+          ...fileService,
         ],
       },
     },

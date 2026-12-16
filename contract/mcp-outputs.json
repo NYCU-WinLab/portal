@@ -764,6 +764,22 @@
       }
     ]
   },
+  "cancel_file_upload": {
+    "additionalProperties": false,
+    "properties": {
+      "cancelled": {
+        "type": "boolean"
+      },
+      "upload_id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "upload_id",
+      "cancelled"
+    ],
+    "type": "object"
+  },
   "cancel_meeting": {
     "additionalProperties": false,
     "properties": {
@@ -1195,6 +1211,60 @@
     ],
     "type": "object"
   },
+  "create_file_link": {
+    "additionalProperties": false,
+    "properties": {
+      "expires": {
+        "format": "date-time",
+        "type": "string"
+      },
+      "id": {
+        "type": "string"
+      },
+      "url": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "url",
+      "expires",
+      "id"
+    ],
+    "type": "object"
+  },
+  "create_folder": {
+    "additionalProperties": false,
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "kind": {
+        "enum": [
+          "file",
+          "folder"
+        ],
+        "type": "string"
+      },
+      "modified": {
+        "format": "date-time",
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      },
+      "size": {
+        "type": "number"
+      }
+    },
+    "required": [
+      "id",
+      "name",
+      "kind",
+      "size",
+      "modified"
+    ],
+    "type": "object"
+  },
   "create_lab_application_invite": {
     "additionalProperties": false,
     "properties": {
@@ -1444,6 +1514,26 @@
     },
     "required": [
       "id"
+    ],
+    "type": "object"
+  },
+  "delete_file": {
+    "additionalProperties": false,
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      },
+      "trashed": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "id",
+      "name",
+      "trashed"
     ],
     "type": "object"
   },
@@ -4022,6 +4112,62 @@
     ],
     "type": "object"
   },
+  "get_cloud_usage": {
+    "additionalProperties": false,
+    "properties": {
+      "files": {
+        "type": "number"
+      },
+      "members": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "bytes": {
+              "type": "number"
+            },
+            "name": {
+              "type": "string"
+            },
+            "user_id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "bytes",
+            "user_id",
+            "name"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "stored": {
+        "type": "number"
+      },
+      "total": {
+        "type": "number"
+      },
+      "trash": {
+        "type": "number"
+      },
+      "uploading": {
+        "type": "number"
+      },
+      "warn_at": {
+        "type": "number"
+      }
+    },
+    "required": [
+      "trash",
+      "members",
+      "stored",
+      "files",
+      "uploading",
+      "total",
+      "warn_at"
+    ],
+    "type": "object"
+  },
   "get_developer_app": {
     "additionalProperties": false,
     "properties": {
@@ -4324,6 +4470,58 @@
       "kind",
       "deliverables",
       "issues"
+    ],
+    "type": "object"
+  },
+  "get_file": {
+    "additionalProperties": false,
+    "properties": {
+      "base64": {
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      },
+      "sha256": {
+        "type": "string"
+      },
+      "size": {
+        "type": "number"
+      }
+    },
+    "required": [
+      "name",
+      "size",
+      "sha256",
+      "base64"
+    ],
+    "type": "object"
+  },
+  "get_file_download": {
+    "additionalProperties": false,
+    "properties": {
+      "expires_in": {
+        "type": "number"
+      },
+      "name": {
+        "type": "string"
+      },
+      "sha256": {
+        "type": "string"
+      },
+      "size": {
+        "type": "number"
+      },
+      "url": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "url",
+      "expires_in",
+      "name",
+      "size",
+      "sha256"
     ],
     "type": "object"
   },
@@ -11135,6 +11333,190 @@
     ],
     "type": "object"
   },
+  "list_file_shares": {
+    "additionalProperties": false,
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "link": {
+        "anyOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "expires": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "url": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "url",
+              "expires"
+            ],
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "shares": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "group": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "kind": {
+              "enum": [
+                "group",
+                "member"
+              ],
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "role": {
+              "enum": [
+                "editor",
+                "viewer"
+              ],
+              "type": "string"
+            },
+            "share_id": {
+              "type": "string"
+            },
+            "user_id": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "required": [
+            "share_id",
+            "kind",
+            "user_id",
+            "group",
+            "name",
+            "role"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "id",
+      "shares",
+      "link"
+    ],
+    "type": "object"
+  },
+  "list_files": {
+    "additionalProperties": false,
+    "properties": {
+      "entries": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "file",
+                "folder"
+              ],
+              "type": "string"
+            },
+            "modified": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "shared": {
+              "type": "boolean"
+            },
+            "size": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "shared",
+            "id",
+            "name",
+            "kind",
+            "size",
+            "modified"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "folder_id": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      },
+      "role": {
+        "enum": [
+          "editor",
+          "owner",
+          "viewer"
+        ],
+        "type": "string"
+      },
+      "trail": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "name"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "folder_id",
+      "role",
+      "trail",
+      "entries"
+    ],
+    "type": "object"
+  },
   "list_game_leaderboard": {
     "additionalProperties": false,
     "properties": {
@@ -16546,6 +16928,64 @@
     ],
     "type": "object"
   },
+  "list_shared_files": {
+    "additionalProperties": false,
+    "properties": {
+      "entries": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "file",
+                "folder"
+              ],
+              "type": "string"
+            },
+            "modified": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "owner": {
+              "type": "string"
+            },
+            "role": {
+              "enum": [
+                "editor",
+                "owner",
+                "viewer"
+              ],
+              "type": "string"
+            },
+            "size": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "kind",
+            "size",
+            "modified",
+            "owner",
+            "role"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "entries"
+    ],
+    "type": "object"
+  },
   "list_ssh_key_changes": {
     "additionalProperties": false,
     "properties": {
@@ -17023,6 +17463,61 @@
     ],
     "type": "object"
   },
+  "list_trash": {
+    "additionalProperties": false,
+    "properties": {
+      "entries": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "deleted": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "file",
+                "folder"
+              ],
+              "type": "string"
+            },
+            "modified": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "removed_on": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "size": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "deleted",
+            "removed_on",
+            "id",
+            "name",
+            "kind",
+            "size",
+            "modified"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "entries"
+    ],
+    "type": "object"
+  },
   "list_trips": {
     "additionalProperties": false,
     "properties": {
@@ -17424,6 +17919,39 @@
     },
     "required": [
       "ok"
+    ],
+    "type": "object"
+  },
+  "move_file": {
+    "additionalProperties": false,
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "kind": {
+        "enum": [
+          "file",
+          "folder"
+        ],
+        "type": "string"
+      },
+      "modified": {
+        "format": "date-time",
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      },
+      "size": {
+        "type": "number"
+      }
+    },
+    "required": [
+      "id",
+      "name",
+      "kind",
+      "size",
+      "modified"
     ],
     "type": "object"
   },
@@ -18079,6 +18607,22 @@
     ],
     "type": "object"
   },
+  "purge_file": {
+    "additionalProperties": false,
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "purged": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "id",
+      "purged"
+    ],
+    "type": "object"
+  },
   "queue_playlist": {
     "additionalProperties": false,
     "properties": {
@@ -18402,6 +18946,22 @@
     "required": [
       "attachment_id",
       "removed"
+    ],
+    "type": "object"
+  },
+  "remove_file_link": {
+    "additionalProperties": false,
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "link": {
+        "type": "null"
+      }
+    },
+    "required": [
+      "id",
+      "link"
     ],
     "type": "object"
   },
@@ -18837,6 +19397,39 @@
     ],
     "type": "object"
   },
+  "rename_file": {
+    "additionalProperties": false,
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "kind": {
+        "enum": [
+          "file",
+          "folder"
+        ],
+        "type": "string"
+      },
+      "modified": {
+        "format": "date-time",
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      },
+      "size": {
+        "type": "number"
+      }
+    },
+    "required": [
+      "id",
+      "name",
+      "kind",
+      "size",
+      "modified"
+    ],
+    "type": "object"
+  },
   "rename_paper_tag": {
     "additionalProperties": false,
     "properties": {
@@ -18866,6 +19459,30 @@
     "required": [
       "playlistId",
       "title"
+    ],
+    "type": "object"
+  },
+  "renew_file_upload": {
+    "additionalProperties": false,
+    "properties": {
+      "expires_in": {
+        "type": "number"
+      },
+      "ticket": {
+        "type": "string"
+      },
+      "upload_id": {
+        "type": "string"
+      },
+      "url": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "url",
+      "ticket",
+      "expires_in",
+      "upload_id"
     ],
     "type": "object"
   },
@@ -19033,6 +19650,50 @@
     "required": [
       "exact",
       "members"
+    ],
+    "type": "object"
+  },
+  "restore_file": {
+    "additionalProperties": false,
+    "properties": {
+      "folder_id": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      },
+      "id": {
+        "type": "string"
+      },
+      "kind": {
+        "enum": [
+          "file",
+          "folder"
+        ],
+        "type": "string"
+      },
+      "modified": {
+        "format": "date-time",
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      },
+      "size": {
+        "type": "number"
+      }
+    },
+    "required": [
+      "folder_id",
+      "id",
+      "name",
+      "kind",
+      "size",
+      "modified"
     ],
     "type": "object"
   },
@@ -20623,6 +21284,101 @@
     ],
     "type": "object"
   },
+  "share_file": {
+    "additionalProperties": false,
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "link": {
+        "anyOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "expires": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "url": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "url",
+              "expires"
+            ],
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "shares": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "group": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "kind": {
+              "enum": [
+                "group",
+                "member"
+              ],
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "role": {
+              "enum": [
+                "editor",
+                "viewer"
+              ],
+              "type": "string"
+            },
+            "share_id": {
+              "type": "string"
+            },
+            "user_id": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "required": [
+            "share_id",
+            "kind",
+            "user_id",
+            "group",
+            "name",
+            "role"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "id",
+      "shares",
+      "link"
+    ],
+    "type": "object"
+  },
   "sign_approve_document": {
     "additionalProperties": false,
     "properties": {
@@ -20668,6 +21424,34 @@
       "call_id",
       "channel_id",
       "existing"
+    ],
+    "type": "object"
+  },
+  "start_file_upload": {
+    "additionalProperties": false,
+    "properties": {
+      "curl": {
+        "type": "string"
+      },
+      "expires_in": {
+        "type": "number"
+      },
+      "ticket": {
+        "type": "string"
+      },
+      "upload_id": {
+        "type": "string"
+      },
+      "url": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "upload_id",
+      "url",
+      "ticket",
+      "expires_in",
+      "curl"
     ],
     "type": "object"
   },
@@ -20774,6 +21558,101 @@
     },
     "required": [
       "unlinked"
+    ],
+    "type": "object"
+  },
+  "unshare_file": {
+    "additionalProperties": false,
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "link": {
+        "anyOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "expires": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "url": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "url",
+              "expires"
+            ],
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "shares": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "group": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "kind": {
+              "enum": [
+                "group",
+                "member"
+              ],
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "role": {
+              "enum": [
+                "editor",
+                "viewer"
+              ],
+              "type": "string"
+            },
+            "share_id": {
+              "type": "string"
+            },
+            "user_id": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "required": [
+            "share_id",
+            "kind",
+            "user_id",
+            "group",
+            "name",
+            "role"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "id",
+      "shares",
+      "link"
     ],
     "type": "object"
   },
@@ -21420,6 +22299,39 @@
     "required": [
       "id",
       "on_my_playlist"
+    ],
+    "type": "object"
+  },
+  "upload_file": {
+    "additionalProperties": false,
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "kind": {
+        "enum": [
+          "file",
+          "folder"
+        ],
+        "type": "string"
+      },
+      "modified": {
+        "format": "date-time",
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      },
+      "size": {
+        "type": "number"
+      }
+    },
+    "required": [
+      "id",
+      "name",
+      "kind",
+      "size",
+      "modified"
     ],
     "type": "object"
   },

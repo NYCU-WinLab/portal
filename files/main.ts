@@ -10,7 +10,12 @@ const need = (name: string) => {
   return value
 }
 
-const storage = new DirectoryStorage(need("FILES_ROOT"))
+// The most this service ever holds, the same number as the portal's, which
+// counts first: this one holds even if the portal is wrong.
+const totalTb = Number(need("FILES_TOTAL_TB"))
+if (!(totalTb > 0)) throw new Error("FILES_TOTAL_TB is not a number above 0")
+
+const storage = new DirectoryStorage(need("FILES_ROOT"), totalTb * 1e12)
 await storage.prepare()
 const { server, receipts } = createFileService({
   storage,
