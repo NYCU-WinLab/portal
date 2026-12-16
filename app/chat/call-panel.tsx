@@ -683,7 +683,7 @@ function More({ call, say }: { call: Call; say: (text: string) => void }) {
       if (error) say(error)
       else if (!stanny) {
         setAsked(true)
-        say("小昱宏加入中，連叫兩次名字它就會回答")
+        say("小昱宏加入中")
       }
     })
 
