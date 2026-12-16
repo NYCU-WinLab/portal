@@ -81,11 +81,14 @@ export class UploadStore extends DataStore {
       }
 
       let synced = offset
+      // Whose failure an error is: the storage's while this is set.
+      let storing = false
       try {
         for await (const chunk of stream) {
           const bytes = chunk as Buffer
           if (progress.offset + bytes.length > partial.size)
             throw ERRORS.ERR_SIZE_EXCEEDED
+          storing = true
           let done = 0
           while (done < bytes.length) {
             const { bytesWritten } = await file.write(
@@ -103,18 +106,24 @@ export class UploadStore extends DataStore {
             synced = progress.offset
             await this.storage.setSynced(id, synced)
           }
+          storing = false
         }
       } catch (error) {
-        // A failed write may have left part of a chunk: forget the hash, so
-        // the next request starts from what is known to be good.
-        if ((error as NodeJS.ErrnoException)?.syscall === "write")
-          this.progress.delete(id)
+        // The storage failed, not the client: part of a chunk may be there,
+        // or bytes written earlier may be lost. Forget the hash, so the next
+        // request starts from what was last synced.
+        if (storing) this.progress.delete(id)
         throw error
       } finally {
-        if (this.progress.has(id) && progress.offset > synced) {
-          await file.sync()
-          await this.storage.setSynced(id, progress.offset)
-        }
+        if (this.progress.has(id) && progress.offset > synced)
+          try {
+            await file.sync()
+            await this.storage.setSynced(id, progress.offset)
+          } catch (error) {
+            // A network mount reports a lost write here, and only once.
+            this.progress.delete(id)
+            throw error
+          }
       }
 
       if (progress.offset === partial.size) {

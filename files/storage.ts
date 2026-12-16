@@ -21,6 +21,10 @@ export type Receipt = { id: string; size: number; sha256: string }
 /** Where the bytes live. The service reaches storage only through this, so
  * tests use a temp directory and production the NFS mount. */
 export interface Storage {
+  /** Throws unless the storage is there and takes a write. */
+  check(): Promise<void>
+  /** Gets ready to be used, each time the storage comes (back). */
+  prepare(): Promise<void>
   /** Starts an upload and holds its space. */
   create(id: string, size: number): Promise<"created" | "taken" | "full">
   partial(id: string): Promise<(Partial & { offset: number }) | null>
@@ -40,14 +44,12 @@ export interface Storage {
   remove(id: string): Promise<void>
 }
 
+/** No room: on the storage, or in the quota it gives us. */
+export const isFull = (error: unknown) =>
+  ["ENOSPC", "EDQUOT"].includes(String((error as NodeJS.ErrnoException)?.code))
+
 const missing = (error: unknown) =>
   (error as NodeJS.ErrnoException)?.code === "ENOENT"
-
-const orNull = <T>(work: Promise<T>) =>
-  work.catch((error: unknown) => {
-    if (missing(error)) return null
-    throw error
-  })
 
 async function syncDir(dir: string) {
   const handle = await open(dir, constants.O_RDONLY)
@@ -57,6 +59,10 @@ async function syncDir(dir: string) {
     await handle.close()
   }
 }
+
+/** A file only init writes. Without it the directory is not the storage but
+ * an empty mount point, and what is written there would fill this machine. */
+const MARK = ".portal-files"
 
 /**
  * Storage in one directory, local or NFS:
@@ -83,9 +89,54 @@ export class DirectoryStorage implements Storage {
 
   private info = (id: string) => `${this.at("incoming", id)}.json`
 
-  async prepare() {
+  /** Makes the directory a storage, once, by hand. */
+  async init() {
     for (const dir of ["objects", "incoming", "receipts"])
       await mkdir(join(this.root, dir), { recursive: true })
+    await this.writeJson(join(this.root, MARK), { v: 1 })
+  }
+
+  private async mark() {
+    const handle = await open(join(this.root, MARK), "r").catch((error) => {
+      throw missing(error)
+        ? Object.assign(new Error("The storage is not mounted"), {
+            code: "ENODEV",
+          })
+        : error
+    })
+    await handle.close()
+  }
+
+  /** Null for a file that is not there, once the storage itself is known to
+   * be: an unmounted one must not look like every file was deleted. */
+  private async orNull<T>(work: Promise<T>) {
+    try {
+      return await work
+    } catch (error) {
+      if (!missing(error)) throw error
+      await this.mark()
+      return null
+    }
+  }
+
+  async check() {
+    await this.mark()
+    // Written and synced, so the answer comes from the server, no cache.
+    const handle = await open(join(this.root, ".probe"), "w")
+    try {
+      await handle.writeFile(String(Date.now()))
+      await handle.sync()
+    } catch (error) {
+      // Full is not gone: downloads and deletes go on.
+      if (!isFull(error)) throw error
+    } finally {
+      await handle.close().catch((error) => {
+        if (!isFull(error)) throw error
+      })
+    }
+  }
+
+  async prepare() {
     this.used = await this.measure()
   }
 
@@ -151,8 +202,8 @@ export class DirectoryStorage implements Storage {
 
   async partial(id: string) {
     const [info, file] = await Promise.all([
-      orNull(readFile(this.info(id), "utf8")),
-      orNull(stat(this.at("incoming", id))),
+      this.orNull(readFile(this.info(id), "utf8")),
+      this.orNull(stat(this.at("incoming", id))),
     ])
     if (!info || !file) return null
     return { ...(JSON.parse(info) as Partial), offset: file.size }
@@ -163,7 +214,7 @@ export class DirectoryStorage implements Storage {
   }
 
   async setSynced(id: string, synced: number) {
-    const info = await orNull(readFile(this.info(id), "utf8"))
+    const info = await this.orNull(readFile(this.info(id), "utf8"))
     if (info)
       await this.writeJson(this.info(id), {
         ...(JSON.parse(info) as Partial),
@@ -181,7 +232,10 @@ export class DirectoryStorage implements Storage {
   private async place(id: string) {
     const to = this.at("objects", id)
     await mkdir(dirname(to), { recursive: true })
-    await rename(this.at("incoming", id), to)
+    await rename(this.at("incoming", id), to).catch(async (error) => {
+      // A rename whose answer was lost is sent again and finds nothing.
+      if (!missing(error) || (await this.size(id)) === null) throw error
+    })
     await syncDir(dirname(to))
     await rm(this.info(id), { force: true })
   }
@@ -191,13 +245,13 @@ export class DirectoryStorage implements Storage {
     for (const name of await readdir(join(this.root, "receipts"))) {
       const id = name.replace(/\.json$/, "")
       if (name === id || !OBJECT_ID.test(id)) continue
-      const text = await orNull(readFile(this.at("receipts", id), "utf8"))
+      const text = await this.orNull(readFile(this.at("receipts", id), "utf8"))
       if (!text) continue
       const receipt = JSON.parse(text) as Receipt
       if ((await this.size(id)) === null) {
         // Stopped between the receipt and the rename. Without the partial
         // file the upload was removed meanwhile: nothing to report.
-        const partial = await orNull(stat(this.at("incoming", id)))
+        const partial = await this.orNull(stat(this.at("incoming", id)))
         if (partial?.size !== receipt.size) {
           await this.dropReceipt(id)
           continue
@@ -214,7 +268,7 @@ export class DirectoryStorage implements Storage {
   }
 
   async size(id: string) {
-    return (await orNull(stat(this.at("objects", id))))?.size ?? null
+    return (await this.orNull(stat(this.at("objects", id))))?.size ?? null
   }
 
   async read(id: string, range?: { start: number; end: number }) {
@@ -223,6 +277,7 @@ export class DirectoryStorage implements Storage {
   }
 
   async remove(id: string) {
+    await this.mark()
     await this.dropReceipt(id)
     const held = (await this.partial(id))?.size ?? 0
     const size = (await this.size(id)) ?? 0
@@ -233,5 +288,5 @@ export class DirectoryStorage implements Storage {
   }
 
   private unlink = async (path: string) =>
-    (await orNull(rm(path).then(() => true))) ?? false
+    (await this.orNull(rm(path).then(() => true))) ?? false
 }

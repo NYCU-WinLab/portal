@@ -2,6 +2,10 @@
 # project, so a portal deploy never restarts it. Run one: the upload locks
 # are in its memory. Deploy by hand:
 #   FILES_VERSION=tree-<tree> docker compose up -d
+# The first time, once the storage is mounted:
+#   docker compose run --rm files node files.mjs init
+# Mount NFS with hard (the default), never soft: soft gives up on a write that
+# may still arrive. The service itself answers 503 while the mount does not.
 name: portal-files
 
 services:
@@ -26,13 +30,15 @@ services:
     ports:
       - ${FILES_BIND:-127.0.0.1}:${FILES_PORT:-8080}:8080
     volumes:
-      # bind with create_host_path false: an NFS mount that is missing stops
-      # the start instead of filling the machine's own disk.
+      # rslave: a mount that comes, or comes back, after the start is seen
+      # here. Until then the directory lacks the file init wrote, and the
+      # service writes nothing to the machine's own disk.
       - type: bind
         source: ${FILES_STORAGE:?set FILES_STORAGE}
         target: /storage
         bind:
           create_host_path: false
+          propagation: rslave
     healthcheck:
       test:
         - CMD

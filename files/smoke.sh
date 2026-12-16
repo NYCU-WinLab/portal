@@ -11,6 +11,15 @@ export FILES_RECEIPTS_URL=http://localhost:3000/api/cloud/receipts
 FILES_KEYS="ci:$(openssl rand -base64 32)"
 export FILES_KEYS
 trap 'docker compose logs; docker compose down' EXIT
+# An empty directory is a storage that is not mounted: 503, nothing written.
+docker compose up -d
+for _ in $(seq 30); do
+  [ "$(curl -s -o /dev/null -w '%{http_code}' localhost:18080/healthz)" = 503 ] && break
+  sleep 1
+done
+test "$(curl -s -o /dev/null -w '%{http_code}' -X POST localhost:18080/uploads)" = 503
+test -z "$(ls -A "$FILES_STORAGE")"
+docker compose run --rm files node files.mjs init
 docker compose up -d --wait
 code() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
 test "$(code localhost:18080/healthz)" = 200
