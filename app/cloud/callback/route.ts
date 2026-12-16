@@ -22,8 +22,8 @@ export async function GET(request: Request) {
   const code = params.get("code")
   const given = params.get("state") ?? ""
   if (!state || userId !== session.user.id || !sameKey(given, state))
-    redirect("/cloud?error=state")
-  if (!code) redirect("/cloud?error=denied")
+    redirect("/cloud/nextcloud?error=state")
+  if (!code) redirect("/cloud/nextcloud?error=denied")
   let failure: "account" | "failed" | null = null
   try {
     await runAction(
@@ -34,5 +34,5 @@ export async function GET(request: Request) {
   } catch (error) {
     failure = error instanceof Refusal ? "account" : "failed"
   }
-  redirect(failure ? `/cloud?error=${failure}` : "/cloud")
+  redirect(failure ? `/cloud/nextcloud?error=${failure}` : "/cloud/nextcloud")
 }

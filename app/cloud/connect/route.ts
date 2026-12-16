@@ -15,7 +15,7 @@ import {
 export async function GET() {
   const session = await getSession()
   if (!session) redirect("/sign-in?next=/cloud")
-  if (!nextcloudConfigured()) redirect("/cloud?error=not-configured")
+  if (!nextcloudConfigured()) redirect("/cloud/nextcloud?error=not-configured")
   const state = newState()
   const cookie = stateCookie()
   ;(await cookies()).set(

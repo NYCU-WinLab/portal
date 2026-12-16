@@ -319,7 +319,9 @@ export const listFiles = defineAction({
       : await db
           .select({
             node: nodes,
-            shared: sql<boolean>`exists (select 1 from ${shares} where ${shares.nodeId} = ${nodes.id}) or exists (select 1 from ${links} where ${links.nodeId} = ${nodes.id} and ${links.expiresAt} > now())`,
+            // Written with their tables: drizzle drops them here, and id would
+            // be the share's own.
+            shared: sql<boolean>`exists (select 1 from ${shares} s where s.node_id = ${nodes}.id) or exists (select 1 from ${links} l where l.node_id = ${nodes}.id and l.expires_at > now())`,
           })
           .from(nodes)
           .where(inFolder(spaceId, folder_id))

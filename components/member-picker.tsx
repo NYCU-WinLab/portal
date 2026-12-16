@@ -31,6 +31,8 @@ type PickerMember = {
   original?: string | null
   /** An agent: listed after the people, with whose it is. */
   agent?: { owner: string }
+  /** A group of people, such as a project: listed after the people. */
+  group?: boolean
 }
 
 type MemberPickerProps = {
@@ -84,7 +86,8 @@ function MemberPicker({
   const rest = members.filter((m) => !recent.includes(m.id))
   const groups = [
     { heading: "最近", list: first },
-    { heading: "成員", list: rest.filter((m) => !m.agent) },
+    { heading: "成員", list: rest.filter((m) => !m.agent && !m.group) },
+    { heading: "群組", list: rest.filter((m) => m.group) },
     { heading: "Agent", list: rest.filter((m) => m.agent) },
   ].filter((group) => group.list.length > 0)
 
