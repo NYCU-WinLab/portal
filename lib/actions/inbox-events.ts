@@ -65,6 +65,8 @@ export const chatEventTypes = [
   // An emoji added or removed (issue 567): to members only, apart from
   // message.updated so it never recounts unread or wakes an agent.
   "chat.reaction.updated",
+  // A vote, or a poll closed (issue 692): to members only, likewise.
+  "chat.poll.updated",
   "chat.read",
   "chat.channel.updated",
   "chat.task.updated",
@@ -264,9 +266,10 @@ export async function eventsAfter(
     .limit(limit)
   return rows.map((r) => {
     if (r.type.startsWith("chat.") || isNotice(r.type)) {
-      // A reaction names only its message: from and excerpt would read as
-      // the message's author having written again.
-      const reaction = r.type === "chat.reaction.updated"
+      // A reaction or a vote names only its message: from and excerpt would
+      // read as the message's author having written again.
+      const reaction =
+        r.type === "chat.reaction.updated" || r.type === "chat.poll.updated"
       const body = r.mDeleted || reaction ? "" : (r.mBody ?? "")
       const notice = isNotice(r.type)
         ? {

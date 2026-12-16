@@ -889,6 +889,150 @@
     ],
     "type": "object"
   },
+  "close_poll": {
+    "additionalProperties": false,
+    "properties": {
+      "message_id": {
+        "type": "string"
+      },
+      "poll": {
+        "additionalProperties": false,
+        "properties": {
+          "closed": {
+            "type": "boolean"
+          },
+          "closes_at": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "multiple": {
+            "type": "boolean"
+          },
+          "options": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "count": {
+                  "type": "number"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "mine": {
+                  "type": "boolean"
+                },
+                "people": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "avatar": {
+                        "anyOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "type": "string"
+                          }
+                        ]
+                      },
+                      "display_name": {
+                        "type": "string"
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "label": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "nickname": {
+                        "anyOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "type": "string"
+                          }
+                        ]
+                      },
+                      "note": {
+                        "anyOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "type": "string"
+                          }
+                        ]
+                      },
+                      "owner": {
+                        "anyOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "type": "string"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "display_name",
+                      "note",
+                      "owner",
+                      "nickname",
+                      "label",
+                      "id",
+                      "avatar"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "text",
+                "count",
+                "mine",
+                "people"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "voters": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "multiple",
+          "closes_at",
+          "closed",
+          "voters",
+          "options"
+        ],
+        "type": "object"
+      }
+    },
+    "required": [
+      "message_id",
+      "poll"
+    ],
+    "type": "object"
+  },
   "compare_door_cards": {
     "additionalProperties": false,
     "properties": {
@@ -1376,6 +1520,156 @@
       "playlistId",
       "title",
       "songs"
+    ],
+    "type": "object"
+  },
+  "create_poll": {
+    "additionalProperties": false,
+    "properties": {
+      "duplicate": {
+        "type": "boolean"
+      },
+      "message_id": {
+        "type": "string"
+      },
+      "poll": {
+        "additionalProperties": false,
+        "properties": {
+          "closed": {
+            "type": "boolean"
+          },
+          "closes_at": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "multiple": {
+            "type": "boolean"
+          },
+          "options": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "count": {
+                  "type": "number"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "mine": {
+                  "type": "boolean"
+                },
+                "people": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "avatar": {
+                        "anyOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "type": "string"
+                          }
+                        ]
+                      },
+                      "display_name": {
+                        "type": "string"
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "label": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "nickname": {
+                        "anyOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "type": "string"
+                          }
+                        ]
+                      },
+                      "note": {
+                        "anyOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "type": "string"
+                          }
+                        ]
+                      },
+                      "owner": {
+                        "anyOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "type": "string"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "display_name",
+                      "note",
+                      "owner",
+                      "nickname",
+                      "label",
+                      "id",
+                      "avatar"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "text",
+                "count",
+                "mine",
+                "people"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "voters": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "multiple",
+          "closes_at",
+          "closed",
+          "voters",
+          "options"
+        ],
+        "type": "object"
+      },
+      "seq": {
+        "type": "number"
+      }
+    },
+    "required": [
+      "duplicate",
+      "poll"
     ],
     "type": "object"
   },
@@ -14778,6 +15072,144 @@
               ],
               "type": "string"
             },
+            "poll": {
+              "anyOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "closed": {
+                      "type": "boolean"
+                    },
+                    "closes_at": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "multiple": {
+                      "type": "boolean"
+                    },
+                    "options": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "count": {
+                            "type": "number"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "mine": {
+                            "type": "boolean"
+                          },
+                          "people": {
+                            "items": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "avatar": {
+                                  "anyOf": [
+                                    {
+                                      "type": "null"
+                                    },
+                                    {
+                                      "type": "string"
+                                    }
+                                  ]
+                                },
+                                "display_name": {
+                                  "type": "string"
+                                },
+                                "id": {
+                                  "type": "string"
+                                },
+                                "label": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "nickname": {
+                                  "anyOf": [
+                                    {
+                                      "type": "null"
+                                    },
+                                    {
+                                      "type": "string"
+                                    }
+                                  ]
+                                },
+                                "note": {
+                                  "anyOf": [
+                                    {
+                                      "type": "null"
+                                    },
+                                    {
+                                      "type": "string"
+                                    }
+                                  ]
+                                },
+                                "owner": {
+                                  "anyOf": [
+                                    {
+                                      "type": "null"
+                                    },
+                                    {
+                                      "type": "string"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "name",
+                                "display_name",
+                                "note",
+                                "owner",
+                                "nickname",
+                                "label",
+                                "id",
+                                "avatar"
+                              ],
+                              "type": "object"
+                            },
+                            "type": "array"
+                          },
+                          "text": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "text",
+                          "count",
+                          "mine",
+                          "people"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "voters": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "multiple",
+                    "closes_at",
+                    "closed",
+                    "voters",
+                    "options"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "reactions": {
               "items": {
                 "additionalProperties": false,
@@ -15138,6 +15570,7 @@
             "attachments",
             "call",
             "reactions",
+            "poll",
             "replies",
             "announcement",
             "task",
@@ -23120,6 +23553,150 @@
       "name",
       "url",
       "bytes"
+    ],
+    "type": "object"
+  },
+  "vote_poll": {
+    "additionalProperties": false,
+    "properties": {
+      "message_id": {
+        "type": "string"
+      },
+      "poll": {
+        "additionalProperties": false,
+        "properties": {
+          "closed": {
+            "type": "boolean"
+          },
+          "closes_at": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "multiple": {
+            "type": "boolean"
+          },
+          "options": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "count": {
+                  "type": "number"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "mine": {
+                  "type": "boolean"
+                },
+                "people": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "avatar": {
+                        "anyOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "type": "string"
+                          }
+                        ]
+                      },
+                      "display_name": {
+                        "type": "string"
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "label": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "nickname": {
+                        "anyOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "type": "string"
+                          }
+                        ]
+                      },
+                      "note": {
+                        "anyOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "type": "string"
+                          }
+                        ]
+                      },
+                      "owner": {
+                        "anyOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "type": "string"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "display_name",
+                      "note",
+                      "owner",
+                      "nickname",
+                      "label",
+                      "id",
+                      "avatar"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "text",
+                "count",
+                "mine",
+                "people"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "voters": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "multiple",
+          "closes_at",
+          "closed",
+          "voters",
+          "options"
+        ],
+        "type": "object"
+      }
+    },
+    "required": [
+      "message_id",
+      "poll"
     ],
     "type": "object"
   },

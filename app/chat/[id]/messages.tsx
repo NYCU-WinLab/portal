@@ -1,6 +1,8 @@
 "use client"
 
 import {
+  ChartBarIcon,
+  CircleStopIcon,
   CloudIcon,
   ImageIcon,
   ImageOffIcon,
@@ -37,6 +39,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import type { ShownCall } from "@/lib/actions/call-cards"
+import type { ShownPoll } from "@/lib/actions/message-polls"
 import { report } from "@/lib/report"
 import { avatarSrc } from "@/lib/avatar-src"
 import { type Ref, refKey, refsLabel, type ShownCard } from "@/lib/chat/refs"
@@ -51,9 +54,11 @@ import {
   announce,
   changeAnnouncement,
   edit,
+  endPoll,
   react,
   remove,
   removeAnnouncement,
+  vote,
 } from "../actions"
 import { AlbumPicker } from "./album-picker"
 import { CallCard } from "./calls"
@@ -70,6 +75,7 @@ import {
   useUploads,
 } from "./files"
 import { MessageMaps } from "./maps"
+import { type Me, MessagePoll, NewPoll, usePollClosing, voted } from "./poll"
 import { RenameDialog, type Renamed } from "./rename"
 import { type MessageTask, TaskLine } from "./task-line"
 import { Body, clock, day, dayLabel, stamp } from "./text"
@@ -113,6 +119,8 @@ export type Item = {
   } | null
   /** Set on a call's card (issue 526). */
   call?: ShownCall | null
+  /** Set on a poll, whose question is the body (issue 692). */
+  poll?: ShownPoll | null
   /** Set on a lab announcement in the WinLab channel. */
   announcement?: {
     id: string
@@ -153,7 +161,7 @@ export function Messages({
   items: Item[]
   /** Every card of these messages as the reader may see it, by refKey. */
   cards: Record<string, ShownCard>
-  me: { id: string; username: string | null }
+  me: Me
   readSeq: number
   mentions: Mentionable[]
   placeholder: string
@@ -201,6 +209,12 @@ export function Messages({
       { scroll: false }
     )
   const [tasking, setTasking] = React.useState(false)
+  const [polling, setPolling] = React.useState(false)
+  const [ending, setEnding] = React.useState<string | null>(null)
+  usePollClosing(
+    items.flatMap((m) => (m.poll ? [m.poll] : [])),
+    router.refresh
+  )
   const [renaming, setRenaming] = React.useState<Renamed | null>(null)
   const firstNew = items.find(
     (m) => m.seq > firstRead && !m.system && m.author?.id !== me.id
@@ -310,21 +324,35 @@ export function Messages({
     return true
   }
 
-  // A reaction shows at once; the page that comes back with the answer, or
-  // without it when it was refused, takes its place.
-  const [shown, showReaction] = React.useOptimistic(
+  // A reaction or a vote shows at once; the page that comes back with the
+  // answer, or without it when it was refused, takes its place.
+  const [shown, showNow] = React.useOptimistic(
     items,
-    (now, r: { id: string; emoji: string; on: boolean }) =>
-      now.map((m) =>
-        m.id === r.id
-          ? { ...m, reactions: reacted(m.reactions, r.emoji, r.on, me.id) }
-          : m
-      )
+    (now, next: { id: string; as: (m: Item) => Item }) =>
+      now.map((m) => (m.id === next.id ? next.as(m) : m))
   )
   const onReact = (id: string) => (emoji: string, on: boolean) =>
     React.startTransition(async () => {
-      showReaction({ id, emoji, on })
+      showNow({
+        id,
+        as: (m) => ({
+          ...m,
+          reactions: reacted(m.reactions, emoji, on, me.id),
+        }),
+      })
       const { error } = await react(id, emoji, on).catch(() => ({
+        error: "沒有送出",
+      }))
+      if (error) toast.error(error)
+    })
+
+  const onVote = (id: string) => (chosen: string[]) =>
+    React.startTransition(async () => {
+      showNow({
+        id,
+        as: (m) => ({ ...m, poll: m.poll && voted(m.poll, chosen, me) }),
+      })
+      const { error } = await vote(id, chosen).catch(() => ({
         error: "沒有送出",
       }))
       if (error) toast.error(error)
@@ -455,11 +483,23 @@ export function Messages({
                     : []),
                   ...(own
                     ? [
-                        {
-                          label: "編輯",
-                          icon: <PencilIcon />,
-                          onSelect: () => setEditing(m),
-                        },
+                        ...(!m.poll
+                          ? [
+                              {
+                                label: "編輯",
+                                icon: <PencilIcon />,
+                                onSelect: () => setEditing(m),
+                              },
+                            ]
+                          : m.poll.closed
+                            ? []
+                            : [
+                                {
+                                  label: "結束投票",
+                                  icon: <CircleStopIcon />,
+                                  onSelect: () => setEnding(m.id),
+                                },
+                              ]),
                         ...(hasPictures
                           ? [
                               {
@@ -521,6 +561,17 @@ export function Messages({
                       <Body text={m.body} called={called} />
                     )}
                   </TaskLine>
+                ) : m.poll && !m.deleted ? (
+                  <MessagePoll
+                    question={<Body text={m.body} called={called} />}
+                    poll={m.poll}
+                    onVote={canSend ? onVote(m.id) : undefined}
+                    onVoters={() =>
+                      router.push(`/chat/${channelId}?poll=${m.id}`, {
+                        scroll: false,
+                      })
+                    }
+                  />
                 ) : (
                   m.body && <Body text={m.body} called={called} />
                 )}
@@ -600,6 +651,11 @@ export function Messages({
                 ]
               : []),
             {
+              label: "發起投票",
+              icon: <ChartBarIcon />,
+              onSelect: () => setPolling(true),
+            },
+            {
               label: "圖片與檔案",
               icon: <ImageIcon />,
               onSelect: () => picker.current?.click(),
@@ -676,6 +732,23 @@ export function Messages({
         channelId={channelId}
         who={renaming}
         onClose={() => setRenaming(null)}
+      />
+      <NewPoll
+        open={polling}
+        onOpenChange={setPolling}
+        channelId={channelId}
+        onDone={() =>
+          older
+            ? router.push(`/chat/${channelId}`, { scroll: false })
+            : router.refresh()
+        }
+      />
+      <ConfirmDialog
+        open={!!ending}
+        onOpenChange={(open) => !open && setEnding(null)}
+        title="結束這個投票？"
+        confirmLabel="結束"
+        onConfirm={() => report(endPoll(ending!), "已結束")}
       />
       <NewTask
         open={tasking}

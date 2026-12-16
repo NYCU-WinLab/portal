@@ -116,6 +116,8 @@ export const AGENT_ACTIONS: ReadonlySet<string> = new Set<string>([
   "add_message_reaction",
   "remove_message_reaction",
   "list_message_reactions",
+  "create_poll",
+  "close_poll",
   "mark_channel_read",
   "set_channel_notify",
   "leave_channel",
