@@ -9,7 +9,9 @@ import {
   useIsMuted,
   useIsSpeaking,
   useLocalParticipant,
+  useRemoteParticipants,
   useRoomContext,
+  useRoomInfo,
   useTracks,
   useTrackToggle,
   VideoTrack,
@@ -18,14 +20,21 @@ import {
 import {
   ConnectionQuality,
   ConnectionState,
+  ParticipantKind,
+  type Room,
   RoomEvent,
   Track,
   type RoomOptions,
 } from "livekit-client"
 import {
+  CircleDotIcon,
+  CircleStopIcon,
+  EllipsisIcon,
   MicIcon,
   MicOffIcon,
   MonitorUpIcon,
+  UserMinusIcon,
+  UserPlusIcon,
   VideoIcon,
   VideoOffIcon,
 } from "lucide-react"
@@ -45,13 +54,25 @@ import {
 } from "@/components/call"
 import { takeWanted } from "@/components/call-wanted"
 import { useHold } from "@/components/new-version"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import { TooltipProvider } from "@/components/ui/tooltip"
 
 import { floatingClassName } from "@/lib/floating"
 import { cn } from "@/lib/utils"
 
-import { callTokenAction, endCallAction } from "./actions"
+import {
+  callTokenAction,
+  endCallAction,
+  recordCallAction,
+  stannyInCallAction,
+} from "./actions"
 
 // A call inside chat (issue 526): the people in it, and microphone, camera,
 // screen share and leave. Media goes from the browser to LiveKit directly.
@@ -71,6 +92,8 @@ type Call = {
   url: string
   token: string
   maxCameras: number
+  /** The member started this call, so they may record it. */
+  canRecord: boolean
   /** Set for the one calling in a direct message: nobody in after this long
    * ends the call as missed, whatever chat page they are on by then. */
   ringSeconds?: number
@@ -145,6 +168,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
         url: result.url,
         token: result.token,
         maxCameras: result.max_cameras,
+        canRecord: result.can_record,
         ringSeconds,
         devices,
       })
@@ -264,10 +288,35 @@ function DeviceWatch({ onChange }: { onChange: (now: Devices) => void }) {
   return null
 }
 
+/** Whether the call is being recorded. Portal marks the room before a
+ * recorder comes in and stops any recording without the mark; LiveKit's own
+ * flag stays on for 20 seconds after the recording stopped. */
+function useRecording() {
+  const { metadata } = useRoomInfo()
+  return !!metadata?.includes('"recording":true')
+}
+
+/** Everyone in the call sees this, wherever the call shows. */
+function RecordingBadge() {
+  return (
+    <Badge variant="destructive" role="status" className="self-center">
+      <CircleDotIcon />
+      錄影中
+    </Badge>
+  )
+}
+
+/** The other people in the call, without Stanny. */
+const others = (room: Room) =>
+  [...room.remoteParticipants.values()].filter(
+    (p) => p.kind !== ParticipantKind.AGENT
+  )
+
 /** The call while another chat page is open. */
 function Elsewhere({ call }: { call: Call }) {
   const router = useRouter()
   const hangUp = useHangUp(call)
+  const recording = useRecording()
   return (
     <TooltipProvider>
       <div
@@ -276,6 +325,7 @@ function Elsewhere({ call }: { call: Call }) {
           "fixed bottom-edge left-1/2 z-50 mb-16 flex -translate-x-1/2 items-center gap-1"
         )}
       >
+        {recording && <RecordingBadge />}
         <Button
           variant="ghost"
           onClick={() =>
@@ -350,7 +400,7 @@ export function CallSlot({
 function useHangUp(call: Call) {
   const room = useRoomContext()
   return () => {
-    if (call.ringSeconds && room.remoteParticipants.size === 0)
+    if (call.ringSeconds && others(room).length === 0)
       void endCallAction(call.id)
     void room.disconnect()
   }
@@ -360,13 +410,13 @@ function useHangUp(call: Call) {
 function RingOut({ callId, seconds }: { callId: string; seconds: number }) {
   const room = useRoomContext()
   React.useEffect(() => {
-    let answered = room.remoteParticipants.size > 0
+    let answered = others(room).length > 0
     const onJoin = () => {
-      answered = true
+      answered ||= others(room).length > 0
     }
     room.on(RoomEvent.ParticipantConnected, onJoin)
     const timer = setTimeout(() => {
-      if (answered || room.remoteParticipants.size > 0) return
+      if (answered || others(room).length > 0) return
       toast("沒有人接聽")
       void endCallAction(callId)
     }, seconds * 1000)
@@ -392,6 +442,7 @@ function Stage() {
   )
   const share = tracks.find((t) => t.source === Track.Source.ScreenShare)
   const people = tracks.filter((t) => t !== share)
+  const recording = useRecording()
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
       {state === ConnectionState.Reconnecting && (
@@ -399,6 +450,7 @@ function Stage() {
           重新連線中
         </p>
       )}
+      {recording && <RecordingBadge />}
       {/* A shared screen takes the larger half, whole; people sit under it. */}
       {share && (
         <Tile key={keyOf(share)} trackRef={share} className="min-h-0 flex-2" />
@@ -486,23 +538,31 @@ function Bar({ call }: { call: Call }) {
       // Off takes the camera out of the call, not only mutes it: a muted
       // one still holds a place in the limit on the server.
       if (isCameraEnabled && on) await me.unpublishTrack(on, true)
-      else if (full) setLimited((n) => n + 1)
+      else if (full) sayFull()
       else
         await me.setCameraEnabled(true).catch(() => {
           // Refused: the server still holds back this camera. Anything else
           // is the device, which onMediaDeviceFailure tells about.
-          if (me.permissions?.canPublishSources.length) setLimited((n) => n + 1)
+          if (me.permissions?.canPublishSources.length) sayFull()
         })
     })
   // Said above the controls: a toast would cover them.
-  const [limited, setLimited] = React.useState(0)
+  const [notice, setNotice] = React.useState<{ text: string } | null>(null)
+  const say = React.useCallback(
+    (text: string) => setNotice({ text }),
+    [setNotice]
+  )
+  const sayFull = React.useCallback(
+    () => say(`同時最多 ${maxCameras} 個鏡頭，等有人關掉再開`),
+    [say, maxCameras]
+  )
   // A page that came back by itself may not play sound before a press.
   const { canPlayAudio, startAudio } = useAudioPlayback(room)
   React.useEffect(() => {
-    if (!limited) return
-    const timer = setTimeout(() => setLimited(0), 5000)
+    if (!notice) return
+    const timer = setTimeout(() => setNotice(null), 5000)
     return () => clearTimeout(timer)
-  }, [limited])
+  }, [notice])
 
   // The server takes back a camera over the limit (two pressed at once, or
   // a changed page) and says so on a data topic.
@@ -516,19 +576,19 @@ function Bar({ call }: { call: Call }) {
       // Only the server sends without a participant.
       if (topic !== CAMERA_LIMIT_TOPIC || from) return
       void room.localParticipant.setCameraEnabled(false)
-      setLimited((n) => n + 1)
+      sayFull()
     }
     room.on(RoomEvent.DataReceived, onData)
     return () => {
       room.off(RoomEvent.DataReceived, onData)
     }
-  }, [room])
+  }, [room, sayFull])
 
   return (
     <TooltipProvider>
-      {limited > 0 && (
+      {notice && (
         <p role="status" className="text-center text-muted-foreground">
-          同時最多 {maxCameras} 個鏡頭，等有人關掉再開
+          {notice.text}
         </p>
       )}
       {!canPlayAudio && (
@@ -577,8 +637,83 @@ function Bar({ call }: { call: Call }) {
             <MonitorUpIcon />
           </CallControl>
         </span>
+        <More call={call} say={say} />
         <CallLeave onClick={hangUp} />
       </CallControls>
     </TooltipProvider>
+  )
+}
+
+/** Seconds Stanny may take to come in before it counts as busy. */
+const STANNY_SECONDS = 20
+
+/** What a call needs less often: recording it, and Stanny. */
+function More({ call, say }: { call: Call; say: (text: string) => void }) {
+  const recording = useRecording()
+  // A recording may end with nobody here pressing stop: a meeting needed
+  // the recorder.
+  const was = React.useRef(recording)
+  React.useEffect(() => {
+    if (was.current && !recording) say("錄影已停止，通話結束後在通話卡片上看")
+    was.current = recording
+  }, [recording, say])
+  const stanny = useRemoteParticipants().some(
+    (p) => p.kind === ParticipantKind.AGENT
+  )
+  const [pending, start] = React.useTransition()
+  const [asked, setAsked] = React.useState(false)
+  if (asked && stanny) setAsked(false)
+  React.useEffect(() => {
+    if (!asked) return
+    const timer = setTimeout(() => {
+      setAsked(false)
+      say("小昱宏現在沒空加入，等一下再試")
+    }, STANNY_SECONDS * 1000)
+    return () => clearTimeout(timer)
+  }, [asked, say])
+
+  const record = () =>
+    start(async () => {
+      const { error } = await recordCallAction(call.id, !recording)
+      if (error) say(error)
+    })
+  const invite = () =>
+    start(async () => {
+      const { error } = await stannyInCallAction(call.id, !stanny)
+      if (error) say(error)
+      else if (!stanny) {
+        setAsked(true)
+        say("小昱宏加入中，連叫兩次名字它就會回答")
+      }
+    })
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-10"
+            aria-label="更多"
+          />
+        }
+      >
+        <EllipsisIcon />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" side="top">
+        {/* Only the starter turns it on; anyone in the call may stop it. */}
+        {(call.canRecord || recording) && (
+          <DropdownMenuItem disabled={pending} onClick={record}>
+            {recording ? <CircleStopIcon /> : <CircleDotIcon />}
+            {recording ? "停止錄影" : "開始錄影"}
+          </DropdownMenuItem>
+        )}
+        <DropdownMenuItem disabled={pending || asked} onClick={invite}>
+          {stanny ? <UserMinusIcon /> : <UserPlusIcon />}
+          {stanny ? "請小昱宏離開" : "請小昱宏加入"}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }

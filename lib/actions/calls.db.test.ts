@@ -17,6 +17,12 @@ const opened: string[] = []
 const closed: string[] = []
 /** Who LiveKit says is in a room; a closed room is gone. */
 const inRoom = new Map<string, string[]>()
+/** Rooms being recorded, what each room was marked with, and who asked
+ * Stanny in. */
+const recorders = new Set<string>()
+const marks: [string, string | null][] = []
+const stanny = new Map<string, string>()
+let busy = false
 if (url) {
   const keycloak = await import("@/lib/keycloak")
   mock.module("@/lib/keycloak", () => ({
@@ -44,6 +50,43 @@ if (url) {
     callPeople: async (name: string) =>
       closed.includes(name) ? null : (inRoom.get(name) ?? []),
     enforceCameraLimit: async () => {},
+    markRecording: async (name: string, title: string | null) => {
+      marks.push([name, title])
+    },
+    recordedRooms: async () => new Set(recorders),
+    stopRecording: async (name: string) => {
+      recorders.delete(name)
+    },
+    inviteStanny: async (name: string, by: string) => {
+      stanny.set(name, by)
+    },
+    dismissStanny: async (name: string) => {
+      stanny.delete(name)
+    },
+  }))
+  const meet = await import("@/lib/meet")
+  mock.module("@/lib/meet", () => ({
+    ...meet,
+    meetConfigured: () => true,
+    meetAction: async (name: string, { room }: { room: string }) => {
+      if (name === "call_recordings")
+        return {
+          recordings: [
+            {
+              id: "EG_1",
+              startedAt: "2026-12-16T01:00:00Z",
+              endedAt: "2026-12-16T01:10:00Z",
+              files: [{ name: `meet~${room}~t~~~~~#.mp4`, bytes: 9 }],
+              summary: "說了什麼",
+            },
+          ],
+        }
+      if (busy) throw new meet.MeetRefused("錄影機都在用，等會議結束再錄")
+      recorders.add(room)
+      return { egress: `EG_${room}` }
+    },
+    meetRecordingFile: async (id: string, file: string) =>
+      new Response(`${id} ${file}`),
   }))
 }
 
@@ -55,6 +98,7 @@ const { Refusal, runAction } = await import("@/lib/actions/define")
 const ch = await import("@/lib/actions/chat")
 const ag = await import("@/lib/actions/agents")
 const calls = await import("@/lib/actions/calls")
+const extras = await import("@/lib/actions/call-extras")
 const { reconcileCalls } = await import("@/lib/actions/call-cards")
 const { POST } = await import("@/app/api/chat/calls/webhook/route")
 
@@ -66,6 +110,8 @@ type Call = {
   minutes: number | null
   in_call: { id: string }[]
   rings: boolean
+  recording: boolean
+  recorded: boolean
 }
 const web: Record<string, Actor> = {}
 const run = <O>(action: unknown, actor: Actor, input: unknown) =>
@@ -405,3 +451,142 @@ test.skipIf(!url)(
     expect((await cardOf(second.call_id)).state).toBe("cancelled")
   }
 )
+
+// Recording and Stanny (issue 623).
+async function callWith(...people: Actor[]) {
+  const { call_id } = await start(web.alice, room.id)
+  const name = await roomOf(call_id)
+  inRoom.set(
+    name,
+    people.map((p) => `${p.userId}.abcd1234`)
+  )
+  for (const p of people) await joined(name, p)
+  return { call_id, name }
+}
+const record = (actor: Actor, call_id: string) =>
+  run(extras.startCallRecording, actor, { call_id })
+const inChannel = async (id: string) =>
+  (await listed(web.bob, room.id)).find((c) => c.id === id)!
+
+test.skipIf(!url)(
+  "only the starter, in the call, records it; the channel alone sees the result",
+  async () => {
+    const { call_id, name } = await callWith(web.bob)
+    expect(record(web.alice, call_id)).rejects.toThrow("你不在這通通話裡")
+    inRoom.set(name, [`${web.alice.userId}.a`, `${web.bob.userId}.a`])
+    expect(record(web.bob, call_id)).rejects.toThrow("只有發起通話的人")
+    expect(record(web.dave, call_id)).rejects.toThrow("找不到這通通話")
+    expect((await inChannel(call_id)).recording).toBe(false)
+
+    await record(web.alice, call_id)
+    expect(marks.at(-1)).toEqual([name, `# ${TAG} room`])
+    expect(await inChannel(call_id)).toMatchObject({
+      recording: true,
+      recorded: true,
+    })
+
+    // Anyone in the call stops it; someone in the channel but not in the
+    // call does not.
+    const stop = (who: Actor) => run(extras.stopCallRecording, who, { call_id })
+    expect(stop(web.carol)).rejects.toThrow("你不在這通通話裡")
+    await stop(web.bob)
+    expect(marks.at(-1)).toEqual([name, null])
+    expect(recorders.has(name)).toBe(false)
+    expect((await inChannel(call_id)).recording).toBe(false)
+    await run(calls.endCall, web.alice, { call_id })
+
+    const found = await run<{
+      recordings: { video: string; transcript: null; summary: string }[]
+    }>(extras.getCallRecordings, web.carol, { call_id })
+    expect(found.recordings[0]).toMatchObject({
+      transcript: null,
+      summary: "說了什麼",
+    })
+    expect(found.recordings[0].video).toStartWith(
+      `/api/chat/calls/${call_id}/recordings/EG_1/`
+    )
+    const file = (who: Actor, file: string) =>
+      run<Response>(extras.callRecordingFile, who, {
+        call_id,
+        recording_id: "EG_1",
+        file,
+      })
+    const mine = `meet~${name}~t~~~~~#.mp4`
+    expect((await file(web.carol, mine)).ok).toBe(true)
+    expect(file(web.dave, mine)).rejects.toBeInstanceOf(Refusal)
+    expect(
+      run(extras.getCallRecordings, web.dave, { call_id })
+    ).rejects.toBeInstanceOf(Refusal)
+    // A recording of another call, through a call of one's own.
+    expect(file(web.carol, "meet~call_other~t~~~~~x.mp4")).rejects.toThrow(
+      "找不到這個檔案"
+    )
+  }
+)
+
+test.skipIf(!url)(
+  "a refused recording leaves no mark, and one that ends by itself is cleared",
+  async () => {
+    const { call_id, name } = await callWith(web.alice, web.bob)
+    busy = true
+    expect(await record(web.alice, call_id).catch(String)).toContain(
+      "錄影機都在用"
+    )
+    busy = false
+    expect(marks.at(-1)).toEqual([name, null])
+    expect(await inChannel(call_id)).toMatchObject({
+      recording: false,
+      recorded: false,
+    })
+
+    const egressEnded = (egressId: string) =>
+      webhook({
+        event: "egress_ended",
+        id: randomBytes(4).toString("hex"),
+        createdAt: Math.floor(Date.now() / 1000),
+        egressInfo: { egressId, roomName: name },
+      })
+    await record(web.alice, call_id)
+    // The end of an earlier recording does not touch this one.
+    await egressEnded("EG_before")
+    expect((await inChannel(call_id)).recording).toBe(true)
+    await egressEnded(`EG_${name}`)
+    expect((await inChannel(call_id)).recording).toBe(false)
+
+    // That webhook lost: reconciling sees nothing records the room.
+    await record(web.alice, call_id)
+    recorders.clear()
+    await reconcileCalls()
+    expect((await inChannel(call_id)).recording).toBe(true)
+    await db
+      .update(schema.chatCalls)
+      .set({ recordingSince: new Date(Date.now() - 40_000) })
+      .where(eq(schema.chatCalls.id, call_id))
+    await reconcileCalls()
+    expect((await inChannel(call_id)).recording).toBe(false)
+
+    // One nobody was told about is stopped.
+    recorders.add(name)
+    await reconcileCalls()
+    expect(recorders.has(name)).toBe(false)
+
+    // The last one out ends it.
+    await record(web.alice, call_id)
+    for (const who of [web.alice, web.bob]) await left(name, who)
+    expect(recorders.has(name)).toBe(false)
+    expect((await inChannel(call_id)).recording).toBe(false)
+    await run(calls.endCall, web.alice, { call_id })
+  }
+)
+
+test.skipIf(!url)("Stanny comes when someone in the call asks", async () => {
+  const { call_id, name } = await callWith(web.bob)
+  expect(
+    run(extras.inviteStannyToCall, web.carol, { call_id })
+  ).rejects.toThrow("你不在這通通話裡")
+  await run(extras.inviteStannyToCall, web.bob, { call_id })
+  expect(stanny.get(name)).toBe(`${TAG}-bob`)
+  await run(extras.dismissStannyFromCall, web.bob, { call_id })
+  expect(stanny.has(name)).toBe(false)
+  await run(calls.endCall, web.alice, { call_id })
+})

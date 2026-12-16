@@ -39,5 +39,23 @@ export async function meetAction<T = Record<string, unknown>>(
   return body
 }
 
+/** One file of a chat call's recording as meet answers it, for streaming on
+ * to the browser; a Range header goes along so a video can seek. */
+export const meetRecordingFile = (
+  id: string,
+  file: string,
+  range?: string | null
+) =>
+  fetch(
+    `${base()}/api/recordings/${encodeURIComponent(id)}/${encodeURIComponent(file)}`,
+    {
+      headers: {
+        authorization: `Bearer ${process.env.MEET_SERVICE_KEY}`,
+        ...(range ? { range } : {}),
+      },
+      cache: "no-store",
+    }
+  )
+
 /** The host meet links live on, for checking a join link. */
 export const meetHost = () => new URL(base()).host

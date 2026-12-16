@@ -500,6 +500,14 @@ import {
   startCall,
 } from "@/lib/actions/calls"
 import {
+  callRecordingFile,
+  dismissStannyFromCall,
+  getCallRecordings,
+  inviteStannyToCall,
+  startCallRecording,
+  stopCallRecording,
+} from "@/lib/actions/call-extras"
+import {
   attachFileToChat,
   getChatAttachment,
   openChatAttachment,
@@ -628,6 +636,12 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       startCall,
       getCallToken,
       endCall,
+      startCallRecording,
+      stopCallRecording,
+      getCallRecordings,
+      callRecordingFile,
+      inviteStannyToCall,
+      dismissStannyFromCall,
       markChannelRead,
       setChannelNotify,
       setChannelNickname,

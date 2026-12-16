@@ -41,6 +41,12 @@ import {
 } from "@/lib/actions/chat-reactions"
 import { endCall, getCallToken, startCall } from "@/lib/actions/calls"
 import {
+  dismissStannyFromCall,
+  inviteStannyToCall,
+  startCallRecording,
+  stopCallRecording,
+} from "@/lib/actions/call-extras"
+import {
   attachFileToChat,
   removeChatAttachment,
 } from "@/lib/actions/chat-attachments"
@@ -173,9 +179,16 @@ export const startCallAction = async (channel_id: string) =>
     channel_id,
   })
 export const callTokenAction = async (call_id: string) =>
-  call<{ call_id: string; url: string; token: string; max_cameras: number }>(
-    getCallToken,
-    { call_id }
-  )
+  call<{
+    call_id: string
+    url: string
+    token: string
+    max_cameras: number
+    can_record: boolean
+  }>(getCallToken, { call_id })
 export const endCallAction = async (call_id: string) =>
   call(endCall, { call_id })
+export const recordCallAction = async (call_id: string, on: boolean) =>
+  call(on ? startCallRecording : stopCallRecording, { call_id })
+export const stannyInCallAction = async (call_id: string, here: boolean) =>
+  call(here ? inviteStannyToCall : dismissStannyFromCall, { call_id })

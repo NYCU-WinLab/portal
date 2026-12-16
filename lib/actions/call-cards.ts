@@ -21,7 +21,10 @@ import {
   isCallRoom,
   isPerson,
   livekitConfigured,
+  markRecording,
   memberOfIdentity,
+  recordedRooms,
+  stopRecording,
 } from "@/lib/livekit"
 import { emitErrorLog } from "@/lib/otel"
 
@@ -73,6 +76,9 @@ export async function markEnded(
     .set({
       endedAt: sql`coalesce(${chatCalls.endedAt}, ${end})`,
       inCall: [],
+      // The room's end ends its recording.
+      recordingSince: null,
+      recordingEgress: null,
       ...(declinedBy && { declinedBy }),
     })
     .where(eq(chatCalls.id, call.id))
@@ -112,6 +118,48 @@ export async function markJoined(call: CallRow, userId: string) {
   if (row) await cardChanged(row)
 }
 
+/** Ends a call's recording, or tidies up after one that ended by itself (a
+ * meeting needed the recorder, or it failed), and tells everyone. */
+export async function endRecording(call: CallRow) {
+  const [row] = await db
+    .update(chatCalls)
+    .set({ recordingSince: null, recordingEgress: null })
+    .where(eq(chatCalls.id, call.id))
+    .returning()
+  await stopRecording(call.room)
+  await markRecording(call.room, null)
+  if (row && call.recordingSince) await cardChanged(row)
+}
+
+/** How long a recording may take to show on the server. */
+const RECORDING_START_MS = 30_000
+
+/** Puts right a recording whose webhook was lost: the mark of one that is
+ * over, one left running with nobody in the call, and one that runs without
+ * the call saying so. */
+async function reconcileRecording(
+  seen: CallRow,
+  recorded: Set<string>,
+  people: string[]
+) {
+  const running = recorded.has(seen.room)
+  if (!running && !seen.recordingSince) return
+  // Read again: it may have started or stopped since.
+  const [call] = await db
+    .select()
+    .from(chatCalls)
+    .where(and(eq(chatCalls.id, seen.id), isNull(chatCalls.endedAt)))
+  if (!call) return
+  const since = call.recordingSince?.getTime()
+  if (
+    since === undefined
+      ? running
+      : people.length === 0 ||
+        (!running && Date.now() - since > RECORDING_START_MS)
+  )
+    await endRecording(call)
+}
+
 const unanswered = (call: CallRow) =>
   call.joined.every((id) => id === call.startedBy)
 
@@ -131,6 +179,7 @@ export async function reconcileCalls() {
     .where(isNull(chatCalls.endedAt))
   if (!open.length) return
   const dms = await dmChannels([...new Set(open.map((c) => c.channelId))])
+  const recorded = await recordedRooms()
   for (const call of open) {
     const age = Date.now() - call.startedAt.getTime()
     const people = await callPeople(call.room)
@@ -150,6 +199,7 @@ export async function reconcileCalls() {
         continue
       }
     }
+    await reconcileRecording(call, recorded, people)
     const same =
       joined.length === call.joined.length &&
       people.length === call.inCall.length &&
@@ -250,6 +300,10 @@ export async function shownCalls(rows: CallRow[], dm: Set<string>) {
             Math.round((r.endedAt.getTime() - r.startedAt.getTime()) / 60_000)
           )
         : null,
+      /** Being recorded now. */
+      recording: !r.endedAt && !!r.recordingSince,
+      /** Was recorded: get_call_recordings has it. */
+      recorded: r.recorded,
       in_call: inCall.map((id) => ({
         id,
         ...named(r.channelId, id),
@@ -293,7 +347,8 @@ export async function callsFor(messageIds: string[]) {
  * for. Its card changes reach open pages through the chat event stream.
  */
 export async function applyCallEvent(event: WebhookEvent) {
-  const room = event.room?.name ?? ""
+  // An event about a recording names its room in the recording.
+  const room = event.room?.name || (event.egressInfo?.roomName ?? "")
   if (!isCallRoom(room)) return
   const [call] = await db
     .select()
@@ -302,6 +357,12 @@ export async function applyCallEvent(event: WebhookEvent) {
   if (!call) return
   const p = event.participant
   const person = p && isPerson(p)
+  if (event.event === "egress_ended") {
+    // Not a recording started after the one that ended.
+    if (event.egressInfo?.egressId === call.recordingEgress)
+      await endRecording(call)
+    return
+  }
   if (event.event === "room_finished") {
     await markEnded(call, { emptied: call.inCall.length === 0 })
     return
@@ -336,7 +397,8 @@ export async function applyCallEvent(event: WebhookEvent) {
       await closeCallRoom(room)
       return
     }
-    await cardChanged(row)
+    if (row.recordingSince && row.inCall.length === 0) await endRecording(row)
+    else await cardChanged(row)
     return
   }
   const camera = event.track?.source === TrackSource.CAMERA

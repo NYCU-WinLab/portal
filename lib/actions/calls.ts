@@ -12,6 +12,7 @@ import {
 import {
   channelFor,
   requireActive,
+  requireMember,
   sendChatMessage,
   whoOf,
 } from "@/lib/actions/chat"
@@ -33,18 +34,20 @@ import {
   callToken,
   closeCallRoom,
   livekitConfigured,
+  memberOfIdentity,
   openCallRoom,
 } from "@/lib/livekit"
+import { meetConfigured } from "@/lib/meet"
 
 // Voice and video calls in chat (issue 526). A call belongs to one channel
 // or direct message; only its members may start one, get a token or see
 // who is in it. The room lives on the lab's LiveKit server (the one meet
-// uses), named call_<id>; meet keeps it out of its own lists, recordings
-// and summaries and passes LiveKit's webhooks about it on to
-// /api/chat/calls/webhook, which calls applyCallEvent here. Calls are
-// never recorded.
+// uses), named call_<id>; meet keeps it out of its own lists and passes
+// LiveKit's webhooks about it on to /api/chat/calls/webhook, which calls
+// applyCallEvent here. A call is recorded, or has Stanny in it, only when
+// someone in it asks (lib/actions/call-extras.ts).
 
-const callId = z.uuid("找不到這通通話")
+export const callId = z.uuid("找不到這通通話")
 const channelId = z.uuid("找不到這個頻道")
 
 /** Only a member, in person: an agent never starts or joins a call. */
@@ -66,11 +69,37 @@ async function callById(id: string) {
   return row
 }
 
+/** A call still going on that the member, in person, is in right now. */
+export async function callImIn(actor: Actor, id: string) {
+  requirePerson(actor)
+  await requireActive(actor)
+  const call = await settle(await callById(id))
+  // Not in the channel: the same answer as no such call.
+  const channel = await joinedChannel(actor, call.channelId).catch(() => {
+    throw new Refusal("找不到這通通話")
+  })
+  if (call.endedAt) throw new Refusal("通話已結束")
+  const people = (await callPeople(call.room)) ?? []
+  if (!people.some((p) => memberOfIdentity(p) === actor.userId))
+    throw new Refusal("你不在這通通話裡")
+  return { call, channel }
+}
+
+/** A call of a channel the actor is in, ended or not, the channel archived
+ * or not. */
+export async function callOfMine(actor: Actor, id: string) {
+  const call = await callById(id)
+  await requireMember(actor, call.channelId).catch((error) => {
+    throw error instanceof Refusal ? new Refusal("找不到這通通話") : error
+  })
+  return call
+}
+
 export const listCalls = defineAction({
   name: "list_calls",
   title: "看通話",
   description:
-    "Calls going on now in the channels and direct messages the member is in (or in one channel with channel_id, the newest 20 there, ended ones too): id, channel_id, message_id (its card on the timeline), state (ringing: a direct-message call the other has not picked up; active; ended; missed; declined; cancelled: the caller hung up before it had rung out), started_by, started_at, ended_at, minutes (once ended), in_call (the members in it now) and rings (it is ringing for the signed-in member now). Also the limits: max_people in a call and max_cameras on at once. " +
+    "Calls going on now in the channels and direct messages the member is in (or in one channel with channel_id, the newest 20 there, ended ones too): id, channel_id, message_id (its card on the timeline), state (ringing: a direct-message call the other has not picked up; active; ended; missed; declined; cancelled: the caller hung up before it had rung out), started_by, started_at, ended_at, minutes (once ended), in_call (the members in it now), recording (it is being recorded now), recorded (get_call_recordings has its recordings) and rings (it is ringing for the signed-in member now). Also the limits: max_people in a call and max_cameras on at once. " +
     NAMES,
   kind: "query",
   input: z.object({ channel_id: channelId.optional() }),
@@ -129,7 +158,7 @@ export const startCall = defineAction({
   name: "start_call",
   title: "發起通話",
   description:
-    "Starts a voice and video call in a channel or direct message the member is in, and posts its card on the timeline (everyone there is told as for a message; a direct message rings the other person while they have portal open). When a call is already going on there, returns that one instead. Only members in person, never agents. Calls are not recorded. Join it on portal.winlab.tw/chat; a call cannot be joined over MCP.",
+    "Starts a voice and video call in a channel or direct message the member is in, and posts its card on the timeline (everyone there is told as for a message; a direct message rings the other person while they have portal open). When a call is already going on there, returns that one instead. Only members in person, never agents. A call is recorded only when its starter turns that on (start_call_recording). Join it on portal.winlab.tw/chat; a call cannot be joined over MCP.",
   kind: "mutation",
   live: true,
   input: z.object({ channel_id: channelId }),
@@ -244,6 +273,7 @@ export const getCallToken = defineAction({
       call_id: call.id,
       ...credentials,
       max_cameras: CALL_CAMERA_LIMIT,
+      can_record: meetConfigured() && call.startedBy === actor.userId,
     }
   },
   mcpExcludedBecause:

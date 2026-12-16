@@ -4,6 +4,7 @@ import {
   AccessToken,
   AgentDispatchClient,
   DataPacket_Kind,
+  EgressClient,
   RoomServiceClient,
   TrackSource,
   WebhookReceiver,
@@ -63,8 +64,8 @@ export async function openStannyRoom(member: {
 
 // ---- Chat calls (issue 526) ----
 // A call in a chat channel is a LiveKit room named `call_<id>`; meet keeps
-// such rooms out of its lists, recordings and summaries, and passes their
-// webhooks on to portal. Media goes browser to LiveKit directly.
+// such rooms out of its lists, records and summarises one only when portal
+// asks (issue 623), and passes their webhooks on to portal. Media goes browser to LiveKit directly.
 
 function credentials() {
   const key = process.env.LIVEKIT_API_KEY
@@ -110,6 +111,83 @@ export async function openCallRoom(name: string, channelId: string) {
     departureTimeout: CALL_EMPTY_SECONDS,
     maxParticipants: CALL_MAX_PEOPLE,
   })
+}
+
+/** Marks a call's room as being recorded, or not. Everyone in the call sees
+ * it on their page, and meet's summary service joins only while it is set. */
+export async function markRecording(name: string, title: string | null) {
+  const [room] = await rooms().listRooms([name])
+  if (!room) return
+  const { channel } = JSON.parse(room.metadata || "{}")
+  await rooms().updateRoomMetadata(
+    name,
+    JSON.stringify(
+      title === null ? { channel } : { channel, title, recording: true }
+    )
+  )
+}
+
+const egress = () => {
+  const { key, secret } = credentials()
+  return new EgressClient(url().replace(/^ws/, "http"), key, secret)
+}
+
+/** The call rooms with a recording running, starting or being saved. */
+export async function recordedRooms() {
+  const active = await egress().listEgress({ active: true })
+  return new Set(active.map((e) => e.roomName).filter(isCallRoom))
+}
+
+/** Stops whatever records a call's room; the file is kept. */
+export async function stopRecording(name: string) {
+  const active = await egress().listEgress({ roomName: name, active: true })
+  for (const e of active)
+    // One that is already being saved cannot be stopped again.
+    await egress()
+      .stopEgress(e.egressId)
+      .catch(() => null)
+}
+
+const dispatches = () => {
+  const { key, secret } = credentials()
+  return new AgentDispatchClient(url().replace(/^ws/, "http"), key, secret)
+}
+
+/** Kind of participant: an agent, which in a call is Stanny. */
+const AGENT = 4
+
+/** Sends Stanny into a call to listen and to answer when someone says its
+ * name twice. It gets no member's credential. */
+export async function inviteStanny(name: string, invitedBy: string) {
+  const people = await rooms().listParticipants(name)
+  if (people.some((p) => p.kind === AGENT)) return
+  // One that no worker took, or whose Stanny left, must not join later too.
+  await clearDispatches(name)
+  await dispatches().createDispatch(name, STANNY_AGENT, {
+    metadata: JSON.stringify({
+      mode: "meeting",
+      room: name,
+      invited_by: invitedBy,
+    }),
+  })
+}
+
+async function clearDispatches(name: string) {
+  for (const d of await dispatches().listDispatch(name))
+    if (d.agentName === STANNY_AGENT)
+      await dispatches()
+        .deleteDispatch(d.id, name)
+        .catch(() => null)
+}
+
+/** Takes Stanny out of a call; it stops listening at once. */
+export async function dismissStanny(name: string) {
+  await clearDispatches(name)
+  for (const p of await rooms().listParticipants(name))
+    if (p.kind === AGENT)
+      await rooms()
+        .removeParticipant(name, p.identity)
+        .catch(() => null)
 }
 
 /** Whether a call's room is still open on the server. */
