@@ -9,6 +9,7 @@ import { joinOwnerDms, leaveOwnerDms } from "@/lib/actions/dm-agents"
 import { stannyChatOpen } from "@/lib/actions/stanny-open"
 import { ownerNote } from "@/lib/actions/chat-names"
 import { type Actor, defineAction, Refusal } from "@/lib/actions/define"
+import { webhookState } from "@/lib/actions/inbox-events"
 import { isLabMember } from "@/lib/auth/member"
 import { db } from "@/lib/db"
 import {
@@ -16,6 +17,7 @@ import {
   agentKeys,
   agentRegistrations,
   agents,
+  inboxWebhooks,
   user,
 } from "@/lib/db/schema"
 
@@ -261,14 +263,19 @@ export const listMyAgents = defineAction({
   name: "list_my_agents",
   title: "我的 agent",
   description:
-    "The signed-in member's agents, each with its avatar version (null without a picture) and its active keys (id, name, the first characters, when made and last used, and the client that registered it when the agent registered itself; never the key itself).",
+    "The signed-in member's agents, each with its avatar version (null without a picture) and its active keys (id, name, the first characters, when made and last used, and the client that registered it when the agent registered itself; never the key itself) and its webhook (set_agent_webhook; null without one, never its secret): the url, whether it is enabled (it turns itself off after repeated failures; disabled_at and last_error say when and why) and the last event id delivered.",
   kind: "query",
   input: z.object({}),
   run: async (actor) => {
     const [rows, keys, owner] = await Promise.all([
       db
-        .select({ agent: agents, avatar: agentAvatars.version })
+        .select({
+          agent: agents,
+          avatar: agentAvatars.version,
+          webhook: inboxWebhooks,
+        })
         .from(agents)
+        .leftJoin(inboxWebhooks, eq(inboxWebhooks.agentId, agents.id))
         .leftJoin(agentAvatars, eq(agentAvatars.agentId, agents.id))
         .where(eq(agents.ownerId, actor.userId))
         .orderBy(asc(agents.createdAt)),
@@ -296,8 +303,9 @@ export const listMyAgents = defineAction({
       ownerName(actor.userId),
     ])
     return {
-      agents: rows.map(({ agent: row, avatar }) => ({
+      agents: rows.map(({ agent: row, avatar, webhook }) => ({
         ...shown(row, owner, avatar),
+        webhook: webhook && webhookState(webhook),
         keys: keys
           .filter((k) => k.agentId === row.id)
           .map((k) => ({

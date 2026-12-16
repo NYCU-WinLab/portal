@@ -14887,9 +14887,74 @@
             },
             "primary": {
               "type": "boolean"
+            },
+            "webhook": {
+              "anyOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "delivered_through": {
+                      "type": "number"
+                    },
+                    "disabled_at": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "failures": {
+                      "type": "number"
+                    },
+                    "last_error": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "last_success_at": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "url": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "url",
+                    "enabled",
+                    "disabled_at",
+                    "last_error",
+                    "failures",
+                    "last_success_at",
+                    "delivered_through"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             }
           },
           "required": [
+            "webhook",
             "keys",
             "id",
             "handle",
@@ -18674,6 +18739,18 @@
     ],
     "type": "object"
   },
+  "ping_agent_webhook": {
+    "additionalProperties": false,
+    "properties": {
+      "ok": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "ok"
+    ],
+    "type": "object"
+  },
   "ping_inbox_events": {
     "additionalProperties": false,
     "properties": {
@@ -19000,6 +19077,18 @@
     "type": "object"
   },
   "remove_agent_avatar": {
+    "additionalProperties": false,
+    "properties": {
+      "removed": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "removed"
+    ],
+    "type": "object"
+  },
+  "remove_agent_webhook": {
     "additionalProperties": false,
     "properties": {
       "removed": {
@@ -20738,6 +20827,22 @@
       "tasks",
       "mentions",
       "direct_messages"
+    ],
+    "type": "object"
+  },
+  "set_agent_webhook": {
+    "additionalProperties": false,
+    "properties": {
+      "secret": {
+        "type": "string"
+      },
+      "url": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "url",
+      "secret"
     ],
     "type": "object"
   },

@@ -27,6 +27,7 @@ import {
   saveAgentAvatar,
   setAgentDisabled,
 } from "../chat/actions"
+import { useSaveWebhook, WebhookUrlDialog } from "../inbox/settings/webhook-row"
 import { useAvatarPicker } from "../profile/avatar-settings"
 
 /** What the member does with one of their agents. */
@@ -35,18 +36,22 @@ export function AgentMenu({
   name,
   disabled,
   picture,
+  webhook,
 }: {
   id: string
   name: string
   disabled: boolean
   /** Whether it has a picture to remove. */
   picture: boolean
+  /** Whether it has a webhook, which then has its own row. */
+  webhook: boolean
 }) {
-  const [open, setOpen] = React.useState<"key" | "picture" | "stop" | null>(
-    null
-  )
+  const [open, setOpen] = React.useState<
+    "key" | "webhook" | "picture" | "stop" | null
+  >(null)
   const [token, setToken] = React.useState<string | null>(null)
   const avatar = useAvatarPicker((base64) => saveAgentAvatar(id, base64))
+  const { save, secretDialog } = useSaveWebhook(id)
   const only = (which: NonNullable<typeof open>) => ({
     open: open === which,
     onOpenChange: (next: boolean) => setOpen(next ? which : null),
@@ -58,6 +63,11 @@ export function AgentMenu({
         {!disabled && (
           <DropdownMenuItem onClick={() => setOpen("key")}>
             發金鑰
+          </DropdownMenuItem>
+        )}
+        {!disabled && !webhook && (
+          <DropdownMenuItem onClick={() => setOpen("webhook")}>
+            設定 Webhook
           </DropdownMenuItem>
         )}
         <DropdownMenuItem onClick={avatar.open}>
@@ -84,6 +94,8 @@ export function AgentMenu({
         )}
       </RowMenu>
       {avatar.dialog}
+      <WebhookUrlDialog {...only("webhook")} save={save} />
+      {secretDialog}
       <FormDialog
         {...only("key")}
         title={`發「${name}」的金鑰`}
