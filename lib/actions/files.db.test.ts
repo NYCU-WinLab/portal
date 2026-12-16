@@ -580,6 +580,15 @@ test.skipIf(!url)("the daily list finds each file without Portal", async () => {
     trashed: false,
   })
   expect(lines.find((l) => l.path === "清單/binned.txt")?.trashed).toBe(true)
+
+  // Two versions of the portal at once: one writes.
+  await db.transaction(async (tx) => {
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtext('cloud_manifest'))`
+    )
+    expect(await f.writeManifest()).toBe(false)
+  })
+  expect(await f.writeManifest()).toBe(true)
 })
 
 test.skipIf(!url)("a link opens its folder and nothing beside it", async () => {

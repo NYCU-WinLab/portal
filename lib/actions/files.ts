@@ -976,7 +976,13 @@ export async function sweepFiles() {
  * files are stored by id, so without this they have no names once the
  * database is gone. */
 export async function writeManifest() {
-  const { rows } = await db.execute<{ line: string }>(sql`
+  return db.transaction(async (tx) => {
+    // Two versions run together in a deploy: one of them writes the file.
+    const lock = await tx.execute<{ ok: boolean }>(
+      sql`select pg_try_advisory_xact_lock(hashtext('cloud_manifest')) as ok`
+    )
+    if (!lock.rows[0].ok) return false
+    const { rows } = await tx.execute<{ line: string }>(sql`
     with recursive down as (
       select n.id, n.name as path, n.space_id, n.object_id, n.size, n.sha256,
         n.trashed_at is not null as trashed
@@ -993,7 +999,9 @@ export async function writeManifest() {
     left join ${user} u on u.id = p.user_id
     where down.object_id is not null
     order by 1`)
-  await putManifest(rows.map((r) => `${r.line}\n`).join(""))
+    await putManifest(rows.map((r) => `${r.line}\n`).join(""))
+    return true
+  })
 }
 
 /** The day the list was last written. A restart writes it once more. */
@@ -1002,8 +1010,7 @@ let listed = ""
 async function dailyManifest() {
   const today = new Date().toISOString().slice(0, 10)
   if (!filesConfigured() || listed === today) return
-  await writeManifest()
-  listed = today
+  if (await writeManifest()) listed = today
 }
 
 export function startFileSweep() {
