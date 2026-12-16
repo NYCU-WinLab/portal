@@ -98,6 +98,7 @@ export async function PortalShell({
   return (
     <LiveShell
       unread={unread}
+      session={session?.session.id ?? null}
       layout={layout}
       build={runningBuild()}
       footer={footer}
