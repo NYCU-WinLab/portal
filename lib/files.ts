@@ -45,9 +45,11 @@ export async function uploadTicket(id: string, size: number) {
   }
 }
 
-/** An address that downloads one object as name, for five minutes. */
+/** An address that downloads one object as name, for five minutes. Refused
+ * while the storage is away: the browser would leave the page for an error. */
 export async function downloadUrl(id: string, name: string) {
   const { url, keys } = config()
+  await ask("/healthz", {}, 5)
   const ticket = await signTicket(keys, { op: "download", id, name })
   return {
     url: `${url}/objects/${id}?ticket=${ticket}`,

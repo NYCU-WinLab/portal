@@ -7,6 +7,7 @@ import * as React from "react"
 import { EmptyState } from "@/components/empty-state"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
+import { bytes } from "@/lib/bytes"
 import type { CloudEntry } from "@/lib/nextcloud"
 import { cn } from "@/lib/utils"
 
@@ -23,7 +24,9 @@ import {
 } from "./listings"
 
 export const folderHref = (path: string) =>
-  path === "/" ? "/cloud" : `/cloud?path=${encodeURIComponent(path)}`
+  path === "/"
+    ? "/cloud/nextcloud"
+    : `/cloud/nextcloud?path=${encodeURIComponent(path)}`
 
 /** "/a/b/" and "a//b" both become "/a/b", as on the server. */
 const tidy = (path: string) => `/${path.split("/").filter(Boolean).join("/")}`
@@ -47,19 +50,6 @@ function when(iso: string) {
     clock.formatToParts(new Date(iso)).map((p) => [p.type, p.value])
   )
   return `${part.year}/${part.month}/${part.day} ${part.hour}:${part.minute}`
-}
-
-/** 12 B, 240 KB, 3.2 MB, 1.5 GB. */
-function bytes(size: number) {
-  if (size < 1024) return `${size} B`
-  const units = ["KB", "MB", "GB", "TB"]
-  let value = size / 1024
-  let unit = 0
-  while (value >= 1024 && unit < units.length - 1) {
-    value /= 1024
-    unit += 1
-  }
-  return `${value < 10 ? value.toFixed(1).replace(/\.0$/, "") : Math.round(value)} ${units[unit]}`
 }
 
 /** The folders from the top down to path, each with its own link. */
@@ -466,7 +456,12 @@ export function CloudBrowser({
       <div className="flex flex-col items-start gap-4 py-6">
         <p className="text-destructive">{error.message}</p>
         {error.relink ? (
-          <Button render={<a href="/cloud/connect" />}>
+          <Button
+            render={
+              // eslint-disable-next-line @next/next/no-html-link-for-pages -- a route handler, not the [id] page
+              <a href="/cloud/connect" />
+            }
+          >
             重新連結 Nextcloud
           </Button>
         ) : error.reload ? (

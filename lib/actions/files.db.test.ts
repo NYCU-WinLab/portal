@@ -280,6 +280,14 @@ test.skipIf(!url)("each role does what it may and no more", async () => {
   await share(shared.id, { user_id: viewer.userId, role: "viewer" })
   await share(shared.id, { user_id: editor.userId, role: "editor" })
 
+  // Only what is shared itself says so, not what is in it.
+  expect((await list(owner, top.id)).entries).toMatchObject([
+    { id: shared.id, shared: true },
+  ])
+  expect((await list(owner, shared.id)).entries).toMatchObject([
+    { id: file.id, shared: false },
+  ])
+
   // Seen from the shared folder down; what is above it stays unknown.
   const seen = await list(viewer, shared.id)
   expect(seen.role).toBe("viewer")

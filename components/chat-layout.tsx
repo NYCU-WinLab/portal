@@ -24,6 +24,7 @@ function ChatLayout({
   channels,
   aside,
   view = "conversation",
+  labels = { channels: "對話", conversation: "訊息" },
   className,
   children,
 }: {
@@ -33,6 +34,8 @@ function ChatLayout({
   aside?: React.ReactNode
   /** Which pane a phone shows. */
   view?: ChatView
+  /** What the list and the middle are to a screen reader, outside chat. */
+  labels?: { channels: string; conversation: string }
   className?: string
   /** The conversation (ChatPane). */
   children: React.ReactNode
@@ -59,7 +62,7 @@ function ChatLayout({
       className={cn("flex min-h-0 w-full flex-1", className)}
     >
       <nav
-        aria-label="對話"
+        aria-label={labels.channels}
         className={cn(
           "min-h-0 w-full scroll-pb-edge flex-col overflow-y-auto md:flex md:w-72 md:shrink-0 md:pr-4 xl:w-80",
           view === "channels" ? "flex" : "hidden",
@@ -69,7 +72,7 @@ function ChatLayout({
         {channels}
       </nav>
       <section
-        aria-label="訊息"
+        aria-label={labels.conversation}
         className={cn(
           "min-h-0 min-w-0 flex-1 flex-col md:flex md:border-l md:border-border md:pl-4",
           view === "conversation" ? "flex" : "hidden",
