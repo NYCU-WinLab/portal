@@ -61,6 +61,8 @@ export function PushAsk({ publicKey }: { publicKey: string }) {
         </>
       ) : (
         <>
+          {/* The question being asked, in the wording approved in issue 518:
+              without the first half nobody knows which notifications. */}
           <p className="text-balance">有人傳私訊或 @ 你時，通知這台裝置？</p>
           <div className="flex gap-2 *:flex-1">
             <Button
