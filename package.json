@@ -14,7 +14,7 @@
     "db:migrate": "drizzle-kit migrate",
     "actions:check": "bun scripts/check-actions.ts",
     "api:contract": "bun scripts/api-contract.ts",
-    "test": "bun test --isolate scripts lib",
+    "test": "bun test --isolate scripts lib files",
     "api:check": "bun run test && bun scripts/api-contract.ts --check",
     "tokens:check": "bun scripts/check-tokens.ts",
     "measure:chat": "bun scripts/measure-chat-load.ts"
@@ -66,6 +66,7 @@
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "^4.3.5",
+    "@tus/server": "^2.4.7",
     "@types/bun": "1.3.13",
     "@types/node": "^20.19.43",
     "@types/nodemailer": "^8.0.2",
