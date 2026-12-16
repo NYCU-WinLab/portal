@@ -18,6 +18,7 @@ const schema = await import("@/lib/db/schema")
 const { Refusal, runAction } = await import("@/lib/actions/define")
 const gallery = await import("@/lib/actions/gallery")
 const faces = await import("@/lib/actions/gallery-faces")
+const { search } = await import("@/lib/actions/search")
 
 type Actor = { userId: string; via: "web" }
 let alice: Actor
@@ -102,6 +103,57 @@ test.skipIf(!url)(
     })
     expect(found.photos.map((p) => p.id)).toContain(cake)
     expect(found.photos.map((p) => p.id)).not.toContain(hike)
+  }
+)
+
+test.skipIf(!url)(
+  "the portal search gives no photos for a word found nowhere",
+  async () => {
+    // An embed service that puts every photo near every query, as the real
+    // one does: some photo is always the nearest.
+    const vector = [1, 0, 0, 0]
+    let asked = 0
+    const embed = Bun.serve({
+      port: 0,
+      fetch: () => {
+        asked++
+        return Response.json({ vectors: [vector] })
+      },
+    })
+    process.env.GALLERY_EMBED_URL = `http://localhost:${embed.port}`
+    await db.insert(schema.galleryPhotoVectors).values(
+      [cake, hike].map((photoId) => ({
+        photoId,
+        image: vector,
+        name: vector,
+        nameText: "",
+      }))
+    )
+    await db.insert(schema.galleryPhotoLabels).values({
+      photoId: hike,
+      autoTags: [`${TAG}-ridge`],
+    })
+    const found = async (query: string) =>
+      (
+        await run<{ photos: { href: string }[] }>(search, alice, { query })
+      ).photos.map((p) => p.href)
+    try {
+      expect(await found(`${TAG}-nowhere`)).toEqual([])
+      // One term of two is not enough.
+      expect(await found(`${TAG} ${TAG}-nowhere`)).toEqual([])
+      expect(await found(`${TAG} 蛋糕`)).toEqual([`/gallery/photos/${cake}`])
+      expect(await found(`${TAG}-ridge`)).toEqual([`/gallery/photos/${hike}`])
+      expect(asked).toBe(0)
+      // The wall still looks by meaning.
+      const wall = await run<Wall>(gallery.listPhotos, alice, {
+        query: `${TAG}-nowhere`,
+      })
+      expect(wall.photos.map((p) => p.id)).toContain(cake)
+      expect(asked).toBe(1)
+    } finally {
+      delete process.env.GALLERY_EMBED_URL
+      embed.stop(true)
+    }
   }
 )
 
