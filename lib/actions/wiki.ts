@@ -181,6 +181,15 @@ export const getWikiPage = defineAction({
       ...(await pageLinks(actor, page)),
     }
   },
+  card: {
+    kind: "wiki",
+    path: "/wiki/:id+",
+    input: (path) => ({ path }),
+    render: (page) => ({
+      title: page.title,
+      detail: page.summary || page.categoryLabel,
+    }),
+  },
 })
 
 export const listWikiRevisions = defineAction({

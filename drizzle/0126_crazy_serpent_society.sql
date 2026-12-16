@@ -1,0 +1,2 @@
+ALTER TABLE "chat_messages" ADD COLUMN "refs" jsonb DEFAULT '[]'::jsonb NOT NULL;--> statement-breakpoint
+ALTER TABLE "chat_messages" ADD CONSTRAINT "chat_messages_refs" CHECK (jsonb_typeof("chat_messages"."refs") = 'array' and jsonb_array_length("chat_messages"."refs") <= 4);

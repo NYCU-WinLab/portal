@@ -7,6 +7,7 @@ import { toast } from "sonner"
 
 import { ConfirmDialog } from "@/components/confirm-dialog"
 import { FormDialog, FormField } from "@/components/form-dialog"
+import { SendToChat } from "@/components/send-to-chat"
 import { Button, buttonVariants } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -51,6 +52,7 @@ export function PhotoActions({ photo }: { photo: Photo }) {
 
   return (
     <div className="flex shrink-0 gap-2">
+      <SendToChat card={{ kind: "photo", id: photo.id }} />
       <Tooltip>
         <TooltipTrigger
           render={

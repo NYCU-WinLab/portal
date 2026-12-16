@@ -11,6 +11,7 @@ import {
 } from "@/components/focus"
 import { PageHeader, SectionHeader } from "@/components/page-header"
 import { PortalShell } from "@/components/portal-shell"
+import { SendToChat } from "@/components/send-to-chat"
 import { listMembers } from "@/lib/actions/admins"
 import { isAdmin } from "@/lib/actions/authz"
 import { getBentoOrder } from "@/lib/actions/bento"
@@ -29,13 +30,19 @@ import { CopyButton, OrderAdmin, RemoveLineButton } from "./order-actions"
 
 export const dynamic = "force-dynamic"
 
+// ?order opens the ordering dialog: the 點餐 of a card in chat.
 export default async function OrderPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>
+  searchParams: Promise<{ order?: string }>
 }) {
   const { id } = await params
-  const actor = await requireActor(`/bento/orders/${id}`)
+  const ordering = "order" in (await searchParams)
+  const actor = await requireActor(
+    `/bento/orders/${id}${ordering ? "?order=1" : ""}`
+  )
   const data = await runAction(getBentoOrder, actor, { orderId: id }).catch(
     () => null
   )
@@ -66,8 +73,10 @@ export default async function OrderPage({
                   mine={mine?.lines ?? []}
                   members={members}
                   me={actor.userId}
+                  defaultOpen={ordering}
                 />
               )}
+              <SendToChat card={{ kind: "bento", id: order.id }} />
               {admin && <OrderAdmin orderId={order.id} status={order.status} />}
             </>
           }

@@ -273,6 +273,25 @@ export const getBentoOrder = defineAction({
       },
     }
   },
+  card: {
+    kind: "bento",
+    path: "/bento/orders/:id",
+    input: (orderId) => ({ orderId }),
+    render: ({ order, restaurant, dishes }) => ({
+      look: "bento",
+      order: order.id,
+      // The contract script reads this with every lookup possibly empty.
+      title: restaurant.name ?? "便當",
+      detail:
+        dishes.map((dish) => `${dish.name} ${dish.count}`).join("、") ||
+        "還沒有人點",
+      thumb: restaurant.menuImage
+        ? `/bento/restaurants/${restaurant.id}/menu-image?v=${restaurant.menuImage}`
+        : undefined,
+      open: order.status === "open",
+    }),
+    buttons: ["add_bento_order_item"],
+  },
 })
 
 export const addBentoOrderItem = defineAction({

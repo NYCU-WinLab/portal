@@ -227,6 +227,18 @@ export const getApproveDocument = defineAction({
       toFill,
     }
   },
+  card: {
+    kind: "approve",
+    path: "/approve/:id",
+    input: (id) => ({ id }),
+    render: (doc) => ({
+      title: doc.title,
+      detail:
+        doc.status === "draft"
+          ? `${doc.creator}，草稿`
+          : `${doc.creator}，${doc.signers.filter((s) => s.signedAt).length}/${doc.signers.length} 人簽好`,
+    }),
+  },
 })
 
 export const getApproveFile = defineAction({

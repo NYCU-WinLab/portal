@@ -4,6 +4,7 @@ import {
   CloudIcon,
   ImageIcon,
   ImageOffIcon,
+  ImagesIcon,
   ListTodoIcon,
   MegaphoneIcon,
   PencilIcon,
@@ -31,12 +32,14 @@ import {
   SystemLine,
 } from "@/components/message-list"
 import { NameLine } from "@/components/name-line"
+import { ObjectCard } from "@/components/object-card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import type { ShownCall } from "@/lib/actions/call-cards"
 import { report } from "@/lib/report"
 import { avatarSrc } from "@/lib/avatar-src"
+import { type Ref, refKey, refsLabel, type ShownCard } from "@/lib/chat/refs"
 import { sendMessage } from "@/lib/chat/send"
 import { shownName } from "@/lib/chat/shown-name"
 import { keepChannel, wait } from "@/lib/offline"
@@ -52,6 +55,7 @@ import {
   remove,
   removeAnnouncement,
 } from "../actions"
+import { AlbumPicker } from "./album-picker"
 import { CallCard } from "./calls"
 import { reacted, type ShownReaction, shownReactions } from "./reactions"
 import { CloudPicker } from "./cloud-picker"
@@ -88,7 +92,12 @@ export type Item = {
   system?: "nickname" | null
   origin: "human" | "agent"
   client: string | null
+  /** Its text, without the links its cards stand for. */
   body: string
+  /** The reader's own text as they wrote it, when that differs. */
+  written?: string
+  /** The portal objects it points at, drawn as cards (issue 662). */
+  refs: Ref[]
   deleted: boolean
   at: string
   edited_at: string | null
@@ -123,6 +132,7 @@ const quoted = (text: string, deleted: boolean) =>
 export function Messages({
   channelId,
   items,
+  cards,
   me,
   readSeq,
   mentions,
@@ -141,6 +151,8 @@ export function Messages({
 }: {
   channelId: string
   items: Item[]
+  /** Every card of these messages as the reader may see it, by refKey. */
+  cards: Record<string, ShownCard>
   me: { id: string; username: string | null }
   readSeq: number
   mentions: Mentionable[]
@@ -236,7 +248,10 @@ export function Messages({
         : {
             id: m.id,
             name: m.author?.display_name || "已離開的成員",
-            text: quoted(m.thread_title ?? m.body, m.deleted),
+            text: quoted(
+              m.thread_title ?? (m.body || refsLabel(m.refs)),
+              m.deleted
+            ),
           }
     )
   const mine = (m: Item) => m.author?.kind === "member" && m.author.id === me.id
@@ -247,16 +262,19 @@ export function Messages({
   const dropping = useDroppedFiles(canSend, uploads.add)
   const picker = React.useRef<HTMLInputElement>(null)
   const [picking, setPicking] = React.useState(false)
+  const [fromAlbum, setFromAlbum] = React.useState(false)
 
   // Sending the same content again after a failure is the same message: the
   // portal may have posted it although its answer never came back.
   const unsent = React.useRef({ content: "", ref: "" })
 
-  async function post(body: string) {
-    const files = uploads.ids
+  /** With refs it sends only those cards: what is typed or uploaded stays. */
+  async function post(body: string, refs: Ref[] = []) {
+    const files = refs.length ? [] : uploads.ids
     const message = {
       channel_id: channelId,
       body,
+      ...(refs.length && { refs }),
       ...(files.length && { attachment_ids: files }),
       ...(replying && { thread_root_id: replying.id }),
     }
@@ -267,8 +285,8 @@ export function Messages({
     const answer = await sendMessage({ ...message, client_ref: ref })
     let error = answer.error
     // No network: text waits on this device and goes out once there is one
-    // (components/offline-sync.tsx). Files cannot wait.
-    if (answer.unsent === "offline" && !files.length)
+    // (components/offline-sync.tsx). Files and cards cannot wait.
+    if (answer.unsent === "offline" && !files.length && !refs.length)
       error = await wait(me.id, {
         ref,
         channelId,
@@ -321,7 +339,7 @@ export function Messages({
       placeholder,
       canSend,
       messages: items
-        .filter((m) => !m.deleted && m.body && !m.system)
+        .filter((m) => !m.deleted && (m.body || m.refs.length) && !m.system)
         .map((m) => ({
           id: m.id,
           author: {
@@ -332,7 +350,7 @@ export function Messages({
                 : null,
           },
           title: m.thread_title,
-          body: m.body,
+          body: m.body || refsLabel(m.refs),
           at: m.at,
         })),
     }).catch(() => {})
@@ -494,7 +512,10 @@ export function Messages({
                     canChange={
                       mine(m) || m.task.assignees.some((a) => a.id === me.id)
                     }
-                    title={m.thread_title ?? quoted(m.body, false)}
+                    title={
+                      m.thread_title ??
+                      quoted(m.body || refsLabel(m.refs), false)
+                    }
                   >
                     {m.thread_title && m.body && (
                       <Body text={m.body} called={called} />
@@ -504,6 +525,13 @@ export function Messages({
                   m.body && <Body text={m.body} called={called} />
                 )}
                 {!m.deleted && <MessageMaps text={m.body} />}
+                {m.refs.map((ref) => (
+                  <ObjectCard
+                    key={refKey(ref)}
+                    kind={ref.kind}
+                    card={cards[refKey(ref)]}
+                  />
+                ))}
                 {m.call && !m.deleted && (
                   <CallCard
                     call={m.call}
@@ -542,7 +570,7 @@ export function Messages({
           draft={draft}
           placeholder={placeholder}
           mentions={mentions}
-          onSend={post}
+          onSend={(body) => post(body)}
           replyTo={
             replying
               ? { ...replying, onCancel: () => setReplying(null) }
@@ -576,6 +604,11 @@ export function Messages({
               icon: <ImageIcon />,
               onSelect: () => picker.current?.click(),
             },
+            {
+              label: "從相簿選",
+              icon: <ImagesIcon />,
+              onSelect: () => setFromAlbum(true),
+            },
             ...(cloud
               ? [
                   {
@@ -605,6 +638,17 @@ export function Messages({
           maxBytes={MAX_BYTES}
           onPick={uploads.addCloud}
           onClose={() => setPicking(false)}
+        />
+      )}
+      {fromAlbum && (
+        <AlbumPicker
+          onSend={(photos) =>
+            post(
+              "",
+              photos.map((id) => ({ kind: "photo", id }))
+            )
+          }
+          onClose={() => setFromAlbum(false)}
         />
       )}
       <DropOverlay show={dropping} />
@@ -653,7 +697,7 @@ export function Messages({
         <FormField label="內容" required>
           <Textarea
             name="body"
-            defaultValue={editing?.body}
+            defaultValue={editing?.written ?? editing?.body}
             maxLength={5000}
             required
           />

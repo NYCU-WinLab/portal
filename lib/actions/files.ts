@@ -6,6 +6,7 @@ import { z } from "zod"
 import { announceChange } from "@/lib/actions/changes"
 import { type Actor, defineAction, Refusal } from "@/lib/actions/define"
 import { checkSpace, requireSpace } from "@/lib/actions/files-space"
+import { bytes } from "@/lib/bytes"
 import { db, type Db } from "@/lib/db"
 import {
   account,
@@ -457,6 +458,42 @@ export async function readFileFor(actor: Actor, id: string, max: number) {
     throw new Refusal(`檔案超過 ${max / 1024 / 1024} MB，請改用連結分享`)
   return { name: node.name, data: await readObject(node.objectId!) }
 }
+
+/** What a page can show of a file itself, by its name; null for a folder,
+ * another kind of file or one too large to read whole. */
+const previewOf = (node: Node) =>
+  node.kind !== "file" || node.size > MAX_INLINE_BYTES
+    ? null
+    : /\.pdf$/i.test(node.name)
+      ? ("pdf" as const)
+      : /\.(png|jpe?g|gif|webp|avif)$/i.test(node.name)
+        ? ("image" as const)
+        : null
+
+export const getFileInfo = defineAction({
+  name: "get_file_info",
+  title: "檔案資訊",
+  description:
+    "One file or folder of the lab's own cloud without its contents: id, name, kind (folder or file), size in bytes, modified time and preview (whether the portal can show it: pdf, image or null), when the member may see it. Read a file with get_file or get_file_download, a folder with list_files.",
+  kind: "query",
+  input: z.object({ id: nodeId }),
+  run: async (actor, { id }) => {
+    requireCloud(actor)
+    const { node } = await access(actor, id, "viewer")
+    return { ...shown(node), preview: previewOf(node) }
+  },
+  card: {
+    kind: "file",
+    path: "/cloud/file/:id",
+    input: (id) => ({ id }),
+    render: (file) => ({
+      look: "file",
+      title: file.name,
+      detail: file.kind === "folder" ? "資料夾" : bytes(file.size, 1000),
+      preview: file.preview,
+    }),
+  },
+})
 
 export const getFile = defineAction({
   name: "get_file",

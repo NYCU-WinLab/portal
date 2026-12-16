@@ -4728,6 +4728,54 @@
     ],
     "type": "object"
   },
+  "get_file_info": {
+    "additionalProperties": false,
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "kind": {
+        "enum": [
+          "file",
+          "folder"
+        ],
+        "type": "string"
+      },
+      "modified": {
+        "format": "date-time",
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      },
+      "preview": {
+        "anyOf": [
+          {
+            "enum": [
+              "image",
+              "pdf"
+            ],
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "size": {
+        "type": "number"
+      }
+    },
+    "required": [
+      "preview",
+      "id",
+      "name",
+      "kind",
+      "size",
+      "modified"
+    ],
+    "type": "object"
+  },
   "get_inbox_settings": {
     "additionalProperties": false,
     "properties": {
@@ -5676,6 +5724,220 @@
         "type": "object"
       }
     ]
+  },
+  "get_meeting": {
+    "additionalProperties": false,
+    "properties": {
+      "agenda": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      },
+      "attendees": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "email": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "username": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name",
+            "email"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "cancelledAt": {
+        "anyOf": [
+          {
+            "format": "date-time",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "date": {
+        "type": "string"
+      },
+      "endTime": {
+        "type": "string"
+      },
+      "externalUrl": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      },
+      "groupName": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      },
+      "id": {
+        "type": "string"
+      },
+      "labMeetingId": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      },
+      "meeting": {
+        "anyOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "error": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "joinUrl": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "status": {
+                "enum": [
+                  "failed",
+                  "pending",
+                  "success"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "status",
+              "joinUrl",
+              "error"
+            ],
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "meetingPrefix": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      },
+      "online": {
+        "type": "boolean"
+      },
+      "requestedBy": {
+        "type": "string"
+      },
+      "requestedByName": {
+        "type": "string"
+      },
+      "room": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      },
+      "seriesDate": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      },
+      "seriesId": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      },
+      "startTime": {
+        "type": "string"
+      },
+      "status": {
+        "type": "string"
+      },
+      "title": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "title",
+      "meeting",
+      "id",
+      "date",
+      "startTime",
+      "endTime",
+      "room",
+      "online",
+      "externalUrl",
+      "status",
+      "meetingPrefix",
+      "agenda",
+      "groupName",
+      "attendees",
+      "seriesId",
+      "seriesDate",
+      "labMeetingId",
+      "requestedBy",
+      "requestedByName",
+      "cancelledAt"
+    ],
+    "type": "object"
   },
   "get_member_avatar": {
     "anyOf": [
@@ -14619,6 +14881,36 @@
               },
               "type": "array"
             },
+            "refs": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "enum": [
+                      "approve",
+                      "bento",
+                      "file",
+                      "meeting",
+                      "music",
+                      "photo",
+                      "playlist",
+                      "trip",
+                      "wiki"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
             "replies": {
               "anyOf": [
                 {
@@ -14858,6 +15150,7 @@
             "origin",
             "client",
             "body",
+            "refs",
             "deleted",
             "at",
             "edited_at"

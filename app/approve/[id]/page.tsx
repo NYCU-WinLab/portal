@@ -9,6 +9,7 @@ import {
 } from "@/components/focus"
 import { PageHeader } from "@/components/page-header"
 import { PortalShell } from "@/components/portal-shell"
+import { SendToChat } from "@/components/send-to-chat"
 import { listMembers } from "@/lib/actions/admins"
 import { getApproveDocument } from "@/lib/actions/approve"
 import { runAction } from "@/lib/actions/define"
@@ -49,12 +50,15 @@ export default async function ApproveDocumentPage({
         <PageHeader
           title={doc.title}
           actions={
-            <DocumentActions
-              id={doc.id}
-              title={doc.title}
-              mine={doc.mine}
-              status={doc.status}
-            />
+            <>
+              <SendToChat card={{ kind: "approve", id: doc.id }} />
+              <DocumentActions
+                id={doc.id}
+                title={doc.title}
+                mine={doc.mine}
+                status={doc.status}
+              />
+            </>
           }
         />
         <Focus>

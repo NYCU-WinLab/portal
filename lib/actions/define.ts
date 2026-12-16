@@ -4,6 +4,8 @@ import { requireAdmin } from "@/lib/actions/authz"
 import { announceChange } from "@/lib/actions/changes"
 import type { AdminApp } from "@/lib/apps"
 import { reloadGreetings } from "@/lib/display"
+import type { CardView } from "@/lib/chat/cards"
+import type { CardKind } from "@/lib/chat/refs"
 import { traced } from "@/lib/otel"
 import { Refusal } from "@/lib/refusal"
 
@@ -77,6 +79,22 @@ export type Action<
    * and the inbox stream follow and other open pages ignore, so a message
    * never refreshes every page in the lab. */
   live?: true
+  /** Set on an object's get action: how chat draws the object as a card
+   * (lib/actions/cards.ts), read as whoever is looking. Comes after run in
+   * the definition, or TypeScript cannot tell what render gets. */
+  card?: {
+    kind: CardKind
+    /** The object's page, with :id where its id goes (lib/chat/refs.ts), so
+     * a pasted link becomes a card. */
+    path: string
+    /** This action's input for an id from that address. */
+    input: (id: string) => unknown
+    render(output: Output, actor: Actor): CardView
+    /** Names of the actions its buttons run or lead to. Only additive or
+     * idempotent ones, and nothing the whole lab hears
+     * (scripts/check-actions.ts). */
+    buttons?: string[]
+  }
 }
 
 export { Refusal }

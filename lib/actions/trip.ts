@@ -255,6 +255,15 @@ export const getTrip = defineAction({
       people: admin ? [...people.values()] : [],
     }
   },
+  card: {
+    kind: "trip",
+    path: "/trip/:id",
+    input: (tripId) => ({ tripId }),
+    render: ({ trip }) => ({
+      title: trip.name,
+      detail: trip.status === "open" ? "開放上傳" : "已關閉",
+    }),
+  },
 })
 
 export const getTripFile = defineAction({

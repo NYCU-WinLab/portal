@@ -7,6 +7,7 @@ import { MemberAvatar } from "@/components/member-avatar"
 import { CategoryName } from "@/components/category-name"
 import { PageHeader } from "@/components/page-header"
 import { PortalShell } from "@/components/portal-shell"
+import { SendToChat } from "@/components/send-to-chat"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Refusal, runAction } from "@/lib/actions/define"
@@ -89,13 +90,16 @@ export default async function WikiPage({
           <PageHeader
             title={page.title}
             actions={
-              <Button
-                variant="outline"
-                nativeButton={false}
-                render={<Link href={`/wiki/${page.path}?edit`} />}
-              >
-                編輯
-              </Button>
+              <>
+                <SendToChat card={{ kind: "wiki", id: page.path }} />
+                <Button
+                  variant="outline"
+                  nativeButton={false}
+                  render={<Link href={`/wiki/${page.path}?edit`} />}
+                >
+                  編輯
+                </Button>
+              </>
             }
           />
           <div className="flex flex-col gap-3">

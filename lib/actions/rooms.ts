@@ -11,6 +11,7 @@ import {
   isNotNull,
   lte,
   or,
+  type SQL,
   sql,
 } from "drizzle-orm"
 import { z } from "zod"
@@ -34,6 +35,7 @@ import {
 } from "@/lib/actions/rooms-meetings"
 import type { QueuedMail } from "@/lib/mail"
 import { mailBody } from "@/lib/mail-body"
+import { meetingTime } from "@/lib/chat/cards"
 import { db } from "@/lib/db"
 import {
   appointments,
@@ -77,6 +79,7 @@ import {
   epicIid,
   externalMeetingLabel,
   externalMeetingUrl,
+  isDefaultTopic,
   mergeAttendees,
   plainTitle,
   topicPrefix,
@@ -176,7 +179,10 @@ export const listRoomAvailability = defineAction({
   },
 })
 
-async function bookingsBetween(from: string, to: string) {
+const bookingsBetween = (from: string, to: string) =>
+  bookingsWhere(and(gte(roomBookings.date, from), lte(roomBookings.date, to)))
+
+async function bookingsWhere(where: SQL | undefined) {
   const rows = await db
     .select({
       id: roomBookings.id,
@@ -201,7 +207,7 @@ async function bookingsBetween(from: string, to: string) {
     })
     .from(roomBookings)
     .innerJoin(user, eq(user.id, roomBookings.requestedBy))
-    .where(and(gte(roomBookings.date, from), lte(roomBookings.date, to)))
+    .where(where)
     .orderBy(asc(roomBookings.date), asc(roomBookings.startTime))
   const meetings = await meetingsOf(rows.map((row) => row.id))
   return rows.map((row) => ({
@@ -224,6 +230,43 @@ export const listMeetings = defineAction({
   run: async (_actor, { date, days }) => {
     const from = date ?? todayInTaipei()
     return { bookings: await bookingsBetween(from, addDays(from, days - 1)) }
+  },
+})
+
+export const getMeeting = defineAction({
+  name: "get_meeting",
+  title: "一場會議",
+  description:
+    "One meeting booked through the portal, by its id from list_meetings, with the same fields: room (null for an online-only meeting), date, start and end, status booked or cancelled, title, agenda, project group, attendees, who booked it and its online meeting's state. Every member sees every booking.",
+  kind: "query",
+  input: z.object({ id: z.uuid() }),
+  run: async (_actor, { id }) => {
+    const [booking] = await bookingsWhere(eq(roomBookings.id, id))
+    if (!booking) throw new Refusal("找不到這場會議")
+    return booking
+  },
+  card: {
+    kind: "meeting",
+    path: "/meetings?m=:id",
+    input: (id) => ({ id }),
+    render: (booking) => {
+      const at = (time: string) =>
+        new Date(`${booking.date}T${time}:00+08:00`).toISOString()
+      const now = new Date()
+      return {
+        look: "meeting",
+        // A meeting left without a topic goes by whose it is.
+        title:
+          isDefaultTopic(booking.title) && booking.meetingPrefix
+            ? booking.meetingPrefix
+            : booking.title,
+        detail: `${meetingTime(booking.date, booking.startTime, now.getTime())}，${booking.room ?? "線上"}`,
+        starts: at(booking.startTime),
+        ends: at(booking.endTime),
+        cancelled: booking.status === "cancelled",
+        now: now.toISOString(),
+      }
+    },
   },
 })
 

@@ -14,6 +14,7 @@ import { isAdmin } from "@/lib/actions/authz"
 import { RING_SECONDS } from "@/lib/actions/call-cards"
 import { getCallRecordings } from "@/lib/actions/call-extras"
 import { listCalls } from "@/lib/actions/calls"
+import { readCards, withoutCards } from "@/lib/actions/cards"
 import { getChannel, listMessages, SELF_NOTE } from "@/lib/actions/chat"
 import { Refusal, runAction } from "@/lib/actions/define"
 import { requireActor } from "@/lib/auth/session"
@@ -147,6 +148,19 @@ export default async function ChannelPage({
         messages: [...before.messages, ...after.messages],
       }))
     : newest
+  // Each card as this member may see it. Their own messages keep the text as
+  // written, to edit; in the others a link gives way to its card.
+  const cards = await readCards(
+    actor,
+    main.messages.flatMap((m) => m.refs)
+  )
+  const items = main.messages.map((m) => ({
+    ...m,
+    body: withoutCards(m.body, m.refs),
+    ...(m.refs.length > 0 &&
+      m.author?.kind === "member" &&
+      m.author.id === actor.userId && { written: m.body }),
+  }))
   // The newest recent announcement the member has not read stays on top.
   const pinned = channel.winlab
     ? main.messages.findLast(
@@ -373,7 +387,8 @@ export default async function ChannelPage({
         )}
         <Messages
           channelId={id}
-          items={main.messages}
+          items={items}
+          cards={cards}
           me={me}
           announcer={channel.winlab && admin}
           filtered={onlyAnnouncements}

@@ -8,7 +8,9 @@ import ts from "typescript"
 
 import { servedOutput } from "@/lib/mcp/output"
 import { defined } from "@/lib/actions/define"
-import { actions } from "@/lib/actions/registry"
+import { cardActions } from "@/lib/actions/cards"
+import { actionGroups, actions } from "@/lib/actions/registry"
+import { cardKinds } from "@/lib/chat/refs"
 
 const problems: string[] = []
 const root = process.cwd()
@@ -54,6 +56,38 @@ for (const action of actions) {
     !action.mcpExcludedBecause.trim()
   )
     problems.push(`${action.name}: mcpExcludedBecause needs a reason`)
+}
+
+// A card in chat (issue 662) is pressed by whoever scrolls past it, so its
+// buttons may only add the presser's own record or set the same state again,
+// and never what the whole lab hears.
+const heard = new Set<string>(
+  actionGroups
+    .filter(({ app }) => app === "music" || app === "door")
+    .flatMap(({ actions }) => actions.map((a) => a.name))
+)
+const byName = new Map(actions.map((action) => [action.name, action]))
+for (const kind of cardKinds) {
+  const drawn = actions.filter((a) => a.card?.kind === kind)
+  if (drawn.length !== 1)
+    problems.push(`${kind}: ${drawn.length} actions draw this card, not 1`)
+}
+for (const action of actions) {
+  if (!action.card) continue
+  if (!cardActions().includes(action))
+    problems.push(`${action.name}: its card is not in lib/actions/cards.ts`)
+  if (action.kind !== "query")
+    problems.push(`${action.name}: only a query can draw a card`)
+  for (const name of action.card.buttons ?? []) {
+    const button = byName.get(name)
+    if (!button) problems.push(`${action.name}: no card button ${name}`)
+    else if (!button.additive && !button.idempotent)
+      problems.push(
+        `${action.name}: card button ${name} is neither additive nor idempotent`
+      )
+    else if (heard.has(name))
+      problems.push(`${action.name}: the whole lab hears card button ${name}`)
+  }
 }
 
 // MCP serves an outputSchema for every tool, read from contract/mcp-outputs.json

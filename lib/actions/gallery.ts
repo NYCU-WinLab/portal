@@ -185,6 +185,26 @@ export const getPhoto = defineAction({
       isAdmin: admin,
     }
   },
+  card: {
+    kind: "photo",
+    path: "/gallery/photos/:id",
+    input: (id) => ({ id }),
+    render: (photo, actor) => {
+      const rest = photo.sequence.filter((p) => p.id !== photo.id)
+      const likes = photo.reactions.filter((r) => r.reaction === "like")
+      const by = photo.uploaderName ?? "已離開的成員"
+      return {
+        look: "photo",
+        id: photo.id,
+        title: photo.name,
+        detail: rest.length ? `${by}，${rest.length + 1} 張` : by,
+        tiles: [photo, ...rest].map((p) => p.id),
+        liked: likes.some((r) => r.userId === actor.userId),
+        likes: likes.length,
+      }
+    },
+    buttons: ["set_photo_reaction"],
+  },
 })
 
 /** The uploader or a gallery admin; everyone else is refused. */
