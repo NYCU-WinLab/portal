@@ -22,6 +22,7 @@ import { listCalls } from "@/lib/actions/calls"
 import { listChannels, SELF_NOTE } from "@/lib/actions/chat"
 import { type Actor, runAction } from "@/lib/actions/define"
 import { listMyInbox } from "@/lib/actions/inbox"
+import { listPushDevices } from "@/lib/actions/push"
 import { type TaskStatus, taskStatusLabel } from "@/lib/inbox-labels"
 import { avatarSrc } from "@/lib/avatar-src"
 import { type PickerMember } from "@/components/member-picker"
@@ -30,6 +31,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { ChannelFilter, NewChannel, NewDm } from "./forms"
 import { ChatLive } from "./live"
 import { chatNav, chatPage } from "./nav"
+import { PushAsk } from "./push-ask"
 
 export const taskBadge: Record<
   TaskStatus,
@@ -90,15 +92,21 @@ export async function ChatScreen({
   aside?: React.ReactNode
   children: React.ReactNode
 }) {
-  const [{ channels, browse, self_dm, stanny_dm }, tasks, picks, { calls }] =
-    await Promise.all([
-      runAction(listChannels, actor, {}),
-      show === "tasks"
-        ? runAction(listMyInbox, actor, { kind: "task", limit: 100 })
-        : null,
-      people(actor),
-      runAction(listCalls, actor, {}).catch(() => ({ calls: [] })),
-    ])
+  const [
+    { channels, browse, self_dm, stanny_dm },
+    tasks,
+    picks,
+    { calls },
+    push,
+  ] = await Promise.all([
+    runAction(listChannels, actor, {}),
+    show === "tasks"
+      ? runAction(listMyInbox, actor, { kind: "task", limit: 100 })
+      : null,
+    people(actor),
+    runAction(listCalls, actor, {}).catch(() => ({ calls: [] })),
+    runAction(listPushDevices, actor, {}).catch(() => null),
+  ])
   // A call going on: a green dot and how many are in it.
   const inCall = new Map(calls.map((c) => [c.channel_id, c.in_call.length]))
   const callMark = (id: string) => {
@@ -133,6 +141,7 @@ export async function ChatScreen({
         aside={aside}
         channels={
           <ChannelList>
+            {push?.public_key && <PushAsk publicKey={push.public_key} />}
             <ChannelFilter show={show} />
             {show === "tasks" ? (
               <ChannelSection title="工作">
