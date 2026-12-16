@@ -25,25 +25,21 @@ const places = {
   mine: {
     label: "我的檔案",
     href: "/cloud/mine",
-    tip: "你放的檔案",
     icon: <FolderIcon />,
   },
   shared: {
     label: "共用",
     href: "/cloud/shared",
-    tip: "別人的檔案",
     icon: <UsersIcon />,
   },
   trash: {
     label: "垃圾桶",
     href: "/cloud/trash",
-    tip: "已刪除的檔案",
     icon: <Trash2Icon />,
   },
   usage: {
     label: "用量",
     href: "/cloud/usage",
-    tip: "全部成員的用量",
     icon: <ChartPieIcon />,
   },
 }
@@ -113,7 +109,6 @@ export async function CloudScreen({
   children: React.ReactNode
 }) {
   const admin = await isAdmin(actor, "portal")
-  const { label, href, tip } = places[place]
   const item = (key: Place) => (
     <ChannelItem
       href={places[key].href}
@@ -123,11 +118,7 @@ export async function CloudScreen({
     />
   )
   return (
-    <PortalShell
-      page={cloudPage}
-      trail={view === "channels" ? [] : [{ label, href, tip }]}
-      layout="fill"
-    >
+    <PortalShell page={cloudPage} layout="fill">
       <ChatLayout
         view={aside ? "aside" : view}
         labels={{ channels: "位置", conversation: "檔案" }}

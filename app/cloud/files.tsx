@@ -1,14 +1,8 @@
 "use client"
 
 import * as React from "react"
-import Link from "next/link"
 import { useRouter } from "next/navigation"
-import {
-  ArrowUpIcon,
-  FolderPlusIcon,
-  UploadIcon,
-  UsersIcon,
-} from "lucide-react"
+import { FolderPlusIcon, UploadIcon, UsersIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import { ChatPane } from "@/components/chat-layout"
@@ -27,6 +21,7 @@ import { cn } from "@/lib/utils"
 
 import { addFolder, address, rename, restore, trash } from "./actions"
 import { MoveDialog } from "./move-dialog"
+import { Path } from "./path"
 import { UploadFooter } from "./upload-footer"
 import { upload } from "./uploads"
 
@@ -70,49 +65,6 @@ function dropped(data: DataTransfer) {
   const isFolder = (i: DataTransferItem) => i.webkitGetAsEntry()?.isDirectory
   if (items.some(isFolder)) toast.error("資料夾要先壓縮成 zip")
   return items.filter((i) => !isFolder(i)).flatMap((i) => i.getAsFile() ?? [])
-}
-
-/** The way down to this folder: links, then where the member is. A phone
- * has room for the last one, and a button up. */
-function Path({ trail }: { trail: { name: string; href: string }[] }) {
-  const above = trail.slice(0, -1)
-  const up = above.at(-1)
-  return (
-    <span className="flex min-w-0 items-center gap-2">
-      {up && (
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label={`回到${up.name}`}
-          className="md:hidden"
-          render={<Link href={up.href} prefetch />}
-        >
-          <ArrowUpIcon />
-        </Button>
-      )}
-      {above.length > 3 && (
-        <span className="text-muted-foreground max-md:hidden">… /</span>
-      )}
-      {above.slice(-3).map((t) => (
-        <React.Fragment key={t.href}>
-          <Link
-            href={t.href}
-            prefetch
-            className="max-w-40 truncate font-normal text-muted-foreground transition-colors duration-state hover:text-foreground max-md:hidden"
-          >
-            {t.name}
-          </Link>
-          <span
-            aria-hidden
-            className="font-normal text-muted-foreground max-md:hidden"
-          >
-            /
-          </span>
-        </React.Fragment>
-      ))}
-      <span className="min-w-0 truncate">{trail.at(-1)!.name}</span>
-    </span>
-  )
 }
 
 export function FilesPane({

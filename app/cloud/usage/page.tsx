@@ -7,6 +7,7 @@ import { getCloudUsage } from "@/lib/actions/files-space"
 import { requireActor } from "@/lib/auth/session"
 import { bytes } from "@/lib/bytes"
 
+import { Path } from "../path"
 import { CloudScreen } from "../screen"
 
 export const dynamic = "force-dynamic"
@@ -18,7 +19,9 @@ export default async function UsagePage() {
   const percent = Math.round((usage.stored / usage.total) * 100)
   return (
     <CloudScreen actor={actor} place="usage">
-      <ChatPane title="用量">
+      <ChatPane
+        title={<Path trail={[{ name: "用量", href: "/cloud/usage" }]} />}
+      >
         <div className="flex min-h-0 flex-1 flex-col gap-8 overflow-y-auto pt-2 pb-edge">
           <div className="flex flex-col gap-2">
             <p className="tabular-nums">
