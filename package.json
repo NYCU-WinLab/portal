@@ -15,7 +15,8 @@
     "actions:check": "bun scripts/check-actions.ts",
     "api:contract": "bun scripts/api-contract.ts",
     "test": "bun test --isolate scripts lib files",
-    "api:check": "bun run test && bun scripts/api-contract.ts --check",
+    "contract:check": "bun scripts/api-contract.ts --check",
+    "api:check": "bun run test && bun run contract:check",
     "tokens:check": "bun scripts/check-tokens.ts",
     "measure:chat": "bun scripts/measure-chat-load.ts"
   },
