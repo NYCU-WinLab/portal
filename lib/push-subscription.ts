@@ -1,8 +1,8 @@
 // The one place that asks the browser for this device's push subscription.
-// Playwright's WebKit (27.2 on Linux) hangs the whole page in
-// getSubscription(), where no push service exists, so the browser is asked
-// only once the member has allowed notifications: before that there can be no
-// subscription anyway. Never throws.
+// In Playwright's WebKit (27.2 on Linux) getSubscription() kills the page's
+// process, so the browser is asked only once the member has allowed
+// notifications: before that there can be no subscription anyway. A WebKit
+// test that allows them: see Verify in CLAUDE.md. Never throws.
 
 export const pushSupported = () =>
   "serviceWorker" in navigator &&
