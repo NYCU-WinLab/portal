@@ -623,6 +623,64 @@
     ],
     "type": "object"
   },
+  "attach_file_to_chat": {
+    "additionalProperties": false,
+    "properties": {
+      "attachment_id": {
+        "type": "string"
+      },
+      "content_type": {
+        "type": "string"
+      },
+      "height": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "number"
+          }
+        ]
+      },
+      "id": {
+        "type": "string"
+      },
+      "kind": {
+        "enum": [
+          "file",
+          "image"
+        ],
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      },
+      "size": {
+        "type": "number"
+      },
+      "width": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "number"
+          }
+        ]
+      }
+    },
+    "required": [
+      "id",
+      "name",
+      "kind",
+      "content_type",
+      "size",
+      "width",
+      "height",
+      "attachment_id"
+    ],
+    "type": "object"
+  },
   "block_inbox_sender": {
     "additionalProperties": false,
     "properties": {
@@ -1842,6 +1900,66 @@
     },
     "required": [
       "filled"
+    ],
+    "type": "object"
+  },
+  "find_files": {
+    "additionalProperties": false,
+    "properties": {
+      "entries": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "folder": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "file",
+                "folder"
+              ],
+              "type": "string"
+            },
+            "modified": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "owner": {
+              "type": "string"
+            },
+            "size": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "kind",
+            "size",
+            "modified",
+            "folder",
+            "owner"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "entries"
     ],
     "type": "object"
   },

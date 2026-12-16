@@ -13,6 +13,7 @@ import {
   type Who,
 } from "@/lib/actions/chat"
 import { type Actor, defineAction, Refusal } from "@/lib/actions/define"
+import { readFileFor } from "@/lib/actions/files"
 import { queueChatEvents } from "@/lib/actions/inbox-events"
 import { clearReactions } from "@/lib/actions/message-reactions"
 import {
@@ -207,6 +208,25 @@ export const uploadChatAttachment = defineAction({
         `檔案超過 ${MAX_ATTACHMENT_MCP_BYTES / 1024 / 1024} MB，請在網頁上傳`
       )
     return store(actor, input, data)
+  },
+})
+
+export const attachFileToChat = defineAction({
+  name: "attach_file_to_chat",
+  title: "從雲端附加檔案",
+  description: `Copies one file the member may read in the lab's own cloud (file_id from list_files, list_shared_files or find_files, up to ${MAX_ATTACHMENT_BYTES / 1024 / 1024} MB) to a channel they may post in, to send with send_chat_message's attachment_ids. The channel gets a copy: changing or deleting the file later does not change the message. Nobody sees it until it is sent; unsent, it is deleted after ${PENDING_HOURS} hours. Returns what upload_chat_attachment does.`,
+  kind: "mutation",
+  additive: true,
+  // Only its sender sees it until it is sent.
+  quiet: true,
+  input: z.object({ channel_id: channelId, file_id: attachmentId }),
+  run: async (actor, { channel_id, file_id }) => {
+    const { name, data } = await readFileFor(
+      actor,
+      file_id,
+      MAX_ATTACHMENT_BYTES
+    )
+    return store(actor, { channel_id, name }, data)
   },
 })
 

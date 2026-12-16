@@ -2,7 +2,8 @@ import { listTrash } from "@/lib/actions/files"
 import { runAction } from "@/lib/actions/define"
 import { requireActor } from "@/lib/auth/session"
 
-import { CloudScreen, daysUntil, row } from "../screen"
+import { daysUntil, row } from "../rows"
+import { CloudScreen } from "../screen"
 import { TrashPane } from "../trash-pane"
 
 export const dynamic = "force-dynamic"

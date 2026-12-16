@@ -10,7 +10,8 @@ import { listProjectGroups } from "@/lib/actions/rooms"
 import { avatarSrc } from "@/lib/avatar-src"
 
 import { FilesPane } from "./files"
-import { CloudScreen, daysUntil, row } from "./screen"
+import { daysUntil, row } from "./rows"
+import { CloudScreen } from "./screen"
 import { SharePane } from "./share-pane"
 
 /** What may not be seen is not there. */

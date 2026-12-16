@@ -376,6 +376,87 @@ export const listSharedFiles = defineAction({
   },
 })
 
+/** Enough to find it on a screen; the search narrows the rest. */
+const MAX_FOUND = 50
+
+export const findFiles = defineAction({
+  name: "find_files",
+  title: "找雲端檔案",
+  description: `Finds files and folders in the lab's own cloud by a part of their name (query), among the member's own and everything shared with them, the newest first, at most ${MAX_FOUND}. Without a query: their newest files. Each has its id, name, kind, size, modified time, the folder it is in and its owner.`,
+  kind: "query",
+  input: z.object({ query: z.string().trim().max(200).default("") }),
+  run: async (actor, { query }) => {
+    requireCloud(actor)
+    const groups = await groupsOf(actor, false)
+    const given = groups.length
+      ? sql`(s.user_id = ${actor.userId} or ${inArray(sql`s.group_id`, groups)})`
+      : sql`s.user_id = ${actor.userId}`
+    // Down from the member's own top and from what was shared with them, never
+    // into the trash. A folder on the way to a shared one stays unnamed.
+    const { rows } = await db.execute<{
+      id: string
+      name: string
+      kind: "folder" | "file"
+      size: string
+      updated_at: string
+      folder: string | null
+      owner: string
+    }>(sql`
+      with recursive down as (
+        select n.id, n.name, n.kind, n.size, n.updated_at, n.space_id, null::text as folder
+        from ${nodes} n join ${spaces} p on p.id = n.space_id
+        where p.user_id = ${actor.userId} and n.parent_id is null and n.trashed_at is null
+        union all
+        select * from (
+          select n.id, n.name, n.kind, n.size, n.updated_at, n.space_id, null::text
+          from ${nodes} n join ${spaces} p on p.id = n.space_id
+          where p.user_id is distinct from ${actor.userId}
+            and exists (select 1 from ${shares} s where s.node_id = n.id and ${given})
+            and not exists (
+              with recursive up as (
+                select a.parent_id, a.trashed_at from ${nodes} a where a.id = n.id
+                union all
+                select b.parent_id, b.trashed_at from ${nodes} b join up on b.id = up.parent_id
+              )
+              select 1 from up where trashed_at is not null
+            )
+        ) given
+        union all
+        select c.id, c.name, c.kind, c.size, c.updated_at, c.space_id, down.name
+        from ${nodes} c join down on c.parent_id = down.id
+        where c.trashed_at is null
+      ), one as (
+        select distinct on (id) * from down order by id, folder nulls last
+      )
+      select one.*, u.name as owner
+      from one join ${spaces} p on p.id = one.space_id join ${user} u on u.id = p.user_id
+      where ${query ? sql`position(lower(${query}) in lower(one.name)) > 0` : sql`one.kind = 'file'`}
+      order by one.updated_at desc, one.id
+      limit ${MAX_FOUND}`)
+    return {
+      entries: rows.map((r) => ({
+        id: r.id,
+        name: r.name,
+        kind: r.kind,
+        size: Number(r.size),
+        modified: new Date(r.updated_at),
+        folder: r.folder,
+        owner: r.owner,
+      })),
+    }
+  },
+})
+
+/** A whole file as bytes, for another app to keep its own copy of. */
+export async function readFileFor(actor: Actor, id: string, max: number) {
+  requireCloud(actor)
+  const { node } = await access(actor, id, "viewer")
+  if (node.kind !== "file") throw new Refusal("資料夾不能附加")
+  if (node.size > max)
+    throw new Refusal(`檔案超過 ${max / 1024 / 1024} MB，請改用連結分享`)
+  return { name: node.name, data: await readObject(node.objectId!) }
+}
+
 export const getFile = defineAction({
   name: "get_file",
   title: "讀雲端檔案",

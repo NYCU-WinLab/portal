@@ -51,6 +51,25 @@ if (url) {
   }))
 }
 
+const inChat = new Map<string, Uint8Array>()
+if (url) {
+  const auth = await import("@/lib/auth/member")
+  mock.module("@/lib/auth/member", () => ({
+    ...auth,
+    isLabMember: async () => true,
+    isLabMemberNow: async () => true,
+  }))
+  const nextcloud = await import("@/lib/gallery/nextcloud")
+  mock.module("@/lib/gallery/nextcloud", () => ({
+    ...nextcloud,
+    chatFiles: {
+      put: async (id: string, files: { body: Uint8Array }[]) =>
+        void inChat.set(id, files[0].body),
+      remove: async (id: string) => void inChat.delete(id),
+    },
+  }))
+}
+
 const { db } = await import("@/lib/db")
 const { and, eq, inArray, sql } = await import("drizzle-orm")
 const schema = await import("@/lib/db/schema")
@@ -679,3 +698,83 @@ test.skipIf(!url)("the total limit holds and warns admins once", async () => {
       )
   }
 })
+
+test.skipIf(!url)(
+  "found by name, the newest first, only what is theirs to see",
+  async () => {
+    const { owner, viewer, outsider } = me
+    const find = async (actor: Actor, query = "") =>
+      (
+        await run<{
+          entries: (Entry & { folder: string | null; owner: string })[]
+        }>(f.findFiles, actor, { query })
+      ).entries
+    const top = await folder(owner, "Find 100%")
+    const given = await folder(owner, "given", top.id)
+    await put(owner, "find-secret.txt", "s", top.id)
+    const inside = await put(owner, "FIND-me.txt", "m", given.id)
+    await share(given.id, { user_id: viewer.userId, role: "viewer" })
+    // Shared twice, found once.
+    await share(inside.id, { user_id: viewer.userId, role: "viewer" })
+
+    expect((await find(owner, "find")).map((e) => e.name)).toEqual([
+      "FIND-me.txt",
+      // A folder is as new as what was last put in it.
+      "Find 100%",
+      "find-secret.txt",
+    ])
+    // Not a pattern.
+    expect((await find(owner, "0%")).map((e) => e.name)).toEqual(["Find 100%"])
+    expect(await find(owner, "f_nd")).toEqual([])
+    expect((await find(owner))[0]).toMatchObject({
+      name: "FIND-me.txt",
+      kind: "file",
+      size: 1,
+      folder: "given",
+      owner: `${TAG} owner`,
+    })
+    expect((await find(viewer, "find")).map((e) => e.id)).toEqual([inside.id])
+    expect(await find(outsider, "find")).toEqual([])
+
+    await run(f.deleteFile, owner, { id: top.id })
+    expect(await find(owner, "find")).toEqual([])
+    expect(await find(viewer, "find")).toEqual([])
+  }
+)
+
+test.skipIf(!url)(
+  "a chat message takes a copy of a file its sender may read",
+  async () => {
+    const { owner, viewer, outsider } = me
+    const chat = await import("@/lib/actions/chat")
+    const at = await import("@/lib/actions/chat-attachments")
+    const channel = await run<{ id: string }>(chat.createChannel, viewer, {
+      kind: "private",
+      name: `${TAG}-files`,
+    })
+    const attach = (actor: Actor, file_id: string) =>
+      run<{ attachment_id: string; name: string; size: number }>(
+        at.attachFileToChat,
+        actor,
+        { channel_id: channel.id, file_id }
+      )
+    const file = await put(owner, "for chat.txt", "copy me")
+    await gone(attach(viewer, file.id))
+    await share(file.id, { user_id: viewer.userId, role: "viewer" })
+    const sent = await attach(viewer, file.id)
+    expect(sent).toMatchObject({ name: "for chat.txt", size: 7 })
+    // Reading the file is not enough: the channel is not theirs.
+    await gone(attach(owner, file.id))
+    await gone(attach(outsider, file.id))
+    await refused(attach(viewer, (await folder(viewer, "dir")).id), "資料夾")
+
+    await run(f.deleteFile, owner, { id: file.id })
+    await run(f.purgeFile, owner, { id: file.id })
+    expect(Buffer.from(inChat.get(sent.attachment_id)!).toString()).toBe(
+      "copy me"
+    )
+    await db
+      .delete(schema.chatChannels)
+      .where(eq(schema.chatChannels.id, channel.id))
+  }
+)

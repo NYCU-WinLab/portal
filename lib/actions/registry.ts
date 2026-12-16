@@ -222,6 +222,7 @@ import {
   getFile,
   getFileDownload,
   listFiles,
+  findFiles,
   listSharedFiles,
   listTrash,
   moveFile,
@@ -494,6 +495,7 @@ import {
   startCall,
 } from "@/lib/actions/calls"
 import {
+  attachFileToChat,
   getChatAttachment,
   openChatAttachment,
   receiveChatUpload,
@@ -611,6 +613,7 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       addMessageReaction,
       removeMessageReaction,
       uploadChatAttachment,
+      attachFileToChat,
       receiveChatUpload,
       getChatAttachment,
       openChatAttachment,
@@ -1046,6 +1049,7 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       unlinkCloud,
       listFiles,
       listSharedFiles,
+      findFiles,
       getFile,
       getFileDownload,
       createFolder,

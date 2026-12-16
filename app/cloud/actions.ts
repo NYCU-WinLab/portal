@@ -6,8 +6,10 @@ import { type Action, errorMessage, runAction } from "@/lib/actions/define"
 import {
   createFolder,
   deleteFile,
+  findFiles,
   getFileDownload,
   listFiles,
+  listSharedFiles,
   moveFile,
   purgeFile,
   renameFile,
@@ -20,6 +22,8 @@ import {
   unshareFile,
 } from "@/lib/actions/files-share"
 import { requireActor } from "@/lib/auth/session"
+
+import { row } from "./rows"
 
 // The cloud pages' calls: the same actions MCP and agents run.
 
@@ -59,6 +63,38 @@ export async function folders(folder_id: string | null) {
       folders: result.entries
         .filter((e) => e.kind === "folder")
         .map(({ id, name }) => ({ id, name })),
+    },
+  }
+}
+
+export type Place = "recent" | "mine" | "shared"
+
+/** What the picker in chat shows: a place, a folder in it, or a search. */
+export async function browse(at: {
+  place: Place
+  folder?: string | null
+  query?: string
+}) {
+  type Entry = Parameters<typeof row>[0] & { owner?: string }
+  const read =
+    at.query || at.place === "recent"
+      ? call<{ entries: Entry[] }>(findFiles, { query: at.query ?? "" }, true)
+      : at.place === "shared" && !at.folder
+        ? call<{ entries: Entry[] }>(listSharedFiles, {}, true)
+        : call<{ entries: Entry[] }>(
+            listFiles,
+            { folder_id: at.folder ?? null },
+            true
+          )
+  const { result, error } = await read
+  if (!result) return { error }
+  const trail =
+    (result as { trail?: { id: string; name: string }[] }).trail ?? []
+  return {
+    result: {
+      here: trail.at(-1)?.name,
+      up: trail.at(-2)?.id ?? null,
+      rows: result.entries.map((e) => ({ ...row(e), bytes: e.size })),
     },
   }
 }
