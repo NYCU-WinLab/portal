@@ -172,14 +172,15 @@ export default async function OrderPage({
           ) : (
             <ul className="flex stagger-rise flex-col">
               {rows.map((person) => (
+                // On a phone the dishes take a full line under the name.
                 <li
                   key={person.userId}
-                  className="flex gap-4 border-b border-border py-2"
+                  className="flex flex-wrap gap-x-4 border-b border-border py-2 sm:flex-nowrap"
                 >
-                  <span className="flex min-h-10 w-20 shrink-0 items-center truncate font-medium">
+                  <span className="flex min-h-10 min-w-0 flex-1 items-center truncate font-medium sm:w-20 sm:flex-none">
                     {person.name}
                   </span>
-                  <ul className="flex min-w-0 flex-1 flex-col">
+                  <ul className="order-last flex w-full min-w-0 flex-col sm:order-none sm:w-auto sm:flex-1">
                     {person.lines.map((line) => (
                       <li
                         key={line.id}
