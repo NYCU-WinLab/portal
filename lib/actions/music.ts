@@ -93,6 +93,23 @@ export const nowPlaying = defineAction({
       ),
     }
   },
+  card: {
+    kind: "music",
+    path: "/music",
+    input: () => ({}),
+    render: ({ current, ...player }) =>
+      current
+        ? {
+            look: "music",
+            title: current.track.title,
+            detail: current.track.artist,
+            thumb: current.track.thumbnail ?? undefined,
+            position: player.positionS,
+            length: current.track.durationS,
+            running: player.state === "playing" && !player.paused,
+          }
+        : { title: "現在沒有在播歌" },
+  },
 })
 
 export const listQueue = defineAction({

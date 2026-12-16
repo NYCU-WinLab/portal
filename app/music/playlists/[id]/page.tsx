@@ -5,6 +5,7 @@ import { z } from "zod"
 import { EmptyState } from "@/components/empty-state"
 import { PageHeader } from "@/components/page-header"
 import { PortalShell } from "@/components/portal-shell"
+import { SendToChat } from "@/components/send-to-chat"
 import { Button } from "@/components/ui/button"
 import { runAction } from "@/lib/actions/define"
 import { getPlaylistSongs } from "@/lib/actions/music-playlists"
@@ -51,13 +52,16 @@ export default async function PlaylistPage({
         <PageHeader
           title={playlist.title}
           actions={
-            <PlaylistActions
-              playlistId={playlist.id}
-              title={playlist.title}
-              count={songs.length}
-              mine={playlist.mine}
-              visibility={playlist.visibility}
-            />
+            <>
+              <SendToChat card={{ kind: "playlist", id: playlist.id }} />
+              <PlaylistActions
+                playlistId={playlist.id}
+                title={playlist.title}
+                count={songs.length}
+                mine={playlist.mine}
+                visibility={playlist.visibility}
+              />
+            </>
           }
         />
         {(!playlist.mine || playlist.visibility === "public") && (

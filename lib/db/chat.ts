@@ -7,6 +7,7 @@ import {
   date,
   index,
   integer,
+  jsonb,
   pgTable,
   primaryKey,
   text,
@@ -15,6 +16,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core"
 
+import type { Ref } from "@/lib/chat/refs"
 import { user } from "@/lib/db/auth-schema"
 
 // Lab chat (issue 497): channels where members and their agents talk, in
@@ -240,6 +242,9 @@ export const chatMessages = pgTable(
     origin: text().notNull(),
     client: text(),
     body: text().notNull(),
+    /** The portal objects it points at, drawn as cards (issue 662): only
+     * kind and id, since who looks decides what a card shows. */
+    refs: jsonb().$type<Ref[]>().notNull().default([]),
     /** Set on a line nobody said, such as a changed name (issue 544): body is
      * what happened, the author is who did it. It is never unread, found,
      * answered, edited or deleted. */
@@ -274,6 +279,10 @@ export const chatMessages = pgTable(
     check("chat_messages_system", sql`${table.system} in ('nickname')`),
     check("chat_messages_origin", sql`${table.origin} in ('human', 'agent')`),
     check("chat_messages_body", sql`char_length(${table.body}) <= 5000`),
+    check(
+      "chat_messages_refs",
+      sql`jsonb_typeof(${table.refs}) = 'array' and jsonb_array_length(${table.refs}) <= 4`
+    ),
     check(
       "chat_messages_title",
       sql`${table.threadTitle} is null or (${table.threadRootId} is null and char_length(${table.threadTitle}) between 1 and 200)`

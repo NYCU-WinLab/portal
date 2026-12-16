@@ -883,6 +883,13 @@
       "when": 1797409545766,
       "tag": "0125_panoramic_bug",
       "breakpoints": true
+    },
+    {
+      "idx": 126,
+      "version": "7",
+      "when": 1797414567226,
+      "tag": "0126_crazy_serpent_society",
+      "breakpoints": true
     }
   ]
 }

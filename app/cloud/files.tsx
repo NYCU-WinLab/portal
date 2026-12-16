@@ -16,6 +16,7 @@ import {
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
+import { sendToChat } from "@/lib/chat/refs"
 import { report } from "@/lib/report"
 import { cn } from "@/lib/utils"
 
@@ -109,6 +110,13 @@ export function FilesPane({
         {r.kind === "file" && (
           <DropdownMenuItem onClick={() => void download(r.id)}>
             下載
+          </DropdownMenuItem>
+        )}
+        {r.kind === "file" && (
+          <DropdownMenuItem
+            onClick={() => router.push(sendToChat({ kind: "file", id: r.id }))}
+          >
+            傳到聊天室
           </DropdownMenuItem>
         )}
         {edits && (

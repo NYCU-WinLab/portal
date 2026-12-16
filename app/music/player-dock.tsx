@@ -26,6 +26,7 @@ import { ListeningEngine, ListeningSwitch } from "./local-listening"
 import { Lyrics } from "./lyrics"
 import { ok } from "./ok"
 import { addedLine, Cover, duration } from "./song"
+import { usePosition } from "./use-position"
 
 type Playing = Awaited<ReturnType<typeof nowPlaying.run>>
 type Item = Awaited<ReturnType<typeof listQueue.run>>["items"][number]
@@ -200,24 +201,6 @@ function IconButton({
       <TooltipContent>{label}</TooltipContent>
     </Tooltip>
   )
-}
-
-const stamp = () => Date.now()
-
-// Seconds into the song, counting on between the server's reports. A new
-// report (a new key) starts it again from the server's figure.
-function usePosition(key: string, positionS: number, running: boolean) {
-  const [base, setBase] = React.useState(() => ({ key, at: Date.now() }))
-  const [now, setNow] = React.useState(() => Date.now())
-  // A new report: count from when it came (set during render, as React
-  // recommends for state that follows a prop).
-  if (base.key !== key) setBase({ key, at: stamp() })
-  React.useEffect(() => {
-    if (!running) return
-    const id = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(id)
-  }, [running, key])
-  return running ? positionS + Math.max(0, (now - base.at) / 1000) : positionS
 }
 
 // Volume moves at once on the page and is sent after a pause in clicks.

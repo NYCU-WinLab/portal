@@ -200,6 +200,16 @@ export const getPlaylistSongs = defineAction({
       })),
     }
   },
+  card: {
+    kind: "playlist",
+    path: "/music/playlists/:id",
+    input: (playlistId) => ({ playlistId }),
+    render: ({ playlist, songs }) => ({
+      title: playlist.title,
+      detail: `${playlist.owner ?? "已離開的成員"}，${songs.length} 首`,
+      thumb: songs[0]?.track.thumbnail ?? undefined,
+    }),
+  },
 })
 
 export const createPlaylist = defineAction({

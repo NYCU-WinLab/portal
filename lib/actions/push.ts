@@ -11,6 +11,7 @@ import { z } from "zod"
 import { onChange } from "@/lib/actions/changes"
 import { getUnread } from "@/lib/actions/chat"
 import { namesOf, nicknamesOf } from "@/lib/actions/chat-names"
+import { plainText } from "@/lib/actions/cards"
 import { defineAction, Refusal, runAction } from "@/lib/actions/define"
 import { db, type Db } from "@/lib/db"
 import { user } from "@/lib/db/auth-schema"
@@ -190,6 +191,7 @@ async function compose(
       rootId: chatMessages.threadRootId,
       title: chatMessages.threadTitle,
       body: chatMessages.body,
+      refs: chatMessages.refs,
       deletedAt: chatMessages.deletedAt,
       kind: chatChannels.kind,
       channel: chatChannels.name,
@@ -221,6 +223,7 @@ async function compose(
   if (m.notify === "none" && item.kind !== "task") return null
   // Already read on another device.
   if (m.lastRead !== null && m.lastRead >= m.seq) return null
+  const text = plainText(m.body, m.refs)
   const nicknames = await nicknamesOf([m.channelId])
   const names = namesOf(
     m.agent ?? m.author ?? "已離開的成員",
@@ -236,14 +239,14 @@ async function compose(
   if (item.kind === "task")
     return {
       title: who,
-      body: said(showText ? preview(m.title ?? m.body) : "派了工作給你"),
+      body: said(showText ? preview(m.title ?? text) : "派了工作給你"),
       url: `/chat/${m.channelId}?m=${m.seq}`,
       tag,
     }
   if (item.kind === "mention" && m.kind !== "dm")
     return {
       title: m.channel ? `${who}，#${m.channel}` : who,
-      body: said(showText ? preview(m.body) : "在訊息裡提到你"),
+      body: said(showText ? preview(text) : "在訊息裡提到你"),
       url,
       tag,
     }
@@ -271,7 +274,7 @@ async function compose(
     }
   return {
     title: who,
-    body: said(showText ? preview(m.body) : "傳了訊息給你"),
+    body: said(showText ? preview(text) : "傳了訊息給你"),
     url,
     tag,
   }

@@ -1,9 +1,11 @@
+import type { Ref } from "@/lib/chat/refs"
 import { unreachable } from "@/lib/offline"
 
 export type ChatMessageInput = {
   channel_id: string
   body: string
   attachment_ids?: string[]
+  refs?: Ref[]
   thread_root_id?: string
   thread_title?: string
   /** The same for every try of one message, so it is posted once. */

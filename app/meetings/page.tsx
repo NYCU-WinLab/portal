@@ -1,4 +1,5 @@
 import { ChevronDownIcon } from "lucide-react"
+import Link from "next/link"
 
 import { AvatarStack, type StackPerson } from "@/components/avatar-stack"
 import { EmptyState } from "@/components/empty-state"
@@ -11,9 +12,14 @@ import { runAction } from "@/lib/actions/define"
 import { listLabMeetings } from "@/lib/actions/meetings"
 import type { ScheduledMeeting } from "@/lib/actions/meetings-shared"
 import { listPapers } from "@/lib/actions/papers"
-import { listMeetings, listProjectGroups } from "@/lib/actions/rooms"
+import {
+  getMeeting,
+  listMeetings,
+  listProjectGroups,
+} from "@/lib/actions/rooms"
 import { listStandingMeetings } from "@/lib/actions/rooms-series"
 import { requireActor } from "@/lib/auth/session"
+import { sendToChat } from "@/lib/chat/refs"
 import { dateLabel, taipeiToday } from "@/lib/leave-dates"
 import { isDefaultTopic } from "@/lib/rooms/meeting"
 import { addDays, endAfter, occurrencesBetween } from "@/lib/rooms/time"
@@ -26,6 +32,7 @@ import { meetingsNav, meetingsPage } from "./nav"
 import { NewMeeting } from "./new-meeting"
 import { NextMeeting } from "./next-meeting"
 import { SeriesButtons } from "./series-buttons"
+import { ShowRow } from "./show-row"
 
 export const dynamic = "force-dynamic"
 
@@ -203,17 +210,22 @@ function topicText(topic: Titled, owners: Owners) {
 
 function BookingRow({
   booking,
+  opened,
   owners,
   people,
   actions,
 }: {
   booking: Booking
+  /** A link to this meeting brought the reader here. */
+  opened: boolean
   owners: Owners
   people: People
   actions?: React.ReactNode
 }) {
   return (
     <ExpandRow
+      id={`m-${booking.id}`}
+      defaultOpen={opened}
       actions={actions}
       summary={
         <span className="flex flex-col gap-1 sm:flex-row sm:gap-4">
@@ -252,6 +264,12 @@ function BookingRow({
         )}
         {booking.seriesId && <span>固定會議</span>}
         {teamsText(booking) && <span>{teamsText(booking)}</span>}
+        <Link
+          href={sendToChat({ kind: "meeting", id: booking.id })}
+          className={link}
+        >
+          傳到聊天室
+        </Link>
         {booking.agenda && (
           <span className="w-full whitespace-pre-wrap">{booking.agenda}</span>
         )}
@@ -364,8 +382,17 @@ type Entry =
 
 const monthOf = (date: string) => `${Number(date.slice(5, 7))} 月`
 
-export default async function MeetingsPage() {
-  const actor = await requireActor("/meetings")
+// ?m=<booking>: that meeting, brought into view and opened (its card in chat).
+export default async function MeetingsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ m?: string | string[] }>
+}) {
+  const { m } = await searchParams
+  const wanted = typeof m === "string" ? m : undefined
+  const actor = await requireActor(
+    wanted ? `/meetings?m=${encodeURIComponent(wanted)}` : "/meetings"
+  )
   const today = taipeiToday()
   const [
     { meetings },
@@ -376,6 +403,7 @@ export default async function MeetingsPage() {
     { series },
     groups,
     members,
+    linked,
   ] = await Promise.all([
     runAction(listLabMeetings, actor, {}),
     runAction(listLabMeetings, actor, { past: true }),
@@ -389,7 +417,12 @@ export default async function MeetingsPage() {
       () => []
     ),
     runAction(listMembers, actor, {}),
+    wanted
+      ? runAction(getMeeting, actor, { id: wanted }).catch(() => null)
+      : null,
   ])
+  // One that is over or far ahead is not in the list: it joins it here.
+  if (linked && !bookings.some((b) => b.id === linked.id)) bookings.push(linked)
   const paperOptions = papers.map((paper) => ({
     value: paper.id,
     label: paper.venue ? `${paper.title}（${paper.venue}）` : paper.title,
@@ -482,6 +515,7 @@ export default async function MeetingsPage() {
         people={people}
         key={entry.booking.id}
         booking={entry.booking}
+        opened={entry.booking.id === wanted}
         actions={
           <>
             {mayEdit(entry.booking.requestedBy, entry.booking.groupName) && (
@@ -518,6 +552,7 @@ export default async function MeetingsPage() {
 
   return (
     <PortalShell page={meetingsPage} nav={meetingsNav}>
+      {wanted && <ShowRow id={`m-${wanted}`} />}
       <div className="flex flex-col gap-12">
         <PageHeader
           title="會議"

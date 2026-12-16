@@ -98,6 +98,7 @@ export function OrderDialog({
   members,
   me,
   trigger = <Button>點餐</Button>,
+  defaultOpen = false,
 }: {
   orderId: string
   restaurant: string
@@ -114,8 +115,10 @@ export function OrderDialog({
   members?: Member[]
   me: string
   trigger?: React.ReactElement
+  /** Open from the start, for a link that says to order. */
+  defaultOpen?: boolean
 }) {
-  const [open, setOpen] = React.useState(false)
+  const [open, setOpen] = React.useState(defaultOpen)
   const [query, setQuery] = React.useState("")
   const [cart, setCart] = React.useState<Pick[]>([])
   const [dish, setDish] = React.useState<Dish | null>(null)

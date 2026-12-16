@@ -10,6 +10,7 @@ import {
 } from "@/components/focus"
 import { PageHeader, SectionHeader } from "@/components/page-header"
 import { PortalShell } from "@/components/portal-shell"
+import { SendToChat } from "@/components/send-to-chat"
 import { buttonVariants } from "@/components/ui/button"
 import { NumberTicker } from "@/components/ui/number-ticker"
 import { runAction } from "@/lib/actions/define"
@@ -46,6 +47,7 @@ export default async function TripDetailPage({
           actions={
             <>
               {open && <UploadDialog tripId={trip.id} />}
+              <SendToChat card={{ kind: "trip", id: trip.id }} />
               {admin && <TripAdmin trip={trip} files={files} />}
             </>
           }

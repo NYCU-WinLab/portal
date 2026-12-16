@@ -23,6 +23,7 @@ import {
   attachToMessage,
   deleteAttachments,
 } from "@/lib/actions/chat-attachments"
+import { isRef, plainText, refsIn } from "@/lib/actions/cards"
 import { type Actor, defineAction, Refusal } from "@/lib/actions/define"
 import { agentHasThread, queueAgentNotices } from "@/lib/actions/agent-notices"
 import { announcementMarks, unreadAnnouncements } from "@/lib/actions/bulletin"
@@ -40,6 +41,13 @@ import {
 import { NAMES, namesOf, nicknamesOf } from "@/lib/actions/chat-names"
 import { resolveRecipients } from "@/lib/actions/member-aliases"
 import { MAX_ATTACHMENTS } from "@/lib/chat/attachment-media"
+import {
+  cardKinds,
+  MAX_REFS,
+  type Ref,
+  refKey,
+  uniqueRefs,
+} from "@/lib/chat/refs"
 import { WINLAB_KEY } from "@/lib/actions/project-channels"
 import { isLabMember } from "@/lib/auth/member"
 import { stannyAgentId, stannyChatOpen } from "@/lib/actions/stanny-open"
@@ -302,6 +310,7 @@ type MessageRow = {
   client: string | null
   body: string
   createdAt: Date
+  refs: Ref[]
   editedAt: Date | null
   deletedAt: Date | null
 }
@@ -330,6 +339,7 @@ function selectMessages() {
       origin: chatMessages.origin,
       client: chatMessages.client,
       body: chatMessages.body,
+      refs: chatMessages.refs,
       createdAt: chatMessages.createdAt,
       editedAt: chatMessages.editedAt,
       deletedAt: chatMessages.deletedAt,
@@ -387,6 +397,7 @@ const shownMessage = (r: MessageRow, nicknames: Nicknames) => ({
   origin: r.origin as "human" | "agent",
   client: r.client,
   body: r.deletedAt ? "" : r.body,
+  refs: r.deletedAt ? [] : r.refs,
   deleted: r.deletedAt !== null,
   at: r.createdAt.toISOString(),
   edited_at: r.editedAt?.toISOString() ?? null,
@@ -891,7 +902,7 @@ export const getChannel = defineAction({
 export const listMessages = defineAction({
   name: "list_messages",
   title: "讀聊天訊息",
-  description: `Messages of a channel the member or agent can read, by seq. Without thread_root_id: every message on one timeline, replies included, each with replies (count and last_at of the replies to it), reply_to (on a reply, the message it answers: id, seq, author (its display_name) and author_note, the start of its text, deleted; null otherwise) and task (status, due_on and assignees, or null when it is not a task). With thread_root_id: only that message and the replies to it. after_seq returns what came after it, oldest first (to catch up after the event stream); otherwise the newest page before before_seq. In the WinLab channel, announcement is set on a lab announcement (its id for get_announcement, unread for the reader, and readers counts for its author and portal admins), and announcements_only lists only those; elsewhere it is null. Reading here never marks anything read: mark_channel_read does. A deleted message has an empty body and deleted true. system is set on a line nobody said, such as a changed name: body says what happened, and it is never unread or answered. A message that is a call's card has call (state, who is in it, minutes once ended; see list_calls). reactions are the emoji on a message, first used first: emoji, count, mine (whether the reader put it there) and people (the first 10; list_message_reactions has all). ${NAMES} ${UNTRUSTED}`,
+  description: `Messages of a channel the member or agent can read, by seq. Without thread_root_id: every message on one timeline, replies included, each with replies (count and last_at of the replies to it), reply_to (on a reply, the message it answers: id, seq, author (its display_name) and author_note, the start of its text, deleted; null otherwise) and task (status, due_on and assignees, or null when it is not a task). With thread_root_id: only that message and the replies to it. after_seq returns what came after it, oldest first (to catch up after the event stream); otherwise the newest page before before_seq. In the WinLab channel, announcement is set on a lab announcement (its id for get_announcement, unread for the reader, and readers counts for its author and portal admins), and announcements_only lists only those; elsewhere it is null. Reading here never marks anything read: mark_channel_read does. A deleted message has an empty body and deleted true. system is set on a line nobody said, such as a changed name: body says what happened, and it is never unread or answered. A message that is a call's card has call (state, who is in it, minutes once ended; see list_calls). refs are the portal objects it points at (kind and id), which people see as cards; read one with its own tool (get_photo, get_bento_order, get_meeting, get_file_info, now_playing, get_wiki_page, get_approve_document, get_trip, get_playlist). reactions are the emoji on a message, first used first: emoji, count, mine (whether the reader put it there) and people (the first 10; list_message_reactions has all). ${NAMES} ${UNTRUSTED}`,
   kind: "query",
   input: z.object({
     channel_id: channelId,
@@ -1006,7 +1017,10 @@ async function repliedTo(nicknames: Nicknames, ids: string[]) {
       author_note: author?.note ?? null,
       text: r.deletedAt
         ? ""
-        : (r.threadTitle ?? r.body).replace(/\s+/g, " ").trim().slice(0, 120),
+        : (r.threadTitle ?? plainText(r.body, r.refs))
+            .replace(/\s+/g, " ")
+            .trim()
+            .slice(0, 120),
       deleted: r.deletedAt !== null,
     })
   }
@@ -1561,10 +1575,16 @@ async function mentionedIn(tx: Db | Tx, id: string, text: string) {
 // built against them.
 const notHeld = { held: false, pending_id: null }
 
+const refsInput = z
+  .array(
+    z.object({ kind: z.enum(cardKinds), id: z.string().trim().min(1).max(300) })
+  )
+  .max(MAX_REFS, `一則最多 ${MAX_REFS} 張卡片`)
+
 export const sendChatMessage = defineAction({
   name: "send_chat_message",
   title: "發聊天訊息",
-  description: `Sends a message in a channel the member or agent is in (a member may also post in a public channel, which joins it). thread_root_id replies to that message (a reply to a reply goes to the message that one answers); thread_title puts a bold subject line on a message that is not a reply. attachment_ids sends files uploaded with upload_chat_attachment (up to ${MAX_ATTACHMENTS}, in that order); body may then be empty. @account or @handle mentions a member or agent in the channel. Everyone in the channel hears of it, so confirm the text with the member first. In a channel agents answer with a reply and only when @mentioned; in a member's direct message the agent speaks for itself, under its own name; never answer a message an agent wrote unless a person asked. Agent sends are limited to ${HOURLY_POSTS} messages an hour. Pass client_ref to make a retry safe.`,
+  description: `Sends a message in a channel the member or agent is in (a member may also post in a public channel, which joins it). thread_root_id replies to that message (a reply to a reply goes to the message that one answers); thread_title puts a bold subject line on a message that is not a reply. attachment_ids sends files uploaded with upload_chat_attachment (up to ${MAX_ATTACHMENTS}, in that order); body may then be empty. A link to a portal page in body becomes a card, and refs adds cards without a link (kind and id, up to ${MAX_REFS} in all); body may then be empty too. Each reader sees a card with their own permissions. @account or @handle mentions a member or agent in the channel. Everyone in the channel hears of it, so confirm the text with the member first. In a channel agents answer with a reply and only when @mentioned; in a member's direct message the agent speaks for itself, under its own name; never answer a message an agent wrote unless a person asked. Agent sends are limited to ${HOURLY_POSTS} messages an hour. Pass client_ref to make a retry safe.`,
   kind: "mutation",
   live: true,
   input: z.object({
@@ -1574,6 +1594,7 @@ export const sendChatMessage = defineAction({
       .array(z.uuid("找不到這個檔案"))
       .max(MAX_ATTACHMENTS, `一則最多 ${MAX_ATTACHMENTS} 個檔案`)
       .default([]),
+    refs: refsInput.default([]),
     thread_root_id: messageId.optional(),
     thread_title: z.string().trim().min(1).max(200).optional(),
     client_ref: clientRef,
@@ -1589,7 +1610,9 @@ export const sendChatMessage = defineAction({
     if (channel.archivedAt) throw new Refusal("頻道已封存")
     if (input.thread_root_id && input.thread_title)
       throw new Refusal("回覆不能有標題")
-    if (!input.body && input.attachment_ids.length === 0)
+    if (!input.refs.every(isRef)) throw new Refusal("卡片的 id 不對")
+    const refs = uniqueRefs([...input.refs, ...refsIn(input.body)])
+    if (!input.body && input.attachment_ids.length === 0 && !refs.length)
       throw new Refusal("內容不能空白")
     const done = await messageByRef(db, who, input.client_ref)
     if (done)
@@ -1645,6 +1668,7 @@ export const sendChatMessage = defineAction({
           origin,
           client,
           body: input.body,
+          refs,
           clientRef: input.client_ref,
         })
         .returning({ id: chatMessages.id, seq: chatMessages.seq })
@@ -1826,6 +1850,8 @@ async function ownMessage(actor: Actor, id: string) {
     .select({
       id: chatMessages.id,
       channelId: chatMessages.channelId,
+      body: chatMessages.body,
+      refs: chatMessages.refs,
       deletedAt: chatMessages.deletedAt,
     })
     .from(chatMessages)
@@ -1848,18 +1874,29 @@ export const editChatMessage = defineAction({
   name: "edit_chat_message",
   title: "改聊天訊息",
   description:
-    "Changes the text of a message the signed-in member or agent wrote; the channel sees it as edited. Mentions are taken again from the new text.",
+    "Changes the text of a message the signed-in member or agent wrote; the channel sees it as edited. Mentions and the cards of links are taken again from the new text. Cards sent without a link stay, unless refs is given: it replaces them.",
   kind: "mutation",
   idempotent: true,
   live: true,
-  input: z.object({ message_id: messageId, body }),
+  input: z.object({
+    message_id: messageId,
+    body,
+    refs: refsInput.optional(),
+  }),
   run: async (actor, input) => {
     await requireActive(actor)
     const row = await ownMessage(actor, input.message_id)
+    if (!(input.refs ?? []).every(isRef)) throw new Refusal("卡片的 id 不對")
+    // A card that came from a link goes with the link.
+    const linked = new Set(refsIn(row.body).map(refKey))
+    const refs = uniqueRefs([
+      ...(input.refs ?? row.refs.filter((r) => !linked.has(refKey(r)))),
+      ...refsIn(input.body),
+    ])
     await db.transaction(async (tx) => {
       await tx
         .update(chatMessages)
-        .set({ body: input.body, editedAt: new Date() })
+        .set({ body: input.body, refs, editedAt: new Date() })
         .where(eq(chatMessages.id, row.id))
       await tx.delete(chatMentions).where(eq(chatMentions.messageId, row.id))
       const mentioned = await mentionedIn(tx, row.channelId, input.body)
@@ -1894,7 +1931,7 @@ export const deleteChatMessage = defineAction({
     await db.transaction(async (tx) => {
       await tx
         .update(chatMessages)
-        .set({ body: "", deletedAt: new Date() })
+        .set({ body: "", refs: [], deletedAt: new Date() })
         .where(eq(chatMessages.id, row.id))
       await clearReactions(tx, row.id)
       await tx.delete(chatMentions).where(eq(chatMentions.messageId, row.id))
