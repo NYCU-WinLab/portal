@@ -1,6 +1,6 @@
 "use client"
 
-import { ListPlusIcon, ListStartIcon, UploadIcon, ZapIcon } from "lucide-react"
+import { EllipsisIcon, ListPlusIcon, UploadIcon } from "lucide-react"
 import * as React from "react"
 import { toast } from "sonner"
 
@@ -15,8 +15,8 @@ import type { searchMusic } from "@/lib/actions/music"
 import type { Track } from "@/lib/youtube"
 
 import { add, addList, newPlaylist, search } from "./actions"
-import { KeepButton } from "./keep"
 import { ok } from "./ok"
+import { SongMenu } from "./shelves"
 import { Cover, length } from "./song"
 
 type Found = Awaited<ReturnType<typeof searchMusic.run>>
@@ -176,13 +176,8 @@ function Upload({
   )
 }
 
-const ways = [
-  { as: "queue", label: "加入佇列", Icon: ListPlusIcon, done: "已加入佇列" },
-  { as: "next", label: "下一首播", Icon: ListStartIcon, done: "排在下一首" },
-  { as: "cut_in", label: "插播", Icon: ZapIcon, done: "插播中" },
-] as const
-
-/** Queue, play next or cut in one song; onAdded runs after it worked. */
+/** Queue one song with a tap; the menu beside it plays it next, cuts it in or
+ * keeps it in a playlist. onAdded runs after it went into the queue. */
 export function AddButtons({
   videoId,
   onAdded = () => {},
@@ -193,32 +188,39 @@ export function AddButtons({
   const [pending, setPending] = React.useState(false)
   return (
     <div className="flex shrink-0 gap-1">
-      {ways.map(({ as, label, Icon, done }) => (
-        <Tooltip key={as}>
-          <TooltipTrigger
-            render={
-              <Button
-                variant={as === "queue" ? "outline" : "ghost"}
-                size="icon"
-                aria-label={label}
-                disabled={pending}
-                onClick={async () => {
-                  setPending(true)
-                  const result = await add({ videoId, as })
-                  setPending(false)
-                  if (!ok(result)) return
-                  toast.success(result.data!.already ? "已經在佇列裡" : done)
-                  onAdded()
-                }}
-              />
-            }
-          >
-            <Icon />
-          </TooltipTrigger>
-          <TooltipContent>{label}</TooltipContent>
-        </Tooltip>
-      ))}
-      <KeepButton videoId={videoId} />
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <Button
+              variant="outline"
+              size="icon"
+              aria-label="加入佇列"
+              disabled={pending}
+              onClick={async () => {
+                setPending(true)
+                const result = await add({ videoId, as: "queue" })
+                setPending(false)
+                if (!ok(result)) return
+                toast.success(
+                  result.data!.already ? "已經在佇列裡" : "已加入佇列"
+                )
+                onAdded()
+              }}
+            />
+          }
+        >
+          <ListPlusIcon />
+        </TooltipTrigger>
+        <TooltipContent>加入佇列</TooltipContent>
+      </Tooltip>
+      <SongMenu
+        videoId={videoId}
+        align="end"
+        onAdded={onAdded}
+        trigger={<Button variant="ghost" size="icon" aria-label="更多" />}
+      >
+        <EllipsisIcon />
+      </SongMenu>
     </div>
   )
 }

@@ -1,18 +1,14 @@
 "use client"
 
-import { ListMusicIcon, LockIcon, PlusIcon, UsersIcon } from "lucide-react"
+import { LockIcon, PlusIcon, UsersIcon } from "lucide-react"
 import { useRouter } from "next/navigation"
 import * as React from "react"
 import { toast } from "sonner"
 
 import { FormDialog, FormField } from "@/components/form-dialog"
-import { Button } from "@/components/ui/button"
 import {
-  DropdownMenu,
-  DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
-  DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -130,34 +126,5 @@ export function NewPlaylistDialog({
         </TabsList>
       </Tabs>
     </FormDialog>
-  )
-}
-
-/** An icon button that adds one song to a playlist of the member's. */
-export function KeepButton({ videoId }: { videoId: string }) {
-  const { choices, load } = useChoices()
-  const [naming, setNaming] = React.useState(false)
-  return (
-    <>
-      <DropdownMenu onOpenChange={(open) => open && void load()}>
-        <DropdownMenuTrigger
-          render={<Button variant="ghost" size="icon" aria-label="加進歌單" />}
-        >
-          <ListMusicIcon />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          <KeepItems
-            videoId={videoId}
-            choices={choices}
-            onNew={() => setNaming(true)}
-          />
-        </DropdownMenuContent>
-      </DropdownMenu>
-      <NewPlaylistDialog
-        open={naming}
-        onOpenChange={setNaming}
-        videoId={videoId}
-      />
-    </>
   )
 }

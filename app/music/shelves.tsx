@@ -261,18 +261,25 @@ const ways = [
 ] as const
 
 /** What to do with a song, behind any trigger: queue it, heart it, keep it
- * in a playlist. */
+ * in a playlist, and whatever the page adds after a line. */
 export function SongMenu({
   videoId,
   liked,
   trigger,
   align = "start",
+  extra,
+  onAdded = () => {},
   children,
 }: {
   videoId: string
-  liked: boolean
+  /** Whether the member hearted it; the heart item shows only when known. */
+  liked?: boolean
   trigger: React.ReactElement
   align?: "start" | "end"
+  /** Menu items of the page, such as moving the song in a playlist. */
+  extra?: React.ReactNode
+  /** Runs after the song went into the queue. */
+  onAdded?: () => void
   children: React.ReactNode
 }) {
   const { choices, load } = useChoices()
@@ -289,6 +296,7 @@ export function SongMenu({
                 const result = await add({ videoId, as })
                 if (!ok(result)) return
                 toast.success(result.data!.already ? "已經在佇列裡" : done)
+                onAdded()
               }}
             >
               <Icon />
@@ -296,12 +304,16 @@ export function SongMenu({
             </DropdownMenuItem>
           ))}
           <DropdownMenuSeparator />
-          <DropdownMenuItem
-            onClick={async () => ok(await (liked ? unlike : like)({ videoId }))}
-          >
-            <HeartIcon className={liked ? "fill-current" : undefined} />
-            {liked ? "取消愛心" : "按愛心"}
-          </DropdownMenuItem>
+          {liked !== undefined && (
+            <DropdownMenuItem
+              onClick={async () =>
+                ok(await (liked ? unlike : like)({ videoId }))
+              }
+            >
+              <HeartIcon className={liked ? "fill-current" : undefined} />
+              {liked ? "取消愛心" : "按愛心"}
+            </DropdownMenuItem>
+          )}
           <DropdownMenuSub onOpenChange={(open) => open && void load()}>
             <DropdownMenuSubTrigger>
               <ListMusicIcon />
@@ -315,6 +327,12 @@ export function SongMenu({
               />
             </DropdownMenuSubContent>
           </DropdownMenuSub>
+          {extra && (
+            <>
+              <DropdownMenuSeparator />
+              {extra}
+            </>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
       <NewPlaylistDialog
