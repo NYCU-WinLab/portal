@@ -8,6 +8,7 @@ import {
   and,
   asc,
   eq,
+  exists,
   gt,
   inArray,
   isNull,
@@ -16,6 +17,8 @@ import {
   lte,
   max,
   not,
+  or,
+  type SQL,
   sql,
 } from "drizzle-orm"
 import { alias } from "drizzle-orm/pg-core"
@@ -26,6 +29,7 @@ import { queueImmediateMail } from "@/lib/actions/inbox-mail"
 import { queuePush } from "@/lib/actions/push"
 import { defineAction, Refusal, type Actor } from "@/lib/actions/define"
 import { bodyOrFiles } from "@/lib/actions/chat-body"
+import { isLabMember } from "@/lib/auth/member"
 import { db, type Db } from "@/lib/db"
 import { user } from "@/lib/db/auth-schema"
 import {
@@ -108,6 +112,7 @@ export const EVENT_ACTIONS = new Set([
   "create_task",
   "update_task",
   "ping_inbox_events",
+  "ping_agent_webhook",
 ])
 
 /** Whether a change may have written events: an inbox write or any chat
@@ -182,15 +187,23 @@ const eventRoot = alias(chatMessages, "event_root")
 const eventPost = alias(chatMessages, "event_post")
 const postAgent = alias(agents, "event_post_agent")
 
+/** What an agent's webhook carries: its notices and its test events, never
+ * the chat.* events of every message in its channels. */
+const agentWebhookTypes = [...noticeTypes, "inbox.test"]
+
 /** A reader's events after id `after`, oldest first. chat.* events only
  * with chat: true (an agent account always reads them); notices: true
- * reads an agent's notices only. A notice its owner switched off is
- * never read. */
+ * reads an agent's notices only, webhook: true what its webhook carries. A
+ * notice its owner switched off is never read. */
 export async function eventsAfter(
   reader: EventReader,
   after: number,
   limit = 100,
-  { chat = false, notices = false }: { chat?: boolean; notices?: boolean } = {}
+  {
+    chat = false,
+    notices = false,
+    webhook = false,
+  }: { chat?: boolean; notices?: boolean; webhook?: boolean } = {}
 ): Promise<InboxEvent[]> {
   const rows = await db
     .select({
@@ -241,6 +254,9 @@ export async function eventsAfter(
           ? undefined
           : like(inboxEvents.type, "inbox.%"),
         notices ? inArray(inboxEvents.type, [...noticeTypes]) : undefined,
+        webhook && typeof reader !== "string"
+          ? inArray(inboxEvents.type, agentWebhookTypes)
+          : undefined,
         typeof reader === "string" ? undefined : not(noticeSwitchedOff)
       )
     )
@@ -352,6 +368,67 @@ export async function queueChatEvents(
 
 // ---- Webhook settings ----
 
+/** Whose webhook: the member's own, or one of their agents'. */
+const hookOf = (reader: EventReader) =>
+  typeof reader === "string"
+    ? eq(inboxWebhooks.userId, reader)
+    : eq(inboxWebhooks.agentId, reader.agentId)
+
+/** A webhook as its owner sees it, never its secret. */
+export const webhookState = (row: typeof inboxWebhooks.$inferSelect) => ({
+  url: row.url,
+  enabled: !row.disabledAt,
+  disabled_at: row.disabledAt?.toISOString() ?? null,
+  last_error: row.lastError,
+  failures: row.failures,
+  last_success_at: row.lastSuccessAt?.toISOString() ?? null,
+  delivered_through: row.cursor,
+})
+
+/** Sets the reader's webhook, from its next event on; saving again keeps
+ * its place, turns it back on and can change the secret. */
+export async function saveWebhook(
+  reader: EventReader,
+  input: { url: string; rotate_secret: boolean }
+) {
+  const problem = webhookUrlProblem(input.url)
+  if (problem) throw new Refusal(problem)
+  const member = typeof reader === "string"
+  const [row] = await db
+    .insert(inboxWebhooks)
+    .values({
+      ...(member ? { userId: reader } : { agentId: reader.agentId }),
+      url: input.url,
+      cursor: await latestEventId(reader),
+    })
+    .onConflictDoUpdate({
+      target: member ? inboxWebhooks.userId : inboxWebhooks.agentId,
+      set: {
+        url: input.url,
+        failures: 0,
+        disabledAt: null,
+        lastError: null,
+        nextAttemptAt: sql`now()`,
+        ...(input.rotate_secret && {
+          secretVersion: sql`${inboxWebhooks.secretVersion} + 1`,
+        }),
+      },
+    })
+    .returning({ version: inboxWebhooks.secretVersion })
+  return {
+    url: input.url,
+    secret: webhookSecret(member ? reader : reader.agentId, row.version),
+  }
+}
+
+export async function removeWebhook(reader: EventReader) {
+  const rows = await db
+    .delete(inboxWebhooks)
+    .where(hookOf(reader))
+    .returning({ id: inboxWebhooks.id })
+  return { removed: rows.length > 0 }
+}
+
 export const getInboxWebhook = defineAction({
   name: "get_inbox_webhook",
   title: "看收件匣 webhook",
@@ -363,20 +440,8 @@ export const getInboxWebhook = defineAction({
     const [row] = await db
       .select()
       .from(inboxWebhooks)
-      .where(eq(inboxWebhooks.userId, actor.userId))
-    return {
-      webhook: row
-        ? {
-            url: row.url,
-            enabled: !row.disabledAt,
-            disabled_at: row.disabledAt?.toISOString() ?? null,
-            last_error: row.lastError,
-            failures: row.failures,
-            last_success_at: row.lastSuccessAt?.toISOString() ?? null,
-            delivered_through: row.cursor,
-          }
-        : null,
-    }
+      .where(hookOf(actor.userId))
+    return { webhook: row ? webhookState(row) : null }
   },
 })
 
@@ -391,32 +456,7 @@ export const setInboxWebhook = defineAction({
     url: z.string().trim().max(500),
     rotate_secret: z.boolean().default(false),
   }),
-  run: async (actor, input) => {
-    const problem = webhookUrlProblem(input.url)
-    if (problem) throw new Refusal(problem)
-    const latest = await latestEventId(actor.userId)
-    const [row] = await db
-      .insert(inboxWebhooks)
-      .values({ userId: actor.userId, url: input.url, cursor: latest })
-      .onConflictDoUpdate({
-        target: inboxWebhooks.userId,
-        set: {
-          url: input.url,
-          failures: 0,
-          disabledAt: null,
-          lastError: null,
-          nextAttemptAt: sql`now()`,
-          ...(input.rotate_secret && {
-            secretVersion: sql`${inboxWebhooks.secretVersion} + 1`,
-          }),
-        },
-      })
-      .returning({ version: inboxWebhooks.secretVersion })
-    return {
-      url: input.url,
-      secret: webhookSecret(actor.userId, row.version),
-    }
-  },
+  run: (actor, input) => saveWebhook(actor.userId, input),
 })
 
 export const removeInboxWebhook = defineAction({
@@ -426,13 +466,7 @@ export const removeInboxWebhook = defineAction({
   kind: "mutation",
   idempotent: true,
   input: z.object({}),
-  run: async (actor) => {
-    const rows = await db
-      .delete(inboxWebhooks)
-      .where(eq(inboxWebhooks.userId, actor.userId))
-      .returning({ id: inboxWebhooks.userId })
-    return { removed: rows.length > 0 }
-  },
+  run: (actor) => removeWebhook(actor.userId),
 })
 
 export const pingInboxEvents = defineAction({
@@ -462,8 +496,19 @@ const LEASE = sql`now() + interval '2 minutes'`
 export const backoffMs = (failures: number) =>
   Math.min(30_000 * 2 ** (failures - 1), MAX_BACKOFF_MS)
 
+/** Whether an agent may still be sent anything: enabled, and its owner still
+ * in the lab, as checkAgentKey asks of its key. Throws when Keycloak cannot
+ * say, and the webhook waits for the next run. */
+async function agentMayHear(agentId: string) {
+  const [agent] = await db
+    .select({ ownerId: agents.ownerId })
+    .from(agents)
+    .where(and(eq(agents.id, agentId), isNull(agents.disabledAt)))
+  return Boolean(agent?.ownerId && (await isLabMember(agent.ownerId)))
+}
+
 /** Delivers what is due to one webhook; returns how many were sent. */
-async function serveWebhook(userId: string) {
+async function serveWebhook(id: string) {
   // Taken with a lease, so no other run (or process) sends the same events;
   // the HTTP calls happen outside any transaction.
   const [hook] = await db
@@ -471,17 +516,23 @@ async function serveWebhook(userId: string) {
     .set({ nextAttemptAt: LEASE })
     .where(
       and(
-        eq(inboxWebhooks.userId, userId),
+        eq(inboxWebhooks.id, id),
         isNull(inboxWebhooks.disabledAt),
         lte(inboxWebhooks.nextAttemptAt, sql`now()`)
       )
     )
     .returning()
   if (!hook) return 0
+  if (hook.agentId && !(await agentMayHear(hook.agentId))) return 0
+  const reader: EventReader = hook.agentId
+    ? { agentId: hook.agentId }
+    : hook.userId!
   let sent = 0
-  const secret = webhookSecret(hook.userId, hook.secretVersion)
+  const secret = webhookSecret(hook.agentId ?? hook.userId!, hook.secretVersion)
   for (;;) {
-    const events = await eventsAfter(hook.userId, hook.cursor, 20)
+    const events = await eventsAfter(reader, hook.cursor, 20, {
+      webhook: true,
+    })
     if (!events.length) break
     for (const event of events) {
       const result = await deliver(
@@ -500,7 +551,7 @@ async function serveWebhook(userId: string) {
             nextAttemptAt: new Date(Date.now() + backoffMs(failures)),
             disabledAt: failures >= DISABLE_AFTER ? new Date() : null,
           })
-          .where(eq(inboxWebhooks.userId, hook.userId))
+          .where(eq(inboxWebhooks.id, hook.id))
         return sent
       }
       hook.cursor = event.id
@@ -514,32 +565,48 @@ async function serveWebhook(userId: string) {
           lastError: null,
           lastSuccessAt: new Date(),
         })
-        .where(eq(inboxWebhooks.userId, hook.userId))
+        .where(eq(inboxWebhooks.id, hook.id))
     }
   }
   await db
     .update(inboxWebhooks)
     .set({ nextAttemptAt: sql`now()` })
-    .where(eq(inboxWebhooks.userId, hook.userId))
+    .where(eq(inboxWebhooks.id, hook.id))
   return sent
 }
 
-/** Every webhook with an event past its cursor and due now. */
+/** Every webhook with an event to send past its cursor and due now. */
 async function dueWebhooks() {
+  // One query per kind of reader, so each uses its own index: this runs
+  // after every chat message, mostly with nothing to send.
+  const waiting = (...conditions: SQL[]) =>
+    exists(
+      db
+        .select({ one: sql`1` })
+        .from(inboxEvents)
+        .where(and(gt(inboxEvents.id, inboxWebhooks.cursor), ...conditions))
+    )
   const rows = await db
-    .select({ userId: inboxWebhooks.userId })
+    .select({ id: inboxWebhooks.id })
     .from(inboxWebhooks)
     .where(
       and(
         isNull(inboxWebhooks.disabledAt),
         lte(inboxWebhooks.nextAttemptAt, sql`now()`),
-        sql`exists (select 1 from ${inboxEvents} e
-          where e.user_id = ${inboxWebhooks.userId}
-            and e.type like 'inbox.%'
-            and e.id > ${inboxWebhooks.cursor})`
+        or(
+          waiting(
+            eq(inboxEvents.userId, inboxWebhooks.userId),
+            like(inboxEvents.type, "inbox.%")
+          ),
+          waiting(
+            eq(inboxEvents.agentId, inboxWebhooks.agentId),
+            inArray(inboxEvents.type, agentWebhookTypes),
+            not(noticeSwitchedOff)
+          )
+        )
       )
     )
-  return rows.map((r) => r.userId)
+  return rows.map((r) => r.id)
 }
 
 let running: Promise<void> | null = null

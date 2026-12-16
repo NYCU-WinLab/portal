@@ -5,6 +5,11 @@ import { revalidatePath } from "next/cache"
 import { removeAgentAvatar, setAgentAvatar } from "@/lib/actions/agent-avatars"
 import { setAgentNoticeSettings } from "@/lib/actions/agent-notices"
 import {
+  pingAgentWebhook,
+  removeAgentWebhook,
+  setAgentWebhook,
+} from "@/lib/actions/agent-webhooks"
+import {
   createAnnouncement,
   deleteAnnouncement,
   updateAnnouncement,
@@ -109,6 +114,21 @@ export const saveAgentAvatar = async (agent_id: string, base64: string) =>
   call(setAgentAvatar, { agent_id, base64 })
 export const dropAgentAvatar = async (agent_id: string) =>
   call(removeAgentAvatar, { agent_id })
+
+export const saveAgentWebhook = async (
+  agent_id: string,
+  url: string,
+  rotate_secret = false
+) =>
+  call<{ url: string; secret: string }>(setAgentWebhook, {
+    agent_id,
+    url,
+    rotate_secret,
+  })
+export const dropAgentWebhook = async (agent_id: string) =>
+  call(removeAgentWebhook, { agent_id })
+export const testAgentWebhook = async (agent_id: string) =>
+  call(pingAgentWebhook, { agent_id })
 
 export const setPrimary = async (agent_id: string | null) =>
   call(setPrimaryAgent, { agent_id })

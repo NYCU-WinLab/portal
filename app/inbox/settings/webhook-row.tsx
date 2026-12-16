@@ -24,6 +24,11 @@ import {
 import { Input } from "@/components/ui/input"
 import { report } from "@/lib/report"
 
+import {
+  dropAgentWebhook,
+  saveAgentWebhook,
+  testAgentWebhook,
+} from "../../chat/actions"
 import { pingEvents, removeWebhook, saveWebhook } from "../actions"
 import { when } from "../when"
 
@@ -41,25 +46,81 @@ const states = {
   stopped: <Badge variant="destructive">已停用</Badge>,
 }
 
-// Where the portal posts this member's inbox events. The secret is shown
-// once, after saving; saving again re-enables a webhook that disabled
-// itself after failures.
-export function WebhookRow({ webhook }: { webhook: Webhook | null }) {
-  const [open, setOpen] = React.useState<
-    "url" | "status" | "rotate" | "remove" | null
-  >(null)
+/** Saves a webhook, the member's own or an agent's, and shows its secret
+ * once. */
+export function useSaveWebhook(agent?: string) {
   const [secret, setSecret] = React.useState<string | null>(null)
-  const only = (name: NonNullable<typeof open>) => ({
-    open: open === name,
-    onOpenChange: (next: boolean) => setOpen(next ? name : null),
-  })
-
   async function save(url: string, rotate = false) {
-    const pending = saveWebhook(url, rotate)
+    const pending = agent
+      ? saveAgentWebhook(agent, url, rotate)
+      : saveWebhook(url, rotate)
     await report(pending, "已儲存")
     const { result } = await pending
     if (result) setSecret(result.secret)
   }
+  return {
+    save,
+    secretDialog: (
+      <Dialog open={secret !== null} onOpenChange={() => setSecret(null)}>
+        <DialogContent size="wide">
+          <DialogHeader>
+            <DialogTitle>簽章密鑰</DialogTitle>
+          </DialogHeader>
+          <CodeBlock title="簽章密鑰" code={secret ?? ""} />
+        </DialogContent>
+      </Dialog>
+    ),
+  }
+}
+
+export function WebhookUrlDialog({
+  url,
+  save,
+  ...dialog
+}: {
+  url?: string
+  save: (url: string) => Promise<void>
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}) {
+  return (
+    <FormDialog
+      {...dialog}
+      title={url ? "改 Webhook 網址" : "設定 Webhook"}
+      submitLabel="儲存"
+      onSubmit={(data) => save(String(data.get("url") ?? "").trim())}
+    >
+      <FormField label="網址（https）" required>
+        <Input
+          name="url"
+          type="url"
+          maxLength={500}
+          placeholder="https://"
+          defaultValue={url}
+        />
+      </FormField>
+    </FormDialog>
+  )
+}
+
+// Where the portal posts this member's inbox events, or with agent the
+// notices of that agent. The secret is shown once, after saving; saving
+// again re-enables a webhook that disabled itself after failures.
+export function WebhookRow({
+  webhook,
+  agent,
+}: {
+  webhook: Webhook | null
+  agent?: string
+}) {
+  const [open, setOpen] = React.useState<
+    "url" | "status" | "rotate" | "remove" | null
+  >(null)
+  const { save, secretDialog } = useSaveWebhook(agent)
+  const only = (name: NonNullable<typeof open>) => ({
+    open: open === name,
+    onOpenChange: (next: boolean) => setOpen(next ? name : null),
+  })
 
   const state = !webhook
     ? null
@@ -88,7 +149,10 @@ export function WebhookRow({ webhook }: { webhook: Webhook | null }) {
           </DropdownMenuItem>
           <DropdownMenuItem
             onClick={() =>
-              report(pingEvents(), "已送出測試事件").catch(() => {})
+              report(
+                agent ? testAgentWebhook(agent) : pingEvents(),
+                "已送出測試事件"
+              ).catch(() => {})
             }
           >
             送測試事件
@@ -109,22 +173,7 @@ export function WebhookRow({ webhook }: { webhook: Webhook | null }) {
           設定
         </Button>
       )}
-      <FormDialog
-        {...only("url")}
-        title={webhook ? "改 Webhook 網址" : "設定 Webhook"}
-        submitLabel="儲存"
-        onSubmit={(data) => save(String(data.get("url") ?? "").trim())}
-      >
-        <FormField label="網址（https）" required>
-          <Input
-            name="url"
-            type="url"
-            maxLength={500}
-            placeholder="https://"
-            defaultValue={webhook?.url}
-          />
-        </FormField>
-      </FormDialog>
+      <WebhookUrlDialog {...only("url")} url={webhook?.url} save={save} />
       {webhook && (
         <Dialog {...only("status")}>
           <DialogContent>
@@ -160,16 +209,11 @@ export function WebhookRow({ webhook }: { webhook: Webhook | null }) {
         {...only("remove")}
         title="移除 Webhook？"
         confirmLabel="移除"
-        onConfirm={() => report(removeWebhook(), "已移除")}
+        onConfirm={() =>
+          report(agent ? dropAgentWebhook(agent) : removeWebhook(), "已移除")
+        }
       />
-      <Dialog open={secret !== null} onOpenChange={() => setSecret(null)}>
-        <DialogContent size="wide">
-          <DialogHeader>
-            <DialogTitle>簽章密鑰</DialogTitle>
-          </DialogHeader>
-          <CodeBlock title="簽章密鑰" code={secret ?? ""} />
-        </DialogContent>
-      </Dialog>
+      {secretDialog}
     </SettingsRow>
   )
 }
