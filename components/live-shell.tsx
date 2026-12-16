@@ -6,7 +6,7 @@ import { AppBadge } from "@/components/app-badge"
 import { AppShell } from "@/components/app-shell"
 import { IncomingCall } from "@/components/incoming-call"
 import { readUnread } from "@/components/unread-action"
-import { liveEvents } from "@/lib/live-events"
+import { followAs, liveEvents } from "@/lib/live-events"
 
 type Notice = { count: number; href: string; label: string }
 
@@ -16,8 +16,13 @@ type Notice = { count: number; href: string; label: string }
 // count then opens the next channel with unread messages.
 export function LiveShell({
   unread,
+  session,
   ...props
-}: React.ComponentProps<typeof AppShell> & { unread: Notice | null }) {
+}: React.ComponentProps<typeof AppShell> & {
+  unread: Notice | null
+  /** The sign-in's id, null when signed out. */
+  session: string | null
+}) {
   const [notice, setNotice] = React.useState(unread)
   // A new page render brings a fresh count from the server: take it.
   const [given, setGiven] = React.useState(unread)
@@ -28,6 +33,10 @@ export function LiveShell({
   const signedIn = unread !== null
   // Calls ringing are read again on every message event (IncomingCall).
   const [pulse, setPulse] = React.useState(0)
+  // The streams open a tick after the effects, so this always comes first.
+  React.useEffect(() => {
+    if (session) followAs(session)
+  }, [session])
   React.useEffect(() => {
     if (!signedIn) return
     let timer: ReturnType<typeof setTimeout> | undefined
