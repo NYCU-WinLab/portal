@@ -21,7 +21,7 @@ import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
 import { Toggle } from "@/components/ui/toggle"
 import { type CardView, meetingWhen } from "@/lib/chat/cards"
-import { type CardKind, kindNames, type ShownCard } from "@/lib/chat/refs"
+import { type CardKind, nameOf, type ShownCard } from "@/lib/chat/refs"
 import { reactionEmoji } from "@/lib/gallery/reactions"
 import { cn } from "@/lib/utils"
 
@@ -45,7 +45,7 @@ export function ObjectCard({
   kind: CardKind
   card: ShownCard | undefined
 }) {
-  const { name, one } = kindNames[kind]
+  const { name, one } = nameOf(kind)
   if (!card || card.state === "hidden")
     return (
       <div

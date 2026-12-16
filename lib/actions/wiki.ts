@@ -184,6 +184,7 @@ export const getWikiPage = defineAction({
   card: {
     kind: "wiki",
     path: "/wiki/:id+",
+    not: /^(new|timeline|(files|legacy)\/.*)$/,
     input: (path) => ({ path }),
     render: (page) => ({
       title: page.title,

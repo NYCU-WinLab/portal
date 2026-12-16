@@ -43,14 +43,26 @@ export const cardActions = () =>
   ] as Action[]
 
 const actionOf = (kind: CardKind) =>
-  cardActions().find((a) => a.card?.kind === kind)!
+  cardActions().find((a) => a.card?.kind === kind)
+
+/** Whether this can name an object at all; whether there is one, and who may
+ * see it, is for each reader's card to say. */
+export function isRef({ kind, id }: Ref) {
+  const action = actionOf(kind)
+  return (
+    !!action?.card &&
+    id.length <= 300 &&
+    !action.card.not?.test(id) &&
+    action.input.safeParse(action.card.input(id)).success
+  )
+}
 
 function refAt(url: URL): Ref | null {
   const home = process.env.BETTER_AUTH_URL
   if (!home || url.origin !== new URL(home).origin) return null
   for (const { card } of cardActions()) {
     const id = card && idAt(card.path, url)
-    if (id && id.length <= 300) return { kind: card.kind, id }
+    if (id && isRef({ kind: card.kind, id })) return { kind: card.kind, id }
   }
   return null
 }
@@ -70,7 +82,8 @@ export function withoutCards(text: string, refs: Ref[]) {
 
 async function readCard(actor: Actor, { kind, id }: Ref): Promise<ShownCard> {
   const action = actionOf(kind)
-  const card = action.card!
+  const card = action?.card
+  if (!card) return { state: "hidden" }
   try {
     const found = await runAction(action, actor, card.input(id))
     return {

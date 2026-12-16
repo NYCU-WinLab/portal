@@ -9,7 +9,10 @@ const at = (path: string, address: string) =>
 describe("addresses", () => {
   test("an id in the path", () => {
     expect(at("/trip/:id", "/trip/abc")).toBe("abc")
-    expect(at("/trip/:id", "/trip/abc/?x=1#y")).toBe("abc")
+    expect(at("/trip/:id", "/trip/abc/")).toBe("abc")
+    // It says more than which trip, so it stays a link.
+    expect(at("/trip/:id", "/trip/abc?x=1")).toBeNull()
+    expect(at("/trip/:id", "/trip/abc#y")).toBeNull()
     expect(at("/trip/:id", "/trip")).toBeNull()
     expect(at("/trip/:id", "/trip/abc/files")).toBeNull()
     expect(at("/trip/:id", "/trips/abc")).toBeNull()
@@ -50,6 +53,8 @@ test("references", () => {
   expect(uniqueRefs([photo, photo])).toEqual([photo])
   expect(refsLabel([photo, { kind: "bento" }, photo])).toBe("[照片、便當單]")
   expect(refsLabel([])).toBe("")
+  // A kind a newer version sent.
+  expect(refsLabel([{ kind: "toString" }])).toBe("[卡片]")
 })
 
 describe("a meeting's badge", () => {

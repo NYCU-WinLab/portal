@@ -23,7 +23,7 @@ import {
   attachToMessage,
   deleteAttachments,
 } from "@/lib/actions/chat-attachments"
-import { plainText, refsIn } from "@/lib/actions/cards"
+import { isRef, plainText, refsIn } from "@/lib/actions/cards"
 import { type Actor, defineAction, Refusal } from "@/lib/actions/define"
 import { agentHasThread, queueAgentNotices } from "@/lib/actions/agent-notices"
 import { announcementMarks, unreadAnnouncements } from "@/lib/actions/bulletin"
@@ -1610,6 +1610,7 @@ export const sendChatMessage = defineAction({
     if (channel.archivedAt) throw new Refusal("頻道已封存")
     if (input.thread_root_id && input.thread_title)
       throw new Refusal("回覆不能有標題")
+    if (!input.refs.every(isRef)) throw new Refusal("卡片的 id 不對")
     const refs = uniqueRefs([...input.refs, ...refsIn(input.body)])
     if (!input.body && input.attachment_ids.length === 0 && !refs.length)
       throw new Refusal("內容不能空白")
@@ -1885,6 +1886,7 @@ export const editChatMessage = defineAction({
   run: async (actor, input) => {
     await requireActive(actor)
     const row = await ownMessage(actor, input.message_id)
+    if (!(input.refs ?? []).every(isRef)) throw new Refusal("卡片的 id 不對")
     // A card that came from a link goes with the link.
     const linked = new Set(refsIn(row.body).map(refKey))
     const refs = uniqueRefs([

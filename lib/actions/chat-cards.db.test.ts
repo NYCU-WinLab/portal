@@ -197,3 +197,38 @@ test.skipIf(!url)("each viewer's card is their own", async () => {
   expect(other[`photo:${photo}`]).toMatchObject({ look: "photo", liked: false })
   expect(other["photo:not-an-id"]).toEqual({ state: "hidden" })
 })
+
+test.skipIf(!url)("a portal page that is no object stays a link", async () => {
+  for (const path of [
+    "/trip/stats",
+    "/gallery/photos/not-an-id",
+    "/wiki/new",
+    "/wiki/files/a.png",
+    "/wiki/infra/lab-ca?edit",
+    "/wiki/infra/lab-ca#part",
+    "/music?open=queue",
+  ]) {
+    const body = `https://portal.test${path}`
+    expect((await read(await send({ body }))).refs).toEqual([])
+  }
+  const error = await send({ refs: [{ kind: "trip", id: "stats" }] }).catch(
+    (e) => e
+  )
+  expect(error).toBeInstanceOf(Refusal)
+})
+
+test.skipIf(!url)(
+  "a kind from a newer version never breaks the page",
+  async () => {
+    const id = await send({ body: "新的" })
+    const refs = [{ kind: "comet", id: "1" }] as never
+    await db
+      .update(schema.chatMessages)
+      .set({ refs })
+      .where(eq(schema.chatMessages.id, id))
+    expect((await read(id)).refs).toEqual(refs)
+    expect(await cards.readCards(web.bob, refs)).toEqual({
+      "comet:1": { state: "hidden" },
+    })
+  }
+)

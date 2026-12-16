@@ -34,6 +34,11 @@ export const kindNames: Record<CardKind, { name: string; one: string }> = {
   playlist: { name: "歌單", one: "這個歌單" },
 }
 
+/** A kind from a newer version, read by one still running beside it. */
+const unknown = { name: "卡片", one: "這張卡片" }
+export const nameOf = (kind: string): { name: string; one: string } =>
+  Object.hasOwn(kindNames, kind) ? kindNames[kind as CardKind] : unknown
+
 export const refKey = (ref: { kind: string; id: string }) =>
   `${ref.kind}:${ref.id}`
 
@@ -47,9 +52,9 @@ export function refOf(key: string | undefined): Ref | null {
 
 /** How a message with only cards reads where no card can be drawn, such as a
  * notification: what they are, never their titles. */
-export const refsLabel = (refs: { kind: CardKind }[]) =>
+export const refsLabel = (refs: { kind: string }[]) =>
   refs.length
-    ? `[${[...new Set(refs.map((r) => kindNames[r.kind].name))].join("、")}]`
+    ? `[${[...new Set(refs.map((r) => nameOf(r.kind).name))].join("、")}]`
     : ""
 
 /** Each once, the first few. */
@@ -67,10 +72,14 @@ export function hrefOf(path: string, id: string) {
   return path.replace(":id", encodeURIComponent(id))
 }
 
-/** The id an address names under this path, or null. */
+/** The id an address names under this path, or null. One that says more (a
+ * section, a form to open) is no plain address of the object: a card would
+ * lose that, so it stays a link. */
 export function idAt(path: string, url: URL): string | null {
   const [pathname, query] = path.split("?")
   const here = url.pathname.replace(/\/+$/, "")
+  const extra = [...url.searchParams.keys()].length - (query ? 1 : 0)
+  if (extra > 0 || url.hash) return null
   const read = (text: string) => {
     try {
       return decodeURIComponent(text)

@@ -87,6 +87,8 @@ export type Action<
     /** The object's page, with :id where its id goes (lib/chat/refs.ts), so
      * a pasted link becomes a card. */
     path: string
+    /** Ids that are other pages under that address, such as a form. */
+    not?: RegExp
     /** This action's input for an id from that address. */
     input: (id: string) => unknown
     render(output: Output, actor: Actor): CardView
