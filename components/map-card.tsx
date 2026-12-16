@@ -6,6 +6,9 @@ import { cn } from "@/lib/utils"
 // its name, which opens it in the map app. The map keeps its room while it
 // loads, so the messages around it never move; without one (the link has no
 // single place) only the name line is left.
+// Google shows a business's card (name, address, rating) only in a frame of
+// about 400 by 300 or more. On a phone the card is narrower, so the frame is
+// drawn larger and scaled down to it.
 function MapCard({
   label,
   href,
@@ -29,24 +32,29 @@ function MapCard({
     <div
       data-slot="map-card"
       className={cn(
-        "mt-1 flex max-w-md flex-col overflow-hidden rounded-control border border-border",
+        "@container mt-1 flex max-w-md flex-col overflow-hidden rounded-control border border-border",
         className
       )}
     >
-      {src ? (
-        // Scripts and new tabs only: the frame may not move this page away.
-        <iframe
-          src={src}
-          title={`${label}的地圖`}
-          loading="lazy"
-          referrerPolicy="no-referrer"
-          sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
-          className="aspect-video w-full bg-muted"
-        />
-      ) : (
-        loading && (
-          <div className="aspect-video w-full animate-pulse bg-muted" />
-        )
+      {(src || loading) && (
+        <div
+          className={cn(
+            "relative aspect-4/3 overflow-hidden bg-muted",
+            loading && "animate-pulse"
+          )}
+        >
+          {src && (
+            // Scripts and new tabs only: the frame may not move this page away.
+            <iframe
+              src={src}
+              title={`${label}的地圖`}
+              loading="lazy"
+              referrerPolicy="no-referrer"
+              sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+              className="absolute top-0 left-0 size-full origin-top-left @max-sm:h-5/3 @max-sm:w-5/3 @max-sm:scale-60"
+            />
+          )}
+        </div>
       )}
       <a
         href={href}
