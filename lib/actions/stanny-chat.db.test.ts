@@ -142,6 +142,33 @@ test.skipIf(!url)("closed: members neither see nor reach Stanny", async () => {
 })
 
 test.skipIf(!url)(
+  "the chat list offers Stanny to those it is open to, before the first visit",
+  async () => {
+    type Listed = {
+      stanny_dm: null | {
+        id: string | null
+        peer: { kind: string; id: string; handle: string | null }
+      }
+    }
+    const listed = async (who: string) =>
+      (await run<Listed>(ch.listChannels, web[who], {})).stanny_dm
+    process.env.STANNY_CHAT_MEMBERS = ""
+    expect(await listed("alice")).toBeNull()
+    open("alice")
+    const before = (await listed("alice"))!
+    expect(before.id).toBeNull()
+    expect(before.peer).toMatchObject({
+      kind: "agent",
+      id: (await stannyAgentId())!,
+      handle: "stanny",
+    })
+    expect(await listed("bob")).toBeNull()
+    const { channel_id } = await dmWithStanny("alice")
+    expect((await listed("alice"))!.id).toBe(channel_id)
+  }
+)
+
+test.skipIf(!url)(
   "open: a dm with Stanny holds no member's agent",
   async () => {
     open("alice")

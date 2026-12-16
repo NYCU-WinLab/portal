@@ -16,7 +16,12 @@ import { Pool, type PoolClient } from "pg"
 type File = {
   facts?: { fact?: unknown; importance?: unknown; at?: unknown }[]
   episodes?: { at?: unknown; summary?: unknown }[]
-  digests?: { level?: unknown; key?: unknown; text?: unknown; rolled?: unknown }[]
+  digests?: {
+    level?: unknown
+    key?: unknown
+    text?: unknown
+    rolled?: unknown
+  }[]
   reflection?: { at?: unknown; text?: unknown }
   bond?: Record<string, unknown>
 }
@@ -177,7 +182,9 @@ export async function importMemory(
 if (import.meta.main) {
   const dir = process.argv[2]
   if (!dir) {
-    console.error("usage: bun scripts/stanny-memory-import.ts <dir> [--dry-run]")
+    console.error(
+      "usage: bun scripts/stanny-memory-import.ts <dir> [--dry-run]"
+    )
     process.exit(2)
   }
   const dryRun = process.argv.includes("--dry-run")

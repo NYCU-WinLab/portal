@@ -92,7 +92,11 @@ describe("Stanny sessions by surface (issue 596)", () => {
     for (const name of STANNY_ACTIONS) expect(voice).toContain(name)
     expect(voice).toContain("get_stanny_memory")
     expect(voice).toContain("forget_stanny_memory")
-    for (const name of ["record_stanny_usage", "list_stanny_dm", "post_stanny_reply"])
+    for (const name of [
+      "record_stanny_usage",
+      "list_stanny_dm",
+      "post_stanny_reply",
+    ])
       expect(voice).not.toContain(name)
     for (const name of STANNY_VOICE_ACTIONS) {
       expect(byName.get(name), name).toBeDefined()
