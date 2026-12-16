@@ -69,7 +69,7 @@ export function ObjectCard({
           "min-h-12 flex-row items-center gap-3 px-4 py-3 hover:bg-muted"
         )}
       >
-        開啟{name}
+        <span className="text-primary">開啟{name}</span>
         <ArrowUpRightIcon
           aria-hidden
           className="ml-auto size-4 shrink-0 text-muted-foreground"
@@ -96,12 +96,28 @@ export function ObjectCard({
   )
 }
 
-function Words({ title, detail }: { title: string; detail?: string }) {
+function Words({
+  title,
+  detail,
+  short = false,
+}: {
+  title: string
+  detail?: string
+  /** One line of detail, in a row that stays one row on a phone. */
+  short?: boolean
+}) {
   return (
     <span className="flex min-w-0 flex-1 flex-col">
       <span className="truncate font-medium">{title}</span>
       {detail && (
-        <span className="line-clamp-2 text-muted-foreground">{detail}</span>
+        <span
+          className={cn(
+            "text-muted-foreground",
+            short ? "truncate" : "line-clamp-2"
+          )}
+        >
+          {detail}
+        </span>
       )}
     </span>
   )
@@ -201,7 +217,7 @@ function BentoCard({ href, title, detail, thumb, open }: Look<"bento">) {
       )}
       <div className="flex flex-col gap-2 px-4 py-3">
         <Link href={href} className="flex flex-col gap-1">
-          <span className="flex items-center gap-3">
+          <span className="flex items-center justify-between gap-3">
             <span className="min-w-0 truncate font-medium">{title}</span>
             <Badge variant={open ? "default" : "muted"}>
               {open ? "開單中" : "已關單"}
@@ -243,7 +259,7 @@ function MeetingCard({ href, title, detail, ...meeting }: Look<"meeting">) {
       <Tile>
         <CalendarIcon />
       </Tile>
-      <Words title={title} detail={detail} />
+      <Words title={title} detail={detail} short />
       <Badge variant={when.tone} className="tabular-nums">
         {when.text}
       </Badge>

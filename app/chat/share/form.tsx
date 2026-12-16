@@ -77,6 +77,7 @@ export function ShareForm({
             onChange={(event) => setText(event.target.value)}
             aria-label="內容"
             rows={4}
+            className="sm:w-96"
           />
         </FieldRow>
       </FieldList>
