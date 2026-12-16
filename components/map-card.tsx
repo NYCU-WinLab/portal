@@ -17,7 +17,7 @@ function MapCard({
   /** The place's name, or its coordinates. */
   label: string
   href: string
-  /** Where the link opens: Google 地圖. */
+  /** The map app the link opens, by its name in Chinese. */
   app: string
   /** The map to frame. */
   src?: string
