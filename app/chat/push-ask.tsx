@@ -13,9 +13,9 @@ import { report } from "@/lib/report"
 import { addDevice } from "../inbox/actions"
 
 // Once per device, above the conversation list: asks whether to notify this
-// device about direct messages and mentions. The 開啟 button asks the browser
-// straight from the press; 不用 hides it for good here (the switch stays in
-// settings).
+// device about direct messages and mentions. The turn-on button asks the
+// browser straight from the press; the dismiss button hides it for good here
+// (the switch stays in settings).
 const SEEN = "portal:push-ask"
 
 const noSubscription = () => () => {}
