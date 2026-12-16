@@ -101,34 +101,42 @@ export const STANNY_APPS = [
   "avatars",
 ] as const satisfies ApiApp[]
 
-// A dm session (issue 596) is the text Stanny in a member's direct message
-// with it: the same actions, plus its memory of the member and the cost
-// ledger. Its own code calls those, never the model's portal_action, so
-// only it can set closeness points or forget. A voice session gets them
-// once the voice agent keeps them out of portal_action too.
-export const STANNY_DM_ACTIONS = [
+// A voice session (issue 596) also reads and writes the member's memory,
+// which moved here from the Mac Studio. Stanny's own code calls these; the
+// voice agent keeps them out of its model's portal_action (OWN_CODE_ONLY in
+// NYCU-WinLab/stanny), so only that code sets closeness points or forgets.
+export const STANNY_VOICE_ACTIONS = [
   ...STANNY_ACTIONS,
   "get_stanny_memory",
   "remember_stanny_fact",
   "forget_stanny_memory",
   "add_stanny_episode",
   "save_stanny_profile",
+] as const
+
+export const STANNY_VOICE_APPS = [
+  ...STANNY_APPS,
+  "stanny",
+] as const satisfies ApiApp[]
+
+// A dm session is the text Stanny in a member's direct message with it:
+// the voice list, plus the cost ledger and its own dm. It has no
+// portal_action at all.
+export const STANNY_DM_ACTIONS = [
+  ...STANNY_VOICE_ACTIONS,
   "record_stanny_usage",
   "get_stanny_budget",
   "list_stanny_dm",
   "post_stanny_reply",
 ] as const
 
-export const STANNY_DM_APPS = [
-  ...STANNY_APPS,
-  "stanny",
-] as const satisfies ApiApp[]
+export const STANNY_DM_APPS = STANNY_VOICE_APPS
 
 /** What a session on this surface may call. A channel or meeting session
  * gets nothing until one is built for it. */
 export function stannySessionAccess(surface: string) {
   if (surface === "voice")
-    return { apps: [...STANNY_APPS], actions: [...STANNY_ACTIONS] }
+    return { apps: [...STANNY_VOICE_APPS], actions: [...STANNY_VOICE_ACTIONS] }
   if (surface === "dm")
     return { apps: [...STANNY_DM_APPS], actions: [...STANNY_DM_ACTIONS] }
   return { apps: [], actions: [] }

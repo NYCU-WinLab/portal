@@ -4,8 +4,8 @@ import type { Actor } from "@/lib/actions/define"
 import { db } from "@/lib/db"
 import { agents, user } from "@/lib/db/schema"
 
-// Who may talk to the text Stanny in chat yet (issue 596): Loki first, then
-// the test accounts, then everyone with an announcement. Its own module so
+// Who may talk to the text Stanny in chat (issue 596): STANNY_CHAT_MEMBERS,
+// first test accounts and Loki, then everyone ("*"). Its own module so
 // chat.ts can ask without importing the Stanny actions, which import chat.
 
 const listed = (name: string) =>
