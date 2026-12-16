@@ -8,6 +8,7 @@ import { listMyAgents } from "@/lib/actions/agents"
 import { type Actor, runAction } from "@/lib/actions/define"
 import { avatarSrc } from "@/lib/avatar-src"
 
+import { WebhookRow } from "../inbox/settings/webhook-row"
 import { AgentMenu } from "./agent-menu"
 import { AgentInMessages, AgentNotices } from "./agent-settings"
 import { KeyRow } from "./key-row"
@@ -50,6 +51,7 @@ export async function AgentTab({ actor }: { actor: Actor }) {
                     name={a.name}
                     disabled={a.disabled}
                     picture={!!src}
+                    webhook={!!a.webhook}
                   />
                 </SettingsHead>
               }
@@ -66,6 +68,7 @@ export async function AgentTab({ actor }: { actor: Actor }) {
                     via={k.registered?.via ?? null}
                   />
                 ))}
+              {a.webhook && <WebhookRow webhook={a.webhook} agent={a.id} />}
             </SettingsGroup>
           )
         })}

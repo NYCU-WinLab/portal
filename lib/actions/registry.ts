@@ -437,6 +437,11 @@ import {
   updateTask,
 } from "@/lib/actions/inbox"
 import {
+  pingAgentWebhook,
+  removeAgentWebhook,
+  setAgentWebhook,
+} from "@/lib/actions/agent-webhooks"
+import {
   getInboxWebhook,
   pingInboxEvents,
   removeInboxWebhook,
@@ -638,6 +643,9 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       listAgentNotices,
       getAgentNoticeSettings,
       setAgentNoticeSettings,
+      setAgentWebhook,
+      removeAgentWebhook,
+      pingAgentWebhook,
       createAgent,
       setPrimaryAgent,
       updateAgent,

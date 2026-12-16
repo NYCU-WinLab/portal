@@ -172,15 +172,21 @@ export const inboxEvents = pgTable(
   ]
 )
 
-/** A member's webhook: the events are posted to url, signed with a secret
- * derived from secretVersion, in id order from cursor on. Failures back off
- * and enough of them in a row disable it until the member saves it again. */
+/** A webhook of a member (their inbox events) or of one of their agents (its
+ * notices, issue 528), at most one each: the events are posted to url, signed
+ * with a secret derived from secretVersion, in id order from cursor on.
+ * Failures back off and enough of them in a row disable it until the member
+ * saves it again. */
 export const inboxWebhooks = pgTable(
   "inbox_webhooks",
   {
+    id: uuid().defaultRandom().primaryKey(),
     userId: uuid()
-      .primaryKey()
+      .unique()
       .references(() => user.id, { onDelete: "cascade" }),
+    agentId: uuid()
+      .unique()
+      .references(() => agents.id, { onDelete: "cascade" }),
     url: text().notNull(),
     secretVersion: integer().default(1).notNull(),
     // The last event id delivered (or skipped when the webhook was set).
@@ -192,7 +198,13 @@ export const inboxWebhooks = pgTable(
     lastSuccessAt: timestamp({ withTimezone: true }),
     createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
   },
-  (table) => [check("inbox_webhooks_url", sql`${table.url} like 'https://%'`)]
+  (table) => [
+    check("inbox_webhooks_url", sql`${table.url} like 'https://%'`),
+    check(
+      "inbox_webhooks_one",
+      sql`(${table.userId} is null) <> (${table.agentId} is null)`
+    ),
+  ]
 )
 
 /** A member's inbox settings. hold_agent_sends is no longer read (holding
