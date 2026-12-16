@@ -62,6 +62,7 @@ import {
   useDroppedFiles,
   useUploads,
 } from "./files"
+import { MessageMaps } from "./maps"
 import { RenameDialog, type Renamed } from "./rename"
 import { type MessageTask, TaskLine } from "./task-line"
 import { Body, clock, day, dayLabel, stamp } from "./text"
@@ -496,6 +497,7 @@ export function Messages({
                 ) : (
                   m.body && <Body text={m.body} called={called} />
                 )}
+                {!m.deleted && <MessageMaps text={m.body} />}
                 {m.call && !m.deleted && (
                   <CallCard
                     call={m.call}
