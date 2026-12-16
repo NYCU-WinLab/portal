@@ -11,7 +11,7 @@ jobs:
   # release ships that image. A direct push, or a main that moved, runs all.
   built:
     if: github.event_name == 'push'
-    uses: zyx1121/.github/.github/workflows/built.yml@feat/faster-image
+    uses: zyx1121/.github/.github/workflows/built.yml@main
     permissions:
       contents: read
       packages: read
@@ -74,7 +74,7 @@ jobs:
   image:
     needs: built
     if: ${{ !cancelled() && needs.built.outputs.hit != 'true' }}
-    uses: zyx1121/.github/.github/workflows/image.yml@feat/faster-image
+    uses: zyx1121/.github/.github/workflows/image.yml@main
     permissions:
       contents: read
       packages: write
