@@ -31,13 +31,13 @@ const places = {
   shared: {
     label: "共用",
     href: "/cloud/shared",
-    tip: "別人分享給你的檔案",
+    tip: "別人的檔案",
     icon: <UsersIcon />,
   },
   trash: {
     label: "垃圾桶",
     href: "/cloud/trash",
-    tip: "刪除後留 30 天",
+    tip: "已刪除的檔案",
     icon: <Trash2Icon />,
   },
   usage: {
@@ -61,7 +61,7 @@ const parts = new Intl.DateTimeFormat("en-US", {
 const taipei = (date: Date) =>
   Object.fromEntries(parts.formatToParts(date).map((p) => [p.type, p.value]))
 
-/** 今天 10:20, 昨天 18:41, 12/10 15:30, 2025/12/10. */
+/** Today and yesterday by name, then 12/10 15:30, then 2025/12/10. */
 export function when(date: Date) {
   const now = new Date()
   const at = taipei(date)

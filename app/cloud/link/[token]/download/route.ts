@@ -25,7 +25,7 @@ export async function GET(
       headers: {
         location: file.url,
         "cache-control": "no-store",
-        "referrer-policy": "no-referrer",
+        "referrer-policy": "same-origin",
       },
     })
   } catch (error) {
