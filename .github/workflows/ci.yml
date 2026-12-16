@@ -24,6 +24,8 @@ jobs:
     needs: built
     if: ${{ !cancelled() && needs.built.outputs.hit != 'true' }}
     runs-on: ubuntu-latest
+    # About a minute when healthy. A hang fails here, not after GitHub's 6 hours.
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
         with:
@@ -37,6 +39,7 @@ jobs:
     needs: built
     if: ${{ !cancelled() && needs.built.outputs.hit != 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     # A throwaway Postgres for the *.db.test.ts files (issue 503). The mail
     # tests need an empty outbox, so they get a database of their own.
     services:

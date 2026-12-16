@@ -72,6 +72,8 @@ const run = (user: string, env: Record<string, string> = {}) => {
       PATH: `${join(dir, "bin")}:${process.env.PATH}`,
       PORTAL_KEYS_ENV: join(dir, "env"),
     },
+    // Under bun test's 5 s: a child that never ends fails its test here.
+    timeout: 4000,
   })
   return { code: r.exitCode, out: r.stdout.toString() }
 }
