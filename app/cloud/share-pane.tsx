@@ -154,7 +154,7 @@ export function SharePane({
               disabled={pending}
               onCheckedChange={(on) =>
                 on
-                  ? save(openLink(id), "有連結的人都能看，30 天後失效")
+                  ? save(openLink(id), "已開啟連結")
                   : save(closeLink(id), "連結已關閉")
               }
             />

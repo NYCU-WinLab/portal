@@ -43,7 +43,7 @@ const places = {
   usage: {
     label: "用量",
     href: "/cloud/usage",
-    tip: "全實驗室用了多少空間",
+    tip: "全部成員的用量",
     icon: <ChartPieIcon />,
   },
 }
