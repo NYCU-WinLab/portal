@@ -21,7 +21,8 @@ export type Ref = { kind: CardKind; id: string }
 /** Most references one message carries. */
 export const MAX_REFS = 4
 
-/** What each kind is called: alone (開啟照片), and pointed at (你看不到這張照片). */
+/** What each kind is called: alone (the link to open it), and pointed at (the
+ * line for someone who may not see it). */
 export const kindNames: Record<CardKind, { name: string; one: string }> = {
   photo: { name: "照片", one: "這張照片" },
   bento: { name: "便當單", one: "這張便當單" },

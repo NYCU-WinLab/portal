@@ -52,7 +52,7 @@ export function meetingWhen(
   return { text: `${Math.round(hours / 24)} 天後`, tone: "muted" }
 }
 
-/** 週二 14:00 within a week from now, else 12/30 週二 14:00. */
+/** Weekday and time within a week from now, else the date before them. */
 export function meetingTime(date: string, time: string, now: number) {
   const day = new Date(`${date}T00:00:00Z`)
   const week = `週${"日一二三四五六"[day.getUTCDay()]} ${time}`

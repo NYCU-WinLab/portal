@@ -30,7 +30,7 @@ import { CopyButton, OrderAdmin, RemoveLineButton } from "./order-actions"
 
 export const dynamic = "force-dynamic"
 
-// ?order opens the ordering dialog: the 點餐 of a card in chat.
+// ?order opens the ordering dialog: the order button of a card in chat.
 export default async function OrderPage({
   params,
   searchParams,
