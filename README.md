@@ -46,7 +46,7 @@ This starts Postgres, runs the migrations once, then serves the portal from `ghc
 > [!IMPORTANT]
 > Put a reverse proxy with TLS in front, at the host in `BETTER_AUTH_URL`. MCP clients only accept an HTTPS resource, and the Keycloak redirect URI must match it.
 
-portal.winlab.tw deploys on every push to `main`. The release workflow pushes the image, then sends a Carrel app release (`winfra/portal`). On the machine, carrel-deployd runs [deploy/carrel-start.sh](deploy/carrel-start.sh): it sets `PORTAL_VERSION` in `/opt/winlab-portal/.env` and waits until web is healthy. A failed health check rolls back to the previous release. The app unit has a drop-in with `Type=notify`, `NotifyAccess=all` and `TimeoutStartSec=300`, so the check waits for the new container.
+portal.winlab.tw deploys on every push to `main`. The release workflow pushes the image, then sends a Carrel app release (`winfra/portal`). On the machine, carrel-deployd runs [deploy/carrel-start.sh](deploy/carrel-start.sh): it starts the new image in the idle one of 2 slots (`app-blue`, `app-green`), waits until it is healthy, points `web` (Caddy, which holds the port) at it, then stops the old slot. Open requests get 60 s to finish, and no request fails. A version that does not start leaves the old slot serving, and carrel-deployd rolls back to the previous release. The app unit has a drop-in with `Type=notify`, `NotifyAccess=all` and `TimeoutStartSec=300`, so the check waits for the new container.
 
 ## Use
 
