@@ -1843,6 +1843,18 @@
     ],
     "type": "object"
   },
+  "dismiss_stanny_from_call": {
+    "additionalProperties": false,
+    "properties": {
+      "invited": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "invited"
+    ],
+    "type": "object"
+  },
   "edit_chat_message": {
     "additionalProperties": false,
     "properties": {
@@ -3705,6 +3717,79 @@
       "epic",
       "items",
       "gitlab"
+    ],
+    "type": "object"
+  },
+  "get_call_recordings": {
+    "additionalProperties": false,
+    "properties": {
+      "recorded": {
+        "type": "boolean"
+      },
+      "recording": {
+        "type": "boolean"
+      },
+      "recordings": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "ended_at": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            },
+            "started_at": {
+              "type": "string"
+            },
+            "summary": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "transcript": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "video": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "started_at",
+            "ended_at",
+            "video",
+            "transcript",
+            "summary"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "recording",
+      "recorded",
+      "recordings"
     ],
     "type": "object"
   },
@@ -7778,6 +7863,18 @@
     ],
     "type": "object"
   },
+  "invite_stanny_to_call": {
+    "additionalProperties": false,
+    "properties": {
+      "invited": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "invited"
+    ],
+    "type": "object"
+  },
   "join_channel": {
     "additionalProperties": false,
     "properties": {
@@ -9112,6 +9209,12 @@
                 }
               ]
             },
+            "recorded": {
+              "type": "boolean"
+            },
+            "recording": {
+              "type": "boolean"
+            },
             "rings": {
               "type": "boolean"
             },
@@ -9204,6 +9307,8 @@
             "started_at",
             "ended_at",
             "minutes",
+            "recording",
+            "recorded",
             "in_call"
           ],
           "type": "object"
@@ -14273,6 +14378,12 @@
                         }
                       ]
                     },
+                    "recorded": {
+                      "type": "boolean"
+                    },
+                    "recording": {
+                      "type": "boolean"
+                    },
                     "started_at": {
                       "type": "string"
                     },
@@ -14361,6 +14472,8 @@
                     "started_at",
                     "ended_at",
                     "minutes",
+                    "recording",
+                    "recorded",
                     "in_call"
                   ],
                   "type": "object"
@@ -21650,6 +21763,18 @@
     ],
     "type": "object"
   },
+  "start_call_recording": {
+    "additionalProperties": false,
+    "properties": {
+      "recording": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "recording"
+    ],
+    "type": "object"
+  },
   "start_file_upload": {
     "additionalProperties": false,
     "properties": {
@@ -21675,6 +21800,18 @@
       "ticket",
       "expires_in",
       "curl"
+    ],
+    "type": "object"
+  },
+  "stop_call_recording": {
+    "additionalProperties": false,
+    "properties": {
+      "recording": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "recording"
     ],
     "type": "object"
   },

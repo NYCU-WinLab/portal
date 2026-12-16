@@ -876,6 +876,13 @@
       "when": 1797405368720,
       "tag": "0124_agent_webhooks",
       "breakpoints": true
+    },
+    {
+      "idx": 125,
+      "version": "7",
+      "when": 1797409545766,
+      "tag": "0125_panoramic_bug",
+      "breakpoints": true
     }
   ]
 }

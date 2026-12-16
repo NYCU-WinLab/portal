@@ -1,6 +1,7 @@
 "use client"
 
 import { PhoneIcon } from "lucide-react"
+import Link from "next/link"
 import { useRouter } from "next/navigation"
 import * as React from "react"
 import { toast } from "sonner"
@@ -71,10 +72,11 @@ export function CallCard({
   const router = useRouter()
   const open = call.state === "ringing" || call.state === "active"
   return (
-    <div className="mt-1 flex min-h-12 w-fit max-w-full items-center gap-4 rounded-menu bg-muted p-1 px-4 has-[>button]:pr-1">
+    <div className="mt-1 flex min-h-12 w-fit max-w-full items-center gap-4 rounded-menu bg-muted p-1 px-4 has-[>[data-slot=button]]:pr-1">
       <span className="flex items-center gap-2 font-medium">
         <PhoneIcon className="size-4 shrink-0" />
         {says(call, mine)}
+        {call.recording && "，錄影中"}
       </span>
       {open && call.in_call.length > 0 && (
         <AvatarStack
@@ -94,6 +96,20 @@ export function CallCard({
           }}
         >
           加入
+        </Button>
+      )}
+      {!open && call.recorded && (
+        <Button
+          variant="outline"
+          render={
+            <Link
+              href={`/chat/${call.channel_id}?recording=${call.id}`}
+              scroll={false}
+            />
+          }
+          nativeButton={false}
+        >
+          看錄影
         </Button>
       )}
     </div>

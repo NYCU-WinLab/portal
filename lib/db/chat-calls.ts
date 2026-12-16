@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm"
 import {
+  boolean,
   index,
   pgTable,
   text,
@@ -44,6 +45,12 @@ export const chatCalls = pgTable(
       .notNull(),
     /** The dm peer who declined it. */
     declinedBy: uuid().references(() => user.id, { onDelete: "set null" }),
+    /** Set while the call is being recorded (issue 623). */
+    recordingSince: timestamp({ withTimezone: true }),
+    /** The LiveKit egress that records it, once it started. */
+    recordingEgress: text(),
+    /** It was recorded at some point: meet has its files, by room. */
+    recorded: boolean().default(false).notNull(),
   },
   (table) => [
     uniqueIndex("chat_calls_open")

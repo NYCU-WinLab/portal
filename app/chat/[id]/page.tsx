@@ -12,6 +12,7 @@ import { getAnnouncement, isRecentAnnouncement } from "@/lib/actions/bulletin"
 import { listAgents } from "@/lib/actions/agents"
 import { isAdmin } from "@/lib/actions/authz"
 import { RING_SECONDS } from "@/lib/actions/call-cards"
+import { getCallRecordings } from "@/lib/actions/call-extras"
 import { listCalls } from "@/lib/actions/calls"
 import { getChannel, listMessages, SELF_NOTE } from "@/lib/actions/chat"
 import { Refusal, runAction } from "@/lib/actions/define"
@@ -30,6 +31,7 @@ import { AddMembers, ChannelSettings } from "./channel-settings"
 import { MemberActions } from "./member-actions"
 import { Messages } from "./messages"
 import { Readers } from "./readers"
+import { Recordings } from "./recordings"
 
 export const dynamic = "force-dynamic"
 
@@ -59,6 +61,7 @@ export default async function ChannelPage({
     m?: string
     f?: string
     call?: string
+    recording?: string
   }>
 }) {
   const { id } = await params
@@ -70,6 +73,7 @@ export default async function ChannelPage({
     m,
     f,
     call,
+    recording,
   } = await searchParams
   // ?m=<seq>: a search hit, shown in place and lit once.
   const hit = /^\d{1,15}$/.test(m ?? "") ? Number(m) : undefined
@@ -91,24 +95,31 @@ export default async function ChannelPage({
     }).catch(refuse)
     redirect(`/chat/${id}?m=${hit ?? messages[0]?.seq ?? ""}`)
   }
-  const [channel, newest, admin, calls, post, picks] = await Promise.all([
-    runAction(getChannel, actor, { channel_id: id }).catch(refuse),
-    runAction(listMessages, actor, {
-      channel_id: id,
-      limit: 100,
-      announcements_only: onlyAnnouncements,
-    }).catch(refuse),
-    isAdmin(actor, "portal"),
-    // ?call=<id>: the call open in the side pane.
-    call
-      ? runAction(listCalls, actor, { channel_id: id }).catch(() => null)
-      : null,
-    // ?readers=<id>: who has read that announcement, for those who may see.
-    readersId
-      ? runAction(getAnnouncement, actor, { id: readersId }).catch(() => null)
-      : null,
-    people(actor),
-  ])
+  const [channel, newest, admin, calls, post, recorded, picks] =
+    await Promise.all([
+      runAction(getChannel, actor, { channel_id: id }).catch(refuse),
+      runAction(listMessages, actor, {
+        channel_id: id,
+        limit: 100,
+        announcements_only: onlyAnnouncements,
+      }).catch(refuse),
+      isAdmin(actor, "portal"),
+      // ?call=<id>: the call open in the side pane.
+      call
+        ? runAction(listCalls, actor, { channel_id: id }).catch(() => null)
+        : null,
+      // ?readers=<id>: who has read that announcement, for those who may see.
+      readersId
+        ? runAction(getAnnouncement, actor, { id: readersId }).catch(() => null)
+        : null,
+      // ?recording=<id>: a recorded call's video and summary.
+      recording
+        ? runAction(getCallRecordings, actor, { call_id: recording }).catch(
+            (error) => (error instanceof Refusal ? null : "failed")
+          )
+        : null,
+      people(actor),
+    ])
   const reachable = new Set(picks.map((p) => p.id))
   const owner = channel.role === "owner" || admin
   const open = calls?.calls.find(
@@ -235,6 +246,10 @@ export default async function ChannelPage({
         channelId={id}
         ringSeconds={ringing ? RING_SECONDS : undefined}
       />
+    </ChatPane>
+  ) : recorded ? (
+    <ChatPane title="通話錄影" actions={icon(here, "關閉", <XIcon />)}>
+      <Recordings found={recorded} />
     </ChatPane>
   ) : post?.readers && post.channel_id === id ? (
     <ChatPane
