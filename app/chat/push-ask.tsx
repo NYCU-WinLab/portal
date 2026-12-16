@@ -52,7 +52,9 @@ export function PushAsk({ publicKey }: { publicKey: string }) {
     >
       {state === "denied" ? (
         <>
-          <p role="alert">{pushHelp()}，再到 Chat 的「設定」打開通知</p>
+          <p role="alert" className="max-w-measure">
+            {pushHelp()}，再到 Chat 的「設定」打開通知
+          </p>
           <Button variant="outline" onClick={close}>
             知道了
           </Button>
