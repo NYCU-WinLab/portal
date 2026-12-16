@@ -5,6 +5,7 @@ import {
   AgentDispatchClient,
   DataPacket_Kind,
   EgressClient,
+  EgressStatus,
   RoomServiceClient,
   TrackSource,
   WebhookReceiver,
@@ -132,17 +133,27 @@ const egress = () => {
   return new EgressClient(url().replace(/^ws/, "http"), key, secret)
 }
 
-/** The call rooms with a recording running, starting or being saved. */
+/** A recording that is starting or recording. One being saved is over: it
+ * cannot be stopped, and LiveKit may list it as being saved for good. */
+const recording = (e: { status: EgressStatus }) =>
+  e.status === EgressStatus.EGRESS_STARTING ||
+  e.status === EgressStatus.EGRESS_ACTIVE
+
+/** The call rooms being recorded now. */
 export async function recordedRooms() {
   const active = await egress().listEgress({ active: true })
-  return new Set(active.map((e) => e.roomName).filter(isCallRoom))
+  return new Set(
+    active
+      .filter(recording)
+      .map((e) => e.roomName)
+      .filter(isCallRoom)
+  )
 }
 
 /** Stops whatever records a call's room; the file is kept. */
 export async function stopRecording(name: string) {
   const active = await egress().listEgress({ roomName: name, active: true })
-  for (const e of active)
-    // One that is already being saved cannot be stopped again.
+  for (const e of active.filter(recording))
     await egress()
       .stopEgress(e.egressId)
       .catch(() => null)
