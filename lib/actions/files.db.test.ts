@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, mock, test } from "bun:test"
 import { createHash, randomBytes } from "node:crypto"
 import { once } from "node:events"
-import { mkdtemp, readdir, rm } from "node:fs/promises"
+import { mkdtemp, readFile, readdir, rm } from "node:fs/promises"
 import type { AddressInfo } from "node:net"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -556,6 +556,30 @@ test.skipIf(!url)("the sweep removes only what is old", async () => {
   expect(left).toContain(keep.id)
   expect(left).not.toContain(old.id)
   await gone(run(f.renewFileUpload, me.owner, { upload_id: started.upload_id }))
+})
+
+test.skipIf(!url)("the daily list finds each file without Portal", async () => {
+  const dir = await folder(me.owner, "清單")
+  const file = await put(me.owner, 'a "b".txt', "listed", dir.id)
+  const binned = await put(me.owner, "binned.txt", "b", dir.id)
+  await run(f.deleteFile, me.owner, { id: binned.id })
+  await f.writeManifest()
+  const day = new Date().toISOString().slice(0, 10)
+  const lines = (
+    await readFile(join(root, "manifests", `${day}.jsonl`), "utf8")
+  )
+    .trim()
+    .split("\n")
+    .map((line) => JSON.parse(line))
+  expect(lines).toContainEqual({
+    id: await objectOf(file.id),
+    owner: `${TAG}-owner`,
+    path: '清單/a "b".txt',
+    size: 6,
+    sha256: createHash("sha256").update("listed").digest("hex"),
+    trashed: false,
+  })
+  expect(lines.find((l) => l.path === "清單/binned.txt")?.trashed).toBe(true)
 })
 
 test.skipIf(!url)("a link opens its folder and nothing beside it", async () => {

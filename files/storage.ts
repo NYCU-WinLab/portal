@@ -40,6 +40,8 @@ export interface Storage {
   /** The size of a finished object, or null. */
   size(id: string): Promise<number | null>
   read(id: string, range?: { start: number; end: number }): Promise<Readable>
+  /** Keeps the day's list of every file, and drops the oldest lists. */
+  keepManifest(day: string, text: Uint8Array): Promise<void>
   /** Removes everything kept under the id. Safe to repeat. */
   remove(id: string): Promise<void>
 }
@@ -64,12 +66,18 @@ async function syncDir(dir: string) {
  * an empty mount point, and what is written there would fill this machine. */
 const MARK = ".portal-files"
 
+/** A list written after the database was lost must not be the only one. */
+const MANIFESTS = 30
+const MANIFEST = /^\d{4}-\d\d-\d\d\.jsonl$/
+
 /**
  * Storage in one directory, local or NFS:
  *   objects/<2 hex>/<id>   finished files
  *   incoming/<id>          partial files, with <id>.json beside each
  *   receipts/<id>.json     finished files Portal has not heard about
- * All three are on one mount, so moving a file into place is one rename.
+ *   manifests/<day>.jsonl  whose each file is and what it is called, so they
+ *                          can be recovered without Portal's database
+ * All are on one mount, so moving a file into place is one rename.
  */
 export class DirectoryStorage implements Storage {
   /** Bytes held: finished files, and the full size of each upload. */
@@ -160,11 +168,15 @@ export class DirectoryStorage implements Storage {
   }
 
   /** Written aside, synced, then renamed: never half a file. */
-  private async writeJson(path: string, value: unknown) {
+  private writeJson(path: string, value: unknown) {
+    return this.writeWhole(path, JSON.stringify(value))
+  }
+
+  private async writeWhole(path: string, data: string | Uint8Array) {
     const aside = `${path}.tmp`
     const handle = await open(aside, "w")
     try {
-      await handle.writeFile(JSON.stringify(value))
+      await handle.writeFile(data)
       await handle.sync()
     } finally {
       await handle.close()
@@ -274,6 +286,19 @@ export class DirectoryStorage implements Storage {
   async read(id: string, range?: { start: number; end: number }) {
     const handle = await open(this.at("objects", id), "r")
     return handle.createReadStream(range)
+  }
+
+  async keepManifest(day: string, text: Uint8Array) {
+    const name = `${day}.jsonl`
+    if (!MANIFEST.test(name)) throw new Error("bad day")
+    await this.mark()
+    const dir = join(this.root, "manifests")
+    await mkdir(dir, { recursive: true })
+    await this.writeWhole(join(dir, name), text)
+    await syncDir(dir)
+    const kept = (await readdir(dir)).filter((n) => MANIFEST.test(n)).sort()
+    for (const old of kept.slice(0, -MANIFESTS))
+      await rm(join(dir, old), { force: true })
   }
 
   async remove(id: string) {

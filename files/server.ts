@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto"
 import {
   createServer,
   type IncomingMessage,
@@ -187,6 +188,29 @@ export function createFileService(config: Config) {
     await pipeline(await storage.read(id, range ?? undefined), res)
   }
 
+  /** Portal's list of every file, taken only as the ticket describes it. */
+  async function manifest(req: IncomingMessage, res: ServerResponse) {
+    const ticket = await readTicket(
+      keys,
+      bearer(req.headers.authorization),
+      "manifest"
+    )
+    if (!ticket) return end(res, 401, "Ticket refused\n")
+    const parts: Buffer[] = []
+    let size = 0
+    for await (const part of req as AsyncIterable<Buffer>) {
+      size += part.length
+      if (size > ticket.size) break
+      parts.push(part)
+    }
+    const text = Buffer.concat(parts)
+    const sha256 = createHash("sha256").update(text).digest("hex")
+    if (size !== ticket.size || sha256 !== ticket.sha256)
+      return end(res, 400, "Not what the ticket says\n")
+    await storage.keepManifest(new Date().toISOString().slice(0, 10), text)
+    res.writeHead(204).end()
+  }
+
   const server = createServer(async (req, res) => {
     res.setHeader("x-content-type-options", "nosniff")
     // A ticket in the address never reaches another site.
@@ -199,7 +223,9 @@ export function createFileService(config: Config) {
     // needs escaping, so anything escaped is not one.
     const [path, query = ""] = (req.url ?? "").split("?", 2)
     const [, kind, id] =
-      /^\/(healthz|uploads|objects)(?:\/([0-9a-f]{32}))?$/.exec(path) ?? []
+      /^\/(healthz|uploads|objects|manifest)(?:\/([0-9a-f]{32}))?$/.exec(
+        path
+      ) ?? []
     try {
       if (!mount.ready && req.method !== "OPTIONS") {
         // The page must be able to read this answer to wait and go on.
@@ -210,6 +236,8 @@ export function createFileService(config: Config) {
       }
       if (kind === "healthz" && !id) return end(res, 200, "ok\n")
       if (kind === "uploads") return await uploads(req, res, id)
+      if (kind === "manifest" && !id)
+        return req.method === "PUT" ? await manifest(req, res) : end(res, 405)
       if (kind === "objects" && id) {
         if (req.method === "GET" || req.method === "HEAD")
           return await download(
