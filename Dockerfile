@@ -6,7 +6,8 @@ COPY patches ./patches
 RUN bun install --frozen-lockfile
 COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
-RUN bun run build \
+# ci's check job runs the typecheck; a second one here took 22 s.
+RUN SKIP_TYPECHECK=1 bun run build \
  && bun build scripts/migrate.ts --target node --external pg-native --outfile migrate.mjs \
  && bun build scripts/pdf-worker.ts --target node --outfile pdf-worker.mjs
 

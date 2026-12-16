@@ -4,6 +4,9 @@ const nextConfig: NextConfig = {
   // No cacheComponents: every page reads the session, so nothing here
   // prerenders, and the model would only ask for Suspense around each read.
   output: "standalone",
+  // Only the image build sets it: ci typechecks the same files beside it,
+  // and no image is promoted unless that passed.
+  typescript: { ignoreBuildErrors: process.env.SKIP_TYPECHECK === "1" },
   // Trip files (up to 10 MB) and menu photos reach the server as base64 in
   // a server action, a third larger than the file. The proxy has its own
   // limit and cuts what is over it (issue 656), so it must not be lower.

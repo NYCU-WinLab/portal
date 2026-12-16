@@ -6,7 +6,36 @@ on:
     branches: [main]
 
 jobs:
+  # A merged pull request already built and passed these files (its tree is
+  # the squash merge's), so the push to main has nothing left to do and
+  # release ships that image. A direct push, or a main that moved, runs all.
+  built:
+    if: github.event_name == 'push'
+    uses: zyx1121/.github/.github/workflows/built.yml@feat/faster-image
+    permissions:
+      contents: read
+      packages: read
+    with:
+      images: '["ghcr.io/nycu-winlab/portal"]'
+
+  # No next build here: the image job builds. These share 4 cores and the
+  # slowest decides.
   check:
+    needs: built
+    if: ${{ !cancelled() && needs.built.outputs.hit != 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # contract:check compares the contract with main's.
+          fetch-depth: 0
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun run --parallel --no-exit-on-error typecheck lint format:check tokens:check actions:check contract:check
+
+  test:
+    needs: built
+    if: ${{ !cancelled() && needs.built.outputs.hit != 'true' }}
     runs-on: ubuntu-latest
     # A throwaway Postgres for the *.db.test.ts files (issue 503). The mail
     # tests need an empty outbox, so they get a database of their own.
@@ -26,10 +55,7 @@ jobs:
       TEST_DB: postgres://postgres:test@localhost:5432/portal_test
       MAIL_TEST_DATABASE_URL: postgres://postgres:test@localhost:5432/portal_mail_test
     steps:
-      - uses: actions/checkout@v4
-        with:
-          # api:check compares the contract with main's.
-          fetch-depth: 0
+      - uses: actions/checkout@v5
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
       - name: Migrate the test databases
@@ -40,28 +66,29 @@ jobs:
           for v in INBOX PLAYLIST GALLERY KEYS ALIAS STANNY WIKI MUSIC FILES; do
             echo "${v}_TEST_DATABASE_URL=$TEST_DB" >> "$GITHUB_ENV"
           done
-      - run: bun run typecheck
-      - run: bun run lint
-      - run: bun run format:check
-      - run: bun run tokens:check
-      - run: bun run actions:check
-      - run: bun run api:check
-      - run: bun run build
+      - run: bun run test
 
   # Builds the image once, runs deploy/smoke.sh against it and pushes it
   # as candidate-<tree>. promote makes it tree-<tree> once every job passed,
   # and release ships only a tree- image.
   image:
-    uses: zyx1121/.github/.github/workflows/image.yml@main
+    needs: built
+    if: ${{ !cancelled() && needs.built.outputs.hit != 'true' }}
+    uses: zyx1121/.github/.github/workflows/image.yml@feat/faster-image
     permissions:
       contents: read
       packages: write
     with:
       images: '[{"name": "ghcr.io/nycu-winlab/portal"}]'
       smoke: bash deploy/smoke.sh
+      # bun install takes 4 s; its layer took 43 s to download.
+      cache: min
 
+  # built is skipped on a pull request, and a skipped job skips everything
+  # after it unless the condition names the results it needs.
   promote:
-    needs: [check, image]
+    needs: [check, test, image]
+    if: ${{ !cancelled() && needs.check.result == 'success' && needs.test.result == 'success' && needs.image.result == 'success' }}
     uses: zyx1121/.github/.github/workflows/promote.yml@main
     permissions:
       contents: read
