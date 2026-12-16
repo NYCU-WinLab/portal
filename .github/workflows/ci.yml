@@ -74,7 +74,7 @@ jobs:
   image:
     needs: built
     if: ${{ !cancelled() && needs.built.outputs.hit != 'true' }}
-    uses: zyx1121/.github/.github/workflows/image.yml@main
+    uses: zyx1121/.github/.github/workflows/image.yml@feat/host-builder
     permissions:
       contents: read
       packages: write
@@ -95,3 +95,4 @@ jobs:
       packages: write
     with:
       images: '["ghcr.io/nycu-winlab/portal"]'
+# ci/host-builder
