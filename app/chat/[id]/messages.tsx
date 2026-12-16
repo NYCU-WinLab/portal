@@ -1,6 +1,7 @@
 "use client"
 
 import {
+  CloudIcon,
   ImageIcon,
   ImageOffIcon,
   ListTodoIcon,
@@ -53,8 +54,10 @@ import {
 } from "../actions"
 import { CallCard } from "./calls"
 import { reacted, type ShownReaction, shownReactions } from "./reactions"
+import { CloudPicker } from "./cloud-picker"
 import {
   DropOverlay,
+  MAX_BYTES,
   MessageFiles,
   RemovePictures,
   type SentFile,
@@ -125,6 +128,7 @@ export function Messages({
   mentions,
   placeholder,
   canSend,
+  cloud,
   highlight,
   older = false,
   announcer = false,
@@ -142,6 +146,8 @@ export function Messages({
   mentions: Mentionable[]
   placeholder: string
   canSend: boolean
+  /** The lab's own cloud is on, so files can come from it. */
+  cloud: boolean
   /** The seq of a message to scroll to and light up once (a search hit). */
   highlight?: number
   /** These are not the newest messages: sending goes to the newest. */
@@ -241,6 +247,7 @@ export function Messages({
   const uploads = useUploads(channelId, `${me.id}:${channelId}`)
   const dropping = useDroppedFiles(canSend, uploads.add)
   const picker = React.useRef<HTMLInputElement>(null)
+  const [picking, setPicking] = React.useState(false)
 
   // Sending the same content again after a failure is the same message: the
   // portal may have posted it although its answer never came back.
@@ -568,6 +575,15 @@ export function Messages({
               icon: <ImageIcon />,
               onSelect: () => picker.current?.click(),
             },
+            ...(cloud
+              ? [
+                  {
+                    label: "從雲端",
+                    icon: <CloudIcon />,
+                    onSelect: () => setPicking(true),
+                  },
+                ]
+              : []),
           ]}
         />
       )}
@@ -582,6 +598,14 @@ export function Messages({
           e.target.value = ""
         }}
       />
+      {picking && (
+        <CloudPicker
+          max={uploads.room}
+          maxBytes={MAX_BYTES}
+          onPick={uploads.addCloud}
+          onClose={() => setPicking(false)}
+        />
+      )}
       <DropOverlay show={dropping} />
       {announcer && (
         <PostForm

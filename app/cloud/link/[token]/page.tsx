@@ -10,7 +10,7 @@ import { openLink } from "@/lib/actions/files-share"
 import { bytes } from "@/lib/bytes"
 import { filesConfigured } from "@/lib/files"
 
-import { row } from "../../screen"
+import { row } from "../../rows"
 
 export const dynamic = "force-dynamic"
 // The address is the key: no search engine keeps it, and no other site is

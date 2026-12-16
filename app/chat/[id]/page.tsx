@@ -19,6 +19,7 @@ import { requireActor } from "@/lib/auth/session"
 import { avatarSrc } from "@/lib/avatar-src"
 import { removable } from "@/lib/chat/removable"
 import { shownName } from "@/lib/chat/shown-name"
+import { filesConfigured } from "@/lib/files"
 
 import { JoinButton } from "../forms"
 import { CallSlot } from "../call-panel"
@@ -371,6 +372,7 @@ export default async function ChannelPage({
                 : `傳訊息到 # ${channel.name}`
           }
           canSend={canSend}
+          cloud={filesConfigured()}
           called={called}
           renamable={canRename ? channel.members.map((m) => m.id) : []}
           older={older}

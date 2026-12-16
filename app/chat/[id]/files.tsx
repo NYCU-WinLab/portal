@@ -31,7 +31,8 @@ import {
 import { ImageViewer } from "@/components/image-viewer"
 import { cn } from "@/lib/utils"
 
-import { removeFile } from "../actions"
+import { attachCloudFile, removeFile } from "../actions"
+import type { CloudFile } from "./cloud-picker"
 
 // Files in chat (issue 519): what waits under the composer while it
 // uploads, and what a sent message shows. Each file uploads as soon as it
@@ -47,7 +48,7 @@ export type SentFile = {
   height: number | null
 }
 
-const MAX_BYTES = 25 * 1024 * 1024
+export const MAX_BYTES = 25 * 1024 * 1024
 const MAX_FILES = 10
 const url = (id: string, variant: "thumb" | "large" | "full") =>
   `/chat/files/${id}/${variant}`
@@ -74,6 +75,8 @@ type Upload = {
   progress: number
   error?: string
   sent?: SentFile
+  /** Copied from the member's cloud, not sent from this device. */
+  cloud?: CloudFile
   abort?: () => void
 }
 
@@ -152,6 +155,37 @@ export function useUploads(channelId: string, box: string) {
     patch(key, { state: "uploading", progress: 0, abort: () => xhr.abort() })
   }
 
+  async function copy(key: string, from: CloudFile) {
+    patch(key, { state: "uploading" })
+    const { result, error } = await attachCloudFile(channelId, from.id).catch(
+      () => ({ result: undefined, error: "附加失敗" })
+    )
+    if (result)
+      patch(key, {
+        state: "done",
+        progress: 1,
+        sent: { ...result, id: result.attachment_id },
+      })
+    else patch(key, { state: "error", error })
+  }
+
+  function addCloud(files: CloudFile[]) {
+    for (const cloud of files) {
+      const key = crypto.randomUUID()
+      setList((all) => [
+        ...all,
+        {
+          key,
+          file: new File([], cloud.name),
+          cloud,
+          state: "uploading",
+          progress: 0,
+        },
+      ])
+      void copy(key, cloud)
+    }
+  }
+
   function add(files: File[]) {
     const room = MAX_FILES - list.length
     if (files.length > room) toast.error(`一則最多 ${MAX_FILES} 個檔案`)
@@ -184,10 +218,13 @@ export function useUploads(channelId: string, box: string) {
   return {
     list,
     add,
+    addCloud,
+    room: Math.max(0, MAX_FILES - list.length),
     remove,
     retry: (key: string) => {
       const u = list.find((x) => x.key === key)
-      if (u && u.file.size <= MAX_BYTES) start(key, u.file)
+      if (u?.cloud) void copy(key, u.cloud)
+      else if (u && u.file.size <= MAX_BYTES) start(key, u.file)
     },
     ids: list.flatMap((u) => (u.sent ? [u.sent.id] : [])),
     ready: list.length > 0 && list.every((u) => u.state === "done"),
@@ -222,7 +259,9 @@ export function UploadTray({
               {u.state === "error"
                 ? u.error
                 : u.state === "uploading"
-                  ? `上傳中 ${Math.round(u.progress * 100)}%`
+                  ? u.cloud
+                    ? "附加中"
+                    : `上傳中 ${Math.round(u.progress * 100)}%`
                   : size(u.sent?.size ?? u.file.size)}
             </AttachmentDescription>
           </AttachmentContent>

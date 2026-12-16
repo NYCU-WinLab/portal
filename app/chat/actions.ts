@@ -35,7 +35,10 @@ import {
   removeMessageReaction,
 } from "@/lib/actions/chat-reactions"
 import { endCall, getCallToken, startCall } from "@/lib/actions/calls"
-import { removeChatAttachment } from "@/lib/actions/chat-attachments"
+import {
+  attachFileToChat,
+  removeChatAttachment,
+} from "@/lib/actions/chat-attachments"
 import { type Action, errorMessage, runAction } from "@/lib/actions/define"
 import { requireActor } from "@/lib/auth/session"
 
@@ -48,6 +51,18 @@ async function call<T>(action: Action, input: unknown) {
     revalidatePath("/chat", "layout")
     revalidatePath("/inbox/settings")
     return { result }
+  } catch (error) {
+    return { error: errorMessage(error) }
+  }
+}
+
+/** Nothing on the page changes until the message is sent. */
+export async function attachCloudFile(channel_id: string, file_id: string) {
+  const actor = await requireActor("/chat")
+  try {
+    return {
+      result: await runAction(attachFileToChat, actor, { channel_id, file_id }),
+    }
   } catch (error) {
     return { error: errorMessage(error) }
   }

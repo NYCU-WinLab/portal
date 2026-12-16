@@ -3,7 +3,8 @@ import { runAction } from "@/lib/actions/define"
 import { requireActor } from "@/lib/auth/session"
 
 import { FilesPane } from "../files"
-import { CloudScreen, row } from "../screen"
+import { row } from "../rows"
+import { CloudScreen } from "../screen"
 
 export const dynamic = "force-dynamic"
 
