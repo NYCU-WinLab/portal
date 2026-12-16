@@ -41,7 +41,7 @@ function PollCard({
    * chosen, not dots. */
   multiple?: boolean
   closed?: boolean
-  /** When it closes, already in words: "今天 11:00 截止". */
+  /** When it closes, already in words. */
   closes?: React.ReactNode
   /** How many people voted, each once. */
   voters: number

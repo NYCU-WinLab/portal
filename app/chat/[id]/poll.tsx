@@ -23,7 +23,7 @@ export type Me = {
   avatar: string | null
 }
 
-/** "今天 11:00 截止", or with the date on another day. */
+/** When it closes: the time today, with the date on another day. */
 const closing = (at: string) =>
   `${day(at) === day(new Date().toISOString()) ? "今天 " : ""}${stamp(at)} 截止`
 
