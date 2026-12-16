@@ -16,6 +16,8 @@ export class Receipts {
     private keys: Keys,
     private url: string,
     private log: (event: string, fields?: Record<string, unknown>) => void,
+    /** False while the storage is away. */
+    private ready: () => boolean,
     private every = 5_000
   ) {}
 
@@ -30,7 +32,7 @@ export class Receipts {
 
   send = () => {
     this.again = true
-    if (!this.running) void this.drain()
+    if (!this.running && this.ready()) void this.drain()
   }
 
   private async drain() {

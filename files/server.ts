@@ -7,8 +7,9 @@ import { pipeline } from "node:stream/promises"
 
 import { Server as TusServer } from "@tus/server"
 
+import { isTrouble, Mount } from "./mount"
 import { Receipts } from "./receipts"
-import type { Storage } from "./storage"
+import { isFull, type Storage } from "./storage"
 import { type Keys, OBJECT_ID, readTicket } from "./ticket"
 import { UploadStore } from "./upload-store"
 
@@ -22,6 +23,8 @@ export type Config = {
   /** Where receipts go, reached from this machine. */
   receiptsUrl: string
   receiptEvery?: number
+  /** How often the storage is checked, and how long it may take. */
+  checkEvery?: number
   log?: (event: string, fields?: Record<string, unknown>) => void
 }
 
@@ -68,9 +71,23 @@ export function createFileService(config: Config) {
     keys,
     config.receiptsUrl,
     log,
+    () => mount.ready,
     config.receiptEvery
   )
   const store = new UploadStore(storage, receipts.send)
+  const mount: Mount = new Mount(
+    {
+      check: () => storage.check(),
+      up: () => storage.prepare(),
+      back: receipts.send,
+      // What waits on the storage would wait for ever. An upload continues
+      // where it was, a download starts again.
+      down: () => server.closeAllConnections(),
+      log,
+    },
+    config.checkEvery,
+    config.checkEvery
+  )
 
   const tus = new TusServer({
     path: "/uploads",
@@ -94,13 +111,12 @@ export function createFileService(config: Config) {
     },
     onResponseError: (_req, error) => {
       if ("status_code" in error) return undefined
-      const full = ["ENOSPC", "EDQUOT"].includes(
-        String((error as NodeJS.ErrnoException).code)
-      )
       log("upload_failed", { error: String(error) })
-      return full
-        ? { status_code: 507, body: "Storage is full\n" }
-        : { status_code: 500, body: "Upload failed\n" }
+      if (isFull(error)) return { status_code: 507, body: "Storage is full\n" }
+      if (!isTrouble(error))
+        return { status_code: 500, body: "Upload failed\n" }
+      void mount.look()
+      return { status_code: 503, body: "Storage is away\n" }
     },
   })
 
@@ -185,6 +201,13 @@ export function createFileService(config: Config) {
     const [, kind, id] =
       /^\/(healthz|uploads|objects)(?:\/([0-9a-f]{32}))?$/.exec(path) ?? []
     try {
+      if (!mount.ready && req.method !== "OPTIONS") {
+        // The page must be able to read this answer to wait and go on.
+        if (req.headers.origin === config.portalOrigin)
+          res.setHeader("access-control-allow-origin", config.portalOrigin)
+        res.setHeader("retry-after", "5")
+        return end(res, 503, "Storage is away\n")
+      }
       if (kind === "healthz" && !id) return end(res, 200, "ok\n")
       if (kind === "uploads") return await uploads(req, res, id)
       if (kind === "objects" && id) {
@@ -211,12 +234,24 @@ export function createFileService(config: Config) {
         return
       // The path only: the query may hold a ticket.
       log("request_failed", { method: req.method, path, error: String(error) })
+      const trouble = isTrouble(error)
+      if (trouble) void mount.look()
       if (res.headersSent) res.destroy()
-      else end(res, 500, "Failed\n")
+      else end(res, trouble ? 503 : 500, "Failed\n")
     }
   })
   // Node ends a request after 5 minutes by default; a large upload is longer.
   server.requestTimeout = 0
 
-  return { server, receipts }
+  return {
+    server,
+    start() {
+      mount.start()
+      receipts.start()
+    },
+    stop() {
+      mount.stop()
+      receipts.stop()
+    },
+  }
 }

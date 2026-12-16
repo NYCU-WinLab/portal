@@ -5,10 +5,11 @@ import { once } from "node:events"
 import {
   mkdir,
   mkdtemp,
-  readdir,
   readFile,
+  readdir,
   rename,
   rm,
+  rmdir,
   writeFile,
 } from "node:fs/promises"
 import { createServer, type Server } from "node:http"
@@ -54,7 +55,7 @@ async function until(what: () => boolean | Promise<boolean>, ms = 8000) {
   }
 }
 
-async function start() {
+async function start(status = 200) {
   const started = spawn("node", [bundle], {
     env: {
       NODE_ENV: "production",
@@ -63,6 +64,7 @@ async function start() {
       FILES_ROOT: root,
       FILES_KEYS: `${NEW},${OLD}`,
       FILES_TOTAL_TB: "0.00005",
+      FILES_CHECK_MS: "300",
       FILES_URL: base,
       FILES_PORTAL_ORIGIN: PAGE,
       FILES_RECEIPTS_URL: `http://127.0.0.1:${(portal.address() as AddressInfo).port}/receipts`,
@@ -73,7 +75,7 @@ async function start() {
   started.stderr!.on("data", (d) => (logs += d))
   await until(() =>
     fetch(`${base}/healthz`).then(
-      (r) => r.ok,
+      (r) => r.status === status,
       () => false
     )
   )
@@ -100,6 +102,10 @@ beforeAll(async () => {
     bundle,
   ])
   if (!built.success) throw new Error(built.stderr.toString())
+  const init = Bun.spawnSync(["node", bundle, "init"], {
+    env: { PATH: process.env.PATH, FILES_ROOT: root },
+  })
+  if (!init.success) throw new Error(init.stderr.toString())
   portal = createServer(async (req, res) => {
     const receipt = await readTicket(
       keys,
@@ -472,6 +478,70 @@ describe("receipts", () => {
     const id = await store(randomBytes(100))
     await until(async () => (await fetchObject(id)).status === 404)
     answer = "stored"
+  })
+})
+
+describe("storage that goes away", () => {
+  const health = () => fetch(`${base}/healthz`).then((r) => r.status)
+  const away = () => until(async () => (await health()) === 503)
+  const back = () => until(async () => (await health()) === 200)
+
+  test("unmounted: nothing is read, written or called deleted", async () => {
+    const data = randomBytes(1000)
+    const id = await store(data)
+    // The mount is gone, and the empty directory under it shows.
+    await rename(root, `${root}-real`)
+    await mkdir(root)
+    const remove = async () =>
+      fetch(`${base}/objects/${id}`, {
+        method: "DELETE",
+        headers: auth(await ticket({ op: "delete", id })),
+      })
+    // Before a check notices, and after.
+    expect((await remove()).status).toBe(503)
+    await away()
+    expect((await remove()).status).toBe(503)
+    const refused = await create(newId(), 10)
+    expect(refused.status).toBe(503)
+    expect(refused.headers.get("retry-after")).toBe("5")
+
+    // A start without it waits for it.
+    await kill()
+    await start(503)
+    expect(await readdir(root)).toEqual([])
+    await rmdir(root)
+    await rename(`${root}-real`, root)
+    await back()
+    const got = await (await fetchObject(id)).arrayBuffer()
+    expect(sha(new Uint8Array(got))).toBe(sha(data))
+  })
+
+  test("not answering: calls end, and an upload goes on after", async () => {
+    const data = randomBytes(200_000)
+    const id = newId()
+    await create(id, data.length)
+    const socket = await sendPart(id, data.length, 0, data.subarray(0, 100_000))
+    const cut = once(socket, "close")
+    // Opening a pipe nobody writes to waits for ever, like a dead server.
+    const mark = join(root, ".portal-files")
+    await rename(mark, `${mark}-real`)
+    Bun.spawnSync(["mkfifo", mark])
+    await away()
+    await cut
+    // However many ask meanwhile, each hears at once.
+    const asked = performance.now()
+    for (let i = 0; i < 50; i += 1) expect(await health()).toBe(503)
+    expect(performance.now() - asked).toBeLessThan(2000)
+
+    await writeFile(mark, "")
+    await rm(mark)
+    await rename(`${mark}-real`, mark)
+    await back()
+    expect(await offsetOf(id, data.length)).toBe(100_000)
+    const rest = await patch(id, data.length, 100_000, data.subarray(100_000))
+    expect(rest.status).toBe(204)
+    await until(() => !!receiptOf(id))
+    expect(receiptOf(id)!.sha256).toBe(sha(data))
   })
 })
 

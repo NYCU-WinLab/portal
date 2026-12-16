@@ -145,7 +145,7 @@ beforeAll(async () => {
   process.env.FILES_KEYS = key
   const portal = Bun.serve({ port: 0, fetch: (r) => receiptRoute(r) })
   const storage = new DirectoryStorage(root)
-  await storage.prepare()
+  await storage.init()
   const config = {
     storage,
     keys: parseKeys(key),
@@ -155,13 +155,14 @@ beforeAll(async () => {
     receiptEvery: 200,
     log: () => {},
   }
-  const { server, receipts } = createFileService(config)
+  const { server, start, stop } = createFileService(config)
   server.listen(0, "127.0.0.1")
   await once(server, "listening")
-  receipts.start()
   process.env.FILES_URL = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+  start()
+  await until(async () => (await fetch(`${process.env.FILES_URL}/healthz`)).ok)
   close = () => {
-    receipts.stop()
+    stop()
     server.close()
     portal.stop(true)
   }

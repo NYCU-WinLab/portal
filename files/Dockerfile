@@ -10,7 +10,8 @@ RUN bun build files/main.ts --target node --outfile files.mjs
 
 FROM node:24-slim
 WORKDIR /app
-ENV NODE_ENV=production PORT=8080
+# A call to the storage holds a thread until the network answers.
+ENV NODE_ENV=production PORT=8080 UV_THREADPOOL_SIZE=16
 COPY --from=build /app/files.mjs ./files.mjs
 USER node
 EXPOSE 8080
