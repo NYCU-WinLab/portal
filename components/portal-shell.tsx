@@ -3,7 +3,6 @@ import { LaunchTiming } from "@/components/launch-timing"
 import { LiveRefresh } from "@/components/live-refresh"
 import { LiveShell } from "@/components/live-shell"
 import { OfflineSync } from "@/components/offline-sync"
-import { ReleaseDialog } from "@/components/release-dialog"
 import { SearchPalette } from "@/components/search-palette"
 import { ServiceWorker } from "@/components/service-worker"
 import { readUnread } from "@/components/unread-action"
@@ -11,7 +10,6 @@ import { adminAppsOf, type Gated, visibleTo } from "@/lib/actions/authz"
 import { type Actor, runAction } from "@/lib/actions/define"
 import { listQueue, nowPlaying } from "@/lib/actions/music"
 import { getMusicSettings } from "@/lib/actions/music-settings"
-import { getUnseenReleaseNotes } from "@/lib/actions/releases"
 import { MusicDock } from "@/app/music/player-dock"
 import { getSession } from "@/lib/auth/session"
 
@@ -92,14 +90,6 @@ export async function PortalShell({
           nav
         )
       : nav
-  // A page after a deploy with new notes shows what changed.
-  const unseen = session
-    ? await runAction(
-        getUnseenReleaseNotes,
-        { userId: session.user.id, via: "web" },
-        {}
-      ).catch(() => ({ notes: [] }))
-    : { notes: [] }
   // The unread chat count beside the name, on every page (in chat too).
   const unread = session ? await readUnread() : null
   const dock = session
@@ -141,9 +131,9 @@ export async function PortalShell({
       {session && <SearchPalette />}
       {session && <OfflineSync userId={session.user.id} />}
       {session && <ServiceWorker userId={session.user.id} />}
-      {/* Not under the release dialog, where it would expire unseen. */}
-      {session && unseen.notes.length === 0 && <InstallHint />}
-      {unseen.notes.length > 0 && <ReleaseDialog notes={unseen.notes} />}
+      {/* The update dialog is off until releases replace per-deploy notes
+          (issue 661); notes still reach /changelog. */}
+      {session && <InstallHint />}
       {children}
     </LiveShell>
   )
