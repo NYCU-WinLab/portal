@@ -185,13 +185,17 @@ function BentoCard({ href, title, detail, thumb, open }: Look<"bento">) {
   return (
     <div data-slot="object-card" className={frame}>
       {thumb && (
-        <Link href={href} aria-label={title} className="aspect-6/1 bg-muted">
+        <Link
+          href={href}
+          aria-label={title}
+          className="relative aspect-6/1 overflow-hidden bg-muted"
+        >
           {/* eslint-disable-next-line @next/next/no-img-element -- served by /bento behind the session */}
           <img
             src={thumb}
             alt=""
             loading="lazy"
-            className="size-full object-cover"
+            className="absolute inset-0 size-full object-cover"
           />
         </Link>
       )}
@@ -256,7 +260,7 @@ function FileCard({ href, title, detail, preview }: Look<"file">) {
         <Link
           href={href}
           aria-label={title}
-          className="flex aspect-3/2 justify-center overflow-hidden bg-muted"
+          className="relative flex aspect-3/2 justify-center overflow-hidden bg-muted"
         >
           {preview === "pdf" ? (
             <FirstPage file={src} onPages={setPages} />
@@ -266,7 +270,7 @@ function FileCard({ href, title, detail, preview }: Look<"file">) {
               src={src}
               alt=""
               loading="lazy"
-              className="size-full object-cover"
+              className="absolute inset-0 size-full object-cover"
             />
           )}
         </Link>
