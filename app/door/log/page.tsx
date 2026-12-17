@@ -47,7 +47,8 @@ const time = new Intl.DateTimeFormat("zh-TW", {
 })
 
 function outcome(event: DoorEvent) {
-  if (event.ok === null) return `事件 ${event.eventCode}`
+  if (event.ok === null)
+    return event.source === "card" ? `事件 ${event.eventCode}` : "結果未記錄"
   if (event.source === "card") return event.ok ? "通過" : "拒絕"
   return event.ok ? "已開" : "失敗"
 }

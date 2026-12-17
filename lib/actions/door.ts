@@ -6,7 +6,13 @@ import { claimDoorOpening } from "@/lib/actions/api-keys"
 import { announceChange } from "@/lib/actions/changes"
 import { defineAction } from "@/lib/actions/define"
 import { db } from "@/lib/db"
-import { doorCards, doorEvents, user } from "@/lib/db/schema"
+import {
+  type DoorSource,
+  doorCards,
+  doorEvents,
+  doorSources,
+  user,
+} from "@/lib/db/schema"
 import { greet } from "@/lib/display"
 import { doorConfigured, doorState, pulseDoor } from "@/lib/door"
 import { traced } from "@/lib/otel"
@@ -47,6 +53,23 @@ export const openDoor = defineAction({
       .from(user)
       .where(eq(user.id, actor.userId))
     const name = member?.name ?? "成員"
+    // An Actor["via"] that is not a door source fails typecheck here, before
+    // the database CHECK could refuse it after the door opened.
+    const source: DoorSource = actor.via
+    // The attempt is written before the relay is pulsed: when the insert
+    // fails the door stays shut, so no opening is ever missing from the log.
+    // Its result is written after; if that write fails the row stays with ok
+    // null (result not recorded), and the member still gets the real answer.
+    const [event] = await db
+      .insert(doorEvents)
+      .values({
+        source,
+        userId: actor.userId,
+        name,
+        tokenId: actor.tokenId,
+        ip: actor.ip,
+      })
+      .returning({ id: doorEvents.id })
     const started = performance.now()
     let error: string | null = null
     try {
@@ -54,16 +77,17 @@ export const openDoor = defineAction({
     } catch (cause) {
       error = cause instanceof Error ? cause.message : "門禁沒有回應"
     }
-    await db.insert(doorEvents).values({
-      source: actor.via,
-      userId: actor.userId,
-      name,
-      ok: error === null,
-      error,
-      latencyMs: Math.round(performance.now() - started),
-      tokenId: actor.tokenId,
-      ip: actor.ip,
-    })
+    await db
+      .update(doorEvents)
+      .set({
+        ok: error === null,
+        error,
+        latencyMs: Math.round(performance.now() - started),
+      })
+      .where(eq(doorEvents.id, event.id))
+      .catch((cause) =>
+        console.error("door event result not recorded", event.id, cause)
+      )
     // The relay may have fired even when its answer was lost, so a failure
     // never claims the door stayed shut.
     if (error) throw new Error(`開門的請求失敗（${error}），門不一定有開`)
@@ -72,12 +96,12 @@ export const openDoor = defineAction({
   },
 })
 
-const source = z.enum(["web", "mcp", "api", "app", "card"])
+const source = z.enum(doorSources)
 
 export type DoorEvent = {
   id: string
   at: Date
-  source: "web" | "mcp" | "api" | "app" | "card"
+  source: DoorSource
   userId: string | null
   name: string
   ok: boolean | null
@@ -92,7 +116,7 @@ export const listDoorEvents = defineAction({
   admin: "door",
   title: "開門紀錄",
   description:
-    "Door openings, newest first, for door admins only: presses on /door (web), presses by an agent (mcp), calls to POST /api/door/open with a member's door token (api) and card swipes (card, timed by the reader's clock). ok is null for reader events that are neither a grant nor a known denial. Page back with before set to the id of the last event returned.",
+    "Door openings, newest first, for door admins only: presses on /door (web), presses by an agent (mcp), calls to POST /api/door/open with a member's door token (api), presses in the lab's iOS app (app) and card swipes (card, timed by the reader's clock). ok is null for reader events that are neither a grant nor a known denial, and for a press whose result was not recorded (it may have opened). Page back with before set to the id of the last event returned.",
   kind: "query",
   input: z.object({
     limit: z.number().int().min(1).max(500).default(100),

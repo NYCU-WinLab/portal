@@ -3,7 +3,12 @@ import { z } from "zod"
 
 import { defineAction } from "@/lib/actions/define"
 import { db } from "@/lib/db"
-import { apiKeys, doorCards, doorEvents } from "@/lib/db/schema"
+import {
+  apiKeys,
+  doorCards,
+  doorEvents,
+  type DoorSource,
+} from "@/lib/db/schema"
 
 // What every member may see of the door about themselves: the cards that
 // are theirs and the openings under their name. Adding, removing and
@@ -77,7 +82,7 @@ export const listMyDoorEvents = defineAction({
     return {
       events: rows.map(({ cardId, ...event }) => ({
         ...event,
-        source: event.source as "web" | "mcp" | "api" | "app" | "card",
+        source: event.source as DoorSource,
         card: cardId ? masked(cardId) : null,
       })),
     }
