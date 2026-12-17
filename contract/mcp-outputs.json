@@ -11428,6 +11428,7 @@
             "source": {
               "enum": [
                 "api",
+                "app",
                 "card",
                 "mcp",
                 "web"
@@ -16076,6 +16077,7 @@
             "source": {
               "enum": [
                 "api",
+                "app",
                 "card",
                 "mcp",
                 "web"

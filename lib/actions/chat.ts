@@ -24,7 +24,12 @@ import {
   deleteAttachments,
 } from "@/lib/actions/chat-attachments"
 import { isRef, plainText, refsIn } from "@/lib/actions/cards"
-import { type Actor, defineAction, Refusal } from "@/lib/actions/define"
+import {
+  type Actor,
+  defineAction,
+  inPerson,
+  Refusal,
+} from "@/lib/actions/define"
 import { agentHasThread, queueAgentNotices } from "@/lib/actions/agent-notices"
 import { announcementMarks, unreadAnnouncements } from "@/lib/actions/bulletin"
 import { callsFor } from "@/lib/actions/call-cards"
@@ -126,7 +131,7 @@ export function originOf(actor: Actor) {
   if (actor.agent === "stanny") return { origin: "agent", client: "Stanny" }
   if (actor.agent === "account")
     return { origin: "agent", client: actor.client ?? null }
-  if (actor.via === "web") return { origin: "human", client: null }
+  if (inPerson(actor)) return { origin: "human", client: null }
   return {
     origin: "agent",
     client: actor.client ?? (actor.via === "api" ? "API key" : "MCP client"),

@@ -456,6 +456,7 @@ import {
   unblockInboxSender,
 } from "@/lib/actions/inbox-safety"
 import {
+  addAppDevice,
   addPushDevice,
   listPushDevices,
   removePushDevice,
@@ -611,6 +612,7 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       unblockInboxSender,
       listPushDevices,
       addPushDevice,
+      addAppDevice,
       removePushDevice,
     ],
   },

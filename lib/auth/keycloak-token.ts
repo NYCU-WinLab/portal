@@ -63,6 +63,21 @@ export async function verifiedAccessClaims(token: string, audience: string) {
   return claims as typeof claims & { sub: string }
 }
 
+/** The member whose Keycloak account signed in here, or TokenRefused. A
+ * service account, or someone who never signed in, has no such row. */
+async function memberOf(sub: string) {
+  const [link] = await db
+    .select({ userId: account.userId })
+    .from(account)
+    .where(and(eq(account.providerId, "keycloak"), eq(account.accountId, sub)))
+  if (!link)
+    throw new TokenRefused(
+      403,
+      "sign in at the portal website once, then connect again"
+    )
+  return link.userId
+}
+
 /** The member a Keycloak access token acts for, or TokenRefused. */
 export async function verifyKeycloakToken(
   token: string,
@@ -71,25 +86,32 @@ export async function verifyKeycloakToken(
   const claims = await verifiedAccessClaims(token, audience)
   if (claims.azp !== mcpClient())
     throw new TokenRefused(401, "token not issued for this MCP server")
-  // The member is whoever signed in here with this Keycloak account. A
-  // service account, or someone who never signed in, has no such row.
-  const [link] = await db
-    .select({ userId: account.userId })
-    .from(account)
-    .where(
-      and(eq(account.providerId, "keycloak"), eq(account.accountId, claims.sub))
-    )
-  if (!link)
-    throw new TokenRefused(
-      403,
-      "sign in at the portal website once, then connect again"
-    )
   return {
-    userId: link.userId,
+    userId: await memberOf(claims.sub),
     clientId: claims.azp,
     scopes: String(claims.scope ?? "")
       .split(" ")
       .filter(Boolean),
     expiresAt: claims.exp,
   }
+}
+
+// The lab's own apps (the iOS app, NYCU-WinLab/ios) sign in at Keycloak with
+// the public client portal-app (NYCU-WinLab/pki keycloak/mcp/portal-app.json):
+// PKCE, its redirect is the app's own scheme, and its tokens carry the
+// audience below. Such a token is the member on their own device, as a
+// browser session is: /api/actions runs every action in a member app with it.
+const appClient = () =>
+  process.env.KEYCLOAK_APP_CLIENT_ID?.trim() || "portal-app"
+export const appAudience = "https://portal.winlab.tw/api"
+
+/** Whether a bearer token is a JWT (a Keycloak token), not a portal key. */
+export const isJwt = (token: string) => /^[\w-]+\.[\w-]+\.[\w-]+$/.test(token)
+
+/** The member an access token from the lab's app acts for, or TokenRefused. */
+export async function verifyAppToken(token: string) {
+  const claims = await verifiedAccessClaims(token, appAudience)
+  if (claims.azp !== appClient())
+    throw new TokenRefused(401, "token not issued for the lab's app")
+  return { userId: await memberOf(claims.sub), expiresAt: claims.exp }
 }

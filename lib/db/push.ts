@@ -42,6 +42,34 @@ export const pushSubscriptions = pgTable(
   ]
 )
 
+/** One install of the lab's iOS app that agreed to notifications (APNs).
+ * token is the app's device token, voip_token its PushKit token for
+ * incoming calls (null until the app has one); server is the APNs server
+ * the build talks to. Like a browser, an install belongs to the member who
+ * last registered it. */
+export const apnsDevices = pgTable(
+  "apns_devices",
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    userId: uuid()
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    token: text().notNull().unique(),
+    voipToken: text().unique(),
+    server: text().notNull(),
+    device: text().notNull(),
+    createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+    lastSuccessAt: timestamp({ withTimezone: true }),
+  },
+  (table) => [
+    index().on(table.userId),
+    check(
+      "apns_devices_server",
+      sql`${table.server} in ('sandbox', 'production')`
+    ),
+  ]
+)
+
 /** A push waiting to go out, queued in the transaction that caused it and
  * deleted once tried. The text is read when it is sent, so a message
  * deleted or read meanwhile is not pushed. */

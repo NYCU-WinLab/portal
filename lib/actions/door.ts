@@ -72,12 +72,12 @@ export const openDoor = defineAction({
   },
 })
 
-const source = z.enum(["web", "mcp", "api", "card"])
+const source = z.enum(["web", "mcp", "api", "app", "card"])
 
 export type DoorEvent = {
   id: string
   at: Date
-  source: "web" | "mcp" | "api" | "card"
+  source: "web" | "mcp" | "api" | "app" | "card"
   userId: string | null
   name: string
   ok: boolean | null

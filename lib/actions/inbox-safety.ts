@@ -10,7 +10,12 @@
 import { and, count, eq, gt, inArray, isNull, sql } from "drizzle-orm"
 import { z } from "zod"
 
-import { type Actor, defineAction, Refusal } from "@/lib/actions/define"
+import {
+  type Actor,
+  defineAction,
+  inPerson,
+  Refusal,
+} from "@/lib/actions/define"
 import { type MailMode, mailModes } from "@/lib/actions/inbox-mail"
 import { resolveRecipients } from "@/lib/actions/member-aliases"
 import { db, type Db } from "@/lib/db"
@@ -37,7 +42,7 @@ export const clientRef = z
 
 /** Whether an agent, not the member on the web, is acting. */
 export const isAgent = (actor: Actor) =>
-  actor.via !== "web" || actor.agent === "stanny"
+  !inPerson(actor) || actor.agent === "stanny"
 
 /** The post a client_ref already made as the member, if any, with its
  * thread (the root's id). */

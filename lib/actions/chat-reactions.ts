@@ -10,7 +10,12 @@ import {
   type Who,
 } from "@/lib/actions/chat"
 import { NAMES } from "@/lib/actions/chat-names"
-import { type Actor, defineAction, Refusal } from "@/lib/actions/define"
+import {
+  type Actor,
+  defineAction,
+  inPerson,
+  Refusal,
+} from "@/lib/actions/define"
 import { queueChatEvents } from "@/lib/actions/inbox-events"
 import { reactionsFor } from "@/lib/actions/message-reactions"
 import { normalizeEmoji } from "@/lib/chat/emoji"
@@ -72,7 +77,7 @@ async function reacting(
   actor: Actor,
   input: { message_id: string; emoji: string }
 ) {
-  if (actor.agent !== "account" && (actor.via !== "web" || actor.agent))
+  if (actor.agent !== "account" && (!inPerson(actor) || actor.agent))
     throw new Refusal("agent 只能用自己的帳號加表情，先用 register_agent 註冊")
   await requireActive(actor)
   const found = await readable(actor, input.message_id)
