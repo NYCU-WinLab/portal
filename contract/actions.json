@@ -14665,7 +14665,7 @@
   {
     "name": "list_door_events",
     "title": "開門紀錄",
-    "description": "Door openings, newest first, for door admins only: presses on /door (web), presses by an agent (mcp), calls to POST /api/door/open with a member's door token (api) and card swipes (card, timed by the reader's clock). ok is null for reader events that are neither a grant nor a known denial. Page back with before set to the id of the last event returned.",
+    "description": "Door openings, newest first, for door admins only: presses on /door (web), presses by an agent (mcp), calls to POST /api/door/open with a member's door token (api), presses in the lab's iOS app (app) and card swipes (card, timed by the reader's clock). ok is null for reader events that are neither a grant nor a known denial, and for a press whose result was not recorded (it may have opened). Page back with before set to the id of the last event returned.",
     "kind": "query",
     "app": "door",
     "admin": "door",

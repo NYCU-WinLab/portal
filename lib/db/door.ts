@@ -27,8 +27,8 @@ export type DoorSource = (typeof doorSources)[number]
 
 // Every attempt to open the lab door, from one of doorSources; card swipes
 // are reported by hams-bridge. name is who it was at the time: the member's
-// name for a press, the card holder's for a swipe ("卡片" when the card had
-// none).
+// name for a press, the card holder's for a swipe (a placeholder name when
+// the card had none).
 // A card swipe's at is the reader's clock; ok is null for reader events that
 // are neither a grant nor a known denial, and for a press whose result was
 // never written (the row goes in before the relay is pulsed).
