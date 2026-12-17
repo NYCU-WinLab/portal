@@ -183,7 +183,8 @@ export async function runWithKey(
       action,
       {
         userId: holder.userId,
-        via: "api",
+        // The app is the member in person on their own phone (inPerson).
+        via: holder.app ? "app" : "api",
         tokenId: holder.app ? undefined : holder.keyId,
         ip,
         service: holder.service,

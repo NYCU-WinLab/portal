@@ -12,11 +12,13 @@ import { Refusal } from "@/lib/refusal"
 /**
  * Who is acting: the signed-in member, and whether through a page, an MCP
  * client or an API key on /api/actions (recorded on the action's span).
- * tokenId (the API key's id) and ip come only with via api.
+ * tokenId (the API key's id) and ip come only with via api. via app is the
+ * lab's iOS app on the member's own phone, signed in at Keycloak as on the
+ * website: the member in person, like web (inPerson).
  */
 export type Actor = {
   userId: string
-  via: "web" | "mcp" | "api"
+  via: "web" | "mcp" | "api" | "app"
   tokenId?: string
   ip?: string
   // Set when a service key runs the action: the service's name. userId is
@@ -137,6 +139,11 @@ export function requireAgentMay(actor: Actor, name: string) {
 
 /** Names of every action created, for the registry check. */
 export const defined = new Set<string>()
+
+/** Whether the member is acting in person: on the website or in the lab's
+ * app, not through a program they gave a key or an MCP client. */
+export const inPerson = (actor: Pick<Actor, "via">) =>
+  actor.via === "web" || actor.via === "app"
 
 export function defineAction<Input extends z.ZodObject, Output>(
   action: Action<Input, Output>

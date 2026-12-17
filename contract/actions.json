@@ -14633,7 +14633,7 @@
     "kind": "query",
     "app": "door",
     "admin": "door",
-    "hash": "6286f0c391cbc7bf",
+    "hash": "f9d848404d0baa7f",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -14653,6 +14653,7 @@
             "web",
             "mcp",
             "api",
+            "app",
             "card"
           ],
           "type": "string"
@@ -14730,6 +14731,7 @@
               "source": {
                 "enum": [
                   "api",
+                  "app",
                   "card",
                   "mcp",
                   "web"
@@ -18974,7 +18976,7 @@
     "description": "The signed-in member's own door openings, newest first: presses on /door (web), by an agent (mcp), with one of their API keys (api, with the key's name) and swipes of their card (card, with its last 4 digits). ok is null for reader events that are neither a grant nor a known denial. Page back with before set to the id of the last event returned.",
     "kind": "query",
     "app": "door",
-    "hash": "bf0cdaaa0f4b8640",
+    "hash": "118f7573944de658",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -19059,6 +19061,7 @@
               "source": {
                 "enum": [
                   "api",
+                  "app",
                   "card",
                   "mcp",
                   "web"

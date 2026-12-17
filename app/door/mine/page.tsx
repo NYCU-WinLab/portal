@@ -30,6 +30,7 @@ const sources = {
   web: "網頁",
   mcp: "MCP",
   api: "API",
+  app: "App",
   card: "刷卡",
 } as const
 

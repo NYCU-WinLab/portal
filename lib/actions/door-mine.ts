@@ -77,7 +77,7 @@ export const listMyDoorEvents = defineAction({
     return {
       events: rows.map(({ cardId, ...event }) => ({
         ...event,
-        source: event.source as "web" | "mcp" | "api" | "card",
+        source: event.source as "web" | "mcp" | "api" | "app" | "card",
         card: cardId ? masked(cardId) : null,
       })),
     }

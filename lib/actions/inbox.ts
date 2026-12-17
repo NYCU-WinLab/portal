@@ -21,7 +21,12 @@ import {
 import { unreadAnnouncements } from "@/lib/actions/bulletin"
 import { openDmChannel } from "@/lib/actions/chat"
 import { resolveRecipients } from "@/lib/actions/member-aliases"
-import { type Actor, defineAction, Refusal } from "@/lib/actions/define"
+import {
+  type Actor,
+  defineAction,
+  inPerson,
+  Refusal,
+} from "@/lib/actions/define"
 import { isLabMember } from "@/lib/auth/member"
 import { db, type Db } from "@/lib/db"
 import { queueAgentNotices } from "@/lib/actions/agent-notices"
@@ -79,7 +84,7 @@ const INBOX_ROLES = ["from", "to", "assignee"]
  * itself. Stanny is an agent even though it runs inside the portal. */
 function originOf(actor: Actor) {
   if (actor.agent === "stanny") return { origin: "agent", client: "Stanny" }
-  if (actor.via === "web") return { origin: "human", client: null }
+  if (inPerson(actor)) return { origin: "human", client: null }
   return {
     origin: "agent",
     client: actor.client ?? (actor.via === "api" ? "API key" : "MCP client"),
@@ -89,7 +94,7 @@ function originOf(actor: Actor) {
 /** The reader's mark on a thread: the member on the web reads up to seq,
  * anything else only sees. */
 const readMark = (actor: Actor, seq: number, at: Date) =>
-  actor.via === "web" && !actor.agent
+  inPerson(actor) && !actor.agent
     ? { lastReadSeq: sql`greatest(${chatThreadFollows.lastReadSeq}, ${seq})` }
     : { agentSeenAt: at }
 
@@ -306,7 +311,7 @@ async function startThread(
         createdAt: now,
       })
       .returning({ id: chatMessages.id })
-    const web = actor.via === "web" && !actor.agent
+    const web = inPerson(actor) && !actor.agent
     await tx.insert(chatThreadFollows).values([
       {
         threadRootId: root.id,
@@ -712,7 +717,7 @@ export const getInboxThread = defineAction({
         .orderBy(asc(chatMessages.seq)),
     ])
     // An agent's reading is recorded, never as the member's.
-    if (actor.via !== "web" || actor.agent)
+    if (!inPerson(actor) || actor.agent)
       await db
         .update(chatThreadFollows)
         .set({ agentSeenAt: new Date() })
