@@ -1,0 +1,2 @@
+ALTER TABLE "door_events" DROP CONSTRAINT "door_events_source";--> statement-breakpoint
+ALTER TABLE "door_events" ADD CONSTRAINT "door_events_source" CHECK ("door_events"."source" in ('web', 'mcp', 'api', 'app', 'card'));

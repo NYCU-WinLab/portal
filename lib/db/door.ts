@@ -18,12 +18,20 @@ import {
 import { apiKeys } from "@/lib/db/api-keys"
 import { user } from "@/lib/db/auth-schema"
 
-// Every attempt to open the lab door: a press on /door (web), an agent
-// pressing for a member (mcp), or a swipe at the card reader (card), which
-// hams-bridge reports. name is who it was at the time: the member's name for
-// a press, the card holder's for a swipe ("卡片" when the card had none).
+// Where an opening came from: a press on /door (web), an agent pressing for
+// a member (mcp), a member's API key (api), the lab's iOS app (app), or a
+// swipe at the card reader (card). The CHECK below and the door actions read
+// this list, so a new source is added here once.
+export const doorSources = ["web", "mcp", "api", "app", "card"] as const
+export type DoorSource = (typeof doorSources)[number]
+
+// Every attempt to open the lab door, from one of doorSources; card swipes
+// are reported by hams-bridge. name is who it was at the time: the member's
+// name for a press, the card holder's for a swipe (a placeholder name when
+// the card had none).
 // A card swipe's at is the reader's clock; ok is null for reader events that
-// are neither a grant nor a known denial.
+// are neither a grant nor a known denial, and for a press whose result was
+// never written (the row goes in before the relay is pulsed).
 export const doorEvents = pgTable(
   "door_events",
   {
@@ -51,7 +59,7 @@ export const doorEvents = pgTable(
     index().on(table.tokenId),
     check(
       "door_events_source",
-      sql`${table.source} in ('web', 'mcp', 'api', 'card')`
+      sql`${table.source} in (${sql.raw(doorSources.map((s) => `'${s}'`).join(", "))})`
     ),
     check(
       "door_events_card_shape",
