@@ -14,13 +14,14 @@ import { namesOf, nicknamesOf } from "@/lib/actions/chat-names"
 import { plainText } from "@/lib/actions/cards"
 import { defineAction, Refusal, runAction } from "@/lib/actions/define"
 import { db, type Db } from "@/lib/db"
-import { user } from "@/lib/db/auth-schema"
+import { account, user } from "@/lib/db/auth-schema"
 import { chatCalls } from "@/lib/db/chat-calls"
 import { agents, chatChannels, chatMembers, chatMessages } from "@/lib/db/chat"
 import { announcements } from "@/lib/db/bulletin"
 import { inboxSettings } from "@/lib/db/inbox"
 import { apnsDevices, pushQueue, pushSubscriptions } from "@/lib/db/push"
 import { apnsConfigured, sendApns } from "@/lib/apns"
+import { appSessionIds } from "@/lib/keycloak"
 import { emitErrorLog } from "@/lib/otel"
 import {
   type PushPayload,
@@ -171,6 +172,7 @@ export const addAppDevice = defineAction({
       voipToken: input.voip_token ?? null,
       server: input.server,
       device: input.device,
+      sessionId: actor.session ?? null,
     }
     const id = await db.transaction(async (tx) => {
       // A VoIP token moves with its install: drop it from an older row.
@@ -409,9 +411,12 @@ export async function sendQueued() {
         .where(inArray(inboxSettings.userId, userIds)),
     ])
     const showText = new Set(settings.filter((s) => s.preview).map((s) => s.id))
+    const signedIn = await phonesSignedIn(apps)
     for (const item of taken) {
       const mine = targets.filter((t) => t.userId === item.userId)
-      const phones = apps.filter((t) => t.userId === item.userId)
+      const phones = apps.filter(
+        (t) => t.userId === item.userId && signedIn.has(t.id)
+      )
       if (!mine.length && !phones.length) continue
       const composed = await compose(item, showText.has(item.userId))
       if (!composed) continue
@@ -442,6 +447,39 @@ export async function sendQueued() {
       }
     }
   }
+}
+
+/** The phones whose sign-in still holds. A phone whose Keycloak session is
+ * gone (revoked, or ended where the app could not tell the portal) is
+ * dropped here, before anything is sent to it. No answer from Keycloak is
+ * no reason to drop one: it stays and gets the push. */
+async function phonesSignedIn(phones: (typeof apnsDevices.$inferSelect)[]) {
+  const kept = new Set(phones.filter((p) => !p.sessionId).map((p) => p.id))
+  const checked = phones.filter((p) => p.sessionId)
+  if (!checked.length) return kept
+  const subs = await db
+    .select({ userId: account.userId, sub: account.accountId })
+    .from(account)
+    .where(
+      and(
+        eq(account.providerId, "keycloak"),
+        inArray(account.userId, [...new Set(checked.map((p) => p.userId))])
+      )
+    )
+  const live = new Map(
+    await Promise.all(
+      subs.map(async (s) => [s.userId, await appSessionIds(s.sub)] as const)
+    )
+  )
+  const ended: string[] = []
+  for (const phone of checked) {
+    const sessions = live.get(phone.userId)
+    if (sessions && !sessions.has(phone.sessionId!)) ended.push(phone.id)
+    else kept.add(phone.id)
+  }
+  if (ended.length)
+    await db.delete(apnsDevices).where(inArray(apnsDevices.id, ended))
+  return kept
 }
 
 /** One push to an install of the iOS app: an incoming call through PushKit

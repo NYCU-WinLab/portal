@@ -13,6 +13,9 @@ const KEYS = ["alice", "bob", "carol"]
 
 type Payload = { title: string; body: string; url: string; tag: string }
 const sent: { endpoint: string; payload: Payload }[] = []
+const sentApns: string[] = []
+// The Keycloak sessions of the app that still exist, by Keycloak id.
+const appSessions = new Map<string, Set<string> | null>()
 
 if (url) {
   const keycloak = await import("@/lib/keycloak")
@@ -21,6 +24,14 @@ if (url) {
     realmAccounts: async () => [],
     systemAccountIds: async () => new Set<string>(),
     projectGroups: async () => [],
+    appSessionIds: async (sub: string) => appSessions.get(sub) ?? null,
+  }))
+  mock.module("@/lib/apns", () => ({
+    apnsConfigured: () => true,
+    sendApns: async (push: { token: string }) => {
+      sentApns.push(push.token)
+      return "sent"
+    },
   }))
   const auth = await import("@/lib/auth/member")
   mock.module("@/lib/auth/member", () => ({
@@ -248,5 +259,51 @@ test.skipIf(!url)(
       .where(eq(schema.chatCalls.id, call.id))
     await send(web.alice, channel_id, "y")
     expect((await flush())[0].payload.body).not.toBe("來電")
+  }
+)
+
+test.skipIf(!url)(
+  "a phone whose app sign-in ended is dropped, not pushed",
+  async () => {
+    const sub = `${TAG}-kc`
+    await db.insert(schema.account).values({
+      accountId: sub,
+      providerId: "keycloak",
+      userId: web.carol.userId,
+      updatedAt: new Date(),
+    })
+    const token = (n: number) => `${TAG.slice(6)}${n}`.padStart(64, "0")
+    const phone = (n: number, session?: string) =>
+      run<{ id: string }>(
+        pu.addAppDevice,
+        { ...web.carol, via: "app", session } as never,
+        { token: token(n), server: "sandbox", device: `iPhone ${n}` }
+      )
+    const live = await phone(1, "live")
+    const ended = await phone(2, "ended")
+    const old = await phone(3)
+    const { channel_id } = await run<{ channel_id: string }>(
+      ch.openDm,
+      web.alice,
+      { with: u("carol") }
+    )
+
+    // Keycloak has no answer: every phone still gets it.
+    sentApns.length = 0
+    await send(web.alice, channel_id, "keycloak down")
+    await flush()
+    expect(sentApns.sort()).toEqual([token(1), token(2), token(3)].sort())
+
+    appSessions.set(sub, new Set(["live"]))
+    sentApns.length = 0
+    await send(web.alice, channel_id, "after the revoke")
+    await flush()
+    expect(sentApns.sort()).toEqual([token(1), token(3)].sort())
+    const left = await db
+      .select({ id: schema.apnsDevices.id })
+      .from(schema.apnsDevices)
+      .where(eq(schema.apnsDevices.userId, web.carol.userId))
+    expect(left.map((r) => r.id).sort()).toEqual([live.id, old.id].sort())
+    expect(left.map((r) => r.id)).not.toContain(ended.id)
   }
 )

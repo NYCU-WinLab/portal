@@ -58,6 +58,10 @@ export const apnsDevices = pgTable(
     voipToken: text().unique(),
     server: text().notNull(),
     device: text().notNull(),
+    // The Keycloak session (sid) of the app's sign-in. Once it ends (revoked,
+    // or signed out where the app could not say so) the phone gets no more
+    // pushes. Null for a row from before this column: no check.
+    sessionId: text(),
     createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
     lastSuccessAt: timestamp({ withTimezone: true }),
   },

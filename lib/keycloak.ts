@@ -186,6 +186,27 @@ async function adminGet<T>(path: string, timeoutMs?: number): Promise<T> {
 }
 
 /**
+ * The ids of a member's Keycloak sessions in the lab's app (portal-app),
+ * by their Keycloak id; null when there is no answer (KEYCLOAK_APP_CLIENT_UUID
+ * unset, Keycloak down or refusing). The app signs in with offline_access,
+ * so its sessions are offline sessions, and their id is the access token's
+ * sid. The client's uuid comes from the environment because the portal
+ * client holds only view-users, which cannot look clients up.
+ */
+export async function appSessionIds(sub: string): Promise<Set<string> | null> {
+  const client = process.env.KEYCLOAK_APP_CLIENT_UUID?.trim()
+  if (!client) return null
+  try {
+    const sessions = await adminGet<{ id: string }[]>(
+      `/users/${encodeURIComponent(sub)}/offline-sessions/${encodeURIComponent(client)}`
+    )
+    return new Set(sessions.map((s) => s.id))
+  } catch {
+    return null
+  }
+}
+
+/**
  * Status and cohort of everyone in the realm's /lab-member groups, by
  * Keycloak id: /lab-member/master gives the status, /lab-member/114 the
  * cohort (民國 admission year). Someone in two status groups gets the one

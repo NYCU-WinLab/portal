@@ -1,0 +1,1 @@
+ALTER TABLE "apns_devices" ADD COLUMN "session_id" text;
