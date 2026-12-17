@@ -156,6 +156,7 @@ export default async function BentoPage() {
                   mine={mine?.lines ?? []}
                   members={members}
                   me={actor.userId}
+                  toRate={focus.toRate}
                 />
               </div>
             </div>

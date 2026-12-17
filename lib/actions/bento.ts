@@ -1,5 +1,15 @@
 import { Refusal } from "./define"
-import { and, asc, desc, eq, sql } from "drizzle-orm"
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  exists,
+  gte,
+  isNotNull,
+  isNull,
+  sql,
+} from "drizzle-orm"
 import { z } from "zod"
 
 import { isAdmin, requireAdmin } from "@/lib/actions/authz"
@@ -43,6 +53,90 @@ async function lockOrder(tx: Tx, orderId: string, open = true) {
   if (!order) throw new Refusal("找不到這張訂單")
   if (open && order.status !== "open") throw new Refusal("這張訂單已經關了")
   return order
+}
+
+/**
+ * How far back "your last bento" reaches: a member back after a longer
+ * break is not held up by a meal from weeks ago.
+ */
+export const RATE_LAST_BENTO_DAYS = 14
+
+/**
+ * The dishes of the member's last bento that they have not rated: their
+ * lines on their most recent closed order within RATE_LAST_BENTO_DAYS,
+ * each dish once. Stars are per member and dish, so a dish rated on an
+ * earlier day already counts. A dish since removed from the menu cannot
+ * be rated and is skipped. Empty when there is nothing to rate.
+ */
+async function unratedLastBento(userId: string) {
+  const since = taipeiToday(
+    new Date(Date.now() - RATE_LAST_BENTO_DAYS * 24 * 60 * 60 * 1000)
+  )
+  const [last] = await db
+    .select({ id: bentoOrders.id, date: bentoOrders.date })
+    .from(bentoOrders)
+    .where(
+      and(
+        eq(bentoOrders.status, "closed"),
+        gte(bentoOrders.date, since),
+        exists(
+          db
+            .select({ one: sql`1` })
+            .from(bentoOrderItems)
+            .where(
+              and(
+                eq(bentoOrderItems.orderId, bentoOrders.id),
+                eq(bentoOrderItems.userId, userId)
+              )
+            )
+        )
+      )
+    )
+    .orderBy(desc(bentoOrders.date), desc(bentoOrders.createdAt))
+    .limit(1)
+  if (!last) return []
+  const rows = await db
+    .selectDistinctOn([bentoOrderItems.menuItemId], {
+      menuItemId: bentoOrderItems.menuItemId,
+      name: bentoMenuItems.name,
+    })
+    .from(bentoOrderItems)
+    .innerJoin(
+      bentoMenuItems,
+      eq(bentoMenuItems.id, bentoOrderItems.menuItemId)
+    )
+    .leftJoin(
+      bentoRatings,
+      and(
+        eq(bentoRatings.menuItemId, bentoOrderItems.menuItemId),
+        eq(bentoRatings.userId, userId)
+      )
+    )
+    .where(
+      and(
+        eq(bentoOrderItems.orderId, last.id),
+        eq(bentoOrderItems.userId, userId),
+        isNotNull(bentoOrderItems.menuItemId),
+        isNull(bentoRatings.score)
+      )
+    )
+  return rows.map((row) => ({
+    menuItemId: row.menuItemId as string,
+    name: row.name,
+    orderId: last.id,
+    date: last.date,
+  }))
+}
+
+/** Refuses to take a new order while the member's last bento is unrated. */
+async function requireLastBentoRated(userId: string) {
+  const unrated = await unratedLastBento(userId)
+  if (unrated.length === 0) return
+  throw new Refusal(
+    `先評上次的便當才能點餐：${unrated
+      .map((dish) => `${dish.name}(menuItemId ${dish.menuItemId})`)
+      .join("、")}。在點餐視窗按星星，或用 rate_bento_dish 評 1 到 5 顆星。`
+  )
 }
 
 export const listBentoOrders = defineAction({
@@ -124,7 +218,7 @@ export const getBentoOrder = defineAction({
   name: "get_bento_order",
   title: "訂單內容",
   description:
-    "One lunch order in full: the order (date, batch, status), its restaurant with the menu (with each dish's average stars) and option groups to order from, every line (id, member, menuItemId, dish, picked options, price), the signed-in member's own stars per menuItemId, totals per member, and a tally per dish and option combination as the restaurant would take it.",
+    "One lunch order in full: the order (date, batch, status), its restaurant with the menu (with each dish's average stars) and option groups to order from, every line (id, member, menuItemId, dish, picked options, price), the signed-in member's own stars per menuItemId, toRate (on an open order: the dishes of the member's last bento, from their latest closed order in the past 14 days, that they must rate with rate_bento_dish before ordering again; empty when none), totals per member, and a tally per dish and option combination as the restaurant would take it.",
   kind: "query",
   input: z.object({ orderId: id }),
   run: async (actor, { orderId }) => {
@@ -140,61 +234,69 @@ export const getBentoOrder = defineAction({
       .from(bentoOrders)
       .where(eq(bentoOrders.id, orderId))
     if (!order) throw new Refusal("找不到這張訂單")
-    const [[restaurant], sameDay, lines, menu, optionGroups, myRatings] =
-      await Promise.all([
-        db
-          .select({
-            id: bentoRestaurants.id,
-            name: bentoRestaurants.name,
-            phone: bentoRestaurants.phone,
-            mapUrl: bentoRestaurants.mapUrl,
-            menuImage: bentoMenuImages.updatedAt,
-          })
-          .from(bentoRestaurants)
-          .leftJoin(
-            bentoMenuImages,
-            eq(bentoMenuImages.restaurantId, bentoRestaurants.id)
+    const [
+      [restaurant],
+      sameDay,
+      lines,
+      menu,
+      optionGroups,
+      myRatings,
+      toRate,
+    ] = await Promise.all([
+      db
+        .select({
+          id: bentoRestaurants.id,
+          name: bentoRestaurants.name,
+          phone: bentoRestaurants.phone,
+          mapUrl: bentoRestaurants.mapUrl,
+          menuImage: bentoMenuImages.updatedAt,
+        })
+        .from(bentoRestaurants)
+        .leftJoin(
+          bentoMenuImages,
+          eq(bentoMenuImages.restaurantId, bentoRestaurants.id)
+        )
+        .where(eq(bentoRestaurants.id, order.restaurantId)),
+      db
+        .select({ id: bentoOrders.id })
+        .from(bentoOrders)
+        .where(eq(bentoOrders.date, order.date))
+        .orderBy(asc(bentoOrders.createdAt)),
+      db
+        .select({
+          id: bentoOrderItems.id,
+          userId: bentoOrderItems.userId,
+          member: user.name,
+          menuItemId: bentoOrderItems.menuItemId,
+          name: bentoOrderItems.name,
+          options: bentoOrderItems.options,
+          price: bentoOrderItems.price,
+          createdAt: bentoOrderItems.createdAt,
+        })
+        .from(bentoOrderItems)
+        .innerJoin(user, eq(user.id, bentoOrderItems.userId))
+        .where(eq(bentoOrderItems.orderId, orderId))
+        .orderBy(asc(bentoOrderItems.createdAt)),
+      loadMenu(order.restaurantId),
+      loadOptionGroups(order.restaurantId),
+      db
+        .select({
+          menuItemId: bentoRatings.menuItemId,
+          score: bentoRatings.score,
+        })
+        .from(bentoRatings)
+        .innerJoin(
+          bentoMenuItems,
+          eq(bentoMenuItems.id, bentoRatings.menuItemId)
+        )
+        .where(
+          and(
+            eq(bentoRatings.userId, actor.userId),
+            eq(bentoMenuItems.restaurantId, order.restaurantId)
           )
-          .where(eq(bentoRestaurants.id, order.restaurantId)),
-        db
-          .select({ id: bentoOrders.id })
-          .from(bentoOrders)
-          .where(eq(bentoOrders.date, order.date))
-          .orderBy(asc(bentoOrders.createdAt)),
-        db
-          .select({
-            id: bentoOrderItems.id,
-            userId: bentoOrderItems.userId,
-            member: user.name,
-            menuItemId: bentoOrderItems.menuItemId,
-            name: bentoOrderItems.name,
-            options: bentoOrderItems.options,
-            price: bentoOrderItems.price,
-            createdAt: bentoOrderItems.createdAt,
-          })
-          .from(bentoOrderItems)
-          .innerJoin(user, eq(user.id, bentoOrderItems.userId))
-          .where(eq(bentoOrderItems.orderId, orderId))
-          .orderBy(asc(bentoOrderItems.createdAt)),
-        loadMenu(order.restaurantId),
-        loadOptionGroups(order.restaurantId),
-        db
-          .select({
-            menuItemId: bentoRatings.menuItemId,
-            score: bentoRatings.score,
-          })
-          .from(bentoRatings)
-          .innerJoin(
-            bentoMenuItems,
-            eq(bentoMenuItems.id, bentoRatings.menuItemId)
-          )
-          .where(
-            and(
-              eq(bentoRatings.userId, actor.userId),
-              eq(bentoMenuItems.restaurantId, order.restaurantId)
-            )
-          ),
-      ])
+        ),
+      order.status === "open" ? unratedLastBento(actor.userId) : [],
+    ])
 
     const people = new Map<
       string,
@@ -256,6 +358,7 @@ export const getBentoOrder = defineAction({
       myRatings: Object.fromEntries(
         myRatings.map((row) => [row.menuItemId, row.score])
       ),
+      toRate,
       people: [...people.values()].sort(
         (a, b) => b.total - a.total || a.name.localeCompare(b.name)
       ),
@@ -298,7 +401,7 @@ export const addBentoOrderItem = defineAction({
   name: "add_bento_order_item",
   title: "點餐",
   description:
-    "Orders one or more dishes on an open order for the signed-in member, all or nothing. Each item has menuItemId from the order's menu (get_bento_order), optionValueIds picking one value in every required group and at most one in a group that is not multiple, and quantity (1 to 10 lines). A bento admin may order for another member with userId. Confirm the dishes and options with the member first.",
+    "Orders one or more dishes on an open order for the signed-in member, all or nothing. Each item has menuItemId from the order's menu (get_bento_order), optionValueIds picking one value in every required group and at most one in a group that is not multiple, and quantity (1 to 10 lines). A bento admin may order for another member with userId. Refused until the member has rated every dish of their last bento (toRate in get_bento_order): ask the member for the stars and call rate_bento_dish first. Confirm the dishes and options with the member first.",
   kind: "mutation",
   additive: true,
   input: z.object({
@@ -322,7 +425,10 @@ export const addBentoOrderItem = defineAction({
   }),
   run: async (actor, { orderId, items, userId }) => {
     const forUser = userId ?? actor.userId
+    // An admin ordering for someone else is not held up: only the member
+    // can rate their own dish, and they are asked next time they order.
     if (forUser !== actor.userId) await requireAdmin(actor, "bento")
+    else await requireLastBentoRated(actor.userId)
     return db.transaction(async (tx) => {
       const order = await lockOrder(tx, orderId)
       const groups = await loadOptionGroups(order.restaurantId)
@@ -436,11 +542,12 @@ export const copyBentoOrder = defineAction({
   name: "copy_bento_order",
   title: "偷學",
   description:
-    "Copies another member's lines on an open order as the signed-in member's own, replacing whatever the member had ordered there. Prices and options are copied as they were ordered.",
+    "Copies another member's lines on an open order as the signed-in member's own, replacing whatever the member had ordered there. Prices and options are copied as they were ordered. Refused, like add_bento_order_item, until the member's last bento is rated.",
   kind: "mutation",
   input: z.object({ orderId: id, fromUserId: id }),
   run: async (actor, { orderId, fromUserId }) => {
     if (fromUserId === actor.userId) throw new Refusal("不能偷學自己")
+    await requireLastBentoRated(actor.userId)
     return db.transaction(async (tx) => {
       await lockOrder(tx, orderId)
       const source = await tx

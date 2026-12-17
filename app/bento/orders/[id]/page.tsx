@@ -73,6 +73,7 @@ export default async function OrderPage({
                   mine={mine?.lines ?? []}
                   members={members}
                   me={actor.userId}
+                  toRate={data.toRate}
                   defaultOpen={ordering}
                 />
               )}

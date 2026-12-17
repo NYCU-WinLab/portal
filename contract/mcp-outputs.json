@@ -3205,6 +3205,41 @@
         ],
         "type": "object"
       },
+      "toRate": {
+        "anyOf": [
+          {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "date": {
+                  "type": "string"
+                },
+                "menuItemId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "orderId": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "menuItemId",
+                "name",
+                "orderId",
+                "date"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          {
+            "items": {},
+            "type": "array"
+          }
+        ]
+      },
       "totals": {
         "additionalProperties": false,
         "properties": {
@@ -3233,6 +3268,7 @@
       "optionGroups",
       "lines",
       "myRatings",
+      "toRate",
       "people",
       "dishes",
       "totals"

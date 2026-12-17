@@ -25,7 +25,7 @@ import { report } from "@/lib/report"
 
 import { order } from "./actions"
 import { RemoveLineButton } from "./orders/[id]/order-actions"
-import { DishRating } from "./rating"
+import { DishRating, RateDish } from "./rating"
 
 type Dish = {
   id: string
@@ -97,6 +97,7 @@ export function OrderDialog({
   mine,
   members,
   me,
+  toRate = [],
   trigger = <Button>點餐</Button>,
   defaultOpen = false,
 }: {
@@ -114,6 +115,8 @@ export function OrderDialog({
   /** Given to bento admins only: who they can order for. */
   members?: Member[]
   me: string
+  /** The member's last bento, still unrated: ordering waits for the stars. */
+  toRate?: { menuItemId: string; name: string }[]
   trigger?: React.ReactElement
   /** Open from the start, for a link that says to order. */
   defaultOpen?: boolean
@@ -162,6 +165,9 @@ export function OrderDialog({
     (group) =>
       group.required && !group.values.some((value) => picked.includes(value.id))
   )
+  // Rating comes first only for your own order; an admin ordering for
+  // someone else is not held up by their own stars.
+  const rating = toRate.length > 0 && (forUser ?? me) === me
   const total = cart.reduce((sum, item) => sum + item.each * item.quantity, 0)
   const count = cart.reduce((sum, item) => sum + item.quantity, 0)
   const inCart = (dishId: string) =>
@@ -378,6 +384,26 @@ export function OrderDialog({
                 </ul>
               </section>
             )}
+            {rating && (
+              <section className="flex flex-col">
+                <h3 className="pb-1 text-muted-foreground">先評上次的便當</h3>
+                <ul className="flex flex-col">
+                  {toRate.map((dish) => (
+                    <li
+                      key={dish.menuItemId}
+                      className="flex min-h-12 items-center gap-4 border-b border-border"
+                    >
+                      <span className="min-w-0 flex-1">{dish.name}</span>
+                      <RateDish
+                        menuItemId={dish.menuItemId}
+                        name={dish.name}
+                        score={null}
+                      />
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
             {members && (
               <div className="flex flex-col gap-2">
                 <Label htmlFor="bento-for">幫誰點</Label>
@@ -390,55 +416,61 @@ export function OrderDialog({
                 />
               </div>
             )}
-            <div className="flex flex-col gap-4">
-              <Input
-                type="search"
-                placeholder="搜尋菜名"
-                aria-label="搜尋菜名"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-              />
-              {shown.length === 0 ? (
-                <EmptyState
-                  noun="菜"
-                  query={query.trim() || undefined}
-                  onClearQuery={() => setQuery("")}
+            {!rating && (
+              <div className="flex flex-col gap-4">
+                <Input
+                  type="search"
+                  placeholder="搜尋菜名"
+                  aria-label="搜尋菜名"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
                 />
-              ) : (
-                [...categories].map(([category, dishes]) => (
-                  <section key={category} className="flex flex-col">
-                    {category && (
-                      <h3 className="pb-1 text-muted-foreground">{category}</h3>
-                    )}
-                    <ul className="flex flex-col">
-                      {dishes.map((item) => (
-                        <li key={item.id} className="border-b border-border">
-                          <button
-                            type="button"
-                            onClick={() => choose(item)}
-                            className="flex min-h-12 w-full items-center gap-4 text-left transition-colors duration-state outline-none hover:text-muted-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
-                          >
-                            <span className="min-w-0 flex-1">{item.name}</span>
-                            {inCart(item.id) > 0 && (
-                              <span className="shrink-0 text-primary tabular-nums">
-                                × {inCart(item.id)}
+                {shown.length === 0 ? (
+                  <EmptyState
+                    noun="菜"
+                    query={query.trim() || undefined}
+                    onClearQuery={() => setQuery("")}
+                  />
+                ) : (
+                  [...categories].map(([category, dishes]) => (
+                    <section key={category} className="flex flex-col">
+                      {category && (
+                        <h3 className="pb-1 text-muted-foreground">
+                          {category}
+                        </h3>
+                      )}
+                      <ul className="flex flex-col">
+                        {dishes.map((item) => (
+                          <li key={item.id} className="border-b border-border">
+                            <button
+                              type="button"
+                              onClick={() => choose(item)}
+                              className="flex min-h-12 w-full items-center gap-4 text-left transition-colors duration-state outline-none hover:text-muted-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+                            >
+                              <span className="min-w-0 flex-1">
+                                {item.name}
                               </span>
-                            )}
-                            <DishRating
-                              rating={item.rating}
-                              ratings={item.ratings}
-                            />
-                            <span className="shrink-0 text-muted-foreground tabular-nums">
-                              {item.price}
-                            </span>
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  </section>
-                ))
-              )}
-            </div>
+                              {inCart(item.id) > 0 && (
+                                <span className="shrink-0 text-primary tabular-nums">
+                                  × {inCart(item.id)}
+                                </span>
+                              )}
+                              <DishRating
+                                rating={item.rating}
+                                ratings={item.ratings}
+                              />
+                              <span className="shrink-0 text-muted-foreground tabular-nums">
+                                {item.price}
+                              </span>
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    </section>
+                  ))
+                )}
+              </div>
+            )}
           </fieldset>
         )}
         <DialogFooter className={footer}>
@@ -465,7 +497,10 @@ export function OrderDialog({
               >
                 取消
               </DialogClose>
-              <Button disabled={pending || count === 0} onClick={submit}>
+              <Button
+                disabled={pending || rating || count === 0}
+                onClick={submit}
+              >
                 {pending
                   ? "點餐中…"
                   : count === 0
