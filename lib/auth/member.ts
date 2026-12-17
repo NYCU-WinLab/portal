@@ -3,6 +3,7 @@ import { and, eq, gt } from "drizzle-orm"
 import { db } from "@/lib/db"
 import {
   account,
+  apnsDevices,
   calendarLinks,
   calendarSources,
   oauthRefreshToken,
@@ -121,6 +122,7 @@ async function remember(userId: string, member: boolean) {
       await tx
         .delete(pushSubscriptions)
         .where(eq(pushSubscriptions.userId, userId))
+      await tx.delete(apnsDevices).where(eq(apnsDevices.userId, userId))
       // Their linked calendar stops showing to the lab with them.
       await tx.delete(calendarLinks).where(eq(calendarLinks.userId, userId))
       await tx.delete(calendarSources).where(eq(calendarSources.userId, userId))

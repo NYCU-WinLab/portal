@@ -66,6 +66,8 @@ type KeyHolder = {
   // MCP for being a device's own (a push subscription, a call's media
   // credential) included.
   app?: true
+  // With app: the Keycloak session the app signed in with.
+  session?: string
 }
 
 /** The key in the Authorization header, or the response refusing it.
@@ -107,9 +109,9 @@ export async function authenticate(
 
 /** The member a token from the lab's app acts for, while still in the lab. */
 async function appHolder(token: string): Promise<KeyHolder | Response> {
-  let userId
+  let userId, session
   try {
-    ;({ userId } = await verifyAppToken(token))
+    ;({ userId, session } = await verifyAppToken(token))
   } catch (error) {
     if (!(error instanceof TokenRefused)) throw error
     return refuse(error.status, error.message, { key: "app" })
@@ -122,7 +124,13 @@ async function appHolder(token: string): Promise<KeyHolder | Response> {
       key: "app",
     })
   }
-  return { userId, keyId: "app", apps: new Set(memberApiAppKeys), app: true }
+  return {
+    userId,
+    keyId: "app",
+    apps: new Set(memberApiAppKeys),
+    app: true,
+    session,
+  }
 }
 
 /** Whether the key may call this action at all: on MCP, in an app, in
@@ -185,6 +193,7 @@ export async function runWithKey(
         userId: holder.userId,
         // The app is the member in person on their own phone (inPerson).
         via: holder.app ? "app" : "api",
+        session: holder.session,
         tokenId: holder.app ? undefined : holder.keyId,
         ip,
         service: holder.service,

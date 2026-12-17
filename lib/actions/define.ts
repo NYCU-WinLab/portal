@@ -34,6 +34,8 @@ export type Actor = {
   // The name the calling client gives itself (User-Agent), for the inbox
   // to show beside an agent's post. Self-reported.
   client?: string
+  // Only with via app: the Keycloak session (sid) the app signed in with.
+  session?: string
 }
 
 /**

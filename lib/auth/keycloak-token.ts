@@ -108,10 +108,16 @@ export const appAudience = "https://portal.winlab.tw/api"
 /** Whether a bearer token is a JWT (a Keycloak token), not a portal key. */
 export const isJwt = (token: string) => /^[\w-]+\.[\w-]+\.[\w-]+$/.test(token)
 
-/** The member an access token from the lab's app acts for, or TokenRefused. */
+/** The member an access token from the lab's app acts for, or TokenRefused.
+ * session is the Keycloak session of that sign-in (sid): the push sender
+ * asks Keycloak whether it still exists before pushing to the phone. */
 export async function verifyAppToken(token: string) {
   const claims = await verifiedAccessClaims(token, appAudience)
   if (claims.azp !== appClient())
     throw new TokenRefused(401, "token not issued for the lab's app")
-  return { userId: await memberOf(claims.sub), expiresAt: claims.exp }
+  return {
+    userId: await memberOf(claims.sub),
+    expiresAt: claims.exp,
+    session: typeof claims.sid === "string" ? claims.sid : undefined,
+  }
 }
