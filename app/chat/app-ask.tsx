@@ -39,7 +39,7 @@ export function AppAsk({
       aria-label="iPhone app"
       className="flex flex-col gap-3 border-b border-border px-3 pb-4"
     >
-      <p>{installed ? "用 WinLab app 打開？" : "WinLab 有 iPhone app 了"}</p>
+      <p>{installed ? "改用 app 看？" : "改用 iPhone app？"}</p>
       <div className="flex gap-2 *:flex-1">
         <Button variant="outline" onClick={close}>
           不用
