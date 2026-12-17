@@ -386,9 +386,7 @@ export function OrderDialog({
             )}
             {rating && (
               <section className="flex flex-col">
-                <h3 className="pb-1 text-muted-foreground">
-                  先評上次的便當，評完就能點
-                </h3>
+                <h3 className="pb-1 text-muted-foreground">先評上次的便當</h3>
                 <ul className="flex flex-col">
                   {toRate.map((dish) => (
                     <li
