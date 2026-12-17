@@ -88,7 +88,7 @@ export const listPushDevices = defineAction({
         ...rows.map((r) => ({
           id: r.id,
           device: r.device,
-          kind: "browser" as const,
+          kind: "browser" as "browser" | "app",
           // Lets a page tell which row is the browser it runs in.
           endpoint: actor.via === "web" ? r.endpoint : undefined,
           added_at: r.createdAt.toISOString(),
@@ -97,7 +97,7 @@ export const listPushDevices = defineAction({
         ...apps.map((r) => ({
           id: r.id,
           device: r.device,
-          kind: "app" as const,
+          kind: "app" as "browser" | "app",
           endpoint: undefined,
           added_at: r.createdAt.toISOString(),
           last_push_at: r.lastSuccessAt?.toISOString() ?? null,
