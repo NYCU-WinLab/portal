@@ -10,7 +10,9 @@ import {
   runAction,
 } from "@/lib/actions/define"
 import { actions, appOfAction } from "@/lib/actions/registry"
-import { apiApps } from "@/lib/api-apps"
+import { apiApps, memberApiAppKeys } from "@/lib/api-apps"
+import { isJwt, TokenRefused, verifyAppToken } from "@/lib/auth/keycloak-token"
+import { isLabMember } from "@/lib/auth/member"
 import { clientName } from "@/lib/client-name"
 import contract from "@/contract/actions.json"
 import { recordRefusal } from "@/lib/otel"
@@ -59,6 +61,11 @@ type KeyHolder = {
   actions?: Set<string>
   agent?: "stanny" | "account"
   agentId?: string
+  // Set for a token from the lab's own app: the member on their own
+  // device, who may run what a browser session may, the actions kept off
+  // MCP for being a device's own (a push subscription, a call's media
+  // credential) included.
+  app?: true
 }
 
 /** The key in the Authorization header, or the response refusing it.
@@ -75,10 +82,12 @@ export async function authenticate(
     agents = false,
   }: { touch?: boolean; stanny?: boolean; agents?: boolean } = {}
 ): Promise<KeyHolder | Response> {
-  const token = /^Bearer (\S{1,256})$/i.exec(
+  const token = /^Bearer (\S{1,4096})$/i.exec(
     request.headers.get("authorization") ?? ""
   )?.[1]
   if (!token) return refuse(401, "missing bearer key")
+  if (isJwt(token)) return appHolder(token)
+  if (token.length > 256) return refuse(401, "invalid or revoked key")
   if (token.startsWith("wst_") && !stanny)
     return refuse(403, "a Stanny session cannot be used here")
   if (token.startsWith("wag_") && !agents)
@@ -96,11 +105,32 @@ export async function authenticate(
   }
 }
 
+/** The member a token from the lab's app acts for, while still in the lab. */
+async function appHolder(token: string): Promise<KeyHolder | Response> {
+  let userId
+  try {
+    ;({ userId } = await verifyAppToken(token))
+  } catch (error) {
+    if (!(error instanceof TokenRefused)) throw error
+    return refuse(error.status, error.message, { key: "app" })
+  }
+  try {
+    if (!(await isLabMember(userId)))
+      return refuse(403, "no longer a lab member", { key: "app" })
+  } catch {
+    return refuse(503, "cannot reach Keycloak to check membership", {
+      key: "app",
+    })
+  }
+  return { userId, keyId: "app", apps: new Set(memberApiAppKeys), app: true }
+}
+
 /** Whether the key may call this action at all: on MCP, in an app, in
  * one of the key's apps, and on a Stanny session's list. Admin rights are
  * runAction's to check. */
 function reachable(action: Action, holder: KeyHolder) {
   const app = appOfAction.get(action.name)
+  if (holder.app) return !!app && holder.apps.has(app)
   return (
     !action.mcpExcludedBecause &&
     !!app &&
@@ -122,7 +152,7 @@ export async function runWithKey(
   const action = actions.find((a) => a.name === name)
   // The name comes from the URL: capped, so a span never carries a long one.
   const who = { action: name.slice(0, 64), key: holder.keyId }
-  if (!action || action.mcpExcludedBecause)
+  if (!action || (action.mcpExcludedBecause && !holder.app))
     return refuse(404, `no action ${name}`, who)
   const app = appOfAction.get(name)
   if (!reachable(action, holder))
@@ -154,7 +184,7 @@ export async function runWithKey(
       {
         userId: holder.userId,
         via: "api",
-        tokenId: holder.keyId,
+        tokenId: holder.app ? undefined : holder.keyId,
         ip,
         service: holder.service,
         client: clientName(request),

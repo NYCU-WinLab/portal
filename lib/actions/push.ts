@@ -19,7 +19,8 @@ import { chatCalls } from "@/lib/db/chat-calls"
 import { agents, chatChannels, chatMembers, chatMessages } from "@/lib/db/chat"
 import { announcements } from "@/lib/db/bulletin"
 import { inboxSettings } from "@/lib/db/inbox"
-import { pushQueue, pushSubscriptions } from "@/lib/db/push"
+import { apnsDevices, pushQueue, pushSubscriptions } from "@/lib/db/push"
+import { apnsConfigured, sendApns } from "@/lib/apns"
 import { emitErrorLog } from "@/lib/otel"
 import {
   type PushPayload,
@@ -60,6 +61,15 @@ export const listPushDevices = defineAction({
   kind: "query",
   input: z.object({}),
   run: async (actor) => {
+    const apps = await db
+      .select({
+        id: apnsDevices.id,
+        device: apnsDevices.device,
+        createdAt: apnsDevices.createdAt,
+        lastSuccessAt: apnsDevices.lastSuccessAt,
+      })
+      .from(apnsDevices)
+      .where(eq(apnsDevices.userId, actor.userId))
     const rows = await db
       .select({
         id: pushSubscriptions.id,
@@ -74,14 +84,23 @@ export const listPushDevices = defineAction({
     return {
       available: pushConfigured(),
       public_key: pushPublicKey(),
-      devices: rows.map((r) => ({
-        id: r.id,
-        device: r.device,
-        // Lets a page tell which row is the browser it runs in.
-        endpoint: actor.via === "web" ? r.endpoint : undefined,
-        added_at: r.createdAt.toISOString(),
-        last_push_at: r.lastSuccessAt?.toISOString() ?? null,
-      })),
+      devices: [
+        ...rows.map((r) => ({
+          id: r.id,
+          device: r.device,
+          // Lets a page tell which row is the browser it runs in.
+          endpoint: actor.via === "web" ? r.endpoint : undefined,
+          added_at: r.createdAt.toISOString(),
+          last_push_at: r.lastSuccessAt?.toISOString() ?? null,
+        })),
+        ...apps.map((r) => ({
+          id: r.id,
+          device: r.device,
+          endpoint: undefined,
+          added_at: r.createdAt.toISOString(),
+          last_push_at: r.lastSuccessAt?.toISOString() ?? null,
+        })),
+      ].sort((a, b) => a.added_at.localeCompare(b.added_at)),
     }
   },
 })
@@ -124,6 +143,59 @@ export const addPushDevice = defineAction({
   },
 })
 
+export const addAppDevice = defineAction({
+  name: "add_app_device",
+  title: "開啟這支手機的通知",
+  description:
+    "Saves the lab's iOS app's push tokens for the signed-in member: token for notifications and voip_token for incoming calls, from the APNs server the build talks to. An install another member registered before is taken over.",
+  kind: "mutation",
+  idempotent: true,
+  mcpExcludedBecause:
+    "A push token comes only from the app on the device that will show the notifications.",
+  input: z.object({
+    token: z.string().regex(/^[0-9a-f]{64,200}$/),
+    voip_token: z
+      .string()
+      .regex(/^[0-9a-f]{64,200}$/)
+      .nullish(),
+    server: z.enum(["sandbox", "production"]),
+    device,
+  }),
+  run: async (actor, input) => {
+    if (!apnsConfigured()) throw new Refusal("通知還沒開放")
+    const values = {
+      userId: actor.userId,
+      token: input.token,
+      voipToken: input.voip_token ?? null,
+      server: input.server,
+      device: input.device,
+    }
+    const id = await db.transaction(async (tx) => {
+      // A VoIP token moves with its install: drop it from an older row.
+      if (input.voip_token)
+        await tx
+          .update(apnsDevices)
+          .set({ voipToken: null })
+          .where(
+            and(
+              eq(apnsDevices.voipToken, input.voip_token),
+              sql`${apnsDevices.token} <> ${input.token}`
+            )
+          )
+      const [row] = await tx
+        .insert(apnsDevices)
+        .values(values)
+        .onConflictDoUpdate({
+          target: apnsDevices.token,
+          set: { ...values, createdAt: sql`now()`, lastSuccessAt: null },
+        })
+        .returning({ id: apnsDevices.id })
+      return row.id
+    })
+    return { id }
+  },
+})
+
 export const removePushDevice = defineAction({
   name: "remove_push_device",
   title: "移除通知裝置",
@@ -149,7 +221,18 @@ export const removePushDevice = defineAction({
         )
       )
       .returning({ id: pushSubscriptions.id })
-    return { removed: removed.length }
+    const apps = input.id
+      ? await db
+          .delete(apnsDevices)
+          .where(
+            and(
+              eq(apnsDevices.userId, actor.userId),
+              eq(apnsDevices.id, input.id)
+            )
+          )
+          .returning({ id: apnsDevices.id })
+      : []
+    return { removed: removed.length + apps.length }
   },
 })
 
@@ -169,7 +252,9 @@ type Item = typeof pushQueue.$inferSelect
 async function compose(
   item: Item,
   showText: boolean
-): Promise<PushPayload | null> {
+): Promise<
+  (PushPayload & { call?: { id: string; channelId: string } }) | null
+> {
   if (Date.now() - item.createdAt.getTime() > STALE_MS) return null
   if (item.kind === "announcement") {
     const [post] = await db
@@ -271,6 +356,7 @@ async function compose(
       body: said("來電"),
       url: `/chat/${m.channelId}?call=${call.id}`,
       tag,
+      call: { id: call.id, channelId: m.channelId },
     }
   return {
     title: who,
@@ -301,11 +387,17 @@ export async function sendQueued() {
     })
     if (!taken.length) return
     const userIds = [...new Set(taken.map((t) => t.userId))]
-    const [targets, settings] = await Promise.all([
+    const [targets, apps, settings] = await Promise.all([
       db
         .select()
         .from(pushSubscriptions)
         .where(inArray(pushSubscriptions.userId, userIds)),
+      apnsConfigured()
+        ? db
+            .select()
+            .from(apnsDevices)
+            .where(inArray(apnsDevices.userId, userIds))
+        : [],
       db
         .select({
           id: inboxSettings.userId,
@@ -317,7 +409,8 @@ export async function sendQueued() {
     const showText = new Set(settings.filter((s) => s.preview).map((s) => s.id))
     for (const item of taken) {
       const mine = targets.filter((t) => t.userId === item.userId)
-      if (!mine.length) continue
+      const phones = apps.filter((t) => t.userId === item.userId)
+      if (!mine.length && !phones.length) continue
       const composed = await compose(item, showText.has(item.userId))
       if (!composed) continue
       // The icon's number as of this push, the header's count.
@@ -326,8 +419,10 @@ export async function sendQueued() {
         { userId: item.userId, via: "web" },
         {}
       ).catch(() => null)
-      const payload = { ...composed, badge: unread?.count }
-      for (const target of mine) {
+      const { call, ...shown } = composed
+      const payload = { ...shown, badge: unread?.count }
+      for (const phone of phones) await pushToApp(phone, payload, call)
+      for (const target of pushConfigured() ? mine : []) {
         const result = await sendPush(target, payload)
         if (result === "sent")
           await db
@@ -347,10 +442,66 @@ export async function sendQueued() {
   }
 }
 
+/** One push to an install of the iOS app: an incoming call through PushKit
+ * when the app has a VoIP token (it rings like a phone call), anything else
+ * as a notification. */
+async function pushToApp(
+  phone: typeof apnsDevices.$inferSelect,
+  payload: PushPayload,
+  call: { id: string; channelId: string } | undefined
+) {
+  const voip = !!(call && phone.voipToken)
+  const result = await sendApns(
+    voip
+      ? {
+          token: phone.voipToken!,
+          server: phone.server as "sandbox" | "production",
+          type: "voip",
+          payload: {
+            call_id: call!.id,
+            channel_id: call!.channelId,
+            from: payload.title,
+          },
+        }
+      : {
+          token: phone.token,
+          server: phone.server as "sandbox" | "production",
+          type: "alert",
+          collapseId: payload.tag,
+          payload: {
+            aps: {
+              alert: { title: payload.title, body: payload.body },
+              sound: "default",
+              "thread-id": payload.tag,
+              ...(payload.badge === undefined ? {} : { badge: payload.badge }),
+            },
+            url: payload.url,
+          },
+        }
+  )
+  if (result === "sent")
+    await db
+      .update(apnsDevices)
+      .set({ lastSuccessAt: sql`now()` })
+      .where(eq(apnsDevices.id, phone.id))
+  else if (result === "gone")
+    await (voip
+      ? db
+          .update(apnsDevices)
+          .set({ voipToken: null })
+          .where(eq(apnsDevices.id, phone.id))
+      : db.delete(apnsDevices).where(eq(apnsDevices.id, phone.id)))
+  else
+    emitErrorLog(new Error(`apns failed: ${result.failed}`), {
+      "push.device": phone.id,
+      "push.type": voip ? "voip" : "alert",
+    })
+}
+
 /** Sends after every change that may have queued a push, and once a
  * minute in case a notice was missed. Off while push has no key. */
 export async function startPushSender() {
-  if (!pushConfigured()) return
+  if (!pushConfigured() && !apnsConfigured()) return
   let running = false
   let again = false
   const run = async () => {
