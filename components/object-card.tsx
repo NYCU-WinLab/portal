@@ -20,6 +20,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
 import { Toggle } from "@/components/ui/toggle"
+import { MemeMedia } from "@/components/meme-media"
 import { type CardView, meetingWhen } from "@/lib/chat/cards"
 import { type CardKind, nameOf, type ShownCard } from "@/lib/chat/refs"
 import { reactionEmoji } from "@/lib/gallery/reactions"
@@ -81,6 +82,23 @@ export function ObjectCard({
   if (card.look === "meeting") return <MeetingCard {...card} />
   if (card.look === "file") return <FileCard {...card} />
   if (card.look === "music") return <MusicCard {...card} />
+  if (card.look === "meme")
+    // A meme is the message itself, like a sticker: no frame, no title.
+    return (
+      <div
+        data-slot="object-card"
+        className="mt-1 w-fit max-w-60 overflow-hidden rounded-control"
+      >
+        <MemeMedia
+          id={card.id}
+          media={card.media}
+          width={card.width}
+          height={card.height}
+          title={card.title}
+          className="max-h-60 w-auto"
+        />
+      </div>
+    )
   return (
     <Link
       data-slot="object-card"

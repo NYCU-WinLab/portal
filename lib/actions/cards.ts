@@ -5,6 +5,7 @@ import { getBentoOrder } from "@/lib/actions/bento"
 import { type Action, type Actor, runAction } from "@/lib/actions/define"
 import { getFileInfo } from "@/lib/actions/files"
 import { getPhoto } from "@/lib/actions/gallery"
+import { getMeme } from "@/lib/actions/gallery-memes"
 import { nowPlaying } from "@/lib/actions/music"
 import { getPlaylistSongs } from "@/lib/actions/music-playlists"
 import { getMeeting } from "@/lib/actions/rooms"
@@ -40,6 +41,7 @@ export const cardActions = () =>
     getApproveDocument,
     getTrip,
     getPlaylistSongs,
+    getMeme,
   ] as Action[]
 
 const actionOf = (kind: CardKind) =>

@@ -311,6 +311,26 @@
     ],
     "type": "object"
   },
+  "add_meme": {
+    "additionalProperties": false,
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "mediaType": {
+        "enum": [
+          "image",
+          "video"
+        ],
+        "type": "string"
+      }
+    },
+    "required": [
+      "id",
+      "mediaType"
+    ],
+    "type": "object"
+  },
   "add_message_reaction": {
     "additionalProperties": false,
     "properties": {
@@ -1922,6 +1942,18 @@
     },
     "required": [
       "date"
+    ],
+    "type": "object"
+  },
+  "delete_meme": {
+    "additionalProperties": false,
+    "properties": {
+      "id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "id"
     ],
     "type": "object"
   },
@@ -6363,6 +6395,87 @@
       "days",
       "events",
       "feedUrl"
+    ],
+    "type": "object"
+  },
+  "get_meme": {
+    "additionalProperties": false,
+    "properties": {
+      "canRemove": {
+        "type": "boolean"
+      },
+      "createdAt": {
+        "format": "date-time",
+        "type": "string"
+      },
+      "durationSeconds": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "number"
+          }
+        ]
+      },
+      "height": {
+        "type": "number"
+      },
+      "id": {
+        "type": "string"
+      },
+      "mediaType": {
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      },
+      "sourceUrl": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      },
+      "uploaderId": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      },
+      "uploaderName": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      },
+      "width": {
+        "type": "number"
+      }
+    },
+    "required": [
+      "canRemove",
+      "id",
+      "name",
+      "mediaType",
+      "width",
+      "height",
+      "durationSeconds",
+      "sourceUrl",
+      "uploaderId",
+      "uploaderName",
+      "createdAt"
     ],
     "type": "object"
   },
@@ -14460,6 +14573,106 @@
     },
     "type": "array"
   },
+  "list_memes": {
+    "additionalProperties": false,
+    "properties": {
+      "memes": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "createdAt": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "durationSeconds": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "height": {
+              "type": "number"
+            },
+            "id": {
+              "type": "string"
+            },
+            "mediaType": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "sourceUrl": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "uploaderId": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "uploaderName": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "width": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "mediaType",
+            "width",
+            "height",
+            "durationSeconds",
+            "sourceUrl",
+            "uploaderId",
+            "uploaderName",
+            "createdAt"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "nextOffset": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "number"
+          }
+        ]
+      }
+    },
+    "required": [
+      "memes",
+      "nextOffset"
+    ],
+    "type": "object"
+  },
   "list_message_reactions": {
     "additionalProperties": false,
     "properties": {
@@ -15327,6 +15540,7 @@
                       "bento",
                       "file",
                       "meeting",
+                      "meme",
                       "music",
                       "photo",
                       "playlist",
@@ -23135,6 +23349,18 @@
         "type": "object"
       }
     ]
+  },
+  "update_meme": {
+    "additionalProperties": false,
+    "properties": {
+      "id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "id"
+    ],
+    "type": "object"
   },
   "update_my_lab_meeting": {
     "additionalProperties": false,

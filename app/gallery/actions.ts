@@ -11,6 +11,13 @@ import {
 } from "@/lib/actions/gallery"
 import { labelFaces } from "@/lib/actions/gallery-faces"
 import {
+  addMeme,
+  deleteMeme,
+  getMeme,
+  listMemes,
+  updateMeme,
+} from "@/lib/actions/gallery-memes"
+import {
   listPhotoLabelRevisions,
   restorePhotoLabels,
   updatePhotoLabels,
@@ -47,3 +54,18 @@ export const labelHistory = async (input: unknown) =>
   call(listPhotoLabelRevisions, input)
 export const restoreLabels = async (input: unknown) =>
   call(restorePhotoLabels, input)
+
+export const loadMemes = async (input: unknown) => call(listMemes, input)
+export const editMeme = async (input: unknown) => call(updateMeme, input)
+export const removeMeme = async (input: unknown) => call(deleteMeme, input)
+/** The add form's file, as add_meme takes it. */
+export async function saveMeme(data: FormData) {
+  const file = data.get("file")
+  if (!(file instanceof File) || file.size === 0) return { error: "要選檔案" }
+  return call(addMeme, {
+    name: data.get("name") || file.name.replace(/\.[^.]+$/, ""),
+    source_url: data.get("source_url") || undefined,
+    base64: Buffer.from(await file.arrayBuffer()).toString("base64"),
+  })
+}
+export const loadMeme = async (input: unknown) => call(getMeme, input)

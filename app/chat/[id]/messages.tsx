@@ -662,7 +662,7 @@ export function Messages({
               onSelect: () => picker.current?.click(),
             },
             {
-              label: "從相簿選",
+              label: "梗圖與相簿",
               icon: <ImagesIcon />,
               onSelect: () => setFromAlbum(true),
             },
@@ -699,12 +699,7 @@ export function Messages({
       )}
       {fromAlbum && (
         <AlbumPicker
-          onSend={(photos) =>
-            post(
-              "",
-              photos.map((id) => ({ kind: "photo", id }))
-            )
-          }
+          onSend={(refs) => post("", refs)}
           onClose={() => setFromAlbum(false)}
         />
       )}

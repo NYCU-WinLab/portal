@@ -424,6 +424,14 @@ import {
   listPhotoPeople,
 } from "@/lib/actions/gallery-faces"
 import {
+  addMeme,
+  deleteMeme,
+  getMeme,
+  getMemeFile,
+  listMemes,
+  updateMeme,
+} from "@/lib/actions/gallery-memes"
+import {
   listPhotoLabelRevisions,
   restorePhotoLabels,
   updatePhotoLabels,
@@ -1121,6 +1129,12 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       listFaceGroups,
       labelFaces,
       getFace,
+      listMemes,
+      getMeme,
+      getMemeFile,
+      addMeme,
+      updateMeme,
+      deleteMeme,
     ],
   },
 ]

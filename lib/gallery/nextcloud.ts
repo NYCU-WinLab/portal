@@ -113,3 +113,7 @@ export const chatFiles = folder(() => process.env.CHAT_NEXTCLOUD_ROOT || "chat")
 export const musicClipFiles = folder(
   () => process.env.MUSIC_NEXTCLOUD_ROOT || "music"
 )
+/** Memes of the gallery's meme area (issue 704). */
+export const memeFiles = folder(
+  () => process.env.MEME_NEXTCLOUD_ROOT || "memes"
+)

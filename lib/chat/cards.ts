@@ -27,6 +27,14 @@ export type CardView = {
     }
   | { look: "file"; preview: "pdf" | "image" | null }
   | {
+      look: "meme"
+      id: string
+      /** A clip plays muted on a loop, like a GIF. */
+      media: "image" | "video"
+      width: number
+      height: number
+    }
+  | {
       look: "music"
       position: number
       /** Null for a live stream. */

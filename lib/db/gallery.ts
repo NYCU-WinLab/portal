@@ -187,3 +187,31 @@ export const galleryFaceScans = pgTable("gallery_face_scans", {
   faceCount: integer().notNull(),
   scannedAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
 })
+
+// A meme in the gallery's meme area (issue 704): a picture, an animated GIF
+// or a short silent clip members save to send in chat again.
+// The files live in Nextcloud under memes/<id>/ (lib/gallery/meme-media.ts):
+// full.webp for a picture (animated or not), clip.mp4 for a clip, thumb.webp
+// for both. sourceUrl is where it was found, when someone knows.
+export const galleryMemes = pgTable(
+  "gallery_memes",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    name: text().notNull(),
+    uploaderId: uuid().references(() => user.id, { onDelete: "set null" }),
+    mediaType: text().notNull(),
+    width: integer().notNull(),
+    height: integer().notNull(),
+    durationSeconds: real(),
+    bytes: integer().notNull(),
+    sourceUrl: text(),
+    createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    check(
+      "gallery_memes_media_type",
+      sql.raw(`media_type in (${list(galleryMediaTypes)})`)
+    ),
+    index("gallery_memes_created_at").on(table.createdAt),
+  ]
+)

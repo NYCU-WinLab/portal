@@ -14,6 +14,7 @@ export const cardKinds = [
   "approve",
   "trip",
   "playlist",
+  "meme",
 ] as const
 export type CardKind = (typeof cardKinds)[number]
 export type Ref = { kind: CardKind; id: string }
@@ -33,6 +34,7 @@ export const kindNames: Record<CardKind, { name: string; one: string }> = {
   approve: { name: "簽核文件", one: "這份文件" },
   trip: { name: "出差", one: "這趟出差" },
   playlist: { name: "歌單", one: "這個歌單" },
+  meme: { name: "梗圖", one: "這張梗圖" },
 }
 
 /** A kind from a newer version, read by one still running beside it. */
