@@ -7,6 +7,7 @@ import { SectionHeader } from "@/components/page-header"
 import { Badge } from "@/components/ui/badge"
 import { Markdown } from "@/components/markdown"
 import type { SearchResult } from "@/app/search/actions"
+import { markdownText } from "@/lib/markdown-text"
 
 const row =
   "flex min-h-14 flex-col justify-center gap-1 border-b border-border py-3 transition-colors duration-state hover:text-muted-foreground"
@@ -56,7 +57,9 @@ export function MessageHit({ hit }: { hit: SearchResult["messages"][number] }) {
           {sentAt(hit.at)}
         </time>
       </span>
-      <span className="line-clamp-2 text-muted-foreground">{hit.snippet}</span>
+      <span className="line-clamp-2 text-muted-foreground">
+        {markdownText(hit.snippet)}
+      </span>
     </>
   )
 }

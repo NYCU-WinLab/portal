@@ -81,6 +81,75 @@ function headingIds() {
   }
 }
 
+// A chat message is typed in a hurry, so a stray mark must not change it.
+// It keeps only the Markdown nobody types by accident: `code`, fenced code,
+// **bold**, ~~strike~~, lists ("- ", "1. "), > quotes, links and tables.
+// These stay as typed:
+// - a leading #, and a line of --- or === (no headings, no rules);
+// - 4 leading spaces (no indented code);
+// - <tags>, shown as text and never dropped;
+// - one * or _ around a word, and __two underscores__ (2*3*4, __init__);
+// - a single ~ (~5 min).
+// Every line break shows where it was typed.
+const OFF_IN_MESSAGES = [
+  "codeIndented",
+  "headingAtx",
+  "setextUnderline",
+  "thematicBreak",
+  "htmlFlow",
+  "htmlText",
+]
+
+type Positioned = MdNode & { position?: { start: { offset?: number } } }
+
+function messageSyntax(this: unknown) {
+  const data = (
+    this as { data: () => { micromarkExtensions?: unknown[] } }
+  ).data()
+  ;(data.micromarkExtensions ??= []).push({
+    disable: { null: OFF_IN_MESSAGES },
+  })
+  return (tree: MdNode, file: { value?: unknown }) => {
+    const source = String(file.value ?? "")
+    const walk = (node: MdNode) => {
+      const children = node.children
+      if (!children) return
+      for (let i = 0; i < children.length; i++) {
+        const child = children[i] as Positioned
+        const at = child.position?.start.offset ?? -1
+        const mark =
+          child.type === "emphasis"
+            ? source.charAt(at)
+            : child.type === "strong" && source.startsWith("__", at)
+              ? "__"
+              : ""
+        if (mark) {
+          // Back to the marks as typed; what was inside is walked next.
+          children.splice(
+            i,
+            1,
+            { type: "text", value: mark },
+            ...(child.children ?? []),
+            { type: "text", value: mark }
+          )
+          i--
+        } else if (child.type === "text" && child.value?.includes("\n")) {
+          const lines = child.value.split("\n")
+          children.splice(
+            i,
+            1,
+            ...lines.flatMap((line, n) => [
+              ...(n ? [{ type: "break" }] : []),
+              ...(line ? [{ type: "text", value: line }] : []),
+            ])
+          )
+        } else walk(child)
+      }
+    }
+    walk(tree)
+  }
+}
+
 /** Drops any link whose scheme is not on the safe list. */
 function safeUrl(url: string) {
   const trimmed = url.trim()
@@ -210,6 +279,20 @@ const base: Components = {
 
 const InlineParagraph = styled("span", "")
 
+// In a message the blocks sit closer and code takes less room, so a phone
+// shows more of the text around it.
+const messageParts: Components = {
+  pre: styled(
+    "pre",
+    "overflow-x-auto rounded-control bg-muted px-3 py-2 font-mono leading-6"
+  ),
+  th: styled(
+    "th",
+    "border-b border-border px-2 py-1 font-medium text-muted-foreground"
+  ),
+  td: styled("td", "border-b border-border px-2 py-1"),
+}
+
 function Markdown({
   children,
   className,
@@ -217,6 +300,7 @@ function Markdown({
   remarkPlugins,
   inline = false,
   headingIds: withIds = false,
+  message = false,
 }: {
   /** The Markdown source. */
   children: string
@@ -232,23 +316,31 @@ function Markdown({
   inline?: boolean
   /** Give headings anchors, for a long page with an outline. */
   headingIds?: boolean
+  /**
+   * A chat message: line breaks as typed, stray marks stay as typed (no
+   * headings, rules, indented code, HTML or single-mark italics), and the
+   * line height of the text around it.
+   */
+  message?: boolean
 }) {
   const merged = React.useMemo<Components>(
     () => ({
       ...base,
+      ...(message ? messageParts : {}),
       ...(inline ? { p: InlineParagraph } : {}),
       ...components,
     }),
-    [components, inline]
+    [components, inline, message]
   )
-  const plugins = React.useMemo(
+  const plugins = React.useMemo<NonNullable<Options["remarkPlugins"]>>(
     () => [
-      remarkGfm,
+      message ? [remarkGfm, { singleTilde: false }] : remarkGfm,
       trimCjkAutolinks,
+      ...(message ? [messageSyntax] : []),
       ...(withIds ? [headingIds] : []),
       ...(remarkPlugins ?? []),
     ],
-    [remarkPlugins, withIds]
+    [remarkPlugins, withIds, message]
   )
   const Root = inline ? "span" : "div"
   return (
@@ -256,7 +348,9 @@ function Markdown({
       data-slot="markdown"
       className={cn(
         "min-w-0 break-words",
-        !inline && "flex flex-col gap-3 leading-7",
+        message && "whitespace-normal",
+        !inline &&
+          (message ? "flex flex-col gap-2" : "flex flex-col gap-3 leading-7"),
         className
       )}
     >
