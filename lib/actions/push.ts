@@ -57,7 +57,7 @@ export const listPushDevices = defineAction({
   name: "list_push_devices",
   title: "看通知裝置",
   description:
-    "The member's devices that get push notifications (direct messages, @mentions, tasks given to them, mailed announcements): id, device name, when it was added and when a push last reached it. available is false while the portal has no push key; public_key is what a browser subscribes with. Whether the lock screen shows the text is push_preview in get_inbox_settings.",
+    "The member's devices that get push notifications (direct messages, @mentions, tasks given to them, mailed announcements): id, device name, kind (browser, or app for the WinLab iPhone app), when it was added and when a push last reached it. available is false while the portal has no push key; public_key is what a browser subscribes with. Whether the lock screen shows the text is push_preview in get_inbox_settings.",
   kind: "query",
   input: z.object({}),
   run: async (actor) => {
@@ -88,6 +88,7 @@ export const listPushDevices = defineAction({
         ...rows.map((r) => ({
           id: r.id,
           device: r.device,
+          kind: "browser" as const,
           // Lets a page tell which row is the browser it runs in.
           endpoint: actor.via === "web" ? r.endpoint : undefined,
           added_at: r.createdAt.toISOString(),
@@ -96,6 +97,7 @@ export const listPushDevices = defineAction({
         ...apps.map((r) => ({
           id: r.id,
           device: r.device,
+          kind: "app" as const,
           endpoint: undefined,
           added_at: r.createdAt.toISOString(),
           last_push_at: r.lastSuccessAt?.toISOString() ?? null,
