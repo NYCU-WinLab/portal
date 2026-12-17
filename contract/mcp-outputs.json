@@ -17249,6 +17249,13 @@
             "id": {
               "type": "string"
             },
+            "kind": {
+              "enum": [
+                "app",
+                "browser"
+              ],
+              "type": "string"
+            },
             "last_push_at": {
               "anyOf": [
                 {
@@ -17263,6 +17270,7 @@
           "required": [
             "id",
             "device",
+            "kind",
             "added_at",
             "last_push_at"
           ],

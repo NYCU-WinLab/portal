@@ -22,6 +22,17 @@ const sections = [
     ],
   },
   {
+    title: "iPhone app",
+    items: [
+      "App 存下推播用的裝置代碼，只拿來送訊息與來電通知。",
+      "相機與麥克風只在通話中使用。",
+      "通話只在有人按錄影後才錄，通話裡每個人都看得到。",
+      "照片只在你挑選後上傳到聊天室。",
+      "App 不追蹤你，也不含廣告或分析工具。",
+      "刪除 app 後，Apple 回報代碼失效，Portal 就刪掉它。",
+    ],
+  },
+  {
     title: "資料保存",
     items: [
       "Google 授權憑證加密存放在實驗室自己的伺服器。",
@@ -43,6 +54,7 @@ const english = [
   "The portal never creates, changes or deletes calendar events.",
   "Google credentials are stored encrypted on the lab's own server. Calendar data is not shared outside the lab, sold, or used for advertising.",
   "When a member unlinks their calendar or leaves the lab, the portal deletes their calendar data. Members can also revoke access at myaccount.google.com/permissions.",
+  "The WinLab iPhone app stores a push token for the device, used only to deliver message and call notifications. It uses the camera and microphone only during a call; a call is recorded only when someone in it starts a recording, which everyone in the call sees. It uploads a photo only after the member picks it. It contains no tracking, advertising or analytics. When the app is deleted, Apple reports the token as gone and the portal deletes it.",
   "Contact: winlab@winlab.tw",
 ]
 

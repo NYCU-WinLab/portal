@@ -20465,10 +20465,10 @@
   {
     "name": "list_push_devices",
     "title": "看通知裝置",
-    "description": "The member's devices that get push notifications (direct messages, @mentions, tasks given to them, mailed announcements): id, device name, when it was added and when a push last reached it. available is false while the portal has no push key; public_key is what a browser subscribes with. Whether the lock screen shows the text is push_preview in get_inbox_settings.",
+    "description": "The member's devices that get push notifications (direct messages, @mentions, tasks given to them, mailed announcements): id, device name, kind (browser, or app for the WinLab iPhone app), when it was added and when a push last reached it. available is false while the portal has no push key; public_key is what a browser subscribes with. Whether the lock screen shows the text is push_preview in get_inbox_settings.",
     "kind": "query",
     "app": "inbox",
-    "hash": "14154df929f0241f",
+    "hash": "0aa096d56c666581",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {},
@@ -20496,6 +20496,13 @@
               "id": {
                 "type": "string"
               },
+              "kind": {
+                "enum": [
+                  "app",
+                  "browser"
+                ],
+                "type": "string"
+              },
               "last_push_at": {
                 "anyOf": [
                   {
@@ -20510,6 +20517,7 @@
             "required": [
               "id",
               "device",
+              "kind",
               "added_at",
               "last_push_at"
             ],
