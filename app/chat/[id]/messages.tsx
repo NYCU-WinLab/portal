@@ -45,6 +45,7 @@ import { avatarSrc } from "@/lib/avatar-src"
 import { type Ref, refKey, refsLabel, type ShownCard } from "@/lib/chat/refs"
 import { sendMessage } from "@/lib/chat/send"
 import { shownName } from "@/lib/chat/shown-name"
+import { markdownText } from "@/lib/markdown-text"
 import { keepChannel, wait } from "@/lib/offline"
 
 import { PostForm } from "../../bulletin/post-forms"
@@ -133,7 +134,7 @@ export type Item = {
 
 /** How a message reads in a quote: its start, or what it is without text. */
 const quoted = (text: string, deleted: boolean) =>
-  deleted ? "訊息已刪除" : text || "圖片或檔案"
+  deleted ? "訊息已刪除" : markdownText(text) || "圖片或檔案"
 
 // The messages of a channel, replies among them, with the composer under
 // them. The "new messages" line stays where the member's read mark was when the page opened.
@@ -563,7 +564,7 @@ export function Messages({
                   </TaskLine>
                 ) : m.poll && !m.deleted ? (
                   <MessagePoll
-                    question={<Body text={m.body} called={called} />}
+                    question={<Body text={m.body} called={called} inline />}
                     poll={m.poll}
                     onVote={canSend ? onVote(m.id) : undefined}
                     onVoters={() =>
