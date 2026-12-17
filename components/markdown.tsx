@@ -89,7 +89,7 @@ function headingIds() {
 // - 4 leading spaces (no indented code);
 // - <tags>, shown as text and never dropped;
 // - one * or _ around a word, and __two underscores__ (2*3*4, __init__);
-// - a single ~ (~5 分).
+// - a single ~ (~5 min).
 // Every line break shows where it was typed.
 const OFF_IN_MESSAGES = [
   "codeIndented",
