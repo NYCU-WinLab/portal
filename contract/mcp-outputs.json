@@ -681,6 +681,79 @@
     ],
     "type": "object"
   },
+  "batch_update_member_status": {
+    "additionalProperties": false,
+    "properties": {
+      "batchId": {
+        "type": "string"
+      },
+      "failed": {
+        "type": "number"
+      },
+      "results": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "error": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "keycloakId": {
+              "type": "string"
+            },
+            "name": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "offboardingId": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "ok": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "keycloakId",
+            "name",
+            "ok",
+            "error",
+            "offboardingId"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "succeeded": {
+        "type": "number"
+      }
+    },
+    "required": [
+      "batchId",
+      "succeeded",
+      "failed",
+      "results"
+    ],
+    "type": "object"
+  },
   "block_inbox_sender": {
     "additionalProperties": false,
     "properties": {
@@ -2174,6 +2247,23 @@
     },
     "required": [
       "ended"
+    ],
+    "type": "object"
+  },
+  "execute_offboarding_item": {
+    "additionalProperties": false,
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "status": {
+        "const": "done",
+        "type": "string"
+      }
+    },
+    "required": [
+      "id",
+      "status"
     ],
     "type": "object"
   },
@@ -6653,6 +6743,115 @@
     ],
     "type": "object"
   },
+  "get_member_management_meta": {
+    "additionalProperties": false,
+    "properties": {
+      "assignableStatuses": {
+        "items": {
+          "enum": [
+            "alumni",
+            "assistant",
+            "doctoral",
+            "master",
+            "teacher",
+            "undergrad"
+          ],
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "cohorts": {
+        "items": {
+          "type": "number"
+        },
+        "type": "array"
+      },
+      "configured": {
+        "type": "boolean"
+      },
+      "googleGroupsConfigured": {
+        "type": "boolean"
+      },
+      "isAccountsAdmin": {
+        "type": "boolean"
+      },
+      "isPortalAdmin": {
+        "type": "boolean"
+      },
+      "mailRules": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "action": {
+              "enum": [
+                "add",
+                "remove"
+              ],
+              "type": "string"
+            },
+            "groupId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "groupId",
+            "action"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "manageableMailGroups": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "email": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "rule": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "add",
+                    "remove"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "email",
+            "name",
+            "rule"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "configured",
+      "cohorts",
+      "isPortalAdmin",
+      "isAccountsAdmin",
+      "assignableStatuses",
+      "googleGroupsConfigured",
+      "mailRules",
+      "manageableMailGroups"
+    ],
+    "type": "object"
+  },
   "get_music_settings": {
     "additionalProperties": false,
     "properties": {
@@ -8889,6 +9088,138 @@
       "path",
       "revision",
       "sensitive"
+    ],
+    "type": "object"
+  },
+  "inspect_member_offboarding": {
+    "additionalProperties": false,
+    "properties": {
+      "cohort": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "number"
+          }
+        ]
+      },
+      "email": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      },
+      "items": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "blockedReason": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "canExecute": {
+              "type": "boolean"
+            },
+            "defaultChecked": {
+              "type": "boolean"
+            },
+            "detail": {
+              "additionalProperties": {},
+              "properties": {},
+              "type": "object"
+            },
+            "kind": {
+              "enum": [
+                "admin_role",
+                "application_notifiee",
+                "door_card",
+                "group_manager",
+                "mail_group_add",
+                "mail_group_remove",
+                "presenter",
+                "project_group",
+                "ssh_grant"
+              ],
+              "type": "string"
+            },
+            "label": {
+              "type": "string"
+            },
+            "targetKey": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "targetKey",
+            "label",
+            "detail",
+            "defaultChecked",
+            "canExecute",
+            "blockedReason"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "keycloakId": {
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      },
+      "openOffboardingId": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      },
+      "status": {
+        "anyOf": [
+          {
+            "enum": [
+              "alumni",
+              "assistant",
+              "doctoral",
+              "master",
+              "teacher",
+              "undergrad"
+            ],
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "username": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "keycloakId",
+      "name",
+      "username",
+      "email",
+      "status",
+      "cohort",
+      "openOffboardingId",
+      "items"
     ],
     "type": "object"
   },
@@ -14819,6 +15150,205 @@
     ],
     "type": "object"
   },
+  "list_member_offboardings": {
+    "additionalProperties": false,
+    "properties": {
+      "offboardings": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "completedAt": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "id": {
+              "type": "string"
+            },
+            "items": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "canExecute": {
+                    "type": "boolean"
+                  },
+                  "canResolve": {
+                    "type": "boolean"
+                  },
+                  "error": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "handledAt": {
+                    "anyOf": [
+                      {
+                        "format": "date-time",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "handlerName": {
+                    "anyOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "enum": [
+                      "admin_role",
+                      "application_notifiee",
+                      "door_card",
+                      "group_manager",
+                      "mail_group_add",
+                      "mail_group_remove",
+                      "presenter",
+                      "project_group",
+                      "ssh_grant"
+                    ],
+                    "type": "string"
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "enum": [
+                      "done",
+                      "failed",
+                      "kept",
+                      "pending"
+                    ],
+                    "type": "string"
+                  },
+                  "targetKey": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "kind",
+                  "targetKey",
+                  "label",
+                  "status",
+                  "handledAt",
+                  "handlerName",
+                  "error",
+                  "canExecute",
+                  "canResolve"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "note": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "startedAt": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "startedBy": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "starterName": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "targetEmail": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "targetKeycloakId": {
+              "type": "string"
+            },
+            "targetName": {
+              "type": "string"
+            },
+            "targetUserId": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "targetUsername": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "items",
+            "id",
+            "targetKeycloakId",
+            "targetUserId",
+            "targetName",
+            "targetUsername",
+            "targetEmail",
+            "startedBy",
+            "starterName",
+            "startedAt",
+            "completedAt",
+            "note"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "offboardings"
+    ],
+    "type": "object"
+  },
   "list_member_ssh_keys": {
     "additionalProperties": false,
     "properties": {
@@ -14881,6 +15411,147 @@
       "name",
       "keys",
       "details"
+    ],
+    "type": "object"
+  },
+  "list_member_status_changes": {
+    "additionalProperties": false,
+    "properties": {
+      "changes": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "actorId": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "actorName": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "afterCohort": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "afterStatus": {
+              "type": "string"
+            },
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "batchId": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "beforeCohort": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "beforeStatus": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "error": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "id": {
+              "type": "string"
+            },
+            "note": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "outcome": {
+              "type": "string"
+            },
+            "targetKeycloakId": {
+              "type": "string"
+            },
+            "targetName": {
+              "type": "string"
+            },
+            "targetUsername": {
+              "type": "string"
+            },
+            "via": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "at",
+            "via",
+            "actorId",
+            "actorName",
+            "targetKeycloakId",
+            "targetName",
+            "targetUsername",
+            "beforeStatus",
+            "afterStatus",
+            "beforeCohort",
+            "afterCohort",
+            "note",
+            "batchId",
+            "outcome",
+            "error"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "changes"
     ],
     "type": "object"
   },
@@ -21197,6 +21868,27 @@
     ],
     "type": "object"
   },
+  "resolve_offboarding_item": {
+    "additionalProperties": false,
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "status": {
+        "enum": [
+          "done",
+          "kept",
+          "pending"
+        ],
+        "type": "string"
+      }
+    },
+    "required": [
+      "id",
+      "status"
+    ],
+    "type": "object"
+  },
   "restore_file": {
     "additionalProperties": false,
     "properties": {
@@ -22767,6 +23459,46 @@
     ],
     "type": "object"
   },
+  "set_offboarding_mail_rule": {
+    "anyOf": [
+      {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "add",
+              "remove"
+            ],
+            "type": "string"
+          },
+          "groupId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "groupId",
+          "action"
+        ],
+        "type": "object"
+      },
+      {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "type": "null"
+          },
+          "groupId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "groupId",
+          "action"
+        ],
+        "type": "object"
+      }
+    ]
+  },
   "set_paused": {
     "additionalProperties": false,
     "properties": {
@@ -23727,6 +24459,125 @@
         "type": "object"
       }
     ]
+  },
+  "update_member_status": {
+    "additionalProperties": false,
+    "properties": {
+      "afterCohort": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "number"
+          }
+        ]
+      },
+      "afterStatus": {
+        "enum": [
+          "alumni",
+          "assistant",
+          "doctoral",
+          "master",
+          "teacher",
+          "undergrad"
+        ],
+        "type": "string"
+      },
+      "beforeCohort": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "number"
+          }
+        ]
+      },
+      "beforeStatus": {
+        "anyOf": [
+          {
+            "enum": [
+              "alumni",
+              "assistant",
+              "doctoral",
+              "master",
+              "teacher",
+              "undergrad"
+            ],
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "changeId": {
+        "type": "string"
+      },
+      "executed": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "error": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "kind": {
+              "type": "string"
+            },
+            "status": {
+              "type": "string"
+            },
+            "targetKey": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "targetKey",
+            "status",
+            "error"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "offboardingId": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      },
+      "pendingCount": {
+        "type": "number"
+      },
+      "targetName": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "changeId",
+      "targetName",
+      "beforeStatus",
+      "afterStatus",
+      "beforeCohort",
+      "afterCohort",
+      "offboardingId",
+      "executed",
+      "pendingCount"
+    ],
+    "type": "object"
   },
   "update_my_lab_meeting": {
     "additionalProperties": false,

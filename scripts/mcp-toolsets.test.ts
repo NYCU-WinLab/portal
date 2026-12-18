@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test"
 
+import { hasAdmin } from "@/lib/actions/authz"
 import { actions } from "@/lib/actions/registry"
 import type { AdminApp } from "@/lib/apps"
 import { instructions } from "@/lib/mcp/server"
@@ -58,9 +59,11 @@ describe("toolsets", () => {
       for (const a of callableActions(noAdmin)) expect(a.admin).toBeUndefined()
     }
     const asMeetings = callableActions(new Set<AdminApp>(["meetings"]))
-    expect(asMeetings.every((a) => !a.admin || a.admin === "meetings")).toBe(
-      true
-    )
+    expect(
+      asMeetings.every((a) =>
+        hasAdmin(new Set<AdminApp>(["meetings"]), a.admin)
+      )
+    ).toBe(true)
     expect(asMeetings.some((a) => a.admin === "meetings")).toBe(true)
     expect(
       actions.filter((a) => a.admin && !a.mcpExcludedBecause).length

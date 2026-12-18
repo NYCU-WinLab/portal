@@ -223,8 +223,11 @@ async function adminToken() {
     headers: { "content-type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({
       grant_type: "client_credentials",
-      client_id: process.env.KEYCLOAK_CLIENT_ID!,
-      client_secret: process.env.KEYCLOAK_CLIENT_SECRET!,
+      client_id:
+        process.env.KEYCLOAK_ADMIN_CLIENT_ID || process.env.KEYCLOAK_CLIENT_ID!,
+      client_secret:
+        process.env.KEYCLOAK_ADMIN_CLIENT_SECRET ||
+        process.env.KEYCLOAK_CLIENT_SECRET!,
     }),
     cache: "no-store",
     signal: timeout(),
