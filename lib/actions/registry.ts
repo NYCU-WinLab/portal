@@ -7,6 +7,7 @@ import {
 import { search } from "@/lib/actions/search"
 import {
   getWikiPage,
+  searchWikiPages,
   importWikiPage,
   listWikiPages,
   listWikiRevisions,
@@ -155,6 +156,11 @@ import {
   saveStannyProfile,
 } from "@/lib/actions/stanny-memory"
 import { listStannyDm, postStannyReply } from "@/lib/actions/stanny-chat"
+import {
+  getStannyQuestion,
+  postStannyAnswer,
+} from "@/lib/actions/stanny-channel"
+import { getCard } from "@/lib/actions/chat-card-read"
 import {
   createServiceKey,
   listServiceKeys,
@@ -549,6 +555,7 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
     app: "wiki",
     actions: [
       search,
+      searchWikiPages,
       listWikiPages,
       getWikiPage,
       listWikiRevisions,
@@ -628,6 +635,7 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       editChatMessage,
       deleteChatMessage,
       listMessageReactions,
+      getCard,
       addMessageReaction,
       removeMessageReaction,
       createPoll,
@@ -948,6 +956,8 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       getStannyBudget,
       listStannyDm,
       postStannyReply,
+      getStannyQuestion,
+      postStannyAnswer,
     ],
   },
   {

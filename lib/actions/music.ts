@@ -4,6 +4,7 @@ import { z } from "zod"
 
 import { defineAction } from "@/lib/actions/define"
 import { getClipTrack } from "@/lib/actions/music-clips"
+import { stannySurface } from "@/lib/actions/stanny-open"
 import {
   currentItem,
   describeItems,
@@ -176,7 +177,13 @@ export const addSong = defineAction({
     videoId,
     as: z.enum(["queue", "next", "cut_in"]).default("queue"),
   }),
-  run: async (actor, input) => {
+  run: async (actor, given) => {
+    // Stanny answering in a channel (issue 711) only adds to the end: a
+    // question in chat never cuts into what the lab is hearing.
+    const input =
+      given.as !== "queue" && (await stannySurface(actor)) === "channel"
+        ? { ...given, as: "queue" as const }
+        : given
     const track = await trackOf(input.videoId)
     return withQueue(async (tx) => {
       await dropRecommendations(tx)

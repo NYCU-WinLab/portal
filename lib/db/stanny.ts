@@ -17,7 +17,7 @@ import {
 } from "drizzle-orm/pg-core"
 
 import { user } from "@/lib/db/auth-schema"
-import { chatChannels } from "@/lib/db/chat"
+import { chatChannels, chatMessages } from "@/lib/db/chat"
 
 // The credential Stanny (the lab voice assistant) acts with while a member
 // talks to it: the member's own rights, but only for the actions in
@@ -43,6 +43,11 @@ export const stannySessions = pgTable(
     room: text().notNull(),
     surface: text().default("voice").notNull(),
     channelId: uuid().references(() => chatChannels.id, {
+      onDelete: "cascade",
+    }),
+    // A channel session answers one question (issue 711): the message that
+    // @mentioned Stanny. Also what the hourly limit counts.
+    messageId: uuid().references(() => chatMessages.id, {
       onDelete: "cascade",
     }),
     createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
