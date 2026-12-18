@@ -132,13 +132,54 @@ export const STANNY_DM_ACTIONS = [
 
 export const STANNY_DM_APPS = STANNY_VOICE_APPS
 
-/** What a session on this surface may call. A channel or meeting session
- * gets nothing until one is built for it. */
+// A channel session is Stanny answering an @mention in a channel (issue
+// 711): everyone there reads the answer, so only what every member may see
+// anyway, no memory, and one write, queuing a song at the end. search is
+// left out (it returns the asker's own messages and photos); search_wiki
+// reads the wiki alone.
+export const STANNY_CHANNEL_ACTIONS = [
+  "list_announcements",
+  "get_next_lab_meeting",
+  "list_lab_meetings",
+  "list_papers",
+  "list_room_availability",
+  "now_playing",
+  "list_queue",
+  "list_bento_orders",
+  "get_bento_order",
+  "search_wiki",
+  "get_wiki_page",
+  "search_music",
+  "add_song",
+  "get_card",
+  "record_stanny_usage",
+  "get_stanny_budget",
+  "get_stanny_question",
+  "post_stanny_answer",
+] as const
+
+export const STANNY_CHANNEL_APPS = [
+  "bulletin",
+  "meetings",
+  "music",
+  "bento",
+  "wiki",
+  "chat",
+  "stanny",
+] as const satisfies ApiApp[]
+
+/** What a session on this surface may call. A meeting session gets
+ * nothing until one is built for it. */
 export function stannySessionAccess(surface: string) {
   if (surface === "voice")
     return { apps: [...STANNY_VOICE_APPS], actions: [...STANNY_VOICE_ACTIONS] }
   if (surface === "dm")
     return { apps: [...STANNY_DM_APPS], actions: [...STANNY_DM_ACTIONS] }
+  if (surface === "channel")
+    return {
+      apps: [...STANNY_CHANNEL_APPS],
+      actions: [...STANNY_CHANNEL_ACTIONS],
+    }
   return { apps: [], actions: [] }
 }
 

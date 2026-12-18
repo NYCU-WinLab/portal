@@ -138,6 +138,21 @@ export async function searchWiki(query: string, limit = 10) {
     })
 }
 
+export const searchWikiPages = defineAction({
+  name: "search_wiki",
+  title: "搜尋 Wiki",
+  description:
+    "Search only the lab wiki: pages best first, each with the section of the first hit and a short snippet; open one with get_wiki_page and section. Unlike search, it never returns the member's messages or photos, so its results may be shown to others.",
+  kind: "query",
+  input: z.object({
+    query: z.string().trim().min(1).max(200),
+    limit: z.number().int().min(1).max(20).default(8),
+  }),
+  run: async (_actor, { query, limit }) => ({
+    pages: await searchWiki(query, limit),
+  }),
+})
+
 export const getWikiPage = defineAction({
   name: "get_wiki_page",
   title: "讀 Wiki 頁",

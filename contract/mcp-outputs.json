@@ -4123,6 +4123,257 @@
     ],
     "type": "object"
   },
+  "get_card": {
+    "additionalProperties": false,
+    "properties": {
+      "card": {
+        "anyOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "cancelled": {
+                "type": "boolean"
+              },
+              "detail": {
+                "type": "string"
+              },
+              "ends": {
+                "type": "string"
+              },
+              "look": {
+                "const": "meeting",
+                "type": "string"
+              },
+              "now": {
+                "type": "string"
+              },
+              "starts": {
+                "type": "string"
+              },
+              "thumb": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "title",
+              "look",
+              "starts",
+              "ends",
+              "cancelled",
+              "now"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "detail": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "liked": {
+                "type": "boolean"
+              },
+              "likes": {
+                "type": "number"
+              },
+              "look": {
+                "const": "photo",
+                "type": "string"
+              },
+              "thumb": {
+                "type": "string"
+              },
+              "tiles": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "title",
+              "look",
+              "id",
+              "tiles",
+              "liked",
+              "likes"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "detail": {
+                "type": "string"
+              },
+              "length": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
+              },
+              "look": {
+                "const": "music",
+                "type": "string"
+              },
+              "position": {
+                "type": "number"
+              },
+              "running": {
+                "type": "boolean"
+              },
+              "thumb": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "title",
+              "look",
+              "position",
+              "length",
+              "running"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "detail": {
+                "type": "string"
+              },
+              "look": {
+                "const": "bento",
+                "type": "string"
+              },
+              "open": {
+                "type": "boolean"
+              },
+              "order": {
+                "type": "string"
+              },
+              "thumb": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "title",
+              "look",
+              "open",
+              "order"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "detail": {
+                "type": "string"
+              },
+              "look": {
+                "const": "file",
+                "type": "string"
+              },
+              "preview": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "image",
+                      "pdf"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "thumb": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "title",
+              "look",
+              "preview"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "detail": {
+                "type": "string"
+              },
+              "look": {
+                "type": "null"
+              },
+              "thumb": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "title"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "href": {
+        "type": "string"
+      },
+      "id": {
+        "type": "string"
+      },
+      "kind": {
+        "enum": [
+          "approve",
+          "bento",
+          "file",
+          "meeting",
+          "music",
+          "photo",
+          "playlist",
+          "trip",
+          "wiki"
+        ],
+        "type": "string"
+      },
+      "object": {}
+    },
+    "required": [
+      "kind",
+      "id",
+      "href",
+      "card",
+      "object"
+    ],
+    "type": "object"
+  },
   "get_channel": {
     "additionalProperties": false,
     "properties": {
@@ -7741,6 +7992,192 @@
         "type": "object"
       }
     ]
+  },
+  "get_stanny_question": {
+    "additionalProperties": false,
+    "properties": {
+      "asker": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "username": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "username",
+          "name"
+        ],
+        "type": "object"
+      },
+      "channel": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "question": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "refs": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "enum": [
+                    "approve",
+                    "bento",
+                    "file",
+                    "meeting",
+                    "music",
+                    "photo",
+                    "playlist",
+                    "trip",
+                    "wiki"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind",
+                "id"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "body",
+          "refs",
+          "at"
+        ],
+        "type": "object"
+      },
+      "replying_to": {
+        "anyOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "author": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "body": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "enum": [
+                        "approve",
+                        "bento",
+                        "file",
+                        "meeting",
+                        "music",
+                        "photo",
+                        "playlist",
+                        "trip",
+                        "wiki"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "id"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "id",
+              "author",
+              "body",
+              "refs"
+            ],
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "required": [
+      "channel",
+      "asker",
+      "question",
+      "replying_to"
+    ],
+    "type": "object"
   },
   "get_trip": {
     "additionalProperties": false,
@@ -19660,6 +20097,21 @@
     ],
     "type": "object"
   },
+  "post_stanny_answer": {
+    "additionalProperties": false,
+    "properties": {
+      "duplicate": {
+        "type": "boolean"
+      },
+      "message_id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "duplicate"
+    ],
+    "type": "object"
+  },
   "post_stanny_reply": {
     "additionalProperties": false,
     "properties": {
@@ -21592,6 +22044,102 @@
         "type": "object"
       }
     ]
+  },
+  "search_wiki": {
+    "additionalProperties": false,
+    "properties": {
+      "pages": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "category": {
+              "type": "string"
+            },
+            "categoryEmoji": {
+              "type": "string"
+            },
+            "categoryTitle": {
+              "type": "string"
+            },
+            "happenedOn": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "order": {
+              "type": "number"
+            },
+            "path": {
+              "type": "string"
+            },
+            "section": {
+              "anyOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "slug": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "slug",
+                    "title"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "sensitive": {
+              "type": "boolean"
+            },
+            "snippet": {
+              "type": "string"
+            },
+            "summary": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "updatedAt": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          "required": [
+            "categoryTitle",
+            "categoryEmoji",
+            "section",
+            "snippet",
+            "path",
+            "category",
+            "title",
+            "summary",
+            "order",
+            "sensitive",
+            "happenedOn",
+            "updatedAt"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "pages"
+    ],
+    "type": "object"
   },
   "send_chat_message": {
     "additionalProperties": false,

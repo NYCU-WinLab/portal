@@ -9,6 +9,8 @@ import {
   STANNY_DM_ACTIONS,
   STANNY_VOICE_ACTIONS,
   STANNY_DM_APPS,
+  STANNY_CHANNEL_ACTIONS,
+  STANNY_CHANNEL_APPS,
   stannySessionAccess,
 } from "@/lib/actions/stanny"
 
@@ -116,8 +118,51 @@ describe("Stanny sessions by surface (issue 596)", () => {
     expect(apps.sort()).toEqual([...STANNY_DM_APPS].sort())
   })
 
-  test("channel, meeting and anything else get nothing yet", () => {
-    for (const surface of ["channel", "meeting", "other"])
+  test("meeting and anything else get nothing yet", () => {
+    for (const surface of ["meeting", "other"])
       expect(stannySessionAccess(surface)).toEqual({ apps: [], actions: [] })
+  })
+})
+
+describe("Stanny in a channel (issue 711)", () => {
+  const byName = new Map(actions.map((a) => [a.name, a]))
+  const channel = stannySessionAccess("channel")
+
+  test("every listed action exists, is reachable and needs no admin", () => {
+    for (const name of STANNY_CHANNEL_ACTIONS) {
+      expect(byName.get(name), name).toBeDefined()
+      expect(byName.get(name)!.admin, name).toBeUndefined()
+      expect(byName.get(name)!.mcpExcludedBecause, name).toBeUndefined()
+    }
+    expect(channel.actions).toEqual([...STANNY_CHANNEL_ACTIONS])
+    const apps = [
+      ...new Set(STANNY_CHANNEL_ACTIONS.map((n) => appOfAction.get(n))),
+    ]
+    expect(apps.sort()).toEqual([...STANNY_CHANNEL_APPS].sort())
+  })
+
+  test("the only writes are the answer, the ledger and queuing a song", () => {
+    const writes: string[] = STANNY_CHANNEL_ACTIONS.filter(
+      (n) => byName.get(n)!.kind === "mutation"
+    )
+    expect(writes.sort()).toEqual(
+      ["add_song", "post_stanny_answer", "record_stanny_usage"].sort()
+    )
+  })
+
+  test("nothing only the asker may see: memory, search, messages, calendar", () => {
+    for (const name of [
+      "get_stanny_memory",
+      "search",
+      "search_messages",
+      "list_messages",
+      "list_stanny_dm",
+      "get_member_calendar",
+      "get_profile",
+      "list_receipts",
+      "list_leaves",
+      "list_meetings",
+    ])
+      expect(channel.actions as string[]).not.toContain(name)
   })
 })

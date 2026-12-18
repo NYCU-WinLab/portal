@@ -1,0 +1,2 @@
+ALTER TABLE "stanny_sessions" ADD COLUMN "message_id" uuid;--> statement-breakpoint
+ALTER TABLE "stanny_sessions" ADD CONSTRAINT "stanny_sessions_message_id_chat_messages_id_fk" FOREIGN KEY ("message_id") REFERENCES "public"."chat_messages"("id") ON DELETE cascade ON UPDATE no action;
