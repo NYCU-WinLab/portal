@@ -232,7 +232,7 @@ export const doorPhrases = pgTable(
 // (cctseng, CC's cloned voice, is the lab's). The portal's voice job speaks
 // the missing ones through tts.winlab.tw; idm-display splices the parts of a
 // greeting when every one has a clip in the member's voice. leveled: the
-// clip is already loudness-levelled (the old furnace job did it); the door
+// clip is already loudness-levelled (the old offline job did it); the door
 // levels the others when it fetches them. A clip's bytes never change, so
 // its id is the version the door caches it by.
 export const doorVoiceClips = pgTable(

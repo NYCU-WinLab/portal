@@ -39,7 +39,7 @@ export { LAB_VOICE }
 // from, and the job in this server process that speaks the missing ones.
 
 // Han characters IndexTTS misreads, said as a homophone instead (the old
-// furnace job's door_say.tsv). Only what TTS is asked to say changes; the
+// offline job's door_say.tsv). Only what TTS is asked to say changes; the
 // clip keeps the real text.
 const SAY_AS: [string, string][] = [
   ["奕", "亦"],
