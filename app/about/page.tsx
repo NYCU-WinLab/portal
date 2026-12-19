@@ -46,7 +46,7 @@ export default function AboutPage() {
             隱私權 Privacy
           </Link>
           <Link href="/" className="underline">
-            成員登入 Sign in
+            成員登入 Login
           </Link>
         </nav>
       </div>
