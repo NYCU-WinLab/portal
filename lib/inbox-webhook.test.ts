@@ -46,7 +46,7 @@ test("private addresses are refused", () => {
     "::ffff:127.0.0.1",
   ])
     expect(privateAddress(ip)).toBe(true)
-  for (const ip of ["140.113.1.1", "8.8.8.8", "2001:4860:4860::8888"])
+  for (const ip of ["9.9.9.9", "8.8.8.8", "2001:4860:4860::8888"])
     expect(privateAddress(ip)).toBe(false)
 })
 
