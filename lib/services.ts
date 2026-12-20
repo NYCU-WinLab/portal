@@ -41,13 +41,6 @@ export const serviceGroups: { title: string; apps: Service[] }[] = [
         href: "/calendar",
       },
       {
-        key: "changelog",
-        label: "Changelog",
-        name: "版本更新",
-        emoji: "🆕",
-        href: "/changelog",
-      },
-      {
         key: "inbox",
         label: "Chat",
         name: "聊天",

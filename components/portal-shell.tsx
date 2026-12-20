@@ -132,8 +132,6 @@ export async function PortalShell({
       {session && <SearchPalette />}
       {session && <OfflineSync userId={session.user.id} />}
       {session && <ServiceWorker userId={session.user.id} />}
-      {/* The update dialog is off until releases replace per-deploy notes
-          (issue 661); notes still reach /changelog. */}
       {session && <InstallHint />}
       {children}
     </LiveShell>

@@ -26,7 +26,6 @@ export const STANNY_ACTIONS = [
   "whoami",
   "get_profile",
   "list_announcements",
-  "list_release_notes",
   "get_next_lab_meeting",
   "list_lab_meetings",
   "list_lab_meeting_stats",
