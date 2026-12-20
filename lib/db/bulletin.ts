@@ -34,26 +34,6 @@ export const announcements = pgTable(
   (table) => [index().on(table.createdAt)]
 )
 
-// Release notes published before issue 661 removed them. Nothing reads or
-// writes these 2 tables any more; they stay until a migration drops them.
-export const releaseNotes = pgTable(
-  "release_notes",
-  {
-    slug: text().primaryKey(),
-    body: text().notNull(),
-    sha: text().notNull(),
-    publishedAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
-  },
-  (table) => [index().on(table.publishedAt)]
-)
-
-export const releaseReads = pgTable("release_reads", {
-  userId: uuid()
-    .primaryKey()
-    .references(() => user.id, { onDelete: "cascade" }),
-  seenAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
-})
-
 /** Which announcements a member has read on the web; one that is missing
  * here and newer than 30 days shows as unread in their inbox. */
 export const announcementReads = pgTable(
