@@ -8517,43 +8517,6 @@
     ],
     "type": "object"
   },
-  "get_unseen_release_notes": {
-    "additionalProperties": false,
-    "properties": {
-      "notes": {
-        "items": {
-          "additionalProperties": false,
-          "properties": {
-            "body": {
-              "type": "string"
-            },
-            "publishedAt": {
-              "format": "date-time",
-              "type": "string"
-            },
-            "sha": {
-              "type": "string"
-            },
-            "slug": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "slug",
-            "body",
-            "sha",
-            "publishedAt"
-          ],
-          "type": "object"
-        },
-        "type": "array"
-      }
-    },
-    "required": [
-      "notes"
-    ],
-    "type": "object"
-  },
   "get_wiki_page": {
     "additionalProperties": false,
     "properties": {
@@ -18103,43 +18066,6 @@
     ],
     "type": "object"
   },
-  "list_release_notes": {
-    "additionalProperties": false,
-    "properties": {
-      "notes": {
-        "items": {
-          "additionalProperties": false,
-          "properties": {
-            "body": {
-              "type": "string"
-            },
-            "publishedAt": {
-              "format": "date-time",
-              "type": "string"
-            },
-            "sha": {
-              "type": "string"
-            },
-            "slug": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "slug",
-            "body",
-            "sha",
-            "publishedAt"
-          ],
-          "type": "object"
-        },
-        "type": "array"
-      }
-    },
-    "required": [
-      "notes"
-    ],
-    "type": "object"
-  },
   "list_room_availability": {
     "additionalProperties": false,
     "properties": {
@@ -19412,18 +19338,6 @@
     "required": [
       "thread_id",
       "unread"
-    ],
-    "type": "object"
-  },
-  "mark_release_notes_seen": {
-    "additionalProperties": false,
-    "properties": {
-      "ok": {
-        "type": "boolean"
-      }
-    },
-    "required": [
-      "ok"
     ],
     "type": "object"
   },

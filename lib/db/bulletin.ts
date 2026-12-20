@@ -34,9 +34,8 @@ export const announcements = pgTable(
   (table) => [index().on(table.createdAt)]
 )
 
-// What changed for members, one row per release-notes/<slug>.md in the
-// repo. The deploy's migrate step adds the files it has not seen, stamped
-// with the commit being deployed (the bottom-left build) and the time.
+// Release notes published before issue 661 removed them. Nothing reads or
+// writes these 2 tables any more; they stay until a migration drops them.
 export const releaseNotes = pgTable(
   "release_notes",
   {
@@ -48,8 +47,6 @@ export const releaseNotes = pgTable(
   (table) => [index().on(table.publishedAt)]
 )
 
-// When each member last closed the release dialog: it shows notes
-// published after that.
 export const releaseReads = pgTable("release_reads", {
   userId: uuid()
     .primaryKey()

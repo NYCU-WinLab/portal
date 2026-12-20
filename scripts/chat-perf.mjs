@@ -174,12 +174,6 @@ async function visit(c, label) {
   // The last one: the count beside the page's name may link there too.
   const link = page.locator(`a[href="/chat/${CHANNEL}"]`).last()
   await link.waitFor()
-  // The release notes open over the page once after a deploy.
-  await page.waitForTimeout(500)
-  if (await page.getByRole("dialog").count()) {
-    await page.keyboard.press("Escape")
-    await page.getByRole("dialog").waitFor({ state: "detached" })
-  }
   let t0 = performance.now()
   await link.click()
   await page.waitForURL(`**/chat/${CHANNEL}*`)
