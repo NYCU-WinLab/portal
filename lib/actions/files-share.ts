@@ -4,7 +4,12 @@ import { z } from "zod"
 import { listMembers } from "@/lib/actions/admins"
 import { defineAction, Refusal } from "@/lib/actions/define"
 import { access, chainOf, nodeId, requireCloud } from "@/lib/actions/files"
-import { recordAccess } from "@/lib/actions/files-usage"
+import {
+  countAccess,
+  LINK_DOWNLOADS_PER_HOUR,
+  LINK_OPENS_PER_HOUR,
+  recordAccess,
+} from "@/lib/actions/files-usage"
 import { db } from "@/lib/db"
 import {
   account,
@@ -231,7 +236,16 @@ export async function openLink(
   if (at < 0 || chain.some((s) => s.trashed)) return null
   const [node] = await db.select().from(nodes).where(eq(nodes.id, chain[0].id))
   if (!node) return null
-  if (opening) await recordAccess(db, { kind: "link_open", linkId: link.id })
+  if (opening) {
+    const opens = await countAccess({
+      linkId: link.id,
+      kind: "link_open",
+      since: new Date(Date.now() - 3600e3),
+    })
+    if (opens >= LINK_OPENS_PER_HOUR)
+      throw new Refusal("這個連結最近被開太多次，請稍後再試")
+    await recordAccess(db, { kind: "link_open", linkId: link.id })
+  }
   const entries =
     node.kind === "folder"
       ? await db
@@ -257,6 +271,13 @@ export async function openLink(
     ),
     download: async () => {
       if (node.kind !== "file") return null
+      const downloads = await countAccess({
+        linkId: link.id,
+        kind: "link_download",
+        since: new Date(Date.now() - 3600e3),
+      })
+      if (downloads >= LINK_DOWNLOADS_PER_HOUR)
+        throw new Refusal("這個連結最近被下載太多次，請稍後再試")
       const url = await downloadUrl(node.objectId!, node.name)
       await recordAccess(db, { kind: "link_download", linkId: link.id })
       return url

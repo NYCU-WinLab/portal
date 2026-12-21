@@ -10,10 +10,10 @@ export async function GET(
 ) {
   const { token } = await params
   const inside = new URL(request.url).searchParams.get("in") ?? undefined
-  const plain = (text: string, status: number) =>
+  const plain = (text: string, status: number, headers?: HeadersInit) =>
     new Response(text, {
       status,
-      headers: { "content-type": "text/plain; charset=utf-8" },
+      headers: { "content-type": "text/plain; charset=utf-8", ...headers },
     })
   if (!filesConfigured()) return plain("找不到這個檔案", 404)
   try {
@@ -29,7 +29,8 @@ export async function GET(
       },
     })
   } catch (error) {
-    if (error instanceof Refusal) return plain(error.message, 503)
+    if (error instanceof Refusal)
+      return plain(error.message, 429, { "retry-after": "3600" })
     throw error
   }
 }

@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button"
 import { openLink } from "@/lib/actions/files-share"
 import { bytes } from "@/lib/bytes"
 import { filesConfigured } from "@/lib/files"
+import { Refusal } from "@/lib/refusal"
 
 import { row } from "../../rows"
 
@@ -30,7 +31,20 @@ export default async function LinkPage({
   searchParams: Promise<{ in?: string }>
 }) {
   const [{ token }, { in: inside }] = await Promise.all([params, searchParams])
-  const found = filesConfigured() && (await openLink(token, inside))
+  let found
+  try {
+    found = filesConfigured() && (await openLink(token, inside))
+  } catch (error) {
+    if (!(error instanceof Refusal)) throw error
+    return (
+      <PortalShell layout="spotlight">
+        <div className="flex flex-col items-center gap-6 text-center">
+          <PageHeader title="分享的檔案" />
+          <p className="text-muted-foreground">{error.message}</p>
+        </div>
+      </PortalShell>
+    )
+  }
   if (!found) notFound()
   const { node, trail, entries } = found
   const base = `/cloud/link/${token}`
