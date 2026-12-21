@@ -86,7 +86,7 @@ describe("extractText", () => {
       state: "indexed",
       text: "筆記 notes",
     })
-    // 中文 in Big5.
+    // Two Chinese characters in Big5.
     expect(
       await extractText("text", new Uint8Array([0xa4, 0xa4, 0xa4, 0xe5]))
     ).toEqual({ state: "no_text", text: "" })

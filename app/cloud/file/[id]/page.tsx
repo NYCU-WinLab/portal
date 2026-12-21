@@ -1,15 +1,17 @@
-import { DownloadIcon } from "lucide-react"
+import { DownloadIcon, ExternalLinkIcon } from "lucide-react"
 import { notFound, redirect } from "next/navigation"
 import { z } from "zod"
 
 import { PageHeader } from "@/components/page-header"
 import { PortalShell } from "@/components/portal-shell"
 import { SendToChat } from "@/components/send-to-chat"
+import { Button } from "@/components/ui/button"
 import { runAction } from "@/lib/actions/define"
 import { getFileInfo } from "@/lib/actions/files"
 import { requireActor } from "@/lib/auth/session"
 import { bytes } from "@/lib/bytes"
 import { Refusal } from "@/lib/refusal"
+import { services } from "@/lib/services"
 
 import { cloudPage } from "../../nav"
 import { DownloadButton } from "./download-button"
@@ -24,6 +26,12 @@ const unsearchable: Record<string, string> = {
   timeout: "搜不到內文",
   failed: "搜不到內文",
 }
+
+/** Where a document opens to be read together: viewer imports it by its
+ * cloud id (the member links the cloud there once). */
+const viewer = services.find((s) => s.key === "viewer")?.href
+const inViewer = (name: string) =>
+  viewer && /\.(pdf|docx|pptx)$/i.test(name) ? viewer : null
 
 // One file of the lab's cloud, where its card in chat leads.
 export default async function FilePage({
@@ -49,6 +57,19 @@ export default async function FilePage({
           actions={
             <>
               <SendToChat card={{ kind: "file", id }} />
+              {inViewer(file.name) && (
+                <Button
+                  variant="outline"
+                  render={
+                    <a
+                      href={`${inViewer(file.name)}/import/cloud?${new URLSearchParams({ id })}`}
+                    />
+                  }
+                >
+                  <ExternalLinkIcon />
+                  <span className="max-sm:sr-only">在 Viewer 打開</span>
+                </Button>
+              )}
               <DownloadButton id={id}>
                 <DownloadIcon />
                 下載
