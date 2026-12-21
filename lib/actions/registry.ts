@@ -241,6 +241,7 @@ import {
   startFileUpload,
   uploadFile,
 } from "@/lib/actions/files"
+import { shareFileToChat } from "@/lib/actions/files-chat"
 import { listFileEvents } from "@/lib/actions/files-events"
 import { exportMyFiles } from "@/lib/actions/files-export"
 import { getCloudUsage } from "@/lib/actions/files-space"
@@ -1117,6 +1118,7 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       listFileShares,
       shareFile,
       unshareFile,
+      shareFileToChat,
       createFileLink,
       removeFileLink,
       getCloudUsage,

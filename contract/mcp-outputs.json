@@ -6873,7 +6873,13 @@
   "get_my_cloud_usage": {
     "additionalProperties": false,
     "properties": {
+      "available": {
+        "type": "number"
+      },
       "limit": {
+        "type": "number"
+      },
+      "max_file": {
         "type": "number"
       },
       "stored": {
@@ -6882,7 +6888,9 @@
     },
     "required": [
       "stored",
-      "limit"
+      "limit",
+      "available",
+      "max_file"
     ],
     "type": "object"
   },
@@ -23135,6 +23143,21 @@
       "id",
       "shares",
       "link"
+    ],
+    "type": "object"
+  },
+  "share_file_to_chat": {
+    "additionalProperties": false,
+    "properties": {
+      "channel_id": {
+        "type": "string"
+      },
+      "message_id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "channel_id"
     ],
     "type": "object"
   },

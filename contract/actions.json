@@ -10032,10 +10032,10 @@
   {
     "name": "get_my_cloud_usage",
     "title": "我的雲端用量",
-    "description": "How much of their own space in the lab's own cloud the signed-in member uses: stored (their files, trash included, plus unfinished uploads) and limit, in bytes. Uploads past the limit are refused.",
+    "description": "How much of their own space in the lab's own cloud the signed-in member uses: stored (their files, trash included, plus unfinished uploads) and limit, in bytes. Uploads past the limit are refused. available is what one more upload may take now: their own room, or less when the whole cloud is nearly full; max_file is the largest single file.",
     "kind": "query",
     "app": "cloud",
-    "hash": "82271763f3355e2c",
+    "hash": "a1892261115eac78",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {},
@@ -10044,7 +10044,13 @@
     "output": {
       "additionalProperties": false,
       "properties": {
+        "available": {
+          "type": "number"
+        },
         "limit": {
+          "type": "number"
+        },
+        "max_file": {
           "type": "number"
         },
         "stored": {
@@ -10053,7 +10059,9 @@
       },
       "required": [
         "stored",
-        "limit"
+        "limit",
+        "available",
+        "max_file"
       ],
       "type": "object"
     }
@@ -29207,6 +29215,61 @@
         "id",
         "shares",
         "link"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "share_file_to_chat",
+    "title": "分享到聊天",
+    "description": "Posts a card of a file the signed-in member owns in the lab's own cloud, with a short message. With group (a project group's slug from list_project_groups), it shares the file with that group to read, unless it is shared with them already, and posts in the group's chat channel, which the member must be in. Without group, it posts in the member's own direct message (notes to self) and shares nothing. The owner may stop the share later with unshare_file. Pass the same client_ref to make a retry safe.",
+    "kind": "mutation",
+    "app": "cloud",
+    "hash": "449f88fbda9f09d9",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "body": {
+          "maxLength": 1000,
+          "minLength": 1,
+          "type": "string"
+        },
+        "client_ref": {
+          "description": "Your own id for this send (an idempotency key): sending the same client_ref again returns the first result instead of a second post.",
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "^[\\x21-\\x7e]+$",
+          "type": "string"
+        },
+        "group": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "id": {
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "body"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "channel_id": {
+          "type": "string"
+        },
+        "message_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "channel_id"
       ],
       "type": "object"
     }

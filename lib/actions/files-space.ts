@@ -55,6 +55,12 @@ export async function requireSpace(tx: Tx, size: number) {
     throw new Refusal("雲端空間滿了，請找 Portal 管理員")
 }
 
+/** What the whole cloud can still take, in bytes. */
+export async function spaceLeft() {
+  const { stored, uploading } = await spaceUsed(db)
+  return Math.max(0, totalBytes() - stored - uploading)
+}
+
 const tb = (bytes: number) => `${(bytes / 1e12).toFixed(2)} TB`
 
 /** After what is stored changed: warns the portal admins once when it

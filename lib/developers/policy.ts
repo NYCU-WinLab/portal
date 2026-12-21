@@ -16,7 +16,7 @@ export const SCOPES = {
     label: "雲端檔案",
     restricted: true,
     description:
-      "以你的身分列出、下載與上傳你在實驗室雲端能用的檔案；不能刪除或分享。",
+      "以你的身分列出、下載與上傳你在實驗室雲端能用的檔案，也能把你的檔案發到你所在的專案頻道並分享給該群組；不能刪除、搬移或改名。",
   },
 } as const
 export type Scope = keyof typeof SCOPES
@@ -29,9 +29,12 @@ export type RestrictedScope = (typeof RESTRICTED)[number]
 
 /**
  * What a token with the cloud scope may run on /api/actions, as the member
- * who consented: read, download and add files, nothing that removes, moves,
- * renames or shares one, so an application can never lose or expose a
- * member's file. The actions check the member's own access as on the web.
+ * who consented: read, download and add files, nothing that removes, moves
+ * or renames one, so an application can never lose a member's file. The one
+ * share is share_file_to_chat: the member's own file, read only, with a
+ * project group whose channel they are in, posted there for all to see
+ * (issue 721, meeting recordings). The actions check the member's own
+ * access as on the web.
  */
 export const CLOUD_SCOPE_ACTIONS: ReadonlySet<string> = new Set([
   "list_files",
@@ -40,12 +43,13 @@ export const CLOUD_SCOPE_ACTIONS: ReadonlySet<string> = new Set([
   "get_file_info",
   "get_file",
   "get_file_download",
-  "get_cloud_usage",
+  "get_my_cloud_usage",
   "create_folder",
   "upload_file",
   "start_file_upload",
   "renew_file_upload",
   "cancel_file_upload",
+  "share_file_to_chat",
 ])
 
 export function approvedScopes(

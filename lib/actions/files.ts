@@ -6,7 +6,7 @@ import { z } from "zod"
 import { announceChange } from "@/lib/actions/changes"
 import { type Actor, defineAction, Refusal } from "@/lib/actions/define"
 import { recordFileEvent } from "@/lib/actions/files-events"
-import { checkSpace, requireSpace } from "@/lib/actions/files-space"
+import { checkSpace, requireSpace, spaceLeft } from "@/lib/actions/files-space"
 import {
   countAccess,
   DOWNLOADS_PER_HOUR,
@@ -1098,20 +1098,24 @@ export const getMyCloudUsage = defineAction({
   name: "get_my_cloud_usage",
   title: "我的雲端用量",
   description:
-    "How much of their own space in the lab's own cloud the signed-in member uses: stored (their files, trash included, plus unfinished uploads) and limit, in bytes. Uploads past the limit are refused.",
+    "How much of their own space in the lab's own cloud the signed-in member uses: stored (their files, trash included, plus unfinished uploads) and limit, in bytes. Uploads past the limit are refused. available is what one more upload may take now: their own room, or less when the whole cloud is nearly full; max_file is the largest single file.",
   kind: "query",
   input: z.object({}),
   run: async (actor) => {
     requireCloud(actor)
     const spaceId = await ownSpace(actor)
     const limit = maxMemberBytes()
-    if (!spaceId) return { stored: 0, limit }
-    const [{ used }] = (
-      await db.execute<{ used: string }>(sql`
-        select (select coalesce(sum(size), 0) from ${nodes} where space_id = ${spaceId})
-             + (select coalesce(sum(size), 0) from ${uploads} where space_id = ${spaceId}) as used`)
-    ).rows
-    return { stored: Number(used), limit }
+    let stored = 0
+    if (spaceId) {
+      const [{ used }] = (
+        await db.execute<{ used: string }>(sql`
+          select (select coalesce(sum(size), 0) from ${nodes} where space_id = ${spaceId})
+               + (select coalesce(sum(size), 0) from ${uploads} where space_id = ${spaceId}) as used`)
+      ).rows
+      stored = Number(used)
+    }
+    const available = Math.max(0, Math.min(limit - stored, await spaceLeft()))
+    return { stored, limit, available, max_file: maxFileBytes() }
   },
 })
 

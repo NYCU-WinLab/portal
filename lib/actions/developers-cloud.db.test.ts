@@ -29,7 +29,13 @@ if (url) {
     ...keycloak,
     enabledAccountIds: async () => new Set([sub("a"), sub("b")]),
     systemAccountIds: async () => new Set<string>(),
-    projectGroups: async () => [],
+    projectGroups: async () =>
+      ["proj", "other"].map((key) => ({
+        id: `${TAG}-${key}-id`,
+        name: `${TAG}-${key}`,
+        label: key,
+        gitlabPath: null,
+      })),
     getKeycloakUserGroupPaths: async () => [],
   }))
   const member = await import("@/lib/auth/member")
@@ -186,6 +192,16 @@ afterAll(async () => {
   if (!url) return
   close()
   const members = Object.values(ids)
+  await db.delete(schema.chatChannels).where(
+    inArray(
+      schema.chatChannels.dmKey,
+      members.map((id) => `u:${id}`)
+    )
+  )
+  for (const key of ["proj", "other"])
+    await db
+      .delete(schema.chatChannels)
+      .where(eq(schema.chatChannels.groupSlug, `${TAG}-${key}`))
   const spaces = db
     .select({ id: schema.cloudSpaces.id })
     .from(schema.cloudSpaces)
@@ -350,5 +366,98 @@ test.skipIf(!url)(
     } finally {
       left.delete(ids.a)
     }
+  }
+)
+
+test.skipIf(!url)(
+  "a cloud token sees its room and tells the member's own project",
+  async () => {
+    const bearer = await token()
+    const usage = await post("get_my_cloud_usage", bearer)
+    expect(usage.status).toBe(200)
+    expect(usage.body.available).toBeGreaterThan(0)
+    expect(usage.body.available).toBeLessThanOrEqual(usage.body.limit)
+
+    // a is in the project's channel; nobody is in the other one.
+    const channel = async (key: string, members: string[]) => {
+      const [row] = await db
+        .insert(schema.chatChannels)
+        .values({ kind: "private", name: key, groupSlug: `${TAG}-${key}` })
+        .returning({ id: schema.chatChannels.id })
+      for (const userId of members)
+        await db
+          .insert(schema.chatMembers)
+          .values({ channelId: row.id, userId })
+      return row.id
+    }
+    const project = await channel("proj", [ids.a])
+    await channel("other", [])
+    const messagesIn = (id: string) =>
+      db
+        .select()
+        .from(schema.chatMessages)
+        .where(eq(schema.chatMessages.channelId, id))
+    const sharesOf = (id: string) =>
+      db
+        .select()
+        .from(schema.cloudShares)
+        .where(eq(schema.cloudShares.nodeId, id))
+
+    const mine = await upload(ids.a, "meeting.mp4", "recording")
+    const self = await post("share_file_to_chat", bearer, {
+      id: mine.id,
+      body: "錄影存好了",
+      client_ref: `${TAG}-self`,
+    })
+    expect(self.status).toBe(200)
+    const [own] = await db
+      .select({ id: schema.chatChannels.id })
+      .from(schema.chatChannels)
+      .where(eq(schema.chatChannels.dmKey, `u:${ids.a}`))
+    expect(self.body.channel_id).toBe(own.id)
+    expect(await sharesOf(mine.id)).toEqual([])
+
+    const sent = { id: mine.id, group: `${TAG}-proj`, body: "會議錄影" }
+    for (let i = 0; i < 2; i++) {
+      const answer = await post("share_file_to_chat", bearer, {
+        ...sent,
+        client_ref: `${TAG}-proj`,
+      })
+      expect(answer.status).toBe(200)
+    }
+    const posted = await messagesIn(project)
+    expect(posted.length).toBe(1)
+    expect(posted[0].authorUserId).toBe(ids.a)
+    expect(posted[0].origin).toBe("agent")
+    expect(posted[0].refs).toEqual([{ kind: "file", id: mine.id }])
+    const shared = await sharesOf(mine.id)
+    expect(shared.map((x) => [x.groupId, x.role])).toEqual([
+      [`${TAG}-proj-id`, "viewer"],
+    ])
+
+    // Not a channel a is in, not a's file, not a file: nothing is shared.
+    const refused = [
+      { ...sent, group: `${TAG}-other` },
+      { ...sent, group: `${TAG}-nowhere` },
+      { ...sent, id: (await upload(ids.b, "theirs.mp4", "b")).id },
+    ]
+    for (const input of refused) {
+      const answer = await post("share_file_to_chat", bearer, {
+        ...input,
+        client_ref: crypto.randomUUID(),
+      })
+      expect(answer.status).toBe(400)
+    }
+    expect((await sharesOf(mine.id)).length).toBe(1)
+    const folder = await post("create_folder", bearer, {
+      name: "Meet 錄影",
+      folder_id: null,
+    })
+    const notFile = await post("share_file_to_chat", bearer, {
+      id: folder.body.id,
+      body: "x",
+      client_ref: crypto.randomUUID(),
+    })
+    expect(notFile.status).toBe(400)
   }
 )
