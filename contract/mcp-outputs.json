@@ -12549,6 +12549,80 @@
     ],
     "type": "object"
   },
+  "list_file_events": {
+    "additionalProperties": false,
+    "properties": {
+      "events": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "actor_name": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "detail": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string"
+            },
+            "node_name": {
+              "type": "string"
+            },
+            "own": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "own",
+            "id",
+            "at",
+            "kind",
+            "node_name",
+            "actor_name",
+            "detail"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "next_cursor": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "required": [
+      "events",
+      "next_cursor"
+    ],
+    "type": "object"
+  },
   "list_file_shares": {
     "additionalProperties": false,
     "properties": {
