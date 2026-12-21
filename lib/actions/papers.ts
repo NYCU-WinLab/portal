@@ -187,6 +187,7 @@ export const deletePaperTag = defineAction({
   description:
     "Admins only. Removes a tag and takes it off every paper; the papers stay.",
   kind: "mutation",
+  confirm: true,
   idempotent: true,
   input: z.object({ id: z.uuid() }),
   run: async (actor, { id }) => {
@@ -275,6 +276,7 @@ export const deletePaper = defineAction({
   description:
     "Admins only. Removes a paper from the list. Fails while any week presents it.",
   kind: "mutation",
+  confirm: true,
   idempotent: true,
   input: z.object({ id: z.uuid() }),
   run: async (actor, { id }) => {

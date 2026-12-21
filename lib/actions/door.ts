@@ -40,6 +40,7 @@ export const openDoor = defineAction({
   description:
     "Unlocks the lab door (EC 4F) for a few seconds, as the member pressing /door. It physically opens the door: call it only when the member asks to open it now. Any member; every attempt is logged under their name. A failure does not prove the door stayed shut.",
   kind: "mutation",
+  confirm: true,
   input: z.object({}),
   run: async (actor) => {
     // A key opens the door only within its rate limit, and only while

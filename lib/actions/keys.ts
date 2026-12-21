@@ -444,6 +444,7 @@ export const deleteSshKey = defineAction({
   description:
     "Deletes one of the signed-in member's SSH keys by id (from list_my_ssh_keys). Every service stops serving it on its next read. Fails when the key is not the member's.",
   kind: "mutation",
+  confirm: true,
   idempotent: true,
   input: z.object({ id: z.uuid() }),
   run: async (actor, { id }) =>
@@ -702,6 +703,7 @@ export const deleteSshService = defineAction({
   description:
     "Portal admins only: deletes a service by id, with its grants and every key's use of it. Its read key stops working at once. Members' keys themselves stay.",
   kind: "mutation",
+  confirm: true,
   idempotent: true,
   admin: "portal",
   input: z.object({ id: z.uuid() }),

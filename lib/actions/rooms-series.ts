@@ -544,6 +544,7 @@ export const updateMeeting = defineAction({
   description:
     "Edits a booking (booking, an id from list_meetings) or a standing meeting (series, an id from list_standing_meetings; its booked occurrences from today on change too): external_url, the meeting people really join when it is someone else's, such as another company's Teams (https, null clears it), agenda (null clears it), and meet_room, whether it has the meet.winlab.tw room (not for an online-only one). A key left out stays as it is. Its creator or any member of its project group may edit it. external_url and agenda mail nothing: invites already sent keep their old links; meet reads the agenda when the room opens. meet_room mails everyone the updated invite: false takes the meet room down (it no longer opens or records, and the join link says there is no online meeting); true asks meet for a new room with a new link. For a series it sets every week to come and its booked weeks from today on. meet_errors lists the weeks whose meet room did not follow; when a week could not switch at all, the series keeps its old meet_room (returned) so the same call can be retried. Not for the Monday lab meeting.",
   kind: "mutation",
+  confirm: true,
   input: z
     .object({
       booking: z.uuid().optional(),
@@ -696,6 +697,7 @@ export const deleteStandingMeeting = defineAction({
   description:
     "Deletes one of the member's own standing meetings. Occurrences already booked stay booked; cancel them one by one with cancel_meeting.",
   kind: "mutation",
+  confirm: true,
   idempotent: true,
   input: z.object({ id: z.uuid() }),
   run: async (actor, { id }) => {

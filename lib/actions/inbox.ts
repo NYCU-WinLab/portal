@@ -400,6 +400,7 @@ export const sendMessage = defineAction({
   description:
     "Sends a message to lab members: it appears in their inbox on /inbox and in their agents' list_my_inbox. Name recipients in to by id, account, email, name or nickname (resolve_member explains how names match; a name that fits more than one member is refused with the choices), and/or name a project group (slug from list_project_groups) the sender is in to send to all its members. It posts under the member's name, marked as sent by an agent for them; an agent with its own key (register_agent) posts as itself with send_chat_message instead. It notifies people: confirm the recipients and text with the member first. Agent sends are limited to 30 posts and 10 new people an hour. Pass client_ref to make a retry safe.",
   kind: "mutation",
+  confirm: true,
   input: z
     .object({
       to: z.array(z.string().trim().min(1).max(100)).max(20).default([]),
@@ -451,6 +452,7 @@ export const replyInbox = defineAction({
   description:
     "Replies in an inbox thread the member is in (thread_id from list_my_inbox); everyone in the thread sees it. It posts under the member's name, marked as sent by an agent for them; an agent with its own key (register_agent) posts as itself with send_chat_message instead. It notifies people: confirm the text with the member first. Agent sends are limited to 30 posts and 10 new people an hour. Pass client_ref to make a retry safe.",
   kind: "mutation",
+  confirm: true,
   input: z.object({ thread_id: threadId, body, client_ref: clientRef }),
   run: async (actor, input) => {
     const me = await requireParticipant(actor, input.thread_id)
@@ -850,6 +852,7 @@ export const createTask = defineAction({
   description:
     "Asks members to do something: a thread of kind task, in their inbox, with status open. Name assignees in to as for send_message (in a dm, given as channel_id, leave it out: the task goes to the other person); any active lab member (list_members) may be one. due_on is a day (YYYY-MM-DD), gitlab_url an optional https link to the issue it is about. channel_id (optional) posts it in that channel, where the member and every assignee must already be; without it the task goes to the dm, the project group's channel or a private channel of its own. It notifies people: confirm the assignees, text and due day with the member first. A member gives at most 30 tasks an hour; agent sends are also limited to 30 posts and 10 new people an hour. Pass client_ref to make a retry safe.",
   kind: "mutation",
+  confirm: true,
   input: z.object({
     to: z.array(z.string().trim().min(1).max(100)).max(20).default([]),
     subject,
@@ -911,6 +914,7 @@ export const updateTask = defineAction({
   description:
     "Changes a task (thread_id from list_my_inbox, kind task): status (open, doing, blocked, done, cancelled), due_on (a day, or null to clear), gitlab_url (or null) and assignees (the full new list, named as for send_message; new ones must be in the conversation the task is in, channel_id). Only its creator or an assignee may. Each change is posted in the thread for everyone in it, so it notifies them. Agent sends are limited to 30 posts and 10 new people an hour. Pass client_ref to make a retry safe.",
   kind: "mutation",
+  confirm: true,
   input: z.object({
     thread_id: threadId,
     status: z.enum(taskStatuses).optional(),

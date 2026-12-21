@@ -327,6 +327,7 @@ export const forgetStannyMemory = defineAction({
   description:
     "Deletes what Stanny remembers about the signed-in member: one fact by fact_id, one conversation summary by episode_id, or everything (all: true; the closeness level stays). Forgetting a private fact also drops the reflection; forgetting a conversation drops the reflection and its week and month lines; Stanny rebuilds them later. Summaries of other conversations that mention a forgotten fact stay until those conversations are forgotten too. A public fact can be deleted by its author or a portal admin. The dm messages themselves stay in chat; delete those there.",
   kind: "mutation",
+  confirm: true,
   idempotent: true,
   input: z
     .object({

@@ -653,6 +653,7 @@ export const deleteBentoOrder = defineAction({
   description:
     "Deletes an order with every line on it (bento admins only). It cannot be undone; confirm with the member first.",
   kind: "mutation",
+  confirm: true,
   idempotent: true,
   input: z.object({ orderId: id }),
   run: async (actor, { orderId }) => {

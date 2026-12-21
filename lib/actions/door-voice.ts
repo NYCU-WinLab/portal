@@ -436,6 +436,7 @@ export const deleteDoorVoiceClip = defineAction({
   description:
     "Deletes one voice clip, for example a badly pronounced name. The door speaks that text in the stock voice until the voice job makes it again, usually within a minute. Door admins only.",
   kind: "mutation",
+  confirm: true,
   idempotent: true,
   input: z.object({ id: z.uuid("找不到這段語音") }),
   run: async (actor, { id }) => {

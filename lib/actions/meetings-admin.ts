@@ -143,6 +143,7 @@ export const updateLabMeeting = defineAction({
   description:
     "Admins only. Changes any part of one week: moves it to newDate, changes its kind, holiday reason, presenterId (a member id, or null to open the week), paperId (from list_papers, regular weeks only), title (thesis and speaker weeks), slides and recording links, notes, location and startsAt (HH:MM). Leave a field out to keep it.",
   kind: "mutation",
+  confirm: true,
   input: z.object({
     date: isoDate,
     newDate: isoDate.optional(),
@@ -205,6 +206,7 @@ export const deleteLabMeeting = defineAction({
   description:
     "Admins only. Removes the meeting on date with its questioners. Other weeks do not move.",
   kind: "mutation",
+  confirm: true,
   idempotent: true,
   input: z.object({ date: isoDate }),
   run: async (actor, { date }) => {

@@ -1,0 +1,27 @@
+name: release-please
+
+# The version MCP reports (serverInfo.version) is package.json's, and Release
+# Please keeps it: every push to main refreshes one pull request holding the
+# next SemVer version from the Conventional Commit titles, and merging it tags
+# v<version>. Merging it deploys like any merge; members see no release note
+# (issue 661), the changelog stays in the repo.
+on:
+  push:
+    branches: [main]
+
+concurrency:
+  group: release-please
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: googleapis/release-please-action@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json

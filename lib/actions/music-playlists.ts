@@ -378,6 +378,7 @@ export const deletePlaylist = defineAction({
   description:
     "Delete one of the caller's playlists. Its songs stay in the queue and in likes; only the list goes.",
   kind: "mutation",
+  confirm: true,
   input: z.object({ playlistId }),
   run: async (actor, input) => {
     await ownPlaylist(db, actor.userId, input.playlistId)

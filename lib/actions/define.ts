@@ -66,6 +66,11 @@ export type Action<
    * same input (a set, a remove of one record). MCP sends idempotentHint, so
    * a client may retry it safely. */
   idempotent?: true
+  /** Set on a mutation that deletes data, mails people or acts on the door.
+   * An MCP client must first call it with dry_run, show the member the
+   * preview, and call again with the confirm code the preview returned
+   * (lib/mcp/confirm.ts). Pages, the app and API keys run it directly. */
+  confirm?: true
   input: Input
   run: (actor: Actor, input: z.infer<Input>) => Promise<Output>
   /** Only this app's admins may run it at all: runAction refuses anyone

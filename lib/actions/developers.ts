@@ -711,6 +711,7 @@ export const deleteDeveloperApp = defineAction({
   description:
     "Deletes an application for good (its owner or a portal admin): the client id stops working, and every consent, token and scope request goes with it. It cannot be undone; to stop an application for now, disable it instead. Delete only after the member confirms the application by name.",
   kind: "mutation",
+  confirm: true,
   idempotent: true,
   input: z.object({ id: z.uuid() }),
   run: async (actor, { id }) => {

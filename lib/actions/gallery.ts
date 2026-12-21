@@ -324,6 +324,7 @@ export const deletePhoto = defineAction({
   description:
     "Deletes a photo with its files, reactions and faces. Only the uploader or a gallery admin. Cannot be undone.",
   kind: "mutation",
+  confirm: true,
   idempotent: true,
   input: z.object({ id: z.uuid() }),
   run: async (actor, { id }) => {

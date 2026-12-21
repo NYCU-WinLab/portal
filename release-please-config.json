@@ -1,0 +1,11 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "release-type": "node",
+  "bump-minor-pre-major": true,
+  "bump-patch-for-minor-pre-major": false,
+  "include-component-in-tag": false,
+  "include-v-in-tag": true,
+  "bootstrap-sha": "ada4f68ea29d560e983db385102c6b1f5058a5ec",
+  "changelog-path": "CHANGELOG.md",
+  "packages": { ".": {} }
+}

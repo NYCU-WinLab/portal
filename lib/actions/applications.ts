@@ -37,6 +37,7 @@ export const applicationActions = (get: () => Applications) => ({
     description:
       "Apply site only: starts an account application from an invite link and mails the applicant a link to verify the email. inviteToken is the token from the invite link; an unknown, used, revoked or expired invite is refused with link_invalid and nothing is sent. One invite sends at most 5 verify mails. The answer is otherwise the same whether the email is new, already applying or already has an account. The profile takes exactly one of lineUrl (default; a personal LINE friend-invite link https://line.me/ti/p/…) or lineId.",
     kind: "mutation",
+    confirm: true,
     quiet: true,
     input: z.object({ inviteToken: token, email, requestedStatus, profile }),
     run: async (actor, input) => applicant(actor, get).submit(input),
@@ -65,6 +66,7 @@ export const applicationActions = (get: () => Applications) => ({
     description:
       "Apply site only: confirms the email with the verify token, which submits the application for review and mails the applicant a status link. Returns ok false with code already_applied when the email already has an active application.",
     kind: "mutation",
+    confirm: true,
     idempotent: true,
     input: z.object({ token }),
     run: async (actor, { token }) => applicant(actor, get).confirm(token),
@@ -84,6 +86,7 @@ export const applicationActions = (get: () => Applications) => ({
     description:
       "Apply site only: mails a new status link to an email that has an application. Always answers ok, so it does not reveal whether the email applied.",
     kind: "mutation",
+    confirm: true,
     quiet: true,
     input: z.object({ email }),
     run: async (actor, { email }) => applicant(actor, get).sendLink(email),
@@ -113,6 +116,7 @@ export const applicationActions = (get: () => Applications) => ({
     description:
       "Apply site only: sends back an application whose changes were requested, with the corrected profile. The email cannot change. The profile takes exactly one of lineUrl (default; a personal LINE friend-invite link https://line.me/ti/p/…) or lineId.",
     kind: "mutation",
+    confirm: true,
     input: z.object({ token, requestedStatus, profile }),
     run: async (actor, { token, ...patch }) =>
       applicant(actor, get).resubmit(token, patch),
@@ -204,6 +208,7 @@ export const applicationReviewActions = (get: () => Applications) => ({
       "Asks the applicant to correct their application: mails them a fresh link with the note and a 7-day deadline, and moves the application to changes_requested. Pass the current version; a stale version or a blank note is refused, and an application that is not pending is refused with wrong_state (a new request is allowed again only once the open one has expired). Each call that changes the application mails the applicant.",
     admin: "accounts",
     kind: "mutation",
+    confirm: true,
     input: z.object({ id: applicationId, version, note: note.min(1) }),
     run: async (actor, { id, version, note }) =>
       get().review.requestChanges(processorId(actor), id, version, note),
@@ -215,6 +220,7 @@ export const applicationReviewActions = (get: () => Applications) => ({
       "Accepts a pending application and starts creating the account: assigns member status, cohort (academic year, e.g. 116) and username, and the mail groups to join. Pass the current version. Refused when the status is not one the member may assign (teacher, assistant and undergrad need a portal admin), the username or email already exists, the cohort's Keycloak group is missing (portal admins are mailed), or a mail group is not one the member manages. Accepting the same application with the same values again changes nothing.",
     admin: "accounts",
     kind: "mutation",
+    confirm: true,
     idempotent: true,
     input: z.object({
       id: applicationId,
@@ -250,6 +256,7 @@ export const applicationReviewActions = (get: () => Applications) => ({
       "Rejects an application and mails the applicant, with the note when one is given. An application whose state does not allow rejection (for example one already accepted) is refused with wrong_state. Rejecting an already rejected application changes nothing and sends no second mail.",
     admin: "accounts",
     kind: "mutation",
+    confirm: true,
     idempotent: true,
     input: z.object({ id: applicationId, note: note.optional() }),
     run: async (actor, { id, note }) =>
