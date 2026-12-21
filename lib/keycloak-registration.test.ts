@@ -142,7 +142,7 @@ test("delete with another registrar failure still throws", async () => {
   expect(deleteClientOrAdmin("app-1", "rat")).rejects.toThrow("DELETE 500")
 })
 
-test("only an application approved for cloud may ask for offline access", async () => {
+test("only a cloud application that posts recordings may ask for offline access", async () => {
   const bodies: { optionalClientScopes: string[] }[] = []
   globalThis.fetch = (async (
     input: string | URL | Request,
@@ -161,10 +161,14 @@ test("only an application approved for cloud may ask for offline access", async 
     redirectUris: ["https://app.example.test/cb"],
     on: true,
   }
-  await registerClient({ ...spec, restricted: ["name"] })
-  await registerClient({ ...spec, restricted: ["cloud"] })
+  await registerClient({ ...spec, restricted: ["name"], offline: false })
+  await registerClient({ ...spec, restricted: ["cloud"], offline: false })
+  await registerClient({ ...spec, restricted: ["cloud"], offline: true })
   expect(bodies[0].optionalClientScopes).toEqual(["portal-name"])
-  expect(bodies[1].optionalClientScopes).toEqual([
+  // A cloud application works while the member is there ...
+  expect(bodies[1].optionalClientScopes).toEqual(["portal-cloud"])
+  // ... and only the one that posts recordings (meet) keeps offline access.
+  expect(bodies[2].optionalClientScopes).toEqual([
     "portal-cloud",
     "offline_access",
   ])
