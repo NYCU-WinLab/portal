@@ -225,7 +225,8 @@ afterAll(async () => {
   await db.delete(schema.cloudWarnings)
   await db
     .delete(schema.mailOutbox)
-    .where(eq(schema.mailOutbox.kind, "cloud_space"))
+    .where(inArray(schema.mailOutbox.kind, ["cloud_space", "cloud_volume"]))
+  await db.delete(schema.cloudAccessEvents)
   await db.delete(schema.user).where(inArray(schema.user.id, ids))
   await rm(root, { recursive: true, force: true })
 })
@@ -712,6 +713,22 @@ test.skipIf(!url)("a download and a link open each add one row", async () => {
   expect(await mine("download")).toBe(before + 2)
 })
 
+test.skipIf(!url)("downloads are limited per member per hour", async () => {
+  const usage = await import("@/lib/actions/files-usage")
+  const { editor, member } = me
+  const file = await put(editor, "limited.txt", "l")
+  await db.insert(schema.cloudAccessEvents).values(
+    Array.from({ length: usage.DOWNLOADS_PER_HOUR - 1 }, () => ({
+      kind: "download" as const,
+      userId: editor.userId,
+    }))
+  )
+  await run(f.getFileDownload, editor, { id: file.id })
+  await refused(run(f.getFileDownload, editor, { id: file.id }), "下載太頻繁")
+  const other = await put(member, "unlimited.txt", "u")
+  await run(f.getFileDownload, member, { id: other.id })
+})
+
 test.skipIf(!url)("without the file service, names stay readable", async () => {
   const file = await put(me.owner, "there.txt", "t")
   const real = process.env.FILES_URL
@@ -1002,5 +1019,63 @@ test.skipIf(!url)(
     )
     expect(await s.openLink(token)).toBeNull()
     expect(await events(file.id)).toHaveLength(8)
+  }
+)
+
+test.skipIf(!url)(
+  "a download spike warns admins once and re-arms",
+  async () => {
+    const usage = await import("@/lib/actions/files-usage")
+    const { viewer } = me
+    const mails = () =>
+      db
+        .select({ to: schema.mailOutbox.to })
+        .from(schema.mailOutbox)
+        .where(eq(schema.mailOutbox.kind, "cloud_volume"))
+    const burst = (n: number) =>
+      db
+        .insert(schema.cloudAccessEvents)
+        .values(Array.from({ length: n }, () => ({ kind: "download" })))
+    await db.delete(schema.cloudAccessEvents)
+    await db.delete(schema.cloudWarnings)
+    await db
+      .delete(schema.mailOutbox)
+      .where(eq(schema.mailOutbox.kind, "cloud_volume"))
+    await db
+      .insert(schema.admins)
+      .values({ userId: viewer.userId, app: "portal" })
+      .onConflictDoNothing()
+    try {
+      await burst(150)
+      await usage.recordAccess(db, {
+        kind: "download",
+        userId: me.owner.userId,
+      })
+      expect(await mails()).toHaveLength(0)
+      await burst(60)
+      await usage.recordAccess(db, {
+        kind: "download",
+        userId: me.owner.userId,
+      })
+      const sent = await mails()
+      expect(sent).toHaveLength(1)
+      expect(sent[0].to).toContain(`viewer@${TAG}.test`)
+      // A second spike while raised sends nothing.
+      await usage.recordAccess(db, {
+        kind: "download",
+        userId: me.owner.userId,
+      })
+      expect(await mails()).toHaveLength(1)
+      // Back under the line: the warning clears, and the next spike warns again.
+      await db.delete(schema.cloudAccessEvents)
+      await usage.checkVolume()
+      await burst(250)
+      await usage.checkVolume()
+      expect(await mails()).toHaveLength(2)
+    } finally {
+      await db
+        .delete(schema.admins)
+        .where(eq(schema.admins.userId, viewer.userId))
+    }
   }
 )

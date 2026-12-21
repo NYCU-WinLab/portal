@@ -313,16 +313,15 @@ export async function openLink(
     download: async () => {
       if (node.kind !== "file") return null
       const url = await downloadUrl(node.objectId!, node.name)
-      await db.transaction(async (tx) => {
-        await recordAccess(tx, { kind: "link_download", linkId: link.id })
-        await recordFileEvent(tx, {
-          kind: "link_open",
-          actorId,
-          nodeId: node.id,
-          nodeName: node.name,
-          spaceId: node.spaceId,
-        })
+      // Not one transaction, as in getFileDownload.
+      await recordFileEvent(db, {
+        kind: "link_open",
+        actorId,
+        nodeId: node.id,
+        nodeName: node.name,
+        spaceId: node.spaceId,
       })
+      await recordAccess(db, { kind: "link_download", linkId: link.id })
       return url
     },
   }
