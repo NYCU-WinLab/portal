@@ -154,7 +154,7 @@ describe("checkConfirm", () => {
 
   test("a bad argument fails the dry run as it would the call", () => {
     expect(() => checkConfirm(action, member, { dry_run: true }, now)).toThrow(
-      /^id: /
+      /^id: .*Example: \{"id":"text","dry_run":true\}$/
     )
   })
 })

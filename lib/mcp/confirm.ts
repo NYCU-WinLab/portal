@@ -114,6 +114,28 @@ export function confirmMatches(
   return want.length === got.length && timingSafeEqual(want, got)
 }
 
+/** One value the action's input takes for a field, to show in a refusal. */
+function exampleOf(action: Action, field: string): unknown {
+  const props = (
+    z.toJSONSchema(action.input, { io: "input", unrepresentable: "any" }) as {
+      properties?: Record<string, Record<string, unknown>>
+    }
+  ).properties
+  const schema = props?.[field] ?? {}
+  if (Array.isArray(schema.enum)) return schema.enum[0]
+  if ("const" in schema) return schema.const
+  if ("default" in schema) return schema.default
+  if (schema.format === "uuid") return "00000000-0000-4000-8000-000000000000"
+  if (schema.format === "date-time") return "2026-12-21T10:00:00Z"
+  if (schema.format === "date" || String(schema.pattern).includes("\\d{4}"))
+    return "2026-12-21"
+  if (schema.type === "integer" || schema.type === "number") return 1
+  if (schema.type === "boolean") return true
+  if (schema.type === "array") return []
+  if (schema.type === "object") return {}
+  return "text"
+}
+
 /** The first sentence of the description: what the tool does. */
 const firstSentence = (text: string) =>
   (/^.*?[.!?](\s|$)/.exec(text)?.[0] ?? text).trim()
@@ -140,9 +162,14 @@ export function checkConfirm(
   if (dry_run === true) {
     if (!parsed.success) {
       const issue = parsed.error.issues[0]
-      const field = issue?.path.join(".") || "arguments"
+      const field = String(issue?.path[0] ?? "arguments")
+      const example = JSON.stringify({
+        ...rest,
+        [field]: exampleOf(action, field),
+        dry_run: true,
+      })
       throw new Refusal(
-        `${field}: ${issue?.message ?? "invalid"}. Fix ${field} and call ${action.name} with dry_run: true again; the tool's input schema lists every field.`
+        `${field}: ${issue?.message ?? "invalid"}. Example: ${example}`
       )
     }
     const { code, expires } = confirmCode(caller, action.name, args, now)
