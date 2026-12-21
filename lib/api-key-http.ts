@@ -1,6 +1,6 @@
 import { z } from "zod"
 
-import { adminAppsOf } from "@/lib/actions/authz"
+import { adminAppsOf, hasAdmin } from "@/lib/actions/authz"
 import { ApiRefusal, checkApiKey } from "@/lib/actions/api-keys"
 import { stannySessionUsable } from "@/lib/actions/stanny"
 import {
@@ -320,7 +320,7 @@ export async function listForKey(holder: KeyHolder) {
   })
   return actions
     .filter((action) => reachable(action, holder))
-    .filter((action) => !action.admin || adminOf.has(action.admin))
+    .filter((action) => hasAdmin(adminOf, action.admin))
     .map((action) => ({
       name: action.name,
       title: action.title,

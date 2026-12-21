@@ -558,6 +558,17 @@ import {
   listAgentNotices,
   setAgentNoticeSettings,
 } from "@/lib/actions/agent-notices"
+import {
+  batchUpdateMemberStatus,
+  executeOffboardingItem,
+  getMemberManagementMeta,
+  inspectMemberOffboarding,
+  listMemberOffboardings,
+  listMemberStatusChanges,
+  resolveOffboardingItem,
+  setOffboardingMailRule,
+  updateMemberStatus,
+} from "@/lib/actions/member-lifecycle"
 
 /** Every action, grouped by the app an API key must name to run it
  * (lib/api-apps.ts). app null: never through an API key, for actions
@@ -1053,6 +1064,17 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       createLabApplicationInvite,
       listLabApplicationInvites,
       revokeLabApplicationInvite,
+      // Member lifecycle and offboarding: accounts/portal/door/meetings admins
+      // only, never through an API key.
+      getMemberManagementMeta,
+      inspectMemberOffboarding,
+      updateMemberStatus,
+      batchUpdateMemberStatus,
+      listMemberStatusChanges,
+      listMemberOffboardings,
+      executeOffboardingItem,
+      resolveOffboardingItem,
+      setOffboardingMailRule,
     ],
   },
   {

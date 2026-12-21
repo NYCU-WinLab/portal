@@ -35,6 +35,7 @@ if (/winlab\.tw/.test(new URL(base).hostname))
 
 /** Lab statuses and the cohorts the probe uses (lib/applications/domain). */
 const STATUSES = ["teacher", "assistant", "doctoral", "master", "undergrad"]
+const ALL_STATUSES = [...STATUSES, "alumni"]
 const COHORTS = ["116", "117"]
 
 let token = ""
@@ -122,7 +123,7 @@ async function main() {
       { name: "provisioning" },
       {
         name: "lab-member",
-        subGroups: [...STATUSES, ...COHORTS].map((name) => ({ name })),
+        subGroups: [...ALL_STATUSES, ...COHORTS].map((name) => ({ name })),
       },
     ],
     clients: [
@@ -137,6 +138,18 @@ async function main() {
         serviceAccountsEnabled: true,
         redirectUris: [`${portalUrl}/*`],
         webOrigins: [portalUrl],
+      },
+      {
+        // Dedicated backend M2M service account: view-users + /lab-member/* FGAP v2.
+        clientId: "portal-service",
+        protocol: "openid-connect",
+        publicClient: false,
+        clientAuthenticatorType: "client-secret",
+        standardFlowEnabled: false,
+        implicitFlowEnabled: false,
+        directAccessGrantsEnabled: false,
+        serviceAccountsEnabled: true,
+        fullScopeAllowed: false,
       },
       {
         // Group-scoped writer: client credentials only, no browser flows.
@@ -221,6 +234,7 @@ async function main() {
       await Promise.all(roles.map(roleOf))
     )
   await grant("portal", ["view-users"])
+  await grant("portal-service", ["view-users"])
   await grant("probe-admin", ["realm-admin"])
   // portal-provisioner gets no realm-management role: those bypass FGAP.
 
@@ -231,7 +245,12 @@ async function main() {
   )
   const adminApiScope = scopes.find((s) => s.name === "kc-admin-api")
   if (adminApiScope)
-    for (const clientId of ["portal", "portal-provisioner", "probe-admin"])
+    for (const clientId of [
+      "portal",
+      "portal-service",
+      "portal-provisioner",
+      "probe-admin",
+    ])
       await api(
         "PUT",
         r(
@@ -276,6 +295,29 @@ async function main() {
     ),
     ["view", "manage-membership"]
   )
+
+  // portal-service: manages membership of /lab-member/* only (FGAP v2).
+  const portalServiceUser = await serviceUser("portal-service")
+  await api("POST", r(`${authz}/policy/user`), {
+    name: "portal-service",
+    logic: "POSITIVE",
+    users: [portalServiceUser],
+  })
+  await api("POST", r(`${authz}/permission/scope`), {
+    name: "portal-service: /lab-member/*",
+    resourceType: "Groups",
+    resources: await Promise.all(
+      [...ALL_STATUSES, ...COHORTS].map((g) => groupId(`/lab-member/${g}`))
+    ),
+    scopes: [
+      "view",
+      "view-members",
+      "manage-membership",
+      "manage-membership-of-members",
+    ],
+    policies: ["portal-service"],
+    decisionStrategy: "UNANIMOUS",
+  })
 
   // 6. Credentials to a private file.
   const secret = async (clientId: string) =>

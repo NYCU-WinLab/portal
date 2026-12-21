@@ -1,3 +1,4 @@
+import { hasAdmin } from "@/lib/actions/authz"
 import type { Action } from "@/lib/actions/define"
 import { actions, appOfAction } from "@/lib/actions/registry"
 import type { AdminApp } from "@/lib/apps"
@@ -34,9 +35,7 @@ export function parseToolsets(raw: string | null | undefined): Set<string> {
 /** The tools a member may call: every MCP action except the ones only
  * other apps' admins may run. Whatever toolsets are chosen, this holds. */
 export const callableActions = (adminOf: ReadonlySet<AdminApp>) =>
-  actions.filter(
-    (a) => !a.mcpExcludedBecause && (!a.admin || adminOf.has(a.admin))
-  )
+  actions.filter((a) => !a.mcpExcludedBecause && hasAdmin(adminOf, a.admin))
 
 /** The callable tools that tools/list shows for the chosen toolsets. */
 export const listedActions = (

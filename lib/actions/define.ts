@@ -1,8 +1,7 @@
 import { z } from "zod"
 
-import { requireAdmin } from "@/lib/actions/authz"
+import { type AdminRequirement, requireAdmin } from "@/lib/actions/authz"
 import { announceChange } from "@/lib/actions/changes"
-import type { AdminApp } from "@/lib/apps"
 import { reloadGreetings } from "@/lib/display"
 import type { CardView } from "@/lib/chat/cards"
 import type { CardKind } from "@/lib/chat/refs"
@@ -73,9 +72,9 @@ export type Action<
   confirm?: true
   input: Input
   run: (actor: Actor, input: z.infer<Input>) => Promise<Output>
-  /** Only this app's admins may run it at all: runAction refuses anyone
+  /** Only this app's admins (or any listed) may run it at all: runAction refuses anyone
    * else, and MCP leaves it out of their tool list. */
-  admin?: AdminApp
+  admin?: AdminRequirement
   /** Set only to keep it off MCP, with the reason. */
   mcpExcludedBecause?: string
   /** Set when it changes what /api/door/greetings serves, so the door

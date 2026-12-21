@@ -1,6 +1,7 @@
-// Reads Keycloak with the portal client's own service account, which holds
-// only realm-management view-users: it can look members up, never change
-// them. Members change their account in Keycloak's account console.
+// Reads and manages /lab-member/* in Keycloak via the dedicated backend M2M
+// service account (KEYCLOAK_ADMIN_CLIENT_ID / _SECRET, falling back to
+// KEYCLOAK_CLIENT_ID / _SECRET for reads when unset). Browser sign-in uses
+// KEYCLOAK_CLIENT_ID. Members change their own account in Keycloak's console.
 
 import type { Email, Username } from "@/lib/applications/domain/values"
 import {
@@ -12,6 +13,11 @@ import {
 import { traced } from "@/lib/otel"
 
 const issuer = () => process.env.KEYCLOAK_ISSUER!
+const adminClientId = () =>
+  process.env.KEYCLOAK_ADMIN_CLIENT_ID || process.env.KEYCLOAK_CLIENT_ID!
+const adminClientSecret = () =>
+  process.env.KEYCLOAK_ADMIN_CLIENT_SECRET ||
+  process.env.KEYCLOAK_CLIENT_SECRET!
 const timeout = (ms = 5000) => AbortSignal.timeout(ms)
 let cached: { token: string; expires: number } | null = null
 
@@ -38,8 +44,8 @@ async function adminToken() {
       headers: { "content-type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({
         grant_type: "client_credentials",
-        client_id: process.env.KEYCLOAK_CLIENT_ID!,
-        client_secret: process.env.KEYCLOAK_CLIENT_SECRET!,
+        client_id: adminClientId(),
+        client_secret: adminClientSecret(),
       }),
       cache: "no-store",
       signal: timeout(),
@@ -241,6 +247,21 @@ export const labDirectory = memo(async (): Promise<Map<string, LabMember>> => {
     }
   })
   return members
+})
+
+/**
+ * ROC admission-year cohorts under /lab-member (115, 114, …), newest first.
+ * Cached 10 minutes via memo; cleared by forgetDirectoryCaches().
+ */
+export const labCohortYears = memo(async (): Promise<number[]> => {
+  const root = await adminGet<{ id: string }>("/group-by-path/lab-member")
+  const groups = await adminGet<{ id: string; name: string }[]>(
+    `/groups/${root.id}/children?max=200&briefRepresentation=true`
+  )
+  return groups
+    .filter((group) => /^\d{3}$/.test(group.name))
+    .map((group) => Number(group.name))
+    .sort((a, b) => b - a)
 })
 
 export type ProjectGroup = {
@@ -566,6 +587,8 @@ export class KeycloakAdmin implements KeycloakDirectory, KeycloakProvisioner {
       actionsEmail?: { clientId?: string; redirectUri?: string }
       /** Answers this client's lookups; the portal client, for the provisioner. */
       reader?: KeycloakAdmin
+      /** Group path this client is scoped to (default "/provisioning"). */
+      scopedGroup?: string
     }
   ) {
     this.timeoutMs = config.timeoutMs ?? 5000
@@ -720,7 +743,9 @@ export class KeycloakAdmin implements KeycloakDirectory, KeycloakProvisioner {
     id: string,
     path: string
   ): Promise<"ok" | "gone" | "forbidden"> {
-    const reader = this.config.reader
+    const reader =
+      this.config.reader ??
+      (this.config.scopedGroup === "/lab-member" ? this : undefined)
     if (!reader) return "forbidden"
     if ((await reader.readUser(id)) === null) return "gone"
     const memberOf = await reader.get<{ path: string }[]>(
@@ -788,7 +813,9 @@ export class KeycloakAdmin implements KeycloakDirectory, KeycloakProvisioner {
   private async whyJoinForbidden(
     id: string
   ): Promise<"user_gone" | "forbidden" | "group_forbidden"> {
-    const reader = this.config.reader
+    const reader =
+      this.config.reader ??
+      (this.config.scopedGroup === "/lab-member" ? this : undefined)
     if (!reader) return "forbidden"
     if ((await reader.readUser(id)) === null) return "user_gone"
     const memberOf = await reader.get<{ path: string }[]>(
@@ -797,9 +824,14 @@ export class KeycloakAdmin implements KeycloakDirectory, KeycloakProvisioner {
       true
     )
     if (memberOf === null) return "user_gone"
-    return memberOf.some((g) => g.path === "/provisioning")
-      ? "group_forbidden"
-      : "forbidden"
+    const scope = this.config.scopedGroup ?? "/provisioning"
+    const inScope =
+      scope === "/lab-member"
+        ? memberOf.some(
+            (g) => g.path === "/lab-member" || g.path.startsWith("/lab-member/")
+          )
+        : memberOf.some((g) => g.path === scope)
+    return inScope ? "group_forbidden" : "forbidden"
   }
 
   /**
@@ -924,13 +956,23 @@ export class KeycloakAdmin implements KeycloakDirectory, KeycloakProvisioner {
 
 const readerKey = Symbol.for("portal.keycloakReader")
 
-/** The portal client's reader, made on first use and kept across reloads. */
+/** Whether the dedicated backend M2M service account (KEYCLOAK_ADMIN_CLIENT_*) is set. */
+export function adminClientConfigured(): boolean {
+  return Boolean(
+    process.env.KEYCLOAK_ISSUER &&
+    process.env.KEYCLOAK_ADMIN_CLIENT_ID &&
+    process.env.KEYCLOAK_ADMIN_CLIENT_SECRET
+  )
+}
+
+/** The backend M2M client (or portal client fallback for reads), scoped to /lab-member/* membership. */
 export function keycloakReader(): KeycloakAdmin {
   const store = globalThis as unknown as Record<symbol, KeycloakAdmin>
   return (store[readerKey] ??= new KeycloakAdmin({
     issuer: issuer(),
-    clientId: process.env.KEYCLOAK_CLIENT_ID!,
-    clientSecret: process.env.KEYCLOAK_CLIENT_SECRET!,
+    clientId: adminClientId(),
+    clientSecret: adminClientSecret(),
+    scopedGroup: "/lab-member",
   }))
 }
 
