@@ -630,6 +630,60 @@ test.skipIf(!url)("a link opens its folder and nothing beside it", async () => {
   expect(await s.openLink(fresh.split("/").at(-1)!)).toBeNull()
 })
 
+test.skipIf(!url)("a download and a link open each add one row", async () => {
+  const usage = await import("@/lib/actions/files-usage")
+  const { owner } = me
+  const file = await put(owner, "counted.txt", "c")
+  const since = new Date(Date.now() - 60_000)
+  const mine = (kind: "download" | "link_open" | "link_download") =>
+    usage.countAccess({ userId: owner.userId, kind, since })
+
+  const before = await mine("download")
+  await run(f.getFileDownload, owner, { id: file.id })
+  expect(await mine("download")).toBe(before + 1)
+
+  const { url: link } = await run<{ url: string }>(s.createFileLink, owner, {
+    id: file.id,
+  })
+  const token = link.split("/").at(-1)!
+  const linkId = (
+    await db
+      .select({ id: schema.cloudLinks.id })
+      .from(schema.cloudLinks)
+      .where(eq(schema.cloudLinks.nodeId, file.id))
+  )[0].id
+  const byLink = (kind: "link_open" | "link_download") =>
+    usage.countAccess({ linkId, kind, since })
+  const open = await s.openLink(token)
+  expect(await byLink("link_open")).toBe(1)
+  expect(await byLink("link_download")).toBe(0)
+  await open!.download()
+  expect(await byLink("link_download")).toBe(1)
+  // The download route opens without counting a page view.
+  await (await s.openLink(token, undefined, false))!.download()
+  expect(await byLink("link_open")).toBe(1)
+  expect(await byLink("link_download")).toBe(2)
+  expect(await s.openLink("0".repeat(80))).toBeNull()
+
+  // Rows past 30 days go with the next insert.
+  const old = await db
+    .insert(schema.cloudAccessEvents)
+    .values({
+      kind: "download",
+      userId: owner.userId,
+      createdAt: sql`now() - interval '31 days'`,
+    })
+    .returning({ id: schema.cloudAccessEvents.id })
+  await run(f.getFileDownload, owner, { id: file.id })
+  expect(
+    await db
+      .select()
+      .from(schema.cloudAccessEvents)
+      .where(eq(schema.cloudAccessEvents.id, old[0].id))
+  ).toHaveLength(0)
+  expect(await mine("download")).toBe(before + 2)
+})
+
 test.skipIf(!url)("without the file service, names stay readable", async () => {
   const file = await put(me.owner, "there.txt", "t")
   const real = process.env.FILES_URL

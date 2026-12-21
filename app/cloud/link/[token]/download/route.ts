@@ -17,7 +17,7 @@ export async function GET(
     })
   if (!filesConfigured()) return plain("找不到這個檔案", 404)
   try {
-    const found = await openLink(token, inside)
+    const found = await openLink(token, inside, false)
     const file = await found?.download()
     if (!file) return plain("找不到這個檔案", 404)
     return new Response(null, {
