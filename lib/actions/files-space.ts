@@ -3,6 +3,7 @@ import { z } from "zod"
 
 import { defineAction } from "@/lib/actions/define"
 import { queueMail } from "@/lib/actions/mail"
+import { bytes } from "@/lib/bytes"
 import { db, type Db } from "@/lib/db"
 import {
   admins,
@@ -26,7 +27,8 @@ const setting = (name: string, fallback: number) => {
   const value = Number(process.env[name])
   return Number.isFinite(value) && value > 0 ? value : fallback
 }
-const totalBytes = () => setting("FILES_TOTAL_TB", 2) * 1e12
+/** The NAS owner gave the cloud 1.5 TiB of the lab's 2 TiB (issue 802). */
+const totalBytes = () => setting("FILES_TOTAL_TIB", 1.5) * 1024 ** 4
 /** What a project holds until a portal admin gives it more (issue 786). */
 export const projectBytes = () => setting("FILES_PROJECT_GB", 50) * 1024 ** 3
 const warnShare = () => setting("FILES_WARN_PERCENT", 70) / 100
@@ -62,8 +64,6 @@ export async function spaceLeft() {
   const { stored, uploading } = await spaceUsed(db)
   return Math.max(0, totalBytes() - stored - uploading)
 }
-
-const tb = (bytes: number) => `${(bytes / 1e12).toFixed(2)} TB`
 
 /** After what is stored changed: warns the portal admins once when it
  * passes the line, by mail and in the error log Golem reads, and gets ready
@@ -102,8 +102,8 @@ export async function checkSpace() {
       ...mailBody({
         title: `雲端空間用了 ${Math.round(share * 100)}%`,
         rows: [
-          ["已使用", tb(stored)],
-          ["上限", tb(totalBytes())],
+          ["已使用", bytes(stored)],
+          ["上限", bytes(totalBytes())],
         ],
         paragraphs: ["滿了以後就不能再上傳。要不要加大，請管理員決定。"],
         action: {

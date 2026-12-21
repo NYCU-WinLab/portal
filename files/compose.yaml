@@ -52,9 +52,8 @@ services:
       # <kid>:<base64 of 32 bytes>, the same value as the portal's. To rotate,
       # put the new one in front on both, then drop the old one.
       FILES_KEYS: ${FILES_KEYS:?set FILES_KEYS}
-      # Never holds more than this, in TB of 10^12 bytes. Keep it equal to
-      # the portal's.
-      FILES_TOTAL_TB: ${FILES_TOTAL_TB:-2}
+      # Never holds more than this, in TiB. Keep it equal to the portal's.
+      FILES_TOTAL_TIB: ${FILES_TOTAL_TIB:-1.5}
       # How the storage is encrypted: volume or none-accepted. The operator
       # sets it before the deploy, or the service does not start. See
       # docs/encryption-at-rest.md.

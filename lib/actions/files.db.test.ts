@@ -829,7 +829,7 @@ test.skipIf(!url)("the total limit holds and warns admins once", async () => {
       .from(schema.mailOutbox)
       .where(eq(schema.mailOutbox.kind, "cloud_space"))
   const total = (bytes: number) =>
-    (process.env.FILES_TOTAL_TB = String(bytes / 1e12))
+    (process.env.FILES_TOTAL_TIB = String(bytes / 1024 ** 4))
   await refused(run(space.getCloudUsage, viewer), "管理員")
   await db
     .insert(schema.admins)
@@ -868,6 +868,17 @@ test.skipIf(!url)("the total limit holds and warns admins once", async () => {
     total(held * 1.4)
     await space.checkSpace()
     expect(await warnings()).toHaveLength(2)
+    // At the line itself (issue 802): a hair under stays quiet, a hair over
+    // sends exactly one, and checking again sends no more.
+    total(held * 2)
+    await space.checkSpace()
+    total(held / 0.6999)
+    await space.checkSpace()
+    expect(await warnings()).toHaveLength(2)
+    total(held / 0.7001)
+    await Promise.all([space.checkSpace(), space.checkSpace()])
+    await space.checkSpace()
+    expect(await warnings()).toHaveLength(3)
 
     const seen = await run<{
       total: number
@@ -875,6 +886,13 @@ test.skipIf(!url)("the total limit holds and warns admins once", async () => {
       members: { user_id: string; bytes: number }[]
     }>(space.getCloudUsage, viewer)
     expect(seen.stored).toBe(held)
+    delete process.env.FILES_TOTAL_TIB
+    const lab = await run<{ total: number; warn_at: number }>(
+      space.getCloudUsage,
+      viewer
+    )
+    expect(lab.total).toBe(1.5 * 1024 ** 4)
+    expect(lab.warn_at).toBe(1.5 * 1024 ** 4 * 0.7)
     expect(seen.members.map((m) => m.user_id)).toContain(owner.userId)
     // A member sees their own space, the pending upload included.
     const mine = await run<{ stored: number; limit: number }>(
@@ -886,7 +904,7 @@ test.skipIf(!url)("the total limit holds and warns admins once", async () => {
       seen.members.find((m) => m.user_id === owner.userId)!.bytes + 600
     )
   } finally {
-    delete process.env.FILES_TOTAL_TB
+    delete process.env.FILES_TOTAL_TIB
     await db
       .delete(schema.admins)
       .where(

@@ -1,5 +1,5 @@
-/** 12 B, 240 KB, 3.2 MB, 1.5 GB. Step 1000 is how disks are sold, and how the
- * cloud's total limit is set. */
+/** 12 B, 240 KB, 3.2 MB, 1.5 GB. Limits and usage go by 1024 (the cloud's
+ * 1.5 TB is 1.5 TiB); step 1000 is how disks are sold, for one file's size. */
 export function bytes(size: number, step = 1024) {
   if (size < step) return `${size} B`
   const units = ["KB", "MB", "GB", "TB"]

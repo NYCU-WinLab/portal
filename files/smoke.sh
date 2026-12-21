@@ -41,13 +41,13 @@ container=$(docker compose ps -q files)
 test "$(docker inspect -f '{{json .HostConfig.CapDrop}}' "$container")" = '["ALL"]'
 docker inspect -f '{{json .HostConfig.SecurityOpt}}' "$container" | grep -q 'no-new-privileges:true'
 test "$(docker exec "$container" grep CapEff /proc/1/status | tr -d '[:space:]')" = CapEff:0000000000000000
-if docker run --rm -e FILES_ROOT=/tmp/x -e FILES_KEYS= -e FILES_TOTAL_TB=1 -e FILES_STORAGE_ENCRYPTION=none-accepted -e FILES_HOP_FILE=none -e FILES_URL=http://x -e FILES_PORTAL_ORIGIN=http://x -e FILES_RECEIPTS_URL=http://x \
+if docker run --rm -e FILES_ROOT=/tmp/x -e FILES_KEYS= -e FILES_TOTAL_TIB=1 -e FILES_STORAGE_ENCRYPTION=none-accepted -e FILES_HOP_FILE=none -e FILES_URL=http://x -e FILES_PORTAL_ORIGIN=http://x -e FILES_RECEIPTS_URL=http://x \
   ghcr.io/nycu-winlab/portal-files:ci; then
   echo "started without keys"
   exit 1
 fi
 # It refuses to run as root, which could reach every file on the storage.
-if out=$(docker run --rm --user 0:0 -e FILES_ROOT=/tmp/x -e FILES_KEYS="$FILES_KEYS" -e FILES_TOTAL_TB=1 -e FILES_STORAGE_ENCRYPTION=none-accepted -e FILES_HOP_FILE=none -e FILES_URL=http://x -e FILES_PORTAL_ORIGIN=http://x -e FILES_RECEIPTS_URL=http://x \
+if out=$(docker run --rm --user 0:0 -e FILES_ROOT=/tmp/x -e FILES_KEYS="$FILES_KEYS" -e FILES_TOTAL_TIB=1 -e FILES_STORAGE_ENCRYPTION=none-accepted -e FILES_HOP_FILE=none -e FILES_URL=http://x -e FILES_PORTAL_ORIGIN=http://x -e FILES_RECEIPTS_URL=http://x \
   ghcr.io/nycu-winlab/portal-files:ci 2>&1); then
   echo "started as root"
   exit 1
