@@ -36,7 +36,7 @@ const REASONS = {
  * are @, :, / , dots and Markdown, so it makes no mention, link or card. */
 export const plainTitle = (title: string) =>
   title
-    .replace(/[^\p{L}\p{N} ,\-–—，、。：；（）「」『』]/gu, " ")
+    .replace(/[^\p{L}\p{N} ,\-\u2013\u2014，、。：；（）「」『』]/gu, " ")
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, 80) || "會議"
