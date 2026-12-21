@@ -2,8 +2,15 @@ import { and, eq, gt, isNull } from "drizzle-orm"
 import { z } from "zod"
 
 import { listMembers } from "@/lib/actions/admins"
-import { defineAction, Refusal } from "@/lib/actions/define"
-import { access, chainOf, nodeId, requireCloud } from "@/lib/actions/files"
+import { type Actor, defineAction, Refusal } from "@/lib/actions/define"
+import {
+  access,
+  chainOf,
+  type Node,
+  nodeId,
+  requireCloud,
+} from "@/lib/actions/files"
+import { recordFileEvent } from "@/lib/actions/files-events"
 import { recordAccess } from "@/lib/actions/files-usage"
 import { db } from "@/lib/db"
 import {
@@ -99,7 +106,7 @@ export const shareFile = defineAction({
   }),
   run: async (actor, { id, user_id, group, role }) => {
     requireCloud(actor)
-    await access(actor, id, "owner")
+    const { node } = await access(actor, id, "owner")
     if (!user_id === !group) throw new Refusal("選一位成員或一個專案群組")
     if (user_id) {
       if (user_id === actor.userId) throw new Refusal("這本來就是你的")
@@ -107,13 +114,16 @@ export const shareFile = defineAction({
       const people = await listMembers.run(actor, {})
       if (!people.some((p) => p.id === user_id && p.active))
         throw new Refusal("找不到這位成員")
-      await db
-        .insert(shares)
-        .values({ nodeId: id, userId: user_id, role })
-        .onConflictDoUpdate({
-          target: [shares.nodeId, shares.userId],
-          set: { role },
-        })
+      await db.transaction(async (tx) => {
+        await tx
+          .insert(shares)
+          .values({ nodeId: id, userId: user_id, role })
+          .onConflictDoUpdate({
+            target: [shares.nodeId, shares.userId],
+            set: { role },
+          })
+        await recordFileEvent(tx, shareEvent("share", actor, node, user_id))
+      })
     } else {
       const found = (await projectGroups()).find((g) => g.name === group)
       if (!found) throw new Refusal("找不到這個專案群組")
@@ -128,13 +138,19 @@ export const shareFile = defineAction({
         )
       if (!me || (await systemAccountIds()).has(me.sub))
         throw new Refusal("測試帳號不能分享給專案群組")
-      await db
-        .insert(shares)
-        .values({ nodeId: id, groupId: found.id, role })
-        .onConflictDoUpdate({
-          target: [shares.nodeId, shares.groupId],
-          set: { role },
-        })
+      await db.transaction(async (tx) => {
+        await tx
+          .insert(shares)
+          .values({ nodeId: id, groupId: found.id, role })
+          .onConflictDoUpdate({
+            target: [shares.nodeId, shares.groupId],
+            set: { role },
+          })
+        await recordFileEvent(
+          tx,
+          shareEvent("share", actor, node, `group:${found.name}`)
+        )
+      })
     }
     return sharesOf(id)
   },
@@ -150,10 +166,23 @@ export const unshareFile = defineAction({
   input: z.object({ id: nodeId, share_id: z.uuid("找不到這個分享") }),
   run: async (actor, { id, share_id }) => {
     requireCloud(actor)
-    await access(actor, id, "owner")
-    await db
-      .delete(shares)
-      .where(and(eq(shares.id, share_id), eq(shares.nodeId, id)))
+    const { node } = await access(actor, id, "owner")
+    await db.transaction(async (tx) => {
+      const [gone] = await tx
+        .delete(shares)
+        .where(and(eq(shares.id, share_id), eq(shares.nodeId, id)))
+        .returning()
+      if (gone)
+        await recordFileEvent(
+          tx,
+          shareEvent(
+            "unshare",
+            actor,
+            node,
+            gone.userId ?? `group:${gone.groupId}`
+          )
+        )
+    })
     return sharesOf(id)
   },
 })
@@ -171,7 +200,7 @@ export const createFileLink = defineAction({
   }),
   run: async (actor, { id, days }) => {
     requireCloud(actor)
-    await access(actor, id, "owner")
+    const { node } = await access(actor, id, "owner")
     const expiresAt = new Date(Date.now() + days * 24 * 3600_000)
     return db.transaction(async (tx) => {
       const [old] = await tx
@@ -187,6 +216,7 @@ export const createFileLink = defineAction({
         .values({ nodeId: id, expiresAt })
         .onConflictDoUpdate({ target: links.nodeId, set: { expiresAt } })
         .returning()
+      await recordFileEvent(tx, shareEvent("share", actor, node, "link"))
       return { id, ...shownLink(row) }
     })
   },
@@ -202,11 +232,34 @@ export const removeFileLink = defineAction({
   input: z.object({ id: nodeId }),
   run: async (actor, { id }) => {
     requireCloud(actor)
-    await access(actor, id, "owner")
-    await db.delete(links).where(eq(links.nodeId, id))
+    const { node } = await access(actor, id, "owner")
+    await db.transaction(async (tx) => {
+      const gone = await tx
+        .delete(links)
+        .where(eq(links.nodeId, id))
+        .returning({ id: links.id })
+      if (gone.length)
+        await recordFileEvent(tx, shareEvent("unshare", actor, node, "link"))
+    })
     return { id, link: null }
   },
 })
+
+function shareEvent(
+  kind: "share" | "unshare",
+  actor: Actor,
+  node: Node,
+  detail: string
+) {
+  return {
+    kind,
+    actorId: actor.userId,
+    nodeId: node.id,
+    nodeName: node.name,
+    spaceId: node.spaceId,
+    detail,
+  }
+}
 
 /**
  * What a link shows to someone who may have no account, so it is no action:
@@ -217,7 +270,9 @@ export async function openLink(
   token: string,
   inside?: string,
   /** False for the download route, which records a download instead. */
-  opening = true
+  opening = true,
+  /** Who opens it, when they are signed in; a download by link is otherwise anonymous. */
+  actorId: string | null = null
 ) {
   const linkId = linkIdOf(token)
   if (!linkId || (inside && !nodeId.safeParse(inside).success)) return null
@@ -258,7 +313,16 @@ export async function openLink(
     download: async () => {
       if (node.kind !== "file") return null
       const url = await downloadUrl(node.objectId!, node.name)
-      await recordAccess(db, { kind: "link_download", linkId: link.id })
+      await db.transaction(async (tx) => {
+        await recordAccess(tx, { kind: "link_download", linkId: link.id })
+        await recordFileEvent(tx, {
+          kind: "link_open",
+          actorId,
+          nodeId: node.id,
+          nodeName: node.name,
+          spaceId: node.spaceId,
+        })
+      })
       return url
     },
   }

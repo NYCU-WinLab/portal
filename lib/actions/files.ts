@@ -535,7 +535,16 @@ export const getFileDownload = defineAction({
     const { node } = await access(actor, id, "viewer")
     if (node.kind !== "file") throw new Refusal("資料夾不能下載")
     const url = await downloadUrl(node.objectId!, node.name)
-    await recordAccess(db, { kind: "download", userId: actor.userId })
+    await db.transaction(async (tx) => {
+      await recordAccess(tx, { kind: "download", userId: actor.userId })
+      await recordFileEvent(tx, {
+        kind: "download",
+        actorId: actor.userId,
+        nodeId: node.id,
+        nodeName: node.name,
+        spaceId: node.spaceId,
+      })
+    })
     return {
       name: node.name,
       size: node.size,
