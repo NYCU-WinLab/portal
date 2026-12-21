@@ -29222,10 +29222,10 @@
   {
     "name": "share_file_to_chat",
     "title": "分享到聊天",
-    "description": "Posts a card of a file the signed-in member owns in the lab's own cloud, with a short message. With group (a project group's slug from list_project_groups), it shares the file with that group to read, unless it is shared with them already, and posts in the group's chat channel, which the member must be in. Without group, it posts in the member's own direct message (notes to self) and shares nothing. The owner may stop the share later with unshare_file. Pass the same client_ref to make a retry safe.",
+    "description": "Posts a card of a file the signed-in member owns in the lab's own cloud, with a short message. With group (a project group's slug from list_project_groups), it shares the file with that group to read, unless it is shared with them already, and posts in the group's chat channel, which the member must be in. Without group, it posts in the member's own direct message (notes to self) and shares nothing; there id may be left out, to send the message alone (a service telling the member a file could not be kept). The owner may stop the share later with unshare_file. Pass the same client_ref to make a retry safe.",
     "kind": "mutation",
     "app": "cloud",
-    "hash": "449f88fbda9f09d9",
+    "hash": "5c3ecb5c0e6cb8d6",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -29253,7 +29253,6 @@
         }
       },
       "required": [
-        "id",
         "body"
       ],
       "type": "object"

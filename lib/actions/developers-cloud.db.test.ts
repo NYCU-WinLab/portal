@@ -459,5 +459,17 @@ test.skipIf(!url)(
       client_ref: crypto.randomUUID(),
     })
     expect(notFile.status).toBe(400)
+
+    // A note alone goes only to the member's own dm.
+    const note = { body: "錄影放不下你的雲端", client_ref: crypto.randomUUID() }
+    const alone = await post("share_file_to_chat", bearer, note)
+    expect(alone.status).toBe(200)
+    expect(alone.body.channel_id).toBe(own.id)
+    const toGroup = await post("share_file_to_chat", bearer, {
+      ...note,
+      group: `${TAG}-proj`,
+      client_ref: crypto.randomUUID(),
+    })
+    expect(toGroup.status).toBe(400)
   }
 )
