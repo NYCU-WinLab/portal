@@ -1,4 +1,5 @@
 import { openLink } from "@/lib/actions/files-share"
+import { getSession } from "@/lib/auth/session"
 import { filesConfigured } from "@/lib/files"
 import { RateLimited, Refusal } from "@/lib/refusal"
 
@@ -17,7 +18,12 @@ export async function GET(
     })
   if (!filesConfigured()) return plain("找不到這個檔案", 404)
   try {
-    const found = await openLink(token, inside, false)
+    const found = await openLink(
+      token,
+      inside,
+      false,
+      (await getSession())?.user.id ?? null
+    )
     const file = await found?.download()
     if (!file) return plain("找不到這個檔案", 404)
     return new Response(null, {

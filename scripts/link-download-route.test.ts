@@ -6,6 +6,7 @@ import { RateLimited, Refusal } from "@/lib/refusal"
 // Retry-After, any other refusal (the file service failing) stays 503.
 let failure: Error | null = null
 mock.module("@/lib/files", () => ({ filesConfigured: () => true }))
+mock.module("@/lib/auth/session", () => ({ getSession: async () => null }))
 mock.module("@/lib/actions/files-share", () => ({
   openLink: async () => ({
     download: async () => {

@@ -1002,6 +1002,90 @@ test.skipIf(!url)(
 )
 
 test.skipIf(!url)(
+  "download, share, unshare and link open each leave one event",
+  async () => {
+    const { owner, viewer, outsider } = me
+    const events = async (nodeId: string) =>
+      (
+        await db
+          .select()
+          .from(schema.cloudEvents)
+          .where(eq(schema.cloudEvents.nodeId, nodeId))
+      )
+        .sort((a, b) => a.at.getTime() - b.at.getTime())
+        .map((e) => [e.kind, e.actorId, e.detail])
+    const file = await put(owner, "shared-events.txt", "log me")
+
+    await run(f.getFileDownload, owner, { id: file.id })
+    const { shares } = await run<Shares>(s.shareFile, owner, {
+      id: file.id,
+      user_id: viewer.userId,
+      role: "viewer",
+    })
+    const shareId = shares[0].share_id
+    await run(s.unshareFile, owner, { id: file.id, share_id: shareId })
+    // Ending a share that is already gone records nothing.
+    await run(s.unshareFile, owner, { id: file.id, share_id: shareId })
+    // A group is named the same way when shared and when unshared, and by
+    // its id only when Keycloak cannot say its name.
+    const byGroup = async () => {
+      const { shares } = await run<Shares>(s.shareFile, owner, {
+        id: file.id,
+        group: PROJECT.name,
+        role: "viewer",
+      })
+      return shares[0].share_id
+    }
+    await run(s.unshareFile, owner, { id: file.id, share_id: await byGroup() })
+    const unnamed = await byGroup()
+    keycloakNow.down = true
+    try {
+      await run(s.unshareFile, owner, { id: file.id, share_id: unnamed })
+    } finally {
+      keycloakNow.down = false
+    }
+    const { url: link } = await run<{ url: string }>(s.createFileLink, owner, {
+      id: file.id,
+    })
+    const token = link.split("/").at(-1)!
+    // A page view of the link's details is not an event.
+    const page = await s.openLink(token)
+    expect(await events(file.id)).toHaveLength(9)
+    await page!.download()
+    const signedIn = await s.openLink(token, undefined, false, viewer.userId)
+    await signedIn!.download()
+    await run(s.removeFileLink, owner, { id: file.id })
+
+    expect(await events(file.id)).toEqual([
+      ["upload", owner.userId, null],
+      ["download", owner.userId, null],
+      ["share", owner.userId, viewer.userId],
+      ["unshare", owner.userId, viewer.userId],
+      ["share", owner.userId, `group:${PROJECT.name}`],
+      ["unshare", owner.userId, `group:${PROJECT.name}`],
+      ["share", owner.userId, `group:${PROJECT.name}`],
+      ["unshare", owner.userId, `group:${PROJECT.id}`],
+      ["share", owner.userId, "link"],
+      ["link_open", null, null],
+      ["link_open", viewer.userId, null],
+      ["unshare", owner.userId, "link"],
+    ])
+
+    // A refused or ended link and a refused operation leave none.
+    await gone(run(f.getFileDownload, outsider, { id: file.id }))
+    await gone(
+      run(s.shareFile, outsider, {
+        id: file.id,
+        user_id: viewer.userId,
+        role: "viewer",
+      })
+    )
+    expect(await s.openLink(token)).toBeNull()
+    expect(await events(file.id)).toHaveLength(12)
+  }
+)
+
+test.skipIf(!url)(
   "an export lists only the member's own untrashed files",
   async () => {
     const { outsider, robot } = me
