@@ -11,7 +11,7 @@ import { getFileInfo } from "@/lib/actions/files"
 import { requireActor } from "@/lib/auth/session"
 import { bytes } from "@/lib/bytes"
 import { Refusal } from "@/lib/refusal"
-import { services } from "@/lib/services"
+import { viewerLink } from "@/lib/viewer-link"
 
 import { cloudPage } from "../../nav"
 import { DownloadButton } from "./download-button"
@@ -27,12 +27,6 @@ const unsearchable: Record<string, string> = {
   failed: "搜不到內文",
 }
 
-/** Where a document opens to be read together: viewer imports it by its
- * cloud id (the member links the cloud there once). */
-const viewer = services.find((s) => s.key === "viewer")?.href
-const inViewer = (name: string) =>
-  viewer && /\.(pdf|docx|pptx)$/i.test(name) ? viewer : null
-
 // One file of the lab's cloud, where its card in chat leads.
 export default async function FilePage({
   params,
@@ -46,6 +40,7 @@ export default async function FilePage({
     throw error
   })
   if (file.kind === "folder") redirect(`/cloud/${id}`)
+  const open = viewerLink({ id, name: file.name })
   return (
     <PortalShell
       page={cloudPage}
@@ -57,15 +52,8 @@ export default async function FilePage({
           actions={
             <>
               <SendToChat card={{ kind: "file", id }} />
-              {inViewer(file.name) && (
-                <Button
-                  variant="outline"
-                  render={
-                    <a
-                      href={`${inViewer(file.name)}/import/cloud?${new URLSearchParams({ id })}`}
-                    />
-                  }
-                >
+              {open && (
+                <Button variant="outline" render={<a href={open} />}>
                   <ExternalLinkIcon />
                   <span className="max-sm:sr-only">在 Viewer 打開</span>
                 </Button>
