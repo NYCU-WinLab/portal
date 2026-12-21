@@ -40,6 +40,7 @@ export const OUTBOX_MAIL_KINDS = [
   "inbox_item",
   "inbox_digest",
   "cloud_space",
+  "cloud_volume",
 ] as const
 
 export type OutboxMailKind =
