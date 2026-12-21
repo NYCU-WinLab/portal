@@ -613,13 +613,14 @@ export async function runDrive(actor: Actor, input: DriveOp): Promise<unknown> {
       const folderId = await folderFor(actor, input.to)
       const there = await resolve(actor, input.to)
       let created = true
+      let replaceId: string | undefined
       if (there && !(there.at === "node" && there.node.id === node.id)) {
         if (!input.overwrite) throw new DriveError(412)
         if (there.at !== "node") throw new DriveError(403)
-        await runAction(deleteFile, actor, { id: there.node.id })
+        replaceId = there.node.id
         created = false
       } else if (there) created = false
-      await moveTo(actor, node.id, folderId, name)
+      await moveTo(actor, node.id, folderId, name, replaceId)
       await announceChange("move_file").catch(() => {})
       return { created }
     }
