@@ -399,3 +399,116 @@ test.skipIf(!url)("a member with no phone queues no badge push", async () => {
     .where(eq(schema.apnsBadgeQueue.userId, web.alice.userId))
   expect(rows).toHaveLength(0)
 })
+
+test.skipIf(!url)(
+  "a chat push to the app carries its category, mutable-content and the message; an announcement does not",
+  async () => {
+    const token = `${TAG.slice(6)}c`.padStart(64, "0")
+    await run(pu.addAppDevice, { ...web.carol, via: "app" } as never, {
+      token,
+      server: "sandbox",
+      device: "iPhone carol 816",
+    })
+    const [pic] = await db
+      .insert(schema.memberAvatars)
+      .values({
+        userId: web.alice.userId,
+        small: Buffer.from("s"),
+        large: Buffer.from("l"),
+      })
+      .returning({ version: schema.memberAvatars.version })
+    const mine = async () => {
+      apnsPushes.length = 0
+      await flush()
+      return apnsPushes.filter((p) => p.token === token)
+    }
+    const alice = {
+      id: web.alice.userId,
+      kind: "member",
+      display_name: `${TAG}alice`,
+      avatar: pic.version,
+    }
+
+    // A direct message.
+    const dm = await run<{ channel_id: string }>(ch.openDm, web.alice, {
+      with: u("carol"),
+    })
+    const first = await send(web.alice, dm.channel_id, "for carol")
+    const [got] = await mine()
+    const [row] = await db
+      .select({ seq: schema.chatMessages.seq })
+      .from(schema.chatMessages)
+      .where(eq(schema.chatMessages.id, first.message_id))
+    expect(got.payload).toMatchObject({
+      aps: {
+        category: "chat-message",
+        "mutable-content": 1,
+        "thread-id": `chat:${dm.channel_id}`,
+      },
+      url: `/chat/${dm.channel_id}`,
+      chat: {
+        channel_id: dm.channel_id,
+        seq: row.seq,
+        thread_root_id: null,
+        channel_kind: "dm",
+        channel_name: null,
+        author: alice,
+      },
+    })
+
+    // A mention in a reply, in a channel.
+    const name = `${TAG} 816`
+    const room = await run<{ id: string }>(ch.createChannel, web.alice, {
+      kind: "public",
+      name,
+      members: [u("carol")],
+    })
+    const root = await send(web.alice, room.id, "a thread")
+    await mine()
+    const reply = await run<{ message_id: string }>(
+      ch.sendChatMessage,
+      web.alice,
+      {
+        channel_id: room.id,
+        body: `@${u("carol")} look`,
+        thread_root_id: root.message_id,
+      }
+    )
+    const [mention] = await mine()
+    const [replyRow] = await db
+      .select({ seq: schema.chatMessages.seq })
+      .from(schema.chatMessages)
+      .where(eq(schema.chatMessages.id, reply.message_id))
+    expect(mention.payload).toMatchObject({
+      aps: { category: "chat-message", "mutable-content": 1 },
+      chat: {
+        channel_id: room.id,
+        seq: replyRow.seq,
+        thread_root_id: root.message_id,
+        channel_kind: "public",
+        channel_name: name,
+        author: alice,
+      },
+    })
+
+    // An announcement: the alert as before, nothing of a chat.
+    const [post] = await db
+      .insert(schema.announcements)
+      .values({ title: "公告 816", content: "x", authorId: web.alice.userId })
+      .returning({ id: schema.announcements.id })
+    await pu.queuePush(db, "announcement", post.id, [web.carol.userId])
+    const [notice] = await mine()
+    expect(notice.payload).toMatchObject({ url: "/bulletin" })
+    const aps = (notice.payload as { aps: Record<string, unknown> }).aps
+    expect(aps.category).toBeUndefined()
+    expect(aps["mutable-content"]).toBeUndefined()
+    expect(notice.payload).not.toHaveProperty("chat")
+
+    await db
+      .delete(schema.announcements)
+      .where(eq(schema.announcements.id, post.id))
+    await db
+      .delete(schema.apnsDevices)
+      .where(eq(schema.apnsDevices.token, token))
+  }
+)
