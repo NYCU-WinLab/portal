@@ -325,7 +325,7 @@ test.skipIf(!url)("files through the drive, as on the web", async () => {
   expect(
     (await dav("owner", "MOVE", keep, { headers: { destination: docs } }))
       .status
-  ).toBeGreaterThanOrEqual(400)
+  ).toBe(403)
   expect((await dav("owner", "PROPFIND", docs)).status).toBe(207)
   expect(await (await dav("owner", "GET", keep)).text()).toBe("keep")
 
@@ -349,7 +349,11 @@ test.skipIf(!url)("files through the drive, as on the web", async () => {
         eq(schema.cloudEvents.kind, "download")
       )
     )
-  expect(opened.map((e) => e.name).sort()).toEqual(["a.txt", "copy.txt"])
+  expect(opened.map((e) => e.name).sort()).toEqual([
+    "a.txt",
+    "copy.txt",
+    "keep.txt",
+  ])
 })
 
 test.skipIf(!url)("shared folders keep their roles", async () => {
