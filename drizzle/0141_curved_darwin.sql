@@ -1,0 +1,1 @@
+DROP INDEX "cloud"."texts_body_trgm";
