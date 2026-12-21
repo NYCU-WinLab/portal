@@ -23,7 +23,8 @@ import type { Tx } from "@/lib/actions/files"
 /** Larger files are not read; their row says too_large. */
 export const MAX_READ_BYTES = 50 * 1024 * 1024
 /** A failed or timed out read is tried again after these minutes, one per
- * failure (5 min, 20 min, 80 min, about 5 h, about 21 h), then given up. */
+ * failure (5 min, 20 min, 80 min, about 5 h, about 21 h): 5 retries over
+ * about a day, and a failure after the last one gives up for good. */
 export const RETRY_MINUTES = [5, 20, 80, 320, 1280]
 /** How often the indexer looks without being woken. */
 const TICK_MS = 60_000
@@ -81,8 +82,8 @@ async function indexOne(): Promise<boolean> {
       where n.kind = 'file' and n.trashed_at is null
         and (t.node_id is null or t.sha256 <> n.sha256
           or (t.state in ('failed', 'timeout')
-            and t.attempts < ${RETRY_MINUTES.length}
-            and t.retry_at <= now()))
+            and t.attempts <= ${RETRY_MINUTES.length}
+            and (t.retry_at is null or t.retry_at <= now())))
         and lower(n.name) ~ ${TEXT_NAME_PATTERN}
         and not exists (
           with recursive up as (
@@ -119,9 +120,11 @@ async function indexOne(): Promise<boolean> {
       // Only for the bytes it read, and only while the file is not in the
       // trash: a delete meanwhile already took it out of the index.
       // A failure counts and sets when to try again; new bytes start at 0.
+      // A row from before the count (attempts 0, no retry_at) is due now.
+      // After the last delay the count passes the cap, so no retry_at.
       const failed = found.state === "failed" || found.state === "timeout"
       const attempts = failed ? file.attempts + 1 : 0
-      const delay = failed ? RETRY_MINUTES[attempts - 1] : null
+      const delay = failed ? (RETRY_MINUTES[attempts - 1] ?? null) : null
       await tx.execute(sql`
         insert into ${texts} (node_id, sha256, state, body, attempts, retry_at)
         select ${file.id}, ${file.sha256}, ${found.state}, ${found.text},
