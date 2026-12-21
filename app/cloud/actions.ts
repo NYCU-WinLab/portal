@@ -86,7 +86,11 @@ export async function browse(at: {
   folder?: string | null
   query?: string
 }) {
-  type Entry = Parameters<typeof row>[0] & { owner?: string }
+  type Entry = Parameters<typeof row>[0] & {
+    owner?: string
+    match?: "name" | "content" | null
+    excerpt?: string | null
+  }
   const read =
     at.query || at.place === "recent"
       ? call<{ entries: Entry[] }>(findFiles, { query: at.query ?? "" }, true)
@@ -106,7 +110,12 @@ export async function browse(at: {
       here: trail.at(-1)?.name,
       up: trail.at(-2)?.id ?? null,
       upName: trail.at(-2)?.name ?? null,
-      rows: result.entries.map((e) => ({ ...row(e), bytes: e.size })),
+      rows: result.entries.map((e) => ({
+        ...row(e),
+        bytes: e.size,
+        // Only a hit inside the text is explained by its excerpt.
+        excerpt: e.match === "content" ? (e.excerpt ?? null) : null,
+      })),
     },
   }
 }
