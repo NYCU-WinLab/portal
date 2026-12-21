@@ -1002,6 +1002,13 @@
       "when": 1797855699726,
       "tag": "0142_eager_black_cat",
       "breakpoints": true
+    },
+    {
+      "idx": 143,
+      "version": "7",
+      "when": 1797871255140,
+      "tag": "0143_harsh_stature",
+      "breakpoints": true
     }
   ]
 }

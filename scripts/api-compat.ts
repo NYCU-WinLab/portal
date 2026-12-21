@@ -8,7 +8,7 @@ export type Entry = {
   description: string
   kind: "query" | "mutation"
   app: string
-  admin?: string
+  admin?: string | readonly string[]
   hash: string
   input: Schema
   output: Schema
@@ -28,8 +28,16 @@ export function breaking(before: Entry[], after: Entry[]) {
     // would be refused.
     if (cur.app !== old.app)
       problems.push(`${old.name}: moved from ${old.app} to ${cur.app}`)
-    if (cur.admin && cur.admin !== old.admin)
-      problems.push(`${old.name}: now for ${cur.admin} admins only`)
+    if (cur.admin) {
+      const oldSet = new Set(
+        old.admin ? (Array.isArray(old.admin) ? old.admin : [old.admin]) : []
+      )
+      const curList = Array.isArray(cur.admin) ? cur.admin : [cur.admin]
+      if (!old.admin || curList.some((a) => !oldSet.has(a)))
+        problems.push(
+          `${old.name}: now for ${curList.join(" or ")} admins only`
+        )
+    }
     // Inputs: a client sends what the old schema allowed.
     compare(cur.input, old.input, `${old.name} input`, problems, "input")
     // Outputs: a client reads what the old schema promised.
