@@ -52,6 +52,7 @@ function FileRow({
   thumb,
   mark,
   by,
+  excerpt,
   size,
   time,
   href,
@@ -70,6 +71,8 @@ function FileRow({
   mark?: React.ReactNode
   /** Whose it is, or who put it there. */
   by?: string
+  /** The words around a hit inside the file, under the name. */
+  excerpt?: string
   size?: string
   time?: string
   /** Where the row leads; without it onPress is what a press does. */
@@ -144,6 +147,9 @@ function FileRow({
             </span>
           )}
         </span>
+        {excerpt && (
+          <span className="truncate text-muted-foreground">{excerpt}</span>
+        )}
         {facts && (
           <span className="truncate text-muted-foreground tabular-nums sm:hidden">
             {facts}

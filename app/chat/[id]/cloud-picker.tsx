@@ -125,6 +125,7 @@ export function CloudPicker({
                 key={r.id}
                 name={r.name}
                 size={r.size}
+                excerpt={r.excerpt ?? undefined}
                 time={r.kind === "folder" ? undefined : r.time}
                 {...(r.kind === "folder"
                   ? {
