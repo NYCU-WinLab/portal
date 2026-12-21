@@ -21,7 +21,7 @@ const PROJECT = { id: `${TAG}-gid`, name: `${TAG}-project`, label: "衛星" }
 const KEYS = ["owner", "editor", "viewer", "member", "outsider", "robot"]
 const sub = (key: string) => `${TAG}-sub-${key}`
 /** What Keycloak says now; tests change it. */
-const keycloakNow = { inProject: new Set<string>(), down: false }
+const keycloakNow = { inProject: new Set<string>(), down: false, gone: false }
 
 if (url) {
   const keycloak = await import("@/lib/keycloak")
@@ -34,15 +34,25 @@ if (url) {
     enabledAccountIds: async () => new Set(KEYS.map(sub)),
     systemAccountIds: async () => new Set([sub("robot")]),
     projectGroups: async () =>
-      up([
-        {
-          ...PROJECT,
-          gitlabPath: null,
-          members: [],
-          unmailable: [],
-          memberIds: [...keycloakNow.inProject],
-        },
-      ]),
+      up(
+        keycloakNow.gone
+          ? []
+          : [
+              {
+                ...PROJECT,
+                gitlabPath: null,
+                members: [],
+                unmailable: [],
+                memberIds: [...keycloakNow.inProject],
+              },
+            ]
+      ),
+    projectGroupMemberIds: async (id: string) =>
+      up(
+        id === PROJECT.id && !keycloakNow.gone
+          ? [...keycloakNow.inProject]
+          : null
+      ),
     getKeycloakUserGroupPaths: async (id: string) =>
       up(
         keycloakNow.inProject.has(id)
@@ -89,6 +99,7 @@ type List = {
   role: string
   trail: { id: string; name: string }[]
   entries: (Entry & { shared: boolean })[]
+  project: { folder_id: string; archived: boolean; can_archive: boolean } | null
 }
 type Started = { upload_id: string; url: string; ticket: string }
 type Shares = {
@@ -214,7 +225,9 @@ afterAll(async () => {
   const spaces = db
     .select({ id: schema.cloudSpaces.id })
     .from(schema.cloudSpaces)
-    .where(inArray(schema.cloudSpaces.userId, ids))
+    .where(
+      sql`${schema.cloudSpaces.userId} in ${ids} or ${schema.cloudSpaces.groupId} = ${PROJECT.id}`
+    )
   await db
     .delete(schema.cloudUploads)
     .where(inArray(schema.cloudUploads.spaceId, spaces))
@@ -223,7 +236,10 @@ afterAll(async () => {
     .where(inArray(schema.cloudNodes.spaceId, spaces))
   await db
     .delete(schema.cloudSpaces)
-    .where(inArray(schema.cloudSpaces.userId, ids))
+    .where(
+      sql`${schema.cloudSpaces.userId} in ${ids} or ${schema.cloudSpaces.groupId} = ${PROJECT.id}`
+    )
+  await db.delete(schema.admins).where(inArray(schema.admins.userId, ids))
   await db.delete(schema.cloudWarnings)
   await db
     .delete(schema.mailOutbox)
@@ -1284,5 +1300,165 @@ test.skipIf(!url)(
     expect(await indexed(note.id)).toBe(0)
     expect(await find(owner, "violet")).toEqual([])
     await run(f.purgeFile, owner, { id: dir.id })
+  }
+)
+
+type Project = {
+  folder_id: string
+  name: string
+  archived: boolean
+  limit: number
+  can_archive: boolean
+}
+const projectsOf = async (actor: Actor, archived = false) =>
+  (await run<{ projects: Project[] }>(p.listProjects, actor, { archived }))
+    .projects
+const p = await import("@/lib/actions/files-projects")
+const syncSpaces = (members: string[] | null, mayArchive = true) => {
+  const userOf = new Map(KEYS.map((key) => [sub(key), me[key].userId]))
+  const groups = members
+    ? [
+        {
+          ...PROJECT,
+          gitlabPath: null,
+          members: [],
+          unmailable: [],
+          memberIds: members.map(sub),
+        },
+      ]
+    : []
+  return db.transaction((tx) =>
+    p.syncProjectSpaces(tx, groups, userOf, mayArchive)
+  )
+}
+const projectNodes = async () =>
+  db
+    .select({
+      id: schema.cloudNodes.id,
+      size: schema.cloudNodes.size,
+      sha256: schema.cloudNodes.sha256,
+      object: schema.cloudNodes.objectId,
+    })
+    .from(schema.cloudNodes)
+    .innerJoin(
+      schema.cloudSpaces,
+      eq(schema.cloudSpaces.id, schema.cloudNodes.spaceId)
+    )
+    .where(eq(schema.cloudSpaces.groupId, PROJECT.id))
+    .orderBy(schema.cloudNodes.id)
+
+test.skipIf(!url)(
+  "a project's folder: its group shares it, archiving makes it read only",
+  async () => {
+    const { owner, editor, member, outsider, viewer } = me
+    keycloakNow.inProject = new Set([sub("owner"), sub("editor")])
+    const made = await syncSpaces(["owner", "editor"])
+    expect(made.result.created).toBe(1)
+    const [project] = await projectsOf(owner)
+    expect(project).toMatchObject({
+      name: PROJECT.label,
+      archived: false,
+      limit: 50 * 1024 ** 3,
+      can_archive: false,
+    })
+    const top = project.folder_id
+
+    // Two members see and write the same folder.
+    const ownUse = async () =>
+      (await run<{ stored: number }>(f.getMyCloudUsage, editor)).stored
+    const used = await ownUse()
+    const a = await put(owner, "a.txt", "from owner", top)
+    const b = await put(editor, "b.txt", "from editor", top)
+    expect(await names(editor, top)).toEqual(["a.txt", "b.txt"])
+    expect(await read(owner, b.id)).toBe("from editor")
+    expect((await list(owner, top)).project).toMatchObject({
+      folder_id: top,
+      archived: false,
+    })
+    // It is the project's, not theirs: no rename of its top, no link out,
+    // and it does not count against their own space.
+    await refused(run(f.renameFile, owner, { id: top, name: "x" }), "專案")
+    await refused(run(f.deleteFile, owner, { id: top }), "專案")
+    await refused(run(s.createFileLink, owner, { id: a.id }), "擁有者")
+    expect(await ownUse()).toBe(used)
+    // Others see nothing; members find it by name.
+    await gone(list(outsider, top))
+    expect(await projectsOf(outsider)).toEqual([])
+    const found = await run<{ entries: { name: string; owner: string }[] }>(
+      f.findFiles,
+      editor,
+      { query: "b.txt" }
+    )
+    expect(found.entries).toEqual([
+      expect.objectContaining({ name: "b.txt", owner: PROJECT.label }),
+    ])
+    // Out of the group, out of the folder.
+    keycloakNow.inProject.delete(sub("editor"))
+    await gone(list(editor, top))
+    await gone(put(editor, "c.txt", "x", top))
+    keycloakNow.inProject.add(sub("editor"))
+
+    // Only its owner or a portal admin archives it.
+    await refused(run(p.archiveProject, owner, { id: top }), "負責人")
+    await refused(run(p.archiveProject, outsider, { id: top }), "找不到")
+    await refused(
+      run(p.updateProject, owner, { id: top, owner_id: owner.userId })
+    )
+    await db
+      .insert(schema.admins)
+      .values({ userId: viewer.userId, app: "portal" })
+    await run(p.updateProject, viewer, { id: top, owner_id: owner.userId })
+    expect((await list(owner, top)).project?.can_archive).toBe(true)
+    const before = await projectNodes()
+    await run(p.archiveProject, owner, { id: top })
+
+    // Read only for the people in it then, out of their everyday list.
+    expect(await read(editor, b.id)).toBe("from editor")
+    await refused(put(editor, "c.txt", "x", top), "封存")
+    await refused(run(f.deleteFile, editor, { id: a.id }), "封存")
+    await refused(run(f.renameFile, owner, { id: a.id, name: "z.txt" }), "封存")
+    await refused(folder(owner, "new", top), "封存")
+    expect(await projectsOf(owner)).toEqual([])
+    expect((await projectsOf(editor, true)).map((x) => x.folder_id)).toEqual([
+      top,
+    ])
+    expect((await list(editor, top)).role).toBe("viewer")
+    // Someone joining the group later does not get in, sync or not.
+    keycloakNow.inProject.add(sub("member"))
+    const held = await syncSpaces(["owner", "editor", "member"])
+    expect(held.held.has(PROJECT.id)).toBe(true)
+    await gone(list(member, top))
+    expect(await projectNodes()).toEqual(before)
+
+    // Unarchive puts it back for the group as it is now.
+    await run(p.unarchiveProject, owner, { id: top })
+    expect((await list(member, top)).role).toBe("editor")
+    keycloakNow.inProject.delete(sub("member"))
+    await syncSpaces(["owner", "editor"])
+
+    // The group leaving Keycloak archives the folder, deleting nothing; its
+    // people still read it, and the group coming back brings it back.
+    const kept = await projectNodes()
+    keycloakNow.gone = true
+    expect((await syncSpaces(null)).result.archived).toBeGreaterThanOrEqual(1)
+    expect(await projectNodes()).toEqual(kept)
+    expect(await read(editor, b.id)).toBe("from editor")
+    await refused(put(owner, "c.txt", "x", top), "封存")
+    await refused(run(p.unarchiveProject, owner, { id: top }), "群組")
+    keycloakNow.gone = false
+    expect((await syncSpaces(["owner", "editor"])).result.restored).toBe(1)
+    await put(editor, "c.txt", "again", top)
+
+    // Its own limit, which an admin sets.
+    await run(p.updateProject, viewer, { id: top, limit_gb: 1 })
+    await db
+      .update(schema.cloudSpaces)
+      .set({ quotaBytes: 40 })
+      .where(eq(schema.cloudSpaces.groupId, PROJECT.id))
+    await refused(
+      put(owner, "d.txt", "more than the ten bytes left", top),
+      "空間"
+    )
+    keycloakNow.inProject = new Set()
   }
 )

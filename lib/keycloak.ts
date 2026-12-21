@@ -334,6 +334,24 @@ export const projectGroups = memo(async (): Promise<ProjectGroup[]> => {
   return groups
 })
 
+/**
+ * The Keycloak ids of the people in one project group, read now, for the
+ * moment a project is archived (issue 786); null when the group is gone.
+ */
+export async function projectGroupMemberIds(
+  groupId: string
+): Promise<string[] | null> {
+  try {
+    const people = await adminGet<{ id: string }[]>(
+      `/groups/${encodeURIComponent(groupId)}/members?max=1000&briefRepresentation=true`
+    )
+    return people.map((person) => person.id)
+  } catch (error) {
+    if (error instanceof Error && / 404$/.test(error.message)) return null
+    throw error
+  }
+}
+
 /** A member of a Keycloak group, as /groups invites them. */
 export type KeycloakGroupMember = {
   id: string

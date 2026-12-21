@@ -246,6 +246,12 @@ import {
 import { shareRecordingToChat } from "@/lib/actions/files-chat"
 import { listFileEvents } from "@/lib/actions/files-events"
 import { exportMyFiles } from "@/lib/actions/files-export"
+import {
+  archiveProject,
+  listProjects,
+  unarchiveProject,
+  updateProject,
+} from "@/lib/actions/files-projects"
 import { getCloudUsage } from "@/lib/actions/files-space"
 import {
   createFileLink,
@@ -1128,6 +1134,10 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       getCloudUsage,
       getMyCloudUsage,
       listFileEvents,
+      listProjects,
+      archiveProject,
+      unarchiveProject,
+      updateProject,
     ],
   },
   {

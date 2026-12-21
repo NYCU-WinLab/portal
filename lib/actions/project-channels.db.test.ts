@@ -136,15 +136,21 @@ beforeAll(async () => {
 
 afterAll(async () => {
   if (!url) return
+  const gids = ["a", "b", "none", "held"].map(gid)
   await db
     .delete(schema.chatChannels)
-    .where(
-      inArray(schema.chatChannels.keycloakGroupId, [
-        gid("a"),
-        gid("b"),
-        gid("none"),
-      ])
-    )
+    .where(inArray(schema.chatChannels.keycloakGroupId, gids))
+  // The cloud's project folders the same runs made (issue 786).
+  const folders = db
+    .select({ id: schema.cloudSpaces.id })
+    .from(schema.cloudSpaces)
+    .where(inArray(schema.cloudSpaces.groupId, gids))
+  await db
+    .delete(schema.cloudNodes)
+    .where(inArray(schema.cloudNodes.spaceId, folders))
+  await db
+    .delete(schema.cloudSpaces)
+    .where(inArray(schema.cloudSpaces.groupId, gids))
   await db.delete(schema.user).where(
     inArray(
       schema.user.id,
@@ -377,5 +383,46 @@ test.skipIf(!url)(
           ["m1", "m2", "m3", "m4"].map(gid)
         )
       )
+  }
+)
+
+test.skipIf(!url)(
+  "an archived project keeps its channel archived and its people as they were",
+  async () => {
+    const result = await pc.syncProjectChannels([
+      group("held", ["alice", "bob"], "封存測試"),
+    ])
+    expect(result.folders.created).toBe(1)
+    const channel = await channelOf("held")
+    // Someone archives the project (archive_project does both).
+    const now = new Date()
+    await db
+      .update(schema.cloudSpaces)
+      .set({ archivedAt: now, archivedBy: web.alice.userId })
+      .where(eq(schema.cloudSpaces.groupId, gid("held")))
+    await db
+      .update(schema.chatChannels)
+      .set({ archivedAt: now })
+      .where(eq(schema.chatChannels.id, channel.id))
+
+    const again = await pc.syncProjectChannels([
+      group("held", ["alice", "bob", "carol"], "封存測試"),
+    ])
+    expect(again.restored + again.added).toBe(0)
+    expect((await channelOf("held")).archivedAt).not.toBeNull()
+    expect(await usersIn(channel.id)).toEqual(["alice", "bob"])
+
+    // Archived by a sync (the group was gone): the group back brings both.
+    await db
+      .update(schema.cloudSpaces)
+      .set({ archivedBy: null })
+      .where(eq(schema.cloudSpaces.groupId, gid("held")))
+    const back = await pc.syncProjectChannels([
+      group("held", ["alice", "bob", "carol"], "封存測試"),
+    ])
+    expect(back.restored).toBe(1)
+    expect(back.folders.restored).toBe(1)
+    expect((await channelOf("held")).archivedAt).toBeNull()
+    expect(await usersIn(channel.id)).toEqual(["alice", "bob", "carol"])
   }
 )
