@@ -6,6 +6,13 @@
 #   docker compose run --rm files node files.mjs init
 # Mount NFS with hard (the default), never soft: soft gives up on a write that
 # may still arrive. The service itself answers 503 while the mount does not.
+#
+# Image patching: the image is built only when files/ or bun.lock change, so
+# its base image (node:24-slim) would otherwise go stale. Rebuild it and
+# redeploy at least once a month, and within a week of a high or critical
+# advisory for Node or the base image: re-run the files workflow on main (or
+# push a change under files/), check the smoke test passes, then deploy the new
+# tag by hand as above. Note the date of each redeploy in the deploy log.
 name: portal-files
 
 services:
@@ -16,6 +23,12 @@ services:
     # The user that owns the storage directory.
     user: ${FILES_USER:-1000:1000}
     read_only: true
+    # The service binds a port above 1024 and needs no capability, and no
+    # process in it may gain privileges.
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     environment:
       FILES_ROOT: /storage
       # <kid>:<base64 of 32 bytes>, the same value as the portal's. To rotate,
