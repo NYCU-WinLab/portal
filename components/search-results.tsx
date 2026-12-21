@@ -64,6 +64,26 @@ export function MessageHit({ hit }: { hit: SearchResult["messages"][number] }) {
   )
 }
 
+/** A cloud file hit: its name, whose and which folder, and the words
+ * around the hit in its text. */
+export function FileHit({ hit }: { hit: SearchResult["files"][number] }) {
+  return (
+    <>
+      <span className="flex w-full min-w-0 items-baseline gap-2">
+        <span className="truncate font-medium">{hit.name}</span>
+        <span className="ml-auto shrink-0 truncate text-muted-foreground">
+          {hit.folder ? `${hit.owner} › ${hit.folder}` : hit.owner}
+        </span>
+      </span>
+      {hit.excerpt && (
+        <span className="line-clamp-2 break-all text-muted-foreground">
+          {hit.excerpt}
+        </span>
+      )}
+    </>
+  )
+}
+
 /** A wiki hit's link: the page, at the section of its first hit. */
 export const wikiHref = (hit: SearchResult["wiki"][number]) =>
   `/wiki/${hit.path}${hit.section ? `#${hit.section.slug}` : ""}`
@@ -113,6 +133,20 @@ export function SearchResults({ result }: { result: SearchResult }) {
                       }}
                     />
                   </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {result.files.length > 0 && (
+        <section className="flex flex-col gap-2">
+          <SectionHeader title="雲端" />
+          <ul className="stagger-rise">
+            {result.files.map((f) => (
+              <li key={f.id}>
+                <Link href={f.href} className={row}>
+                  <FileHit hit={f} />
                 </Link>
               </li>
             ))}

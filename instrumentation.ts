@@ -57,6 +57,9 @@ export async function register() {
     // The cloud's old trash and unfinished uploads, when it is set up.
     const { startFileSweep } = await import("@/lib/actions/files")
     startFileSweep()
+    // The words inside cloud files, for search (issue 785).
+    const { startTextIndexer } = await import("@/lib/actions/files-text")
+    startTextIndexer()
   }
 
   const endpoint = process.env.OTEL_EXPORTER_OTLP_ENDPOINT?.replace(/\/+$/, "")

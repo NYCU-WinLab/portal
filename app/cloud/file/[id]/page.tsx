@@ -17,6 +17,14 @@ import { Preview } from "./preview"
 
 export const dynamic = "force-dynamic"
 
+/** Why search does not find a file by its words, when it does not. */
+const unsearchable: Record<string, string> = {
+  no_text: "掃描檔，搜不到內文",
+  too_large: "檔案太大，搜不到內文",
+  timeout: "搜不到內文",
+  failed: "搜不到內文",
+}
+
 // One file of the lab's cloud, where its card in chat leads.
 export default async function FilePage({
   params,
@@ -48,7 +56,12 @@ export default async function FilePage({
             </>
           }
         />
-        <p className="-mt-6 text-muted-foreground">{bytes(file.size, 1000)}</p>
+        <p className="-mt-6 flex flex-wrap gap-x-4 text-muted-foreground">
+          <span>{bytes(file.size, 1000)}</span>
+          {file.text && unsearchable[file.text] && (
+            <span>{unsearchable[file.text]}</span>
+          )}
+        </p>
         {file.preview && (
           <Preview
             kind={file.preview}

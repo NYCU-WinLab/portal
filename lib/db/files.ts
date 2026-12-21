@@ -232,3 +232,31 @@ export const cloudDrivePasswords = cloudSchema.table(
   },
   (table) => [index().on(table.userId)]
 )
+
+/** The words inside a file, so search finds it by them (issue 785). One row
+ * per file the indexer has read, for the bytes with this sha256: a file
+ * whose sha256 differs is read again. Only the member's own search reads
+ * body, after it checked they may open the file; it never goes to a log.
+ * state says why there is no text: no_text (a scan, or nothing written),
+ * too_large (not read), timeout or failed (read, gave up). */
+export const cloudTexts = cloudSchema.table(
+  "texts",
+  {
+    nodeId: uuid()
+      .primaryKey()
+      .references(() => cloudNodes.id, { onDelete: "cascade" }),
+    sha256: text().notNull(),
+    state: text().notNull(),
+    body: text().notNull().default(""),
+    indexedAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    // ILIKE on the body: Chinese has no spaces between words, so a word is
+    // found as a substring; the trigram index speeds up 3 characters or more.
+    index("texts_body_trgm").using("gin", sql`${table.body} gin_trgm_ops`),
+    check(
+      "texts_state",
+      sql`${table.state} in ('indexed', 'no_text', 'too_large', 'timeout', 'failed')`
+    ),
+  ]
+)

@@ -25,7 +25,9 @@ export default async function SearchPage({
     !result.actions.length &&
     !result.wiki.length &&
     !result.pages.length &&
-    !result.photos.length
+    !result.photos.length &&
+    !result.messages.length &&
+    !result.files.length
   return (
     <PortalShell page={{ label: "搜尋", href: "/search", tip: "全站搜尋" }}>
       <div className="flex flex-col gap-12">

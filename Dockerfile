@@ -9,12 +9,15 @@ ENV NEXT_TELEMETRY_DISABLED=1
 # ci's check job runs the typecheck; a second one here took 22 s.
 RUN SKIP_TYPECHECK=1 bun run build \
  && bun build scripts/migrate.ts --target node --external pg-native --outfile migrate.mjs \
- && bun build scripts/pdf-worker.ts --target node --outfile pdf-worker.mjs
+ && bun build scripts/pdf-worker.ts --target node --outfile pdf-worker.mjs \
+ && bun build scripts/text-worker.ts --target node --outfile text-worker.mjs
 
 FROM node:24-slim
-# ffmpeg re-encodes album videos and takes their poster frame.
+# ffmpeg re-encodes album videos and takes their poster frame. pdftotext
+# (poppler-utils, with poppler-data for Chinese fonts) reads the words of
+# cloud PDFs for search.
 RUN apt-get update \
- && apt-get install -y --no-install-recommends ffmpeg \
+ && apt-get install -y --no-install-recommends ffmpeg poppler-utils poppler-data \
  && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
@@ -30,6 +33,7 @@ COPY --from=build /app/.next/static ./.next/static
 COPY --from=build /app/public ./public
 COPY --from=build /app/migrate.mjs ./migrate.mjs
 COPY --from=build /app/pdf-worker.mjs ./pdf-worker.mjs
+COPY --from=build /app/text-worker.mjs ./text-worker.mjs
 COPY --from=build /app/drizzle ./drizzle
 USER node
 EXPOSE 3000

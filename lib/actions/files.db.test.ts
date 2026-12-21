@@ -1190,3 +1190,99 @@ test.skipIf(!url)(
     }
   }
 )
+
+test.skipIf(!url)(
+  "found by the words inside, only by whoever may open the file (issue 785)",
+  async () => {
+    const { owner, viewer, outsider } = me
+    const { indexTexts } = await import("@/lib/actions/files-text")
+    const { strToU8, zipSync } = await import("fflate")
+    type Hit = Entry & {
+      folder: string | null
+      match: string | null
+      excerpt: string | null
+    }
+    const find = async (actor: Actor, query: string) =>
+      (await run<{ entries: Hit[] }>(f.findFiles, actor, { query })).entries
+    const info = (actor: Actor, id: string) =>
+      run<{ text: string | null }>(f.getFileInfo, actor, { id })
+
+    const dir = await folder(owner, "words785")
+    const note = await put(
+      owner,
+      "週報.txt",
+      `${"前言 ".repeat(20)}本週完成量測，詞組藍鯨晨跑計畫在\n這裡，and violet\nharbor protocol too.`,
+      dir.id
+    )
+    const deck = await run<Entry>(f.uploadFile, owner, {
+      name: "deck.pptx",
+      folder_id: dir.id,
+      base64: Buffer.from(
+        zipSync({
+          "ppt/slides/slide1.xml": strToU8(
+            "<a:p><a:r><a:t>藍鯨晨</a:t></a:r><a:r><a:t>跑計畫 Violet Harbor protocol</a:t></a:r></a:p>"
+          ),
+        })
+      ).toString("base64"),
+    })
+    const blank = await put(owner, "blank.md", " \n ", dir.id)
+    const photo = await put(owner, "藍鯨晨跑計畫.png", "png", dir.id)
+
+    expect((await info(owner, note.id)).text).toBe("pending")
+    expect((await info(owner, photo.id)).text).toBeNull()
+    await indexTexts()
+    expect((await info(owner, note.id)).text).toBe("indexed")
+    expect((await info(owner, blank.id)).text).toBe("no_text")
+
+    // Either phrase, in Chinese or English; the name hit first.
+    const zh = await find(owner, "藍鯨晨跑計畫")
+    expect(zh.map((e) => e.name)).toEqual([
+      "藍鯨晨跑計畫.png",
+      "deck.pptx",
+      "週報.txt",
+    ])
+    expect(zh[0]).toMatchObject({ match: "name", excerpt: null })
+    expect(zh[2]).toMatchObject({ match: "content", folder: "words785" })
+    expect(zh[2].excerpt).toStartWith("…")
+    expect(zh[2].excerpt).toContain("藍鯨晨跑計畫在這裡")
+    expect(
+      (await find(owner, '"violet harbor protocol"')).map((e) => e.name)
+    ).toEqual(["deck.pptx", "週報.txt"])
+    // Every term, in the name or the text.
+    expect((await find(owner, "deck 藍鯨")).map((e) => e.name)).toEqual([
+      "deck.pptx",
+    ])
+    expect(await find(owner, "藍鯨 nowhere")).toEqual([])
+
+    // Nobody else, until it is shared with them; a link is not a share.
+    await run(s.createFileLink, owner, { id: deck.id })
+    expect(await find(viewer, "藍鯨晨跑計畫")).toEqual([])
+    expect(await find(outsider, "violet")).toEqual([])
+    await share(deck.id, { user_id: viewer.userId, role: "viewer" })
+    expect((await find(viewer, "藍鯨晨跑計畫")).map((e) => e.id)).toEqual([
+      deck.id,
+    ])
+    expect(await find(outsider, "藍鯨晨跑計畫")).toEqual([])
+
+    // Deleted: out of the index and found by nobody; restored: read again.
+    await run(f.deleteFile, owner, { id: deck.id })
+    const indexed = async (id: string) =>
+      (
+        await db
+          .select()
+          .from(schema.cloudTexts)
+          .where(eq(schema.cloudTexts.nodeId, id))
+      ).length
+    expect(await indexed(deck.id)).toBe(0)
+    expect(await find(viewer, "藍鯨晨跑計畫")).toEqual([])
+    expect((await find(owner, "violet")).map((e) => e.id)).toEqual([note.id])
+    await run(f.restoreFile, owner, { id: deck.id })
+    await indexTexts()
+    expect(await indexed(deck.id)).toBe(1)
+    // A folder in the trash takes what is in it out too.
+    await run(f.deleteFile, owner, { id: dir.id })
+    expect(await indexed(note.id)).toBe(0)
+    expect(await find(owner, "violet")).toEqual([])
+    await run(f.purgeFile, owner, { id: dir.id })
+  }
+)
