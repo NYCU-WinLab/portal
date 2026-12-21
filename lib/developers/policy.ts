@@ -31,7 +31,7 @@ export type RestrictedScope = (typeof RESTRICTED)[number]
  * What a token with the cloud scope may run on /api/actions, as the member
  * who consented: read, download and add files, nothing that removes, moves
  * or renames one, so an application can never lose a member's file. The one
- * share is share_file_to_chat: the member's own file, read only, with a
+ * share is share_recording_to_chat: the member's own file, read only, with a
  * project group whose channel they are in, posted there for all to see
  * (issue 721, meeting recordings). The actions check the member's own
  * access as on the web.
@@ -50,7 +50,7 @@ export const CLOUD_SCOPE_ACTIONS: ReadonlySet<string> = new Set([
   "renew_file_upload",
   "cancel_file_upload",
   "get_file_upload",
-  "share_file_to_chat",
+  "share_recording_to_chat",
 ])
 
 export function approvedScopes(

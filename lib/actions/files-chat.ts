@@ -19,26 +19,53 @@ import { chatChannels } from "@/lib/db/schema"
 // the file is shared with the group to read and its card is posted in the
 // group's channel; without one, the card goes to the member's own dm. It is
 // the one way a cloud-scope token shares anything, and only that way: the
-// member's own file, read access, a group whose channel they are in.
+// member's own file, read access, a group whose channel they are in. The
+// words are the portal's own: the application names what happened and a
+// title, never free text, so it cannot @mention anyone (the member's agent
+// sits in their dm), link or put a card in the member's name.
 
-export const shareFileToChat = defineAction({
-  name: "share_file_to_chat",
+const REASONS = {
+  no_space: "雲端空間不夠",
+  too_large: "檔案超過雲端的單檔上限",
+  no_link: "還沒連結雲端",
+} as const
+
+/** A title as plain words: letters, digits, spaces and a few marks. Gone
+ * are @, :, / , dots and Markdown, so it makes no mention, link or card. */
+export const plainTitle = (title: string) =>
+  title
+    .replace(/[^\p{L}\p{N} ,\-–—，、。：；（）「」『』]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 80) || "會議"
+
+function wordsFor(input: {
+  id?: string
+  title: string
+  reason?: keyof typeof REASONS
+}) {
+  const title = plainTitle(input.title)
+  if (input.id) return `會議錄影：${title}`
+  return `會議錄影「${title}」沒存進你的雲端（${REASONS[input.reason!]}），先留在原本的地方，沒有刪除。`
+}
+
+export const shareRecordingToChat = defineAction({
+  name: "share_recording_to_chat",
   title: "分享到聊天",
   description:
-    "Posts a card of a file the signed-in member owns in the lab's own cloud, with a short message. With group (a project group's slug from list_project_groups), it shares the file with that group to read, unless it is shared with them already, and posts in the group's chat channel, which the member must be in. Without group, it posts in the member's own direct message (notes to self) and shares nothing; there id may be left out, to send the message alone (a service telling the member a file could not be kept). The owner may stop the share later with unshare_file. Pass the same client_ref to make a retry safe.",
+    "Posts a card of a recording the signed-in member owns in the lab's own cloud, as 會議錄影：<title>. With group (a project group's slug from list_project_groups), it shares the file with that group to read, unless it is shared with them already, and posts in the group's chat channel, which the member must be in. Without group, it posts in the member's own direct message (notes to self) and shares nothing; there id may be left out with a reason (no_space, too_large or no_link) to tell the member a recording was not kept in their cloud. The portal writes the words; title is shown as plain text. The owner may stop the share later with unshare_file. Pass the same client_ref to make a retry safe.",
   kind: "mutation",
   input: z.object({
     id: nodeId.optional(),
     group: z.string().trim().min(1).max(200).optional(),
-    body: z
-      .string()
-      .trim()
-      .min(1, "內容不能空白")
-      .max(1000, "內容最多 1000 字"),
+    title: z.string().max(200),
+    reason: z.enum(Object.keys(REASONS) as [keyof typeof REASONS]).optional(),
     client_ref: clientRef,
   }),
   run: async (actor, input) => {
     requireCloud(actor)
+    if (!input.id === !input.reason)
+      throw new Refusal("給一個檔案，或沒存進雲端的原因")
     if (input.id) {
       const { node } = await access(actor, input.id, "owner")
       if (node.kind !== "file") throw new Refusal("只能分享檔案")
@@ -80,7 +107,7 @@ export const shareFileToChat = defineAction({
     }
     const sent = await postChatMessage(actor, {
       channel_id: channelId,
-      body: input.body,
+      body: wordsFor(input),
       refs: input.id ? [{ kind: "file", id: input.id }] : [],
       client_ref: input.client_ref,
     })

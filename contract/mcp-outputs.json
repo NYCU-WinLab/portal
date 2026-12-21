@@ -23240,7 +23240,7 @@
     ],
     "type": "object"
   },
-  "share_file_to_chat": {
+  "share_recording_to_chat": {
     "additionalProperties": false,
     "properties": {
       "channel_id": {

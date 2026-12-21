@@ -404,9 +404,9 @@ test.skipIf(!url)(
         .where(eq(schema.cloudShares.nodeId, id))
 
     const mine = await upload(ids.a, "meeting.mp4", "recording")
-    const self = await post("share_file_to_chat", bearer, {
+    const self = await post("share_recording_to_chat", bearer, {
       id: mine.id,
-      body: "錄影存好了",
+      title: "週會 @all https://portal.winlab.tw/cloud [x](y)",
       client_ref: `${TAG}-self`,
     })
     expect(self.status).toBe(200)
@@ -417,9 +417,16 @@ test.skipIf(!url)(
     expect(self.body.channel_id).toBe(own.id)
     expect(await sharesOf(mine.id)).toEqual([])
 
-    const sent = { id: mine.id, group: `${TAG}-proj`, body: "會議錄影" }
+    const [noted] = await messagesIn(self.body.channel_id)
+    // The portal's words, with the title as plain words: no mention, link
+    // or card beyond the file's own.
+    expect(noted.body).toBe(
+      "會議錄影：週會 all https portal winlab tw cloud x y"
+    )
+    expect(noted.refs).toEqual([{ kind: "file", id: mine.id }])
+    const sent = { id: mine.id, group: `${TAG}-proj`, title: "週會" }
     for (let i = 0; i < 2; i++) {
-      const answer = await post("share_file_to_chat", bearer, {
+      const answer = await post("share_recording_to_chat", bearer, {
         ...sent,
         client_ref: `${TAG}-proj`,
       })
@@ -442,7 +449,7 @@ test.skipIf(!url)(
       { ...sent, id: (await upload(ids.b, "theirs.mp4", "b")).id },
     ]
     for (const input of refused) {
-      const answer = await post("share_file_to_chat", bearer, {
+      const answer = await post("share_recording_to_chat", bearer, {
         ...input,
         client_ref: crypto.randomUUID(),
       })
@@ -453,19 +460,35 @@ test.skipIf(!url)(
       name: "Meet 錄影",
       folder_id: null,
     })
-    const notFile = await post("share_file_to_chat", bearer, {
+    const notFile = await post("share_recording_to_chat", bearer, {
       id: folder.body.id,
-      body: "x",
+      title: "x",
       client_ref: crypto.randomUUID(),
     })
     expect(notFile.status).toBe(400)
 
     // A note alone goes only to the member's own dm.
-    const note = { body: "錄影放不下你的雲端", client_ref: crypto.randomUUID() }
-    const alone = await post("share_file_to_chat", bearer, note)
+    const note = {
+      title: "週會",
+      reason: "no_space",
+      client_ref: crypto.randomUUID(),
+    }
+    const alone = await post("share_recording_to_chat", bearer, note)
     expect(alone.status).toBe(200)
     expect(alone.body.channel_id).toBe(own.id)
-    const toGroup = await post("share_file_to_chat", bearer, {
+    const said = (await messagesIn(own.id)).map((m) => m.body)
+    expect(said).toContain(
+      "會議錄影「週會」沒存進你的雲端（雲端空間不夠），先留在原本的地方，沒有刪除。"
+    )
+    // A reason with a file, or neither, is refused.
+    for (const input of [
+      { ...note, id: mine.id },
+      { title: "週會", client_ref: crypto.randomUUID() },
+    ])
+      expect(
+        (await post("share_recording_to_chat", bearer, input)).status
+      ).toBe(400)
+    const toGroup = await post("share_recording_to_chat", bearer, {
       ...note,
       group: `${TAG}-proj`,
       client_ref: crypto.randomUUID(),
