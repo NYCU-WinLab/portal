@@ -24,6 +24,7 @@ import {
   labStatusOf,
   realmAccounts,
 } from "@/lib/keycloak"
+import { setSpanAttributes } from "@/lib/otel"
 import {
   hostedKeys,
   hostUsername,
@@ -842,8 +843,10 @@ export const listSshKeyChanges = defineAction({
  * Who is allowed is asked of Keycloak on every read (its directory is
  * cached for 10 minutes): the account must be enabled and a person; an open
  * service takes current lab members (not alumni), any other only the
- * members granted. Keycloak being unreachable throws, so a machine keeps
- * the last list it read instead of an empty one.
+ * members granted. When Keycloak gives no answer, the list read last for
+ * the same service stands in for up to 10 minutes (lastGoodOr); with none
+ * that recent it throws, so a machine keeps its own copy instead of an
+ * empty one.
  *
  * certified names every member allowed in, keys or not, for the lab CA line
  * of the every-member list: a certificate carries the member's username, so
@@ -870,7 +873,69 @@ export async function readServiceKeys(
     })
   if (!service) return { refused: 401 }
   if (service.slug !== slug) return { refused: 403 }
+  return lastGoodOr(`${service.id}\n${username?.toLowerCase() ?? ""}`, () =>
+    listServiceKeys(service, username)
+  )
+}
 
+type ServiceList = {
+  members: { username: string; keys: string[] }[]
+  certified: string[]
+}
+
+/** How long a list read once stands in while Keycloak gives no answer:
+ * the same 10 minutes the directory cache already allows. */
+const LAST_GOOD_MS = 10 * 60_000
+/** With a last good list in hand, wait this long for a fresh one. */
+const READ_BUDGET_MS = 8_000
+const lastGood = new Map<string, { at: number; list: ServiceList }>()
+
+/**
+ * The fresh list, or, when Keycloak gives no answer within the budget, the
+ * list last read for the same service and member, if it is at most
+ * LAST_GOOD_MS old. Only a missing answer falls back: a member Keycloak
+ * reports disabled, gone or alumni comes from a read that succeeded, so they
+ * are out at once. With no recent list the error goes on, as before.
+ */
+export async function lastGoodOr(
+  key: string,
+  read: () => Promise<ServiceList>,
+  budgetMs = READ_BUDGET_MS
+): Promise<ServiceList> {
+  const fresh = read().then((list) => {
+    lastGood.set(key, { at: Date.now(), list })
+    return list
+  })
+  const kept = lastGood.get(key)
+  if (!kept || Date.now() - kept.at > LAST_GOOD_MS) return fresh
+  // The read goes on after a fallback and still refreshes the copy.
+  fresh.catch(() => {})
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const budget = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () => reject(new Error("service keys read over budget")),
+      budgetMs
+    )
+  })
+  try {
+    return await Promise.race([fresh, budget])
+  } catch {
+    // Seen on the route's span, not as an ERROR: the machine got a
+    // correct list, so there is nothing to alert on.
+    setSpanAttributes({
+      "ssh.keys.fallback": true,
+      "ssh.keys.age_s": Math.round((Date.now() - kept.at) / 1000),
+    })
+    return kept.list
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+async function listServiceKeys(
+  service: { id: string; open: boolean },
+  username?: string
+): Promise<ServiceList> {
   const [rows, accounts, directory, grants] = await Promise.all([
     db
       .select({
