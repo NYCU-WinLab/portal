@@ -1,8 +1,8 @@
 import { readFile } from "node:fs/promises"
 
 /**
- * How old the host's last hop check may be. The host checks once a day
- * (files/host/portal-files-hop.timer); two more hours cover a late run.
+ * How old the host's last hop check may be. The host checks every hour
+ * (files/host/portal-files-hop.timer); this covers a day of missed runs.
  */
 export const HOP_MAX_AGE_MS = 26 * 3_600_000
 

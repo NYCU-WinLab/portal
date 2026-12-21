@@ -12,12 +12,15 @@ echo "ok $(date +%s) ci" >"$FILES_HOP_DIR/state"
 chmod 755 "$FILES_HOP_DIR"
 chmod 644 "$FILES_HOP_DIR/state"
 export FILES_STORAGE FILES_HOP_DIR FILES_VERSION=ci FILES_PORT=18080
+# A local folder through the same named volume the NFS storage uses.
+export FILES_STORAGE_TYPE=none FILES_STORAGE_OPTIONS=bind FILES_STORAGE_DEVICE="$FILES_STORAGE"
+export FILES_USER=1000:1000
 export FILES_STORAGE_ENCRYPTION=none-accepted
 export FILES_URL=http://localhost:18080 FILES_PORTAL_ORIGIN=http://localhost:3000
 export FILES_RECEIPTS_URL=http://localhost:3000/api/cloud/receipts
 FILES_KEYS="ci:$(openssl rand -base64 32)"
 export FILES_KEYS
-trap 'docker compose logs; docker compose down' EXIT
+trap 'docker compose logs; docker compose down -v' EXIT
 # An empty directory is a storage that is not mounted: 503, nothing written.
 docker compose up -d
 for _ in $(seq 30); do
@@ -43,4 +46,11 @@ if docker run --rm -e FILES_ROOT=/tmp/x -e FILES_KEYS= -e FILES_TOTAL_TB=1 -e FI
   echo "started without keys"
   exit 1
 fi
+# It refuses to run as root, which could reach every file on the storage.
+if out=$(docker run --rm --user 0:0 -e FILES_ROOT=/tmp/x -e FILES_KEYS="$FILES_KEYS" -e FILES_TOTAL_TB=1 -e FILES_STORAGE_ENCRYPTION=none-accepted -e FILES_HOP_FILE=none -e FILES_URL=http://x -e FILES_PORTAL_ORIGIN=http://x -e FILES_RECEIPTS_URL=http://x \
+  ghcr.io/nycu-winlab/portal-files:ci 2>&1); then
+  echo "started as root"
+  exit 1
+fi
+grep -q "must not run as root" <<<"$out"
 echo "smoke passed"

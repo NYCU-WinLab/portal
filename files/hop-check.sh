@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs on the file host, at boot and once a day (files/host/), and by hand
+# Runs on the file host, at boot and every hour (files/host/), and by hand
 # after any change to the mount or the network. NFS to the storage runs in
 # clear on a private path (accepted risk, see README.md), so this lets the
 # file service run only while that path is the one recorded:
@@ -8,7 +8,7 @@
 # It writes the result to FILES_HOP_STATE: "ok <unix seconds> <hops>" when it
 # passes, "fail <unix seconds> <reason>" when not. The service reads that file
 # (FILES_HOP_FILE) and answers 503 unless it passed within 26 hours.
-#   FILES_STORAGE=<mount point> FILES_HOPS=<a.b.c.d,e.f.g.h,...> \
+#   FILES_STORAGE=<the storage volume's mount point on the host> FILES_HOPS=<a.b.c.d,e.f.g.h,...> \
 #     FILES_HOP_STATE=<state file> ./hop-check.sh
 # MOUNTINFO overrides /proc/self/mountinfo and TRACEROUTE the traceroute
 # command (both used to test this script); TRIES and PAUSE how often a path

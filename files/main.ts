@@ -1,3 +1,4 @@
+import { refuseRoot } from "./identity"
 import { createFileService } from "./server"
 import { DirectoryStorage } from "./storage"
 import { parseKeys } from "./ticket"
@@ -9,6 +10,10 @@ const need = (name: string) => {
   if (!value) throw new Error(`${name} is not set`)
   return value
 }
+
+// Root could read, chown or delete any file on the storage, so the service
+// runs only as the storage's own user, init included.
+refuseRoot(process.getuid?.())
 
 // "node files.mjs init" once, by hand, on the mounted storage.
 if (process.argv[2] === "init") {
