@@ -1,6 +1,10 @@
 import { getSessionCookie } from "better-auth/cookies"
 import { NextResponse, type NextRequest } from "next/server"
 
+/** Picture routes that also take the lab app's token (issue 783). */
+const bearerPictures =
+  /^\/(?:gallery\/media\/[0-9a-f-]{36}\/(?:thumb|large|original|face)|bento\/restaurants\/[^/]+\/menu-image)$/
+
 // A fast first gate: no session cookie, no page. Pages still check the
 // session itself (requireActor); a cookie alone proves nothing.
 export function proxy(request: NextRequest) {
@@ -14,10 +18,12 @@ export function proxy(request: NextRequest) {
     )
   if (getSessionCookie(request)) return NextResponse.next()
   // The change stream (the Mac app) and the inbox stream (a member's
-  // agent) also take an API key; the route checks it.
+  // agent) also take an API key, and a card's pictures (photos, bento
+  // menus) the token of the lab's app; the route checks it.
   if (
     (request.nextUrl.pathname === "/api/events" ||
-      request.nextUrl.pathname === "/api/inbox/stream") &&
+      request.nextUrl.pathname === "/api/inbox/stream" ||
+      bearerPictures.test(request.nextUrl.pathname)) &&
     request.headers.has("authorization")
   )
     return NextResponse.next()

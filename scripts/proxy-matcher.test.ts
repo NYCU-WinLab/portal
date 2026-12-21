@@ -1,7 +1,9 @@
 import { expect, test } from "bun:test"
 import { Glob } from "bun"
 
-import { config } from "../proxy"
+import { NextRequest } from "next/server"
+
+import { config, proxy } from "../proxy"
 
 const matches = (path: string) =>
   config.matcher.some((m) => new RegExp(`^${m}$`).test(path))
@@ -19,4 +21,25 @@ test("no upload route is behind the proxy", () => {
 test("pages and other API routes stay behind it", () => {
   for (const path of ["/music", "/chat", "/api/music/audio", "/api/events"])
     expect(matches(path)).toBe(true)
+})
+
+// The lab's app draws photo and bento cards with its own token (issue 783).
+test("card pictures pass with a bearer token, nothing else does", () => {
+  const photo = "/gallery/media/0b8c2f1e-4a6d-4c3b-9e2f-1a2b3c4d5e6f/thumb"
+  const run = (path: string, headers: Record<string, string>) =>
+    proxy(new NextRequest(`https://portal.winlab.tw${path}`, { headers }))
+  const passes = (response: Response) => !response.headers.get("location")
+  const bearer = { authorization: "Bearer x" }
+  for (const path of [photo, "/bento/restaurants/abc/menu-image"]) {
+    expect(passes(run(path, bearer))).toBe(true)
+    expect(passes(run(path, {}))).toBe(false)
+  }
+  for (const path of [
+    "/gallery",
+    "/gallery/media/0b8c2f1e-4a6d-4c3b-9e2f-1a2b3c4d5e6f/thumb/x",
+    "/gallery/media/0b8c2f1e-4a6d-4c3b-9e2f-1a2b3c4d5e6f/other",
+    "/bento/restaurants/abc",
+    "/chat",
+  ])
+    expect(passes(run(path, bearer))).toBe(false)
 })
