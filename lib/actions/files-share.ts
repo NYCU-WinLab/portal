@@ -167,11 +167,21 @@ export const unshareFile = defineAction({
   run: async (actor, { id, share_id }) => {
     requireCloud(actor)
     const { node } = await access(actor, id, "owner")
+    const which = and(eq(shares.id, share_id), eq(shares.nodeId, id))
+    // The event names a group as sharing it did; Keycloak is asked before
+    // the transaction so no connection waits on it. A group Keycloak no
+    // longer knows, or Keycloak down, falls back to its id.
+    const [before] = await db
+      .select({ groupId: shares.groupId })
+      .from(shares)
+      .where(which)
+    const groupName = before?.groupId
+      ? (await projectGroups().catch(() => [])).find(
+          (g) => g.id === before.groupId
+        )?.name
+      : undefined
     await db.transaction(async (tx) => {
-      const [gone] = await tx
-        .delete(shares)
-        .where(and(eq(shares.id, share_id), eq(shares.nodeId, id)))
-        .returning()
+      const [gone] = await tx.delete(shares).where(which).returning()
       if (gone)
         await recordFileEvent(
           tx,
@@ -179,7 +189,8 @@ export const unshareFile = defineAction({
             "unshare",
             actor,
             node,
-            gone.userId ?? `group:${gone.groupId}`
+            gone.userId ??
+              `group:${(gone.groupId === before?.groupId && groupName) || gone.groupId}`
           )
         )
     })

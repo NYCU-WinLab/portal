@@ -985,13 +985,31 @@ test.skipIf(!url)(
     await run(s.unshareFile, owner, { id: file.id, share_id: shareId })
     // Ending a share that is already gone records nothing.
     await run(s.unshareFile, owner, { id: file.id, share_id: shareId })
+    // A group is named the same way when shared and when unshared, and by
+    // its id only when Keycloak cannot say its name.
+    const byGroup = async () => {
+      const { shares } = await run<Shares>(s.shareFile, owner, {
+        id: file.id,
+        group: PROJECT.name,
+        role: "viewer",
+      })
+      return shares[0].share_id
+    }
+    await run(s.unshareFile, owner, { id: file.id, share_id: await byGroup() })
+    const unnamed = await byGroup()
+    keycloakNow.down = true
+    try {
+      await run(s.unshareFile, owner, { id: file.id, share_id: unnamed })
+    } finally {
+      keycloakNow.down = false
+    }
     const { url: link } = await run<{ url: string }>(s.createFileLink, owner, {
       id: file.id,
     })
     const token = link.split("/").at(-1)!
     // A page view of the link's details is not an event.
     const page = await s.openLink(token)
-    expect(await events(file.id)).toHaveLength(5)
+    expect(await events(file.id)).toHaveLength(9)
     await page!.download()
     const signedIn = await s.openLink(token, undefined, false, viewer.userId)
     await signedIn!.download()
@@ -1002,6 +1020,10 @@ test.skipIf(!url)(
       ["download", owner.userId, null],
       ["share", owner.userId, viewer.userId],
       ["unshare", owner.userId, viewer.userId],
+      ["share", owner.userId, `group:${PROJECT.name}`],
+      ["unshare", owner.userId, `group:${PROJECT.name}`],
+      ["share", owner.userId, `group:${PROJECT.name}`],
+      ["unshare", owner.userId, `group:${PROJECT.id}`],
       ["share", owner.userId, "link"],
       ["link_open", null, null],
       ["link_open", viewer.userId, null],
@@ -1018,7 +1040,7 @@ test.skipIf(!url)(
       })
     )
     expect(await s.openLink(token)).toBeNull()
-    expect(await events(file.id)).toHaveLength(8)
+    expect(await events(file.id)).toHaveLength(12)
   }
 )
 
