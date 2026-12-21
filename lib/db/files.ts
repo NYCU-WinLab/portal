@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm"
 import {
   type AnyPgColumn,
   bigint,
+  boolean,
   check,
   index,
   pgSchema,
@@ -101,6 +102,9 @@ export const cloudUploads = cloudSchema.table(
     parentId: uuid().references(() => cloudNodes.id),
     name: text().notNull(),
     size: bigint({ mode: "number" }).notNull(),
+    // From the network drive: the file takes exactly this name, and a file
+    // that has it gets these bytes, its earlier ones going to the trash.
+    replace: boolean().default(false).notNull(),
     expiresAt: timestamp({ withTimezone: true }).notNull(),
     createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
   },
@@ -205,4 +209,26 @@ export const cloudEvents = cloudSchema.table(
       sql`${table.kind} in ('upload', 'download', 'share', 'unshare', 'link_open', 'move', 'delete', 'restore')`
     ),
   ]
+)
+
+/** A member's password for the cloud as a network drive (issue 720), one
+ * per device. Finder, Explorer and the Files app cannot sign in through
+ * Keycloak, so they send this with the member's user name. It reaches only
+ * the files the member reaches on /cloud, and nothing else of the portal.
+ * Only its SHA-256 is kept: it is 100 random bits, so a fast hash is enough.
+ * A revoked one stays, so the list shows when it stopped. */
+export const cloudDrivePasswords = cloudSchema.table(
+  "drive_passwords",
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    userId: uuid()
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    name: text().notNull(),
+    tokenHash: text().notNull().unique(),
+    createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+    lastUsedAt: timestamp({ withTimezone: true }),
+    revokedAt: timestamp({ withTimezone: true }),
+  },
+  (table) => [index().on(table.userId)]
 )

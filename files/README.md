@@ -5,6 +5,31 @@ the storage. Run it with `compose.yaml` (see the comment at its top for the
 deploy steps). This page records how the hop between the service and its
 storage is protected, and how to mount the storage.
 
+## The network drive
+
+With `FILES_DRIVE_URL` set, the service also answers WebDAV at its root, so
+members mount the cloud in Finder (Connect to Server), Windows Explorer (Map
+network drive) and other WebDAV clients (issue 720). `dav.ts` speaks the
+protocol; `dav-portal.ts` asks the portal (`/api/cloud/drive`, signed with
+`FILES_KEYS`) one question per request, so names, permissions, quota and
+the file log follow the same rules as /cloud. The bytes never leave this
+service.
+
+- A member signs in with their user name and a per-device drive password
+  made on /cloud/drive. Ten failed sign-ins in 15 minutes from one address,
+  or for one user name, close it for the rest of the window (429).
+- The drive shows two folders: 我的檔案 and 共用.
+- Writing to an existing file keeps the file (its shares and links stay)
+  and puts its earlier bytes in the trash.
+- Locks are given and refreshed but not enforced: Finder and Explorer
+  mount read-only without them.
+- Files the clients make for themselves (`._*`, `.DS_Store`, `Thumbs.db`,
+  `desktop.ini`) are kept in memory for an hour, up to 256 KiB each, and
+  never stored, listed on /cloud or counted.
+- Windows Explorer refuses files over 50 MB until the WebClient setting
+  `FileSizeLimitInBytes` is raised (at most 4 GB); the wiki page
+  `life/cloud-drive` has the steps.
+
 ## The hop between the service and the storage
 
 Decision (2026-12-21, accepted risk): NFS to the storage runs in clear

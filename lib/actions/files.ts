@@ -58,7 +58,7 @@ const limit = (name: string, fallback: number) => {
 }
 /** The largest single file, and everything one member owns, trash too. */
 const maxFileBytes = () => limit("FILES_MAX_FILE_GB", 10) * GB
-const maxMemberBytes = () => limit("FILES_MAX_MEMBER_GB", 50) * GB
+export const maxMemberBytes = () => limit("FILES_MAX_MEMBER_GB", 50) * GB
 /** The largest file sent or read as base64 through MCP and the API. */
 export const MAX_INLINE_BYTES = 10 * 1024 * 1024
 const UPLOAD_HOURS = 24
@@ -97,7 +97,7 @@ export function requireCloud(actor: Actor) {
  * Keycloak now; a read takes the list kept for 10 minutes. While Keycloak is
  * down there are none: group shares close, a member's own files do not.
  */
-async function groupsOf(actor: Actor, now: boolean): Promise<string[]> {
+export async function groupsOf(actor: Actor, now: boolean): Promise<string[]> {
   const [link] = await db
     .select({ sub: account.accountId })
     .from(account)
@@ -132,7 +132,7 @@ async function spaceRole(
   return space?.userId === actor.userId ? "owner" : null
 }
 
-async function ownSpace(actor: Actor, tx: Tx | Db = db) {
+export async function ownSpace(actor: Actor, tx: Tx | Db = db) {
   const [space] = await tx
     .select({ id: spaces.id })
     .from(spaces)
@@ -234,7 +234,11 @@ export async function access(
 }
 
 /** A folder to put something in, null for the member's own top folder. */
-async function target(actor: Actor, id: string | null, tx: Tx | Db = db) {
+export async function target(
+  actor: Actor,
+  id: string | null,
+  tx: Tx | Db = db
+) {
   if (!id) return { parentId: null, spaceId: await ensureSpace(actor, tx) }
   const { node } = await access(actor, id, "editor", { tx })
   if (node.kind !== "folder") throw new Refusal("這不是資料夾")
@@ -243,13 +247,13 @@ async function target(actor: Actor, id: string | null, tx: Tx | Db = db) {
 
 /** Changes to one space happen one at a time, so two moves cannot
  * make a loop and a purge sees everything in its folder. */
-async function lockTree(tx: Tx, spaceId: string) {
+export async function lockTree(tx: Tx, spaceId: string) {
   await tx.execute(
     sql`select pg_advisory_xact_lock(hashtextextended(${`cloud:${spaceId}`}, 0))`
   )
 }
 
-const inFolder = (spaceId: string, parentId: string | null) =>
+export const inFolder = (spaceId: string, parentId: string | null) =>
   and(
     eq(nodes.spaceId, spaceId),
     parentId ? eq(nodes.parentId, parentId) : isNull(nodes.parentId),
@@ -306,7 +310,7 @@ const touch = (tx: Tx, id: string | null) =>
     : undefined
 
 /** What the page and every tool show of one entry. */
-const shown = (node: Node) => ({
+export const shown = (node: Node) => ({
   id: node.id,
   name: node.name,
   kind: node.kind as "folder" | "file",
@@ -595,10 +599,16 @@ export const createFolder = defineAction({
   },
 })
 
-/** Makes room for one upload, or says why there is none. */
-async function beginUpload(
+/** Makes room for one upload, or says why there is none. replace: from
+ * the network drive, see cloudUploads.replace. */
+export async function beginUpload(
   actor: Actor,
-  input: { folder_id: string | null; name: string; size: number }
+  input: {
+    folder_id: string | null
+    name: string
+    size: number
+    replace?: boolean
+  }
 ) {
   if (input.size > maxFileBytes())
     throw new Refusal(`檔案超過 ${maxFileBytes() / GB} GB`)
@@ -625,6 +635,7 @@ async function beginUpload(
       ...into,
       name: input.name,
       size: input.size,
+      replace: input.replace ?? false,
       expiresAt: new Date(Date.now() + UPLOAD_HOURS * 3600_000),
     })
   })
@@ -641,7 +652,9 @@ export async function completeUpload(receipt: {
   size: number
   sha256: string
 }): Promise<{ state: "stored" | "gone"; node: Node | null }> {
-  return db.transaction(async (tx) => {
+  // An empty object a replace let go, removed once the change is in.
+  let emptied: string | null = null
+  const done = await db.transaction(async (tx) => {
     const stored = async () => {
       const [node] = await tx
         .select()
@@ -662,6 +675,13 @@ export async function completeUpload(receipt: {
       .where(eq(uploads.id, receipt.id))
       .returning()
     if (!upload) return stored()
+    if (upload.replace) {
+      const replaced = await replaceFile(tx, upload, receipt)
+      if (replaced) {
+        emptied = replaced.emptied
+        return { state: "stored" as const, node: replaced.node }
+      }
+    }
     // Two files of one name are both kept: nobody loses a file to a name.
     const name = await freeName(
       tx,
@@ -693,10 +713,74 @@ export async function completeUpload(receipt: {
     })
     return { state: "stored" as const, node }
   })
+  if (emptied)
+    await removeObject(emptied).catch((error) => emitErrorLog(error, {}))
+  return done
+}
+
+/**
+ * A drive upload onto a file of the same name: the file keeps its id, so
+ * its shares and links stay, and takes the new bytes. Its earlier bytes go
+ * to the trash as a file of their own, unless they were empty (Finder and
+ * Explorer make an empty file before they write one). Null when the name
+ * is free, or taken by a folder: the caller then adds a new file.
+ */
+async function replaceFile(
+  tx: Tx,
+  upload: typeof uploads.$inferSelect,
+  receipt: { id: string; size: number; sha256: string }
+) {
+  const [old] = await tx
+    .select()
+    .from(nodes)
+    .where(
+      and(
+        inFolder(upload.spaceId, upload.parentId),
+        sql`lower(${nodes.name}) = lower(${upload.name})`
+      )
+    )
+  if (!old || old.kind !== "file") return null
+  const now = new Date()
+  // The node takes the new bytes first: object_id is unique.
+  const [node] = await tx
+    .update(nodes)
+    .set({
+      objectId: upload.id,
+      size: receipt.size,
+      sha256: receipt.sha256,
+      updatedAt: now,
+    })
+    .where(eq(nodes.id, old.id))
+    .returning()
+  if (old.size > 0)
+    // The earlier bytes, as a file in the trash beside it.
+    await tx.insert(nodes).values({
+      spaceId: old.spaceId,
+      parentId: old.parentId,
+      kind: "file",
+      name: old.name,
+      objectId: old.objectId,
+      size: old.size,
+      sha256: old.sha256,
+      createdBy: old.createdBy,
+      createdAt: old.createdAt,
+      updatedAt: old.updatedAt,
+      trashedAt: now,
+    })
+  await touch(tx, upload.parentId)
+  await recordFileEvent(tx, {
+    kind: "upload",
+    actorId: upload.userId,
+    nodeId: node.id,
+    nodeName: node.name,
+    spaceId: node.spaceId,
+    detail: node.parentId,
+  })
+  return { node, emptied: old.size === 0 ? old.objectId : null }
 }
 
 /** The change itself is done: a warning that fails never fails it. */
-const spaceChanged = () =>
+export const spaceChanged = () =>
   void checkSpace().catch((error) => emitErrorLog(error, {}))
 
 /** A receipt from the file service, then the news for open pages. */
@@ -804,7 +888,7 @@ export const renewFileUpload = defineAction({
 /** Ends an unfinished upload; false when it finished or ended already. The
  * row stays locked until the bytes are gone: a receipt arriving meanwhile
  * waits, then finds no upload, and a failed delete leaves the row to retry. */
-function dropUpload(id: string) {
+export function dropUpload(id: string) {
   return db.transaction(async (tx) => {
     const [row] = await tx
       .delete(uploads)
@@ -898,6 +982,57 @@ export const moveFile = defineAction({
     })
   },
 })
+
+/**
+ * Moves and renames in one step, for the network drive: a file or folder
+ * goes to a folder (null: the member's own top) under a name. The same
+ * rules as move_file and rename_file. The caller announces the change.
+ */
+export async function moveTo(
+  actor: Actor,
+  id: string,
+  folderId: string | null,
+  name: string
+) {
+  requireCloud(actor)
+  const { node } = await access(actor, id, "editor")
+  return db.transaction(async (tx) => {
+    await lockTree(tx, node.spaceId)
+    const now = await access(actor, id, "editor", { tx })
+    const into = await target(actor, folderId, tx)
+    if (into.spaceId !== now.node.spaceId)
+      throw new Refusal("不能移到別人的資料夾，請改用分享")
+    if (
+      into.parentId &&
+      (await chainOf(tx, into.parentId)).some((s) => s.id === id)
+    )
+      throw new Refusal("不能移到自己裡面")
+    await requireFreeName(tx, into.spaceId, into.parentId, name, id)
+    const moved = into.parentId !== now.node.parentId
+    const [row] = await tx
+      .update(nodes)
+      .set({
+        parentId: into.parentId,
+        name,
+        ...(!moved && { updatedAt: new Date() }),
+      })
+      .where(eq(nodes.id, id))
+      .returning()
+    if (moved) {
+      await touch(tx, now.node.parentId)
+      await touch(tx, into.parentId)
+      await recordFileEvent(tx, {
+        kind: "move",
+        actorId: actor.userId,
+        nodeId: id,
+        nodeName: row.name,
+        spaceId: row.spaceId,
+        detail: into.parentId,
+      })
+    }
+    return row
+  })
+}
 
 export const deleteFile = defineAction({
   name: "delete_file",

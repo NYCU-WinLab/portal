@@ -1,4 +1,4 @@
-import type { Storage } from "./storage"
+import type { Receipt, Storage } from "./storage"
 import { type Keys, signTicket } from "./ticket"
 
 /**
@@ -30,6 +30,30 @@ export class Receipts {
     clearInterval(this.timer)
   }
 
+  /** Tells Portal about one upload now; its answer, or null when it gave
+   * none (the receipt stays, and goes out again later). */
+  deliver = async (receipt: Receipt) => {
+    const response = await fetch(this.url, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${await signTicket(this.keys, { op: "receipt", ...receipt })}`,
+      },
+      signal: AbortSignal.timeout(10_000),
+    }).catch(() => null)
+    const answer = response?.ok
+      ? ((await response.json().catch(() => null)) as { state?: string } | null)
+      : null
+    if (answer?.state === "stored") await this.storage.dropReceipt(receipt.id)
+    // Only Portal's own word removes a file. A 404 from a proxy or a wrong
+    // address is a failure like any other.
+    else if (answer?.state === "gone") await this.storage.remove(receipt.id)
+    else {
+      this.log("receipt_failed", { status: response?.status ?? null })
+      return null
+    }
+    return answer.state
+  }
+
   send = () => {
     this.again = true
     if (!this.running && this.ready()) void this.drain()
@@ -40,25 +64,9 @@ export class Receipts {
     try {
       while (this.again) {
         this.again = false
-        for (const receipt of await this.storage.receipts()) {
-          const response = await fetch(this.url, {
-            method: "POST",
-            headers: {
-              authorization: `Bearer ${await signTicket(this.keys, { op: "receipt", ...receipt })}`,
-            },
-            signal: AbortSignal.timeout(10_000),
-          })
-          const answer = response.ok
-            ? ((await response.json()) as { state?: string })
-            : null
-          if (answer?.state === "stored")
-            await this.storage.dropReceipt(receipt.id)
-          // Only Portal's own word removes a file. A 404 from a proxy or a
-          // wrong address is a failure like any other.
-          else if (answer?.state === "gone")
-            await this.storage.remove(receipt.id)
-          else throw new Error(`Portal answered ${response.status}`)
-        }
+        for (const receipt of await this.storage.receipts())
+          if (!(await this.deliver(receipt)))
+            throw new Error("Portal did not take a receipt")
       }
     } catch (error) {
       this.log("receipt_failed", { error: String(error) })

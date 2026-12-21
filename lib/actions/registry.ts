@@ -1,4 +1,9 @@
 import {
+  createDrivePassword,
+  listDrivePasswords,
+  revokeDrivePassword,
+} from "@/lib/actions/files-drive"
+import {
   grantAdmin,
   listAdmins,
   listMembers,
@@ -960,6 +965,10 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       // Agent keys are issued on the web and through MCP only, never with
       // an API key, as for every other credential.
       createAgentKey,
+      // Network drive passwords open the member's files: the same rule.
+      listDrivePasswords,
+      createDrivePassword,
+      revokeDrivePassword,
       registerAgent,
       revokeAgentKey,
       listDoorCards,

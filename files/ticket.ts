@@ -17,6 +17,9 @@ export type Ticket =
   | { op: "receipt"; id: string; size: number; sha256: string }
   /** Keep exactly this list of every file beside them. Its id names nothing. */
   | { op: "manifest"; id: string; size: number; sha256: string }
+  /** The network drive asks Portal one question, the body that hashes so.
+   * Its id names nothing either. */
+  | { op: "drive"; id: string; size: number; sha256: string }
 
 export type Op = Ticket["op"]
 
@@ -29,11 +32,13 @@ export const TTL: Record<Op, number> = {
   delete: 60,
   receipt: 60,
   manifest: 60,
+  drive: 60,
 }
 
-/** Receipts go to Portal and everything else to the service, so neither
- * takes the other's. */
-const audience = (op: Op) => (op === "receipt" ? "portal" : "files")
+/** Receipts and drive questions go to Portal and everything else to the
+ * service, so neither takes the other's. */
+const audience = (op: Op) =>
+  op === "receipt" || op === "drive" ? "portal" : "files"
 
 export type Keys = { kid: string; secret: Uint8Array }[]
 
@@ -100,7 +105,7 @@ export async function readTicket<O extends Op>(
     if (op !== "download" && op !== "delete" && !isSize(payload.size))
       return null
     if (op === "download" && typeof payload.name !== "string") return null
-    const hashed = op === "receipt" || op === "manifest"
+    const hashed = op === "receipt" || op === "manifest" || op === "drive"
     if (hashed && !/^[0-9a-f]{64}$/.test(String(payload.sha256))) return null
     return payload as unknown as Extract<Ticket, { op: O }>
   } catch {

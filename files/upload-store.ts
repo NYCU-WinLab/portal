@@ -3,7 +3,7 @@ import type { Readable } from "node:stream"
 
 import { DataStore, ERRORS, Upload } from "@tus/server"
 
-import type { Storage } from "./storage"
+import type { Receipt, Storage } from "./storage"
 
 /** Bytes between two syncs. After a restart an upload continues from the
  * last one, so this is also the most a client sends twice. */
@@ -20,6 +20,8 @@ type Progress = { hash: Hash; offset: number }
  */
 export class UploadStore extends DataStore {
   private progress = new Map<string, Progress>()
+  /** Who waits for an upload's receipt (writeAll). */
+  private waiting = new Map<string, (receipt: Receipt) => void>()
 
   constructor(
     private storage: Storage,
@@ -129,18 +131,33 @@ export class UploadStore extends DataStore {
       if (progress.offset === partial.size) {
         // Removed while its last bytes came in: there is nothing to finish.
         if (!this.progress.has(id)) throw ERRORS.FILE_NOT_FOUND
-        await this.storage.finish({
+        const receipt = {
           id,
           size: partial.size,
           sha256: progress.hash.digest("hex"),
-        })
+        }
+        await this.storage.finish(receipt)
         this.progress.delete(id)
+        this.waiting.get(id)?.(receipt)
         this.finished()
       }
       return progress.offset
     } finally {
       await file.close()
     }
+  }
+
+  /** Writes a whole upload, created already, in one go: its receipt, or
+   * null when the body ended before its size. */
+  async writeAll(stream: Readable, id: string) {
+    let receipt: Receipt | null = null
+    this.waiting.set(id, (r) => (receipt = r))
+    try {
+      await this.write(stream, id, 0)
+    } finally {
+      this.waiting.delete(id)
+    }
+    return receipt as Receipt | null
   }
 
   async remove(id: string) {
