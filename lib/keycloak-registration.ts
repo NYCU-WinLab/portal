@@ -46,6 +46,9 @@ export type ClientSpec = {
   redirectUris: string[]
   /** Restricted portal scopes a portal admin approved for this application. */
   restricted: RestrictedScope[]
+  /** May ask for offline access: only an application a portal admin let
+   * post meeting recordings (meet), which uploads after the member left. */
+  offline: boolean
   /** Off: no member can sign in and no token is refreshed. */
   on: boolean
 }
@@ -106,13 +109,16 @@ function representation(
       "portal-profile",
       "portal-developers",
     ],
-    // An application approved for cloud may also keep a member's files
-    // reachable after they leave (issue 721: meet uploads a recording hours
-    // after the room opened). The member still consents to it, and revoking
-    // the consent ends the offline session at once.
+    // Only the application that posts meeting recordings may keep a
+    // member's files reachable after they leave (issue 721: meet uploads a
+    // recording hours after the room opened). Other cloud applications work
+    // while the member is there. The member still consents to it, and
+    // revoking the consent ends the offline session at once.
     optionalClientScopes: [
       ...spec.restricted.map((s) => RESTRICTED_SCOPES[s]),
-      ...(spec.restricted.includes("cloud") ? ["offline_access"] : []),
+      ...(spec.offline && spec.restricted.includes("cloud")
+        ? ["offline_access"]
+        : []),
     ],
     attributes: {
       "pkce.code.challenge.method": "S256",

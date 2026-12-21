@@ -84,6 +84,7 @@ const specOf = (row: AppRow): ClientSpec => ({
   public: row.clientType === "public",
   redirectUris: row.redirectUris,
   restricted: restrictedOf(row.approvedScopes),
+  offline: row.postsRecordings,
   on: row.enabled,
 })
 
@@ -690,17 +691,19 @@ export const setDeveloperAppRecordings = defineAction({
   idempotent: true,
   input: z.object({ id: z.uuid(), on: z.boolean() }),
   run: async (_actor, { id, on }) => {
-    const [app] = await db
-      .select({ approved: developerApps.approvedScopes })
-      .from(developerApps)
-      .where(eq(developerApps.id, id))
-    if (!app) throw new Refusal("找不到應用程式")
-    if (on && !app.approved.includes("cloud"))
-      throw new Refusal("要先核准雲端檔案權限")
-    await db
-      .update(developerApps)
-      .set({ postsRecordings: on })
-      .where(eq(developerApps.id, id))
+    await db.transaction(async (tx) => {
+      const row = await lockApp(tx, id)
+      if (on && !row.approvedScopes.includes("cloud"))
+        throw new Refusal("要先核准雲端檔案權限")
+      const [changed] = await tx
+        .update(developerApps)
+        .set({ postsRecordings: on })
+        .where(eq(developerApps.id, id))
+        .returning()
+      // Offline access comes and goes with it; taking it away also ends
+      // the tokens already handed out.
+      await syncClient(tx, changed, { revoke: !on })
+    })
     return { id, posts_recordings: on }
   },
 })
