@@ -235,6 +235,7 @@ import {
   startFileUpload,
   uploadFile,
 } from "@/lib/actions/files"
+import { listFileEvents } from "@/lib/actions/files-events"
 import { getCloudUsage } from "@/lib/actions/files-space"
 import {
   createFileLink,
@@ -1103,6 +1104,7 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       createFileLink,
       removeFileLink,
       getCloudUsage,
+      listFileEvents,
     ],
   },
   {

@@ -1,4 +1,5 @@
 import {
+  ActivityIcon,
   ChartPieIcon,
   CloudIcon,
   FolderIcon,
@@ -34,6 +35,11 @@ const places = {
     label: "垃圾桶",
     href: "/cloud/trash",
     icon: <Trash2Icon />,
+  },
+  activity: {
+    label: "動態",
+    href: "/cloud/activity",
+    icon: <ActivityIcon />,
   },
   usage: {
     label: "用量",
@@ -80,6 +86,7 @@ export async function CloudScreen({
               {item("mine")}
               {item("shared")}
               {item("trash")}
+              {item("activity")}
             </ChannelSection>
             {(admin || nextcloudConfigured()) && (
               <ChannelSection title="其他">

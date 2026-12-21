@@ -16024,6 +16024,100 @@
     }
   },
   {
+    "name": "list_file_events",
+    "title": "檔案動態",
+    "description": "Events on the member's own files in the lab's own cloud (kind: upload, download, share, unshare, link_open, move, delete, restore), newest first, 50 per page: events in their own space by anyone, and what they did in other spaces. Each has id, at, kind, node_name, actor_name (null for an anonymous link open), detail and whether it is the member's own act. Pass next_cursor as cursor for the next page.",
+    "kind": "query",
+    "app": "cloud",
+    "hash": "f8b91892b44b01d1",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "cursor": {
+          "description": "The next_cursor of the previous page.",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "events": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "actor_name": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "at": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "detail": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "node_name": {
+                "type": "string"
+              },
+              "own": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "own",
+              "id",
+              "at",
+              "kind",
+              "node_name",
+              "actor_name",
+              "detail"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "required": [
+        "events",
+        "next_cursor"
+      ],
+      "type": "object"
+    }
+  },
+  {
     "name": "list_file_shares",
     "title": "分享對象",
     "description": "Who a file or folder in the lab's own cloud is shared with (members and project groups, each with share_id and role) and its public link, if it has one. Only its owner may ask. Shares set on a folder above it are listed on that folder.",
