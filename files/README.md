@@ -59,11 +59,25 @@ NFS version and options, and exits non-zero unless the address is inside the
 tunnel subnet (or the path is not an NFS mount at all). It is a manual check:
 `smoke.sh` does not call it, because CI has no NFS mount.
 
-## Measurements
+## Measured
 
-Put throughput and latency measurements of the mount (and of the tunnel) in
-this folder, in a dated section below, so a later change to the mount options
-can be compared with them.
+`files/bench.sh <mount point>` writes 1 GiB sequentially, reads it back (with
+the page cache dropped when run as root) and times 200 small
+create/fsync/rename operations. It refuses a directory that is not a mount
+unless `--allow-local` is given. Run it on the file host before the tunnel and
+again after it, and fill in the table (change = (after - before) / before).
+
+| Figure                 | Before | After | Change (%) |
+| ---------------------- | ------ | ----- | ---------- |
+| Write (MB/s)           |        |       |            |
+| Read (MB/s)            |        |       |            |
+| Small ops median (ms)  |        |       |            |
+| Small ops p95 (ms)     |        |       |            |
+| Small ops max (ms)     |        |       |            |
+| Small ops rate (ops/s) |        |       |            |
+
+Keep a later comparison (for example after a change to the mount options) as a
+dated row set below the table.
 
 Site details (host names, addresses, accounts) are not written here, because
 this repository is public. They live in the private ops tracker.
