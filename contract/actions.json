@@ -15106,6 +15106,86 @@
     }
   },
   {
+    "name": "list_developer_scope_requests",
+    "title": "待審資料權限",
+    "description": "Pending scope requests from every application, oldest first, for portal admins: application, owner, the scopes already approved, the scopes requested, the purpose and the redirect URIs.",
+    "kind": "query",
+    "app": "developers",
+    "admin": "portal",
+    "hash": "4c5cdc7ef0b2f08a",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {},
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "requests": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "app": {
+                "type": "string"
+              },
+              "appId": {
+                "type": "string"
+              },
+              "approvedScopes": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "createdAt": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "owner": {
+                "type": "string"
+              },
+              "purpose": {
+                "type": "string"
+              },
+              "redirectUris": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "scopes": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "id",
+              "appId",
+              "app",
+              "owner",
+              "approvedScopes",
+              "redirectUris",
+              "scopes",
+              "purpose",
+              "createdAt"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "requests"
+      ],
+      "type": "object"
+    }
+  },
+  {
     "name": "list_door_events",
     "title": "開門紀錄",
     "description": "Door openings, newest first, for door admins only: presses on /door (web), presses by an agent (mcp), calls to POST /api/door/open with a member's door token (api), presses in the lab's iOS app (app) and card swipes (card, timed by the reader's clock). ok is null for reader events that are neither a grant nor a known denial, and for a press whose result was not recorded (it may have opened). Page back with before set to the id of the last event returned.",
@@ -25894,6 +25974,55 @@
       "required": [
         "ok",
         "version"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "review_developer_scopes",
+    "title": "審核資料權限",
+    "description": "A portal admin approves or rejects a pending scope request, with a note. Approving lets the application ask members for those scopes (members still consent one by one) and resets its existing grants. Refused to everyone who is not a portal admin, to agent keys and to cloud-scope tokens. Read list_developer_scope_requests first.",
+    "kind": "mutation",
+    "app": "developers",
+    "admin": "portal",
+    "hash": "ca863aa6e5b9c960",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "approve": {
+          "type": "boolean"
+        },
+        "id": {
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "type": "string"
+        },
+        "note": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "approve",
+        "note"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "approved": {
+          "type": "boolean"
+        },
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "approved"
       ],
       "type": "object"
     }

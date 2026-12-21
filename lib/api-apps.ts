@@ -31,6 +31,7 @@ export const apiApps = {
   gallery: "相簿",
   cloud: "雲端檔案",
   stanny: "小昱宏",
+  developers: "資料權限審核",
 } as const
 
 export type ApiApp = keyof typeof apiApps

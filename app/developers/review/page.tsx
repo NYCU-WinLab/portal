@@ -49,6 +49,9 @@ export default async function ReviewPage() {
                     .join("、")}
                 </span>
                 <span className="text-muted-foreground">{r.purpose}</span>
+                <span className="text-sm break-all text-muted-foreground">
+                  {r.redirectUris.join("、")}
+                </span>
                 <ReviewButtons id={r.id} />
               </li>
             ))}

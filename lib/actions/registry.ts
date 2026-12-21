@@ -960,6 +960,12 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
     ],
   },
   {
+    // Portal admins review scope requests with a key too (issue 778); the
+    // rest of /developers stays off API keys.
+    app: "developers",
+    actions: [listDeveloperScopeRequests, reviewDeveloperScopes],
+  },
+  {
     app: null,
     actions: [
       // Agent keys are issued on the web and through MCP only, never with
@@ -994,8 +1000,6 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       moveDeveloperAppToKeycloak,
       recoverDeveloperAppToken,
       requestDeveloperScopes,
-      listDeveloperScopeRequests,
-      reviewDeveloperScopes,
       listMyAuthorizations,
       revokeMyAuthorization,
       authorizeDeveloperApp,
