@@ -30,6 +30,7 @@ const pptx = (slides: string[]) =>
     )
   )
 
+const hasPrlimit = !spawnSync("prlimit", ["--version"]).error
 const hasPdftotext = !spawnSync("pdftotext", ["-v"]).error
 
 describe("textKindOf", () => {
@@ -111,6 +112,21 @@ describe("extractText", () => {
     const found = await extractText("pdf", await pdf.save())
     expect(found).toEqual({ state: "indexed", text: "violet harbor protocol" })
   })
+
+  test.skipIf(!hasPdftotext || !hasPrlimit)(
+    "a pdftotext child over its memory limit fails",
+    async () => {
+      const pdf = await PDFDocument.create()
+      pdf.addPage().drawText("violet", {
+        x: 50,
+        y: 700,
+        font: await pdf.embedFont(StandardFonts.Helvetica),
+      })
+      expect(
+        extractText("pdf", await pdf.save(), 8 * 1024 * 1024)
+      ).rejects.toThrow()
+    }
+  )
 
   test.skipIf(!hasPdftotext)(
     "a pdf with no text (a scan) says so",

@@ -6,7 +6,9 @@ import type { TextKind } from "@/lib/cloud-text/extract"
 import { MAX_TEXT_CHARS } from "@/lib/cloud-text/extract"
 
 // Runs the text worker (scripts/text-worker.ts) on one file with a wall-clock
-// and a heap limit, and kills it and pdftotext under it past either. The
+// and a heap limit, and kills it and pdftotext under it past the time limit.
+// The heap limit (--max-old-space-size) covers only the worker's Node heap;
+// pdftotext has its own address-space limit (prlimit, in extract.ts). The
 // child gets no environment (no database URL, no secrets), only the bytes.
 // Like the PDF worker (lib/pdf-sign/isolated.ts), but the bytes go raw on
 // stdin, and its stderr is never logged: it could quote the file.

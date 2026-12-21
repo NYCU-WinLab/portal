@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process"
+import { spawn, spawnSync } from "node:child_process"
 
 import { unzipSync, type UnzipFileInfo } from "fflate"
 
@@ -139,13 +139,27 @@ function officeText(data: Uint8Array, kind: "docx" | "pptx") {
     .join("\n")
 }
 
+/** Address space the pdftotext child may use (issue 797). The worker's
+ * --max-old-space-size covers only Node's heap, not this child. */
+export const PDFTOTEXT_ADDRESS_LIMIT_BYTES = 1024 * 1024 * 1024
+
+let prlimitFound: boolean | undefined
+const hasPrlimit = () =>
+  (prlimitFound ??= !spawnSync("prlimit", ["--version"], { stdio: "ignore" })
+    .error)
+
 /** pdftotext (poppler) reads the PDF from stdin; with poppler-data it maps
- * Chinese fonts that carry no Unicode table. */
-function pdfText(data: Uint8Array) {
+ * Chinese fonts that carry no Unicode table. It runs under `prlimit --as`, so
+ * a hit limit is a non-zero exit like any other failure; where prlimit is
+ * absent (the sandbox) it runs bare. */
+function pdfText(data: Uint8Array, limitBytes: number) {
   return new Promise<string>((resolve, reject) => {
-    const child = spawn("pdftotext", ["-q", "-enc", "UTF-8", "-", "-"], {
-      stdio: ["pipe", "pipe", "ignore"],
-    })
+    const args = ["-q", "-enc", "UTF-8", "-", "-"]
+    const child = hasPrlimit()
+      ? spawn("prlimit", [`--as=${limitBytes}`, "pdftotext", ...args], {
+          stdio: ["pipe", "pipe", "ignore"],
+        })
+      : spawn("pdftotext", args, { stdio: ["pipe", "pipe", "ignore"] })
     const out: Buffer[] = []
     let size = 0
     child.stdout.on("data", (chunk: Buffer) => {
@@ -178,11 +192,12 @@ export type Extracted = { state: "indexed" | "no_text"; text: string }
 
 export async function extractText(
   kind: TextKind,
-  data: Uint8Array
+  data: Uint8Array,
+  pdfLimitBytes = PDFTOTEXT_ADDRESS_LIMIT_BYTES
 ): Promise<Extracted> {
   const raw =
     kind === "pdf"
-      ? await pdfText(data)
+      ? await pdfText(data, pdfLimitBytes)
       : kind === "text"
         ? plainText(data)
         : officeText(data, kind)
