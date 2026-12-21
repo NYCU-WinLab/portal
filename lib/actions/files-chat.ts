@@ -107,38 +107,47 @@ export const shareRecordingToChat = defineAction({
       )
       channelId = own.id
     }
-    const sent = await postChatMessage(actor, {
-      channel_id: channelId,
-      body: wordsFor(input),
-      refs: input.id ? [{ kind: "file", id: input.id }] : [],
-      client_ref: input.client_ref,
-    })
     // A note to oneself raises no unread count and no push, so a recording
     // that was not kept is also mailed: to the member alone, in fixed words
-    // without the meeting's title, once per client_ref.
-    if (input.reason && !sent.duplicate) {
-      const [me] = await db
-        .select({ email: user.email })
-        .from(user)
-        .where(eq(user.id, actor.userId))
-      if (me?.email)
-        await queueMail(db, {
-          kind: "cloud_recording",
-          to: [me.email],
-          subject: "[WinLab] 一支會議錄影沒存進你的雲端",
-          ...mailBody({
-            title: "一支會議錄影沒存進你的雲端",
-            paragraphs: [
-              `原因：${REASONS[input.reason]}。`,
-              "錄影沒有刪除，先留在原本的地方。處理好之後，可以到 meet 的錄影頁再存一次。",
-            ],
-            action: {
-              label: "看錄影",
-              url: "https://meet.winlab.tw/recordings",
-            },
-          }),
-        })
-    }
+    // without the meeting's title. It is queued in the message's own
+    // transaction, so a retry with the same client_ref mails once and a
+    // failed mail posts nothing.
+    const [me] = input.reason
+      ? await db
+          .select({ email: user.email })
+          .from(user)
+          .where(eq(user.id, actor.userId))
+      : []
+    const reason = input.reason
+    const sent = await postChatMessage(
+      actor,
+      {
+        channel_id: channelId,
+        body: wordsFor(input),
+        refs: input.id ? [{ kind: "file", id: input.id }] : [],
+        client_ref: input.client_ref,
+      },
+      reason && me?.email
+        ? async (tx) => {
+            await queueMail(tx, {
+              kind: "cloud_recording",
+              to: [me.email],
+              subject: "[WinLab] 一支會議錄影沒存進你的雲端",
+              ...mailBody({
+                title: "一支會議錄影沒存進你的雲端",
+                paragraphs: [
+                  `原因：${REASONS[reason]}。`,
+                  "錄影沒有刪除，先留在原本的地方。處理好之後，可以到 meet 的錄影頁再存一次。",
+                ],
+                action: {
+                  label: "看錄影",
+                  url: "https://meet.winlab.tw/recordings",
+                },
+              }),
+            })
+          }
+        : undefined
+    )
     return { channel_id: channelId, message_id: sent.message_id }
   },
 })
