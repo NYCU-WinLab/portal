@@ -51,6 +51,7 @@ const { server, start, stop } = createFileService({
   // The network drive is on once this is set (issue 720).
   driveUrl: process.env.FILES_DRIVE_URL || null,
   checkEvery: Number(process.env.FILES_CHECK_MS) || undefined,
+  cutAfter: Number(process.env.FILES_CUT_MS) || undefined,
   hopFile: hopFile === "none" ? null : hopFile,
 })
 server.listen(Number(process.env.PORT ?? 8080), () => {
