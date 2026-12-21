@@ -2,6 +2,7 @@ import {
   ActivityIcon,
   ChartPieIcon,
   CloudIcon,
+  DownloadIcon,
   FolderIcon,
   Trash2Icon,
   UsersIcon,
@@ -13,9 +14,11 @@ import {
   ChannelSection,
 } from "@/components/channel-list"
 import { ChatLayout, type ChatView } from "@/components/chat-layout"
+import { Button } from "@/components/ui/button"
 import { PortalShell } from "@/components/portal-shell"
 import { isAdmin } from "@/lib/actions/authz"
 import { type Actor } from "@/lib/actions/define"
+import { filesConfigured } from "@/lib/files"
 import { nextcloudConfigured } from "@/lib/nextcloud"
 
 import { cloudPage, nextcloudPage } from "./nav"
@@ -88,6 +91,18 @@ export async function CloudScreen({
               {item("trash")}
               {item("activity")}
             </ChannelSection>
+            {filesConfigured() && (
+              <div className="p-2">
+                <Button
+                  variant="outline"
+                  className="w-full"
+                  render={<a href="/cloud/export" download />}
+                >
+                  <DownloadIcon />
+                  全部匯出
+                </Button>
+              </div>
+            )}
             {(admin || nextcloudConfigured()) && (
               <ChannelSection title="其他">
                 {admin && item("usage")}
