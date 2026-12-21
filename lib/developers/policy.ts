@@ -37,6 +37,7 @@ export const CLOUD_SCOPE_ACTIONS: ReadonlySet<string> = new Set([
   "list_files",
   "list_shared_files",
   "find_files",
+  "list_projects",
   "get_file_info",
   "get_file",
   "get_file_download",

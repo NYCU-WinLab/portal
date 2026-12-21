@@ -623,6 +623,22 @@
     ],
     "type": "object"
   },
+  "archive_project": {
+    "additionalProperties": false,
+    "properties": {
+      "archived": {
+        "type": "boolean"
+      },
+      "folder_id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "folder_id",
+      "archived"
+    ],
+    "type": "object"
+  },
   "attach_file_to_chat": {
     "additionalProperties": false,
     "properties": {
@@ -4951,6 +4967,79 @@
         },
         "type": "array"
       },
+      "projects": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "archived": {
+              "type": "boolean"
+            },
+            "folder_id": {
+              "type": "string"
+            },
+            "limit": {
+              "type": "number"
+            },
+            "name": {
+              "type": "string"
+            },
+            "owner": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "owner_id": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "people": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "stored": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "stored",
+            "limit",
+            "folder_id",
+            "name",
+            "archived",
+            "owner_id",
+            "owner",
+            "people"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      },
       "stored": {
         "type": "number"
       },
@@ -4970,6 +5059,7 @@
     "required": [
       "trash",
       "members",
+      "projects",
       "stored",
       "files",
       "uploading",
@@ -12993,6 +13083,37 @@
           }
         ]
       },
+      "project": {
+        "anyOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "archived": {
+                "type": "boolean"
+              },
+              "can_archive": {
+                "type": "boolean"
+              },
+              "folder_id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "folder_id",
+              "name",
+              "archived",
+              "can_archive"
+            ],
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
       "role": {
         "enum": [
           "editor",
@@ -13025,6 +13146,7 @@
       "folder_id",
       "role",
       "trail",
+      "project",
       "entries"
     ],
     "type": "object"
@@ -17956,6 +18078,73 @@
     },
     "required": [
       "groups"
+    ],
+    "type": "object"
+  },
+  "list_projects": {
+    "additionalProperties": false,
+    "properties": {
+      "projects": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "archived": {
+              "type": "boolean"
+            },
+            "archived_at": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "can_archive": {
+              "type": "boolean"
+            },
+            "folder_id": {
+              "type": "string"
+            },
+            "limit": {
+              "type": "number"
+            },
+            "name": {
+              "type": "string"
+            },
+            "owner": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "stored": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "folder_id",
+            "name",
+            "archived",
+            "archived_at",
+            "owner",
+            "stored",
+            "limit",
+            "can_archive"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "projects"
     ],
     "type": "object"
   },
@@ -23511,6 +23700,22 @@
     ],
     "type": "object"
   },
+  "unarchive_project": {
+    "additionalProperties": false,
+    "properties": {
+      "archived": {
+        "type": "boolean"
+      },
+      "folder_id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "folder_id",
+      "archived"
+    ],
+    "type": "object"
+  },
   "unblock_inbox_sender": {
     "additionalProperties": false,
     "properties": {
@@ -24108,6 +24313,33 @@
     "required": [
       "id",
       "changed"
+    ],
+    "type": "object"
+  },
+  "update_project": {
+    "additionalProperties": false,
+    "properties": {
+      "folder_id": {
+        "type": "string"
+      },
+      "limit": {
+        "type": "number"
+      },
+      "owner_id": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "required": [
+      "folder_id",
+      "owner_id",
+      "limit"
     ],
     "type": "object"
   },

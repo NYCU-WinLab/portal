@@ -18,6 +18,16 @@ process.env.BETTER_AUTH_URL = "https://portal.test"
 const TAG = `drive${randomBytes(3).toString("hex")}`
 const KEYS = ["owner", "viewer", "editor"]
 const sub = (key: string) => `${TAG}-sub-${key}`
+/** One project group, with the owner and the editor in it (issue 786). */
+const PROJECT = {
+  id: `${TAG}-gid`,
+  name: `${TAG}-project`,
+  label: "雷達",
+  gitlabPath: null,
+  members: [],
+  unmailable: [],
+  memberIds: [sub("owner"), sub("editor")],
+}
 
 if (url) {
   const keycloak = await import("@/lib/keycloak")
@@ -25,8 +35,11 @@ if (url) {
     ...keycloak,
     enabledAccountIds: async () => new Set(KEYS.map(sub)),
     systemAccountIds: async () => new Set<string>(),
-    projectGroups: async () => [],
-    getKeycloakUserGroupPaths: async () => [],
+    projectGroups: async () => [PROJECT],
+    getKeycloakUserGroupPaths: async (id: string) =>
+      PROJECT.memberIds.includes(id)
+        ? [`/winlab-projects/${PROJECT.name}`]
+        : [],
   }))
   const auth = await import("@/lib/auth/member")
   mock.module("@/lib/auth/member", () => ({
@@ -37,7 +50,7 @@ if (url) {
 }
 
 const { db } = await import("@/lib/db")
-const { and, eq, inArray, isNotNull } = await import("drizzle-orm")
+const { and, eq, inArray, isNotNull, sql } = await import("drizzle-orm")
 const schema = await import("@/lib/db/schema")
 const { runAction } = await import("@/lib/actions/define")
 const f = await import("@/lib/actions/files")
@@ -172,7 +185,9 @@ afterAll(async () => {
   const spaces = db
     .select({ id: schema.cloudSpaces.id })
     .from(schema.cloudSpaces)
-    .where(inArray(schema.cloudSpaces.userId, ids))
+    .where(
+      sql`${schema.cloudSpaces.userId} in ${ids} or ${schema.cloudSpaces.groupId} = ${PROJECT.id}`
+    )
   await db
     .delete(schema.cloudUploads)
     .where(inArray(schema.cloudUploads.spaceId, spaces))
@@ -184,7 +199,9 @@ afterAll(async () => {
     .where(inArray(schema.cloudNodes.spaceId, spaces))
   await db
     .delete(schema.cloudSpaces)
-    .where(inArray(schema.cloudSpaces.userId, ids))
+    .where(
+      sql`${schema.cloudSpaces.userId} in ${ids} or ${schema.cloudSpaces.groupId} = ${PROJECT.id}`
+    )
   await db.delete(schema.user).where(inArray(schema.user.id, ids))
   await rm(root, { recursive: true, force: true })
 })
@@ -209,7 +226,7 @@ test.skipIf(!url)("signing in", async () => {
   login.wrong = { user: login.viewer.user, password }
   expect((await dav("wrong", "PROPFIND", "/")).status).toBe(401)
 
-  expect(await names("owner", "/")).toEqual(["我的檔案", "共用"])
+  expect(await names("owner", "/")).toEqual(["我的檔案", "共用", "專案"])
   const listed = await run<{
     passwords: { id: string; lastUsedAt: Date | null }[]
   }>(d.listDrivePasswords, me.owner)
@@ -413,3 +430,37 @@ test.skipIf(!url)("quota, revoking and failed sign-ins", async () => {
   expect((await guess("10.9.9.9")).status).toBe(429)
   expect((await dav("owner", "PROPFIND", "/")).status).toBe(207)
 })
+
+test.skipIf(!url)(
+  "a project's folder, and read only once archived",
+  async () => {
+    const p = await import("@/lib/actions/files-projects")
+    const userOf = new Map(KEYS.map((key) => [sub(key), me[key].userId]))
+    await db.transaction((tx) =>
+      p.syncProjectSpaces(tx, [PROJECT], userOf, true)
+    )
+    expect(await names("editor", path("專案"))).toEqual(["雷達"])
+    const doc = path("專案", "雷達", "doc.txt")
+    expect((await dav("editor", "PUT", doc, { body: "together" })).status).toBe(
+      201
+    )
+    expect(await (await dav("owner", "GET", doc)).text()).toBe("together")
+    // The project's own folder neither moves nor goes.
+    expect((await dav("owner", "DELETE", path("專案", "雷達"))).status).toBe(
+      403
+    )
+
+    await db
+      .update(schema.cloudSpaces)
+      .set({ archivedAt: new Date(), archivedBy: me.owner.userId })
+      .where(eq(schema.cloudSpaces.groupId, PROJECT.id))
+    expect(await (await dav("editor", "GET", doc)).text()).toBe("together")
+    expect((await dav("editor", "PUT", doc, { body: "later" })).status).toBe(
+      403
+    )
+    expect((await dav("editor", "DELETE", doc)).status).toBe(403)
+    expect(
+      (await dav("owner", "MKCOL", path("專案", "雷達", "more"))).status
+    ).toBe(403)
+  }
+)

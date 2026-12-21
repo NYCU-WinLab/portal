@@ -21,10 +21,11 @@ import { user } from "@/lib/db/auth-schema"
 export const cloudSchema = pgSchema("cloud")
 
 /** Whose files: everything in the cloud is in one space. A member has one,
- * made at their first file. group_id, a Keycloak project group, is for the
- * shared folder each project gets later (issue 667, layer 1). Other parts of
- * the portal that keep files here later point at nodes.id, with no cascade:
- * a purge then stops rather than break them. */
+ * made at their first file. A project has one too (issue 786): group_id is
+ * its Keycloak project group, and its files sit in one top folder that
+ * carries the project's name. Other parts of the portal that keep files here
+ * later point at nodes.id, with no cascade: a purge then stops rather than
+ * break them. */
 export const cloudSpaces = cloudSchema.table(
   "spaces",
   {
@@ -34,6 +35,22 @@ export const cloudSpaces = cloudSchema.table(
       .unique()
       .references(() => user.id),
     groupId: text().unique(),
+    // A project's people, as the last sync read them from its group. Access
+    // while it is open goes by the group itself; once archived, these are
+    // the people who may still read it.
+    memberIds: uuid()
+      .array()
+      .default(sql`'{}'::uuid[]`)
+      .notNull(),
+    // Who may archive the project, set by a portal admin; none: admins only.
+    ownerId: uuid().references(() => user.id, { onDelete: "set null" }),
+    // How much the project may hold; null: the default (FILES_PROJECT_GB).
+    quotaBytes: bigint({ mode: "number" }),
+    // Read only and out of everyday lists. archived_by is who did it, or
+    // null when the group left Keycloak and the sync did: then the group
+    // coming back brings it back, as it does the chat channel.
+    archivedAt: timestamp({ withTimezone: true }),
+    archivedBy: uuid(),
     createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [

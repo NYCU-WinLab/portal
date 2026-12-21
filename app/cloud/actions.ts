@@ -16,6 +16,11 @@ import {
   restoreFile,
 } from "@/lib/actions/files"
 import {
+  archiveProject,
+  unarchiveProject,
+  updateProject,
+} from "@/lib/actions/files-projects"
+import {
   createFileLink,
   removeFileLink,
   shareFile,
@@ -47,6 +52,12 @@ export const move = async (id: string, folder_id: string | null) =>
 export const trash = async (id: string) => call(deleteFile, { id })
 export const restore = async (id: string) => call(restoreFile, { id })
 export const purge = async (id: string) => call(purgeFile, { id })
+export const archive = async (id: string) => call(archiveProject, { id })
+export const unarchive = async (id: string) => call(unarchiveProject, { id })
+export const setProject = async (
+  id: string,
+  input: { owner_id?: string | null; limit_gb?: number | null }
+) => call(updateProject, { id, ...input })
 export const address = async (id: string) =>
   call<{ url: string }>(getFileDownload, { id }, true)
 

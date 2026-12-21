@@ -967,6 +967,13 @@
       "when": 1797842965379,
       "tag": "0137_right_norrin_radd",
       "breakpoints": true
+    },
+    {
+      "idx": 138,
+      "version": "7",
+      "when": 1797844404824,
+      "tag": "0138_tough_photon",
+      "breakpoints": true
     }
   ]
 }

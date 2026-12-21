@@ -39,19 +39,38 @@ export async function Folder({
   const shared =
     here.role === "owner" && here.entries.find((e) => e.id === shareId)
   const own = here.role === "owner"
+  const { project } = here
+  // A project's folder starts the trail by itself; an archived one under
+  // 已封存, where it is listed.
+  const start = project
+    ? project.archived
+      ? [{ name: "已封存", href: "/cloud/archived" }]
+      : []
+    : [
+        own
+          ? { name: "我的檔案", href: "/cloud/mine" }
+          : { name: "共用", href: "/cloud/shared" },
+      ]
   return (
     <CloudScreen
-      place={own ? "mine" : "shared"}
+      place={
+        project
+          ? project.archived
+            ? "archived"
+            : `project:${project.folder_id}`
+          : own
+            ? "mine"
+            : "shared"
+      }
       view={view}
       aside={shared && <Sharing actor={actor} {...shared} />}
     >
       <FilesPane
         folder={id}
         role={here.role}
+        project={project?.folder_id === id ? project : undefined}
         trail={[
-          own
-            ? { name: "我的檔案", href: "/cloud/mine" }
-            : { name: "共用", href: "/cloud/shared" },
+          ...start,
           ...here.trail.map((t) => ({ name: t.name, href: `/cloud/${t.id}` })),
         ]}
         rows={here.entries.map((e) => ({ ...row(e), shared: e.shared }))}

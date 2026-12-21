@@ -2,7 +2,13 @@
 
 import * as React from "react"
 import { useRouter } from "next/navigation"
-import { FolderPlusIcon, UploadIcon, UsersIcon } from "lucide-react"
+import {
+  ArchiveIcon,
+  ArchiveRestoreIcon,
+  FolderPlusIcon,
+  UploadIcon,
+  UsersIcon,
+} from "lucide-react"
 import { toast } from "sonner"
 
 import { ChatPane } from "@/components/chat-layout"
@@ -20,7 +26,15 @@ import { sendToChat } from "@/lib/chat/refs"
 import { report } from "@/lib/report"
 import { cn } from "@/lib/utils"
 
-import { addFolder, address, rename, restore, trash } from "./actions"
+import {
+  addFolder,
+  address,
+  archive,
+  rename,
+  restore,
+  trash,
+  unarchive,
+} from "./actions"
 import { MoveDialog } from "./move-dialog"
 import { Path } from "./path"
 import { UploadFooter } from "./upload-footer"
@@ -68,12 +82,38 @@ function dropped(data: DataTransfer) {
   return items.filter((i) => !isFolder(i)).flatMap((i) => i.getAsFile() ?? [])
 }
 
+/** Archives a project, with an undo; the page follows by itself. */
+async function archiveWithUndo(project: Project) {
+  const { error } = await archive(project.folder_id)
+  if (error) return void toast.error(error)
+  toast.success(`已封存「${project.name}」`, {
+    action: {
+      label: "復原",
+      onClick: () =>
+        void report(
+          unarchive(project.folder_id),
+          `已取消封存「${project.name}」`
+        ).catch(() => {}),
+    },
+  })
+}
+
+/** A project's top folder, as list_files tells it. */
+type Project = {
+  folder_id: string
+  name: string
+  archived: boolean
+  can_archive: boolean
+}
+
 export function FilesPane({
   folder,
   role,
   trail,
   rows,
   current,
+  project,
+  noun,
 }: {
   /** Where new files go; undefined on a list that is no folder. */
   folder?: string | null
@@ -82,6 +122,10 @@ export function FilesPane({
   rows: Row[]
   /** The one whose sharing is open. */
   current?: string
+  /** At a project's top folder: archiving it is here. */
+  project?: Project
+  /** What an empty list has none of. */
+  noun?: string
 }) {
   const router = useRouter()
   const input = React.useRef<HTMLInputElement>(null)
@@ -144,41 +188,66 @@ export function FilesPane({
       title={<Path trail={trail} />}
       footer={<UploadFooter />}
       actions={
-        adds && (
-          <div className="flex items-center gap-2">
-            <FormDialog
-              trigger={
-                <Button variant="ghost" size="icon" aria-label="新增資料夾">
-                  <FolderPlusIcon />
+        project?.can_archive && project.archived ? (
+          <Button
+            variant="outline"
+            onClick={() =>
+              void report(
+                unarchive(project.folder_id),
+                `已取消封存「${project.name}」`
+              ).catch(() => {})
+            }
+          >
+            <ArchiveRestoreIcon />
+            取消封存
+          </Button>
+        ) : (
+          adds && (
+            <div className="flex items-center gap-2">
+              {project?.can_archive && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label="封存"
+                  onClick={() => void archiveWithUndo(project)}
+                >
+                  <ArchiveIcon />
                 </Button>
-              }
-              title="新增資料夾"
-              submitLabel="新增"
-              onSubmit={(data) => {
-                const name = String(data.get("name"))
-                return report(addFolder(folder, name), `已新增「${name}」`)
-              }}
-            >
-              <FormField label="名稱" required>
-                <Input name="name" maxLength={200} />
-              </FormField>
-            </FormDialog>
-            <Button onClick={() => input.current?.click()}>
-              <UploadIcon />
-              上傳
-            </Button>
-            <input
-              ref={input}
-              type="file"
-              multiple
-              hidden
-              aria-label="選要上傳的檔案"
-              onChange={(event) => {
-                upload([...(event.target.files ?? [])], folder)
-                event.target.value = ""
-              }}
-            />
-          </div>
+              )}
+              <FormDialog
+                trigger={
+                  <Button variant="ghost" size="icon" aria-label="新增資料夾">
+                    <FolderPlusIcon />
+                  </Button>
+                }
+                title="新增資料夾"
+                submitLabel="新增"
+                onSubmit={(data) => {
+                  const name = String(data.get("name"))
+                  return report(addFolder(folder, name), `已新增「${name}」`)
+                }}
+              >
+                <FormField label="名稱" required>
+                  <Input name="name" maxLength={200} />
+                </FormField>
+              </FormDialog>
+              <Button onClick={() => input.current?.click()}>
+                <UploadIcon />
+                上傳
+              </Button>
+              <input
+                ref={input}
+                type="file"
+                multiple
+                hidden
+                aria-label="選要上傳的檔案"
+                onChange={(event) => {
+                  upload([...(event.target.files ?? [])], folder)
+                  event.target.value = ""
+                }}
+              />
+            </div>
+          )
         )
       }
     >
@@ -205,7 +274,9 @@ export function FilesPane({
         })}
       >
         {rows.length === 0 ? (
-          <EmptyState noun={folder === undefined ? "共用的檔案" : "檔案"} />
+          <EmptyState
+            noun={noun ?? (folder === undefined ? "共用的檔案" : "檔案")}
+          />
         ) : (
           <FileList>
             {rows.map((r) => (

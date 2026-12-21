@@ -11,6 +11,7 @@ import {
 } from "drizzle-orm"
 
 import { announceChange } from "@/lib/actions/changes"
+import { syncProjectSpaces } from "@/lib/actions/files-projects"
 import { db } from "@/lib/db"
 import {
   account,
@@ -86,6 +87,13 @@ export type SyncResult = {
   moved: number
   /** WinLab removals skipped because the lab read looked too small. */
   removeSkipped: number
+  /** Project folders in the cloud (issue 786). */
+  folders: {
+    created: number
+    renamed: number
+    archived: number
+    restored: number
+  }
 }
 
 /**
@@ -96,7 +104,10 @@ export type SyncResult = {
  */
 export async function syncProjectChannels(
   groups: ProjectGroup[],
-  lab?: LabRoster
+  lab?: LabRoster,
+  /** The same groups with every account in them, test accounts too, for
+   * the cloud's project folders; the channels' groups when not given. */
+  folderGroups: ProjectGroup[] = groups
 ): Promise<SyncResult> {
   const result: SyncResult = {
     groups: groups.length,
@@ -110,6 +121,7 @@ export async function syncProjectChannels(
     archiveSkipped: 0,
     moved: 0,
     removeSkipped: 0,
+    folders: { created: 0, renamed: 0, archived: 0, restored: 0 },
   }
   // An empty list is a bad read (the root group is never emptied): change
   // nothing rather than archive every channel.
@@ -120,6 +132,7 @@ export async function syncProjectChannels(
   const subs = [
     ...new Set([
       ...groups.flatMap((g) => g.memberIds),
+      ...folderGroups.flatMap((g) => g.memberIds),
       ...(lab?.memberIds ?? []),
     ]),
   ]
@@ -164,8 +177,40 @@ export async function syncProjectChannels(
     )
     const seen = new Set<string>()
 
+    // The cloud's project folders, on the same read. A group gone with too
+    // many others at once archives nothing, as for channels below.
+    const vanished = new Set(
+      channels.flatMap((c) =>
+        c.keycloakGroupId &&
+        c.keycloakGroupId !== WINLAB_KEY &&
+        !c.archivedAt &&
+        !groups.some((g) => g.id === c.keycloakGroupId)
+          ? [c.keycloakGroupId]
+          : []
+      )
+    )
+    const folders = await syncProjectSpaces(
+      tx,
+      folderGroups,
+      userOf,
+      vanished.size <= MAX_ARCHIVED_PER_RUN
+    )
+    result.folders = folders.result
+
     for (const group of groups) {
       const name = channelNameOf(group)
+      // Someone archived the project: its channel stays archived, its
+      // people as they were, until the project comes back.
+      const kept = byId.get(group.id)
+      if (folders.held.has(group.id) && kept) {
+        if (!kept.archivedAt)
+          await tx
+            .update(chatChannels)
+            .set({ archivedAt: new Date() })
+            .where(eq(chatChannels.id, kept.id))
+        seen.add(kept.id)
+        continue
+      }
       // A channel the inbox opened for this slug before the sync knew the
       // group (no Keycloak id yet) is adopted, not duplicated.
       const adoptable = bySlug.get(group.name)
@@ -271,7 +316,8 @@ export async function syncProjectChannels(
     result.added +
     result.removed +
     result.agentsRemoved +
-    result.moved
+    result.moved +
+    Object.values(result.folders).reduce((a, b) => a + b, 0)
   if (changed && touched) await announceChange("sync_project_channels")
   return result
 }
@@ -481,12 +527,16 @@ export async function runProjectChannelSync() {
       ...group,
       memberIds: group.memberIds.filter((sub) => !system.has(sub)),
     }))
-    const result = await syncProjectChannels(people, lab)
-    setSpanAttributes(
-      Object.fromEntries(
-        Object.entries(result).map(([key, value]) => [`chat.${key}`, value])
-      )
-    )
+    const result = await syncProjectChannels(people, lab, groups)
+    const { folders, ...channels } = result
+    setSpanAttributes({
+      ...Object.fromEntries(
+        Object.entries(channels).map(([key, value]) => [`chat.${key}`, value])
+      ),
+      ...Object.fromEntries(
+        Object.entries(folders).map(([key, value]) => [`cloud.${key}`, value])
+      ),
+    })
     return result
   })
 }

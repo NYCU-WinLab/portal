@@ -22,6 +22,7 @@ import {
   runAction,
 } from "@/lib/actions/define"
 import { recordFileEvent } from "@/lib/actions/files-events"
+import { listProjects } from "@/lib/actions/files-projects"
 import {
   access,
   beginUpload,
@@ -54,11 +55,13 @@ import { RateLimited } from "@/lib/refusal"
 // request, what the member behind a drive password may see and do. Every
 // answer comes from the same rules as /cloud: the actions in files.ts.
 //
-// The drive shows two folders: 我的檔案, the member's own files, and 共用,
-// what others shared with them. A path is the names below the drive's root.
+// The drive shows three folders: 我的檔案, the member's own files, 共用,
+// what others shared with them, and 專案, their project folders (archived
+// ones read only). A path is the names below the drive's root.
 
 export const MINE = "我的檔案"
 export const SHARED = "共用"
+export const PROJECTS = "專案"
 
 /** 100 random bits in letters and digits that cannot be misread. */
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -274,10 +277,33 @@ export class DriveError extends Error {
   }
 }
 
+/** The member's project folders, open and archived, under names unique on
+ * the drive like sharedEntries. */
+async function projectEntries(actor: Actor) {
+  const [open, archived] = await Promise.all([
+    runAction(listProjects, actor, {}),
+    runAction(listProjects, actor, { archived: true }),
+  ])
+  return unique(
+    [...open.projects, ...archived.projects].map((p) => ({
+      id: p.folder_id,
+      name: p.name,
+      kind: "folder" as const,
+      owner: p.archived ? "已封存" : "",
+    }))
+  )
+}
+
 /** What others shared with the member, under names unique on the drive:
  * a second entry of the same name gets its owner's name after it. */
 async function sharedEntries(actor: Actor) {
   const { entries } = await runAction(listSharedFiles, actor, {})
+  return unique(entries)
+}
+
+function unique<
+  T extends { name: string; kind: "folder" | "file"; owner: string },
+>(entries: T[]) {
   const taken = new Set<string>()
   return entries.map((entry) => {
     let name = entry.name
@@ -297,6 +323,7 @@ type Place =
   | { at: "root" }
   | { at: "mine" }
   | { at: "shared" }
+  | { at: "projects" }
   | { at: "node"; node: Node; role: Role }
 
 /** The child of a folder by name, whatever its case, not in the trash. */
@@ -332,11 +359,11 @@ export async function resolve(
     }
     // Walked down from the member's own top, past nothing in the trash.
     return { at: "node", node: node!, role: "owner" }
-  } else if (top === SHARED) {
-    if (!rest.length) return { at: "shared" }
-    const given = (await sharedEntries(actor)).find(
-      (e) => e.name.toLowerCase() === rest[0].toLowerCase()
-    )
+  } else if (top === SHARED || top === PROJECTS) {
+    if (!rest.length) return { at: top === SHARED ? "shared" : "projects" }
+    const given = (
+      top === SHARED ? await sharedEntries(actor) : await projectEntries(actor)
+    ).find((e) => e.name.toLowerCase() === rest[0].toLowerCase())
     if (!given) return null
     for (const name of rest.slice(1)) {
       const parent: Node | null =
@@ -501,9 +528,14 @@ export async function runDrive(actor: Actor, input: DriveOp): Promise<unknown> {
     case "list": {
       const place = await where(actor, input.path)
       if (place.at === "root")
-        return { entries: [virtual(MINE), virtual(SHARED)] }
-      if (place.at === "shared") {
-        const shared = await sharedEntries(actor)
+        return {
+          entries: [virtual(MINE), virtual(SHARED), virtual(PROJECTS)],
+        }
+      if (place.at === "shared" || place.at === "projects") {
+        const shared =
+          place.at === "shared"
+            ? await sharedEntries(actor)
+            : await projectEntries(actor)
         const rows = shared.length
           ? await db
               .select()

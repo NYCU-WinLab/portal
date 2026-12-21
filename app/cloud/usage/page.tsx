@@ -12,6 +12,7 @@ import { requireActor } from "@/lib/auth/session"
 import { bytes } from "@/lib/bytes"
 
 import { Path } from "../path"
+import { ProjectsUsage } from "./projects"
 import { CloudScreen } from "../screen"
 
 export const dynamic = "force-dynamic"
@@ -55,7 +56,8 @@ export default async function UsagePage() {
                   aria-label="雲端用量"
                 />
               </div>
-              <SettingsGroup>
+              <ProjectsUsage projects={lab.projects} />
+              <SettingsGroup title={lab.projects.length ? "成員" : undefined}>
                 {lab.members.map((m) => (
                   <SettingsRow
                     key={m.user_id}
