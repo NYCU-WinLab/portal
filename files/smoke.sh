@@ -26,6 +26,11 @@ test "$(code localhost:18080/healthz)" = 200
 test "$(code -X POST localhost:18080/uploads)" = 401
 test "$(code localhost:18080/objects/00000000000000000000000000000000)" = 401
 test -d "$FILES_STORAGE/objects"
+# It runs with no capability and cannot gain privileges.
+container=$(docker compose ps -q files)
+test "$(docker inspect -f '{{json .HostConfig.CapDrop}}' "$container")" = '["ALL"]'
+docker inspect -f '{{json .HostConfig.SecurityOpt}}' "$container" | grep -q 'no-new-privileges:true'
+test "$(docker exec "$container" grep CapEff /proc/1/status | tr -d '[:space:]')" = CapEff:0000000000000000
 if docker run --rm -e FILES_ROOT=/tmp/x -e FILES_KEYS= -e FILES_TOTAL_TB=1 -e FILES_URL=http://x -e FILES_PORTAL_ORIGIN=http://x -e FILES_RECEIPTS_URL=http://x \
   ghcr.io/nycu-winlab/portal-files:ci; then
   echo "started without keys"

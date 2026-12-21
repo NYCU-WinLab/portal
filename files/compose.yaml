@@ -1,18 +1,25 @@
 # The file service, the only thing that mounts the storage. Its own compose
 # project, so a portal deploy never restarts it. Run one: the upload locks
 # are in its memory. Deploy by hand:
-#   FILES_VERSION=tree-<tree> docker compose up -d
+#   FILES_VERSION=tree-<tree> docker compose up -d --pull always --wait
 # The first time, once the storage is mounted:
 #   docker compose run --rm files node files.mjs init
 # Mount NFS with hard (the default), never soft: soft gives up on a write that
 # may still arrive. The service itself answers 503 while the mount does not.
 #
-# Image patching: the image is built only when files/ or bun.lock change, so
-# its base image (node:24-slim) would otherwise go stale. Rebuild it and
-# redeploy at least once a month, and within a week of a high or critical
-# advisory for Node or the base image: re-run the files workflow on main (or
-# push a change under files/), check the smoke test passes, then deploy the new
-# tag by hand as above. Note the date of each redeploy in the deploy log.
+# Image patching: the image is built only when files/, bun.lock or
+# .github/workflows/files.yml change, so its base image (node:24-slim) would
+# otherwise go stale. Rebuild it and redeploy at least once a month, and within
+# a week of a high or critical advisory for Node or the base image:
+# 1. Push a change under files/ to main (a re-run of an old files workflow
+#    works only while that run can still be re-run, about 30 days). Wait for
+#    its smoke test to pass and note the new tree-<tree> tag and its digest.
+# 2. Pull before starting, so a tag already cached here is not reused:
+#      FILES_VERSION=tree-<tree> docker compose up -d --pull always --wait
+# 3. Check the running container uses the new image: the digest from
+#      docker image inspect -f '{{index .RepoDigests 0}}' \
+#        "$(docker inspect -f '{{.Image}}' "$(docker compose ps -q files)")"
+#    must match the published one. Only then note the date in the deploy log.
 name: portal-files
 
 services:
@@ -20,7 +27,8 @@ services:
     image: ghcr.io/nycu-winlab/portal-files:${FILES_VERSION:?set FILES_VERSION}
     restart: unless-stopped
     init: true
-    # The user that owns the storage directory.
+    # The user that owns the storage directory. With every capability
+    # dropped, even 0:0 cannot write storage another uid owns.
     user: ${FILES_USER:-1000:1000}
     read_only: true
     # The service binds a port above 1024 and needs no capability, and no
