@@ -648,9 +648,8 @@ export function createDav(config: DavConfig) {
         if (res.headersSent) return void res.destroy()
         if (req.readableEnded) return send(res, error.status, error.message)
         // A body is still coming (a file over the size limit or the quota):
-        // answer and close rather than read gigabytes nobody keeps. A proxy
-        // in front passes an answer on only once the body has gone, so
-        // waiting for it would hold the client's error until the end.
+        // answer and close, so the client stops sending instead of pushing
+        // gigabytes nobody keeps.
         send(res, error.status, error.message, { connection: "close" })
         res.once("finish", () => req.destroy())
         return
