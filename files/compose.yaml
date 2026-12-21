@@ -9,6 +9,7 @@
 #   docker compose run --rm --pull always files node files.mjs init
 # Mount NFS with hard (the default), never soft: soft gives up on a write that
 # may still arrive. The service itself answers 503 while the mount does not.
+# How the storage hop is encrypted (WireGuard) and the mount recipe: README.md.
 #
 # Image patching: the image is built only when files/, bun.lock or
 # .github/workflows/files.yml change, so its base image (node:24-slim) would
