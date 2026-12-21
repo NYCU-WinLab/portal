@@ -4,6 +4,7 @@ import {
   CloudIcon,
   DownloadIcon,
   FolderIcon,
+  HardDriveIcon,
   Trash2Icon,
   UsersIcon,
 } from "lucide-react"
@@ -38,6 +39,11 @@ const places = {
     label: "垃圾桶",
     href: "/cloud/trash",
     icon: <Trash2Icon />,
+  },
+  drive: {
+    label: "網路磁碟",
+    href: "/cloud/drive",
+    icon: <HardDriveIcon />,
   },
   activity: {
     label: "動態",
@@ -90,6 +96,7 @@ export async function CloudScreen({
               {item("shared")}
               {item("trash")}
               {item("activity")}
+              {item("drive")}
             </ChannelSection>
             {filesConfigured() && (
               <div className="p-2">

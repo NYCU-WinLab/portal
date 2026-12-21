@@ -48,6 +48,8 @@ const { server, start, stop } = createFileService({
   url: need("FILES_URL").replace(/\/+$/, ""),
   portalOrigin: new URL(need("FILES_PORTAL_ORIGIN")).origin,
   receiptsUrl: need("FILES_RECEIPTS_URL"),
+  // The network drive is on once this is set (issue 720).
+  driveUrl: process.env.FILES_DRIVE_URL || null,
   checkEvery: Number(process.env.FILES_CHECK_MS) || undefined,
   hopFile: hopFile === "none" ? null : hopFile,
 })

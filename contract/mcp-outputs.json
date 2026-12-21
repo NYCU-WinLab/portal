@@ -12343,6 +12343,59 @@
     ],
     "type": "object"
   },
+  "list_drive_passwords": {
+    "additionalProperties": false,
+    "properties": {
+      "address": {
+        "type": "string"
+      },
+      "passwords": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "createdAt": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            },
+            "lastUsedAt": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "createdAt",
+            "lastUsedAt"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "user": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "address",
+      "user",
+      "passwords"
+    ],
+    "type": "object"
+  },
   "list_expenses": {
     "additionalProperties": false,
     "properties": {
@@ -21316,6 +21369,22 @@
     "type": "object"
   },
   "revoke_api_key": {
+    "additionalProperties": false,
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "id",
+      "name"
+    ],
+    "type": "object"
+  },
+  "revoke_drive_password": {
     "additionalProperties": false,
     "properties": {
       "id": {

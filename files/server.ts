@@ -8,6 +8,8 @@ import { pipeline } from "node:stream/promises"
 
 import { Server as TusServer } from "@tus/server"
 
+import { createDav } from "./dav"
+import { PortalDrive } from "./dav-portal"
 import { checkHop } from "./hop"
 import { isTrouble, Mount } from "./mount"
 import { Receipts } from "./receipts"
@@ -24,6 +26,9 @@ export type Config = {
   portalOrigin: string
   /** Where receipts go, reached from this machine. */
   receiptsUrl: string
+  /** Portal's /api/cloud/drive, reached from this machine; the network
+   * drive (WebDAV at this service's root) is off without it. */
+  driveUrl?: string | null
   receiptEvery?: number
   /** How often the storage is checked, and how long it may take. */
   checkEvery?: number
@@ -31,6 +36,16 @@ export type Config = {
    * is not on the network. */
   hopFile: string | null
   log?: (event: string, fields?: Record<string, unknown>) => void
+}
+
+/** The client's address: the last one the proxy in front added, since a
+ * client can write any earlier ones itself. */
+const clientIp = (req: IncomingMessage) => {
+  const forwarded = String(req.headers["x-forwarded-for"] ?? "")
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean)
+  return forwarded.at(-1) ?? req.socket.remoteAddress ?? ""
 }
 
 const bearer = (value: string | null | undefined) =>
@@ -80,6 +95,20 @@ export function createFileService(config: Config) {
     config.receiptEvery
   )
   const store = new UploadStore(storage, receipts.send)
+  const dav = config.driveUrl
+    ? createDav({
+        backend: new PortalDrive({
+          url: config.driveUrl,
+          keys,
+          storage,
+          store,
+          deliver: receipts.deliver,
+          log,
+        }),
+        ip: clientIp,
+        log,
+      })
+    : null
   const mount: Mount = new Mount(
     {
       check: async () => {
@@ -262,11 +291,12 @@ export function createFileService(config: Config) {
         }
         return end(res, 405)
       }
+      if (!kind && dav) return await dav.handle(req, res)
       return end(res, 404, "Not found\n")
     } catch (error) {
       // A reader that went away is not a failure.
-      if ((error as { code?: string }).code === "ERR_STREAM_PREMATURE_CLOSE")
-        return
+      const code = (error as { code?: string }).code
+      if (code === "ERR_STREAM_PREMATURE_CLOSE" || code === "ECONNRESET") return
       // The path only: the query may hold a ticket.
       log("request_failed", { method: req.method, path, error: String(error) })
       const trouble = isTrouble(error)

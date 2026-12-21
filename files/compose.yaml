@@ -62,6 +62,10 @@ services:
       FILES_URL: ${FILES_URL:?set FILES_URL}
       FILES_PORTAL_ORIGIN: ${FILES_PORTAL_ORIGIN:?set FILES_PORTAL_ORIGIN}
       FILES_RECEIPTS_URL: ${FILES_RECEIPTS_URL:?set FILES_RECEIPTS_URL}
+      # Portal's /api/cloud/drive, reached from this machine: with it, the
+      # service also answers WebDAV at its root, the network drive (issue
+      # 720). Empty keeps the drive off.
+      FILES_DRIVE_URL: ${FILES_DRIVE_URL:-}
       # The host's last check of the path to the storage. The service answers
       # 503 unless it passed within 26 hours.
       FILES_HOP_FILE: /hop/state
