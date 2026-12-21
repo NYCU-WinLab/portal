@@ -1,0 +1,168 @@
+import { eq, sql } from "drizzle-orm"
+
+import {
+  normalizeText,
+  TEXT_NAME_PATTERN,
+  textKindOf,
+} from "@/lib/cloud-text/extract"
+import { extractIsolated } from "@/lib/cloud-text/isolated"
+import { db, type Db } from "@/lib/db"
+import { cloudNodes as nodes, cloudTexts as texts } from "@/lib/db/schema"
+import { filesConfigured, readObject } from "@/lib/files"
+import { emitErrorLog } from "@/lib/otel"
+import { Refusal } from "@/lib/refusal"
+
+import type { Tx } from "@/lib/actions/files"
+
+// Search by what is written in a cloud file (issue 785). The indexer reads
+// each file whose text is missing or older than its bytes, in the server
+// process but never in a member's request, and keeps the words in
+// cloud.texts. Who may find a file is decided when someone searches
+// (find_files), never here: this table only says what each file says.
+
+/** Larger files are not read; their row says too_large. */
+export const MAX_READ_BYTES = 50 * 1024 * 1024
+/** How often the indexer looks without being woken. */
+const TICK_MS = 60_000
+
+/** What a member is told about one file's text: indexed, pending (not read
+ * yet), no_text (a scan, or nothing written), too_large, timeout or failed;
+ * null for a kind that is never read. */
+export async function textStateOf(node: {
+  id: string
+  name: string
+  kind: string
+  sha256: string | null
+}) {
+  if (node.kind !== "file" || !textKindOf(node.name)) return null
+  const [row] = await db
+    .select({ sha256: texts.sha256, state: texts.state })
+    .from(texts)
+    .where(eq(texts.nodeId, node.id))
+  return row && row.sha256 === node.sha256 ? row.state : "pending"
+}
+
+/** Takes a deleted file, or a folder and everything in it, out of the index.
+ * A restore puts it back: the indexer reads it again. */
+export async function dropTexts(tx: Tx | Db, id: string) {
+  await tx.execute(sql`
+    with recursive down as (
+      select id from ${nodes} where id = ${id}
+      union all
+      select c.id from ${nodes} c join down on c.parent_id = down.id
+    )
+    delete from ${texts} where node_id in (select id from down)`)
+}
+
+/** The search term as the stored text has it. */
+export const textTerm = (term: string) => normalizeText(term).toLowerCase()
+
+type Candidate = {
+  id: string
+  name: string
+  object_id: string
+  size: string
+  sha256: string
+}
+
+/** Reads one file and keeps its text: true when there was one to read,
+ * false when every file is done or the storage is away. The advisory lock
+ * keeps two servers (a deploy runs two for a minute) off the same file. */
+async function indexOne(): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const { rows } = await tx.execute<Candidate>(sql`
+      select n.id, n.name, n.object_id, n.size, n.sha256
+      from ${nodes} n left join ${texts} t on t.node_id = n.id
+      where n.kind = 'file' and n.trashed_at is null
+        and (t.node_id is null or t.sha256 <> n.sha256)
+        and lower(n.name) ~ ${TEXT_NAME_PATTERN}
+        and not exists (
+          with recursive up as (
+            select a.parent_id, a.trashed_at from ${nodes} a where a.id = n.parent_id
+            union all
+            select b.parent_id, b.trashed_at from ${nodes} b join up on b.id = up.parent_id
+          )
+          select 1 from up where trashed_at is not null
+        )
+      order by n.updated_at desc
+      limit 20`)
+    for (const file of rows) {
+      const lock = await tx.execute<{ ok: boolean }>(
+        sql`select pg_try_advisory_xact_lock(hashtextextended(${`cloud-text:${file.id}`}, 0)) as ok`
+      )
+      if (!lock.rows[0].ok) continue
+      const kind = textKindOf(file.name)!
+      let found: { state: string; text: string }
+      if (Number(file.size) > MAX_READ_BYTES)
+        found = { state: "too_large", text: "" }
+      else {
+        // The storage away (a Refusal) is not the file's fault: try later.
+        // Any other read error marks this file and goes on.
+        const data = await readObject(file.object_id).catch((error) => {
+          if (error instanceof Refusal) return "away" as const
+          emitErrorLog(error, { "cloud.node_id": file.id })
+          return null
+        })
+        if (data === "away") return false
+        found = data
+          ? await extractIsolated(kind, data)
+          : { state: "failed", text: "" }
+      }
+      // Only for the bytes it read, and only while the file is not in the
+      // trash: a delete meanwhile already took it out of the index.
+      await tx.execute(sql`
+        insert into ${texts} (node_id, sha256, state, body)
+        select ${file.id}, ${file.sha256}, ${found.state}, ${found.text}
+        where exists (
+          select 1 from ${nodes}
+          where id = ${file.id} and sha256 = ${file.sha256} and trashed_at is null)
+        on conflict (node_id) do update set
+          sha256 = excluded.sha256, state = excluded.state,
+          body = excluded.body, indexed_at = now()`)
+      return true
+    }
+    return false
+  })
+}
+
+let running = false
+let again = false
+
+/** Reads every file that waits, one at a time. Called again while it runs,
+ * it goes round once more when done. */
+export async function indexTexts() {
+  if (!filesConfigured()) return
+  if (running) {
+    again = true
+    return
+  }
+  running = true
+  try {
+    do {
+      again = false
+      while (await indexOne()) {}
+    } while (again)
+  } finally {
+    running = false
+  }
+}
+
+/** Whether this process runs the indexer: the server does; a test or a
+ * script calls indexTexts itself. */
+let started = false
+
+/** After an upload or a restore: read the new file soon, not in the
+ * member's request. */
+export function wakeTextIndexer() {
+  if (!started) return
+  setTimeout(
+    () => void indexTexts().catch((error) => emitErrorLog(error, {})),
+    0
+  ).unref()
+}
+
+export function startTextIndexer() {
+  started = true
+  setInterval(wakeTextIndexer, TICK_MS).unref()
+  wakeTextIndexer()
+}

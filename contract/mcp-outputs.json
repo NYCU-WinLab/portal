@@ -2216,6 +2216,16 @@
         "items": {
           "additionalProperties": false,
           "properties": {
+            "excerpt": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
             "folder": {
               "anyOf": [
                 {
@@ -2235,6 +2245,20 @@
                 "folder"
               ],
               "type": "string"
+            },
+            "match": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "content",
+                    "name"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "modified": {
               "format": "date-time",
@@ -2257,7 +2281,9 @@
             "size",
             "modified",
             "folder",
-            "owner"
+            "owner",
+            "match",
+            "excerpt"
           ],
           "type": "object"
         },
@@ -5345,10 +5371,21 @@
       },
       "size": {
         "type": "number"
+      },
+      "text": {
+        "anyOf": [
+          {
+            "type": "null"
+          },
+          {
+            "type": "string"
+          }
+        ]
       }
     },
     "required": [
       "preview",
+      "text",
       "id",
       "name",
       "kind",
@@ -9453,9 +9490,9 @@
             "note",
             "subject",
             "client",
+            "excerpt",
             "from",
             "thread_id",
-            "excerpt",
             "type"
           ],
           "type": "object"
@@ -21749,6 +21786,63 @@
         },
         "type": "array"
       },
+      "files": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "excerpt": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "folder": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "href": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "file",
+                "folder"
+              ],
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "owner": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "kind",
+            "folder",
+            "owner",
+            "excerpt",
+            "href"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      },
       "messages": {
         "items": {
           "additionalProperties": false,
@@ -22015,7 +22109,8 @@
       "wiki",
       "pages",
       "photos",
-      "messages"
+      "messages",
+      "files"
     ],
     "type": "object"
   },
