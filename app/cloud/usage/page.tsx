@@ -67,7 +67,7 @@ export default async function UsagePage() {
             </>
           )}
           <SettingsGroup>
-            <SettingsRow label="全部匯出" note="1 個 zip，不含垃圾桶">
+            <SettingsRow label="全部匯出">
               <Button
                 variant="outline"
                 render={<a href="/cloud/export" download />}
