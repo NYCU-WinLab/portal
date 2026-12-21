@@ -1193,7 +1193,10 @@ export async function moveTo(
   actor: Actor,
   id: string,
   folderId: string | null,
-  name: string
+  name: string,
+  /** An item at the destination to trash first, in the same transaction, so
+   * a refusal below leaves it where it was. */
+  replaceId?: string
 ) {
   requireCloud(actor)
   const { node } = await access(actor, id, "editor")
@@ -1209,6 +1212,17 @@ export async function moveTo(
       (await chainOf(tx, into.parentId)).some((s) => s.id === id)
     )
       throw new Refusal("不能移到自己裡面")
+    if (replaceId && replaceId !== id) {
+      if (
+        now.node.parentId &&
+        (await chainOf(tx, now.node.parentId)).some((s) => s.id === replaceId)
+      )
+        throw new Refusal("不能取代自己所在的資料夾")
+      const { node: old } = await access(actor, replaceId, "editor", { tx })
+      if (old.spaceId !== into.spaceId)
+        throw new Refusal("不能移到別人的資料夾，請改用分享")
+      await trashNode(tx, actor, old)
+    }
     await requireFreeName(tx, into.spaceId, into.parentId, name, id)
     const moved = into.parentId !== now.node.parentId
     const [row] = await tx
@@ -1236,6 +1250,25 @@ export async function moveTo(
   })
 }
 
+/** Trashes a node inside the caller's transaction, which holds the tree lock. */
+async function trashNode(tx: Tx, actor: Actor, node: Node) {
+  await requireNotProjectTop(tx, node)
+  await tx
+    .update(nodes)
+    .set({ trashedAt: new Date() })
+    .where(eq(nodes.id, node.id))
+  await dropTexts(tx, node.id)
+  await touch(tx, node.parentId)
+  await recordFileEvent(tx, {
+    kind: "delete",
+    actorId: actor.userId,
+    nodeId: node.id,
+    nodeName: node.name,
+    spaceId: node.spaceId,
+  })
+  return { id: node.id, name: node.name, trashed: true }
+}
+
 export const deleteFile = defineAction({
   name: "delete_file",
   title: "刪除",
@@ -1249,21 +1282,7 @@ export const deleteFile = defineAction({
     return db.transaction(async (tx) => {
       await lockTree(tx, node.spaceId)
       const now = await access(actor, id, "editor", { tx })
-      await requireNotProjectTop(tx, now.node)
-      await tx
-        .update(nodes)
-        .set({ trashedAt: new Date() })
-        .where(eq(nodes.id, id))
-      await dropTexts(tx, id)
-      await touch(tx, now.node.parentId)
-      await recordFileEvent(tx, {
-        kind: "delete",
-        actorId: actor.userId,
-        nodeId: id,
-        nodeName: now.node.name,
-        spaceId: now.node.spaceId,
-      })
-      return { id, name: now.node.name, trashed: true }
+      return await trashNode(tx, actor, now.node)
     })
   },
 })

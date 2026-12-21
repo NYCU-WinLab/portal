@@ -318,6 +318,17 @@ test.skipIf(!url)("files through the drive, as on the web", async () => {
     (await dav("owner", "MOVE", c, { headers: { destination: copy } })).status
   ).toBe(204)
 
+  // A refused overwrite changes nothing: moving a file onto the folder it
+  // sits in is refused, and that folder is not trashed on the way.
+  const keep = path("我的檔案", "文件", "keep.txt")
+  expect((await dav("owner", "PUT", keep, { body: "keep" })).status).toBe(201)
+  expect(
+    (await dav("owner", "MOVE", keep, { headers: { destination: docs } }))
+      .status
+  ).toBeGreaterThanOrEqual(400)
+  expect((await dav("owner", "PROPFIND", docs)).status).toBe(207)
+  expect(await (await dav("owner", "GET", keep)).text()).toBe("keep")
+
   // Deleting goes to the trash too.
   expect((await dav("owner", "DELETE", docs)).status).toBe(204)
   expect((await dav("owner", "PROPFIND", docs)).status).toBe(404)
