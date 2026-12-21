@@ -64,6 +64,9 @@ export type ApnsPush = {
   payload: Record<string, unknown>
   /** Notifications with one id replace each other (apns-collapse-id). */
   collapseId?: string
+  /** 10 sends at once (the default); 5 lets the phone pick its time, which
+   * Apple asks for a push that needs no action, such as a badge. */
+  priority?: 5 | 10
 }
 
 /** Sends one push. gone: Apple dropped the token (410, BadDeviceToken, or a
@@ -80,7 +83,7 @@ export async function sendApns(
     authorization: `bearer ${await providerToken()}`,
     "apns-topic": push.type === "voip" ? `${topic}.voip` : topic,
     "apns-push-type": push.type,
-    "apns-priority": "10",
+    "apns-priority": String(push.priority ?? 10),
     // A call nobody answers within a minute is over; a message keeps a day.
     "apns-expiration": String(
       Math.floor(Date.now() / 1000) + (push.type === "voip" ? 60 : 86_400)

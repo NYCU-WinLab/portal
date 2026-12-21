@@ -37,7 +37,7 @@ import { endGrants, primaryAgentsOf } from "@/lib/actions/dm-agents"
 import { queueChatEvents, queueInboxEvents } from "@/lib/actions/inbox-events"
 import { clearPoll, isPoll, pollsFor } from "@/lib/actions/message-polls"
 import { clearReactions, reactionsFor } from "@/lib/actions/message-reactions"
-import { queuePush } from "@/lib/actions/push"
+import { queueBadge, queuePush } from "@/lib/actions/push"
 import {
   blockersOf,
   clientRef,
@@ -1282,9 +1282,12 @@ export const leaveChannel = defineAction({
       if (owners === 1 && all > 1)
         throw new Refusal("你是唯一的擁有者，先讓別人成為擁有者")
     }
-    await db
-      .delete(chatMembers)
-      .where(and(eq(chatMembers.channelId, channel.id), memberIs(who)))
+    await db.transaction(async (tx) => {
+      await tx
+        .delete(chatMembers)
+        .where(and(eq(chatMembers.channelId, channel.id), memberIs(who)))
+      if (who.kind === "user") await queueBadge(tx, who.id)
+    })
     return { channel_id: channel.id, left: true }
   },
 })
@@ -2038,6 +2041,8 @@ export const markChannelRead = defineAction({
               )
             )
           )
+      // The member's iPhones show the new count on the app icon.
+      if (who.kind === "user") await queueBadge(tx, who.id)
       // The reader's other open pages and streams follow their mark.
       await queueChatEvents(
         tx,
@@ -2067,10 +2072,14 @@ export const setChannelNotify = defineAction({
   run: async (actor, input) => {
     const who = whoOf(actor)
     const { channel } = await requireMember(actor, input.channel_id)
-    await db
-      .update(chatMembers)
-      .set({ notify: input.notify })
-      .where(and(eq(chatMembers.channelId, channel.id), memberIs(who)))
+    await db.transaction(async (tx) => {
+      await tx
+        .update(chatMembers)
+        .set({ notify: input.notify })
+        .where(and(eq(chatMembers.channelId, channel.id), memberIs(who)))
+      // A muted channel leaves the count, so the app icon changes too.
+      if (who.kind === "user") await queueBadge(tx, who.id)
+    })
     return { channel_id: channel.id, notify: input.notify }
   },
 })
