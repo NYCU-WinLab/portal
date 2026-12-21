@@ -37,17 +37,13 @@ export default async function DrivePage() {
         }
       >
         <div className="flex min-h-0 flex-1 flex-col gap-8 overflow-y-auto pt-2 pb-edge">
-          <p>
-            把雲端接成電腦上的磁碟。每台裝置建一個密碼，步驟見{" "}
-            <Link className="underline" href="/wiki/life/cloud-drive">
-              網路磁碟
-            </Link>
-            。
-          </p>
           <SettingsGroup>
             <SettingsRow label="位址" value={drive.address} />
             <SettingsRow label="使用者名稱" value={drive.user} />
           </SettingsGroup>
+          <Link className="self-start underline" href="/wiki/life/cloud-drive">
+            設定步驟
+          </Link>
           <SettingsGroup title="裝置">
             {drive.passwords.map((p) => (
               <SettingsRow

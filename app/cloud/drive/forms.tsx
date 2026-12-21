@@ -70,9 +70,6 @@ export function CreateDrivePassword({
               </div>
             ))}
           </dl>
-          <p className="text-muted-foreground">
-            在這台裝置連線時輸入，讓它記住密碼。拿到密碼的人能開你的雲端檔案，不要傳給別人。
-          </p>
         </DialogContent>
       </Dialog>
     </>
