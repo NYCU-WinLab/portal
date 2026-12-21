@@ -25,15 +25,11 @@ export async function GET(
 
   // The bytes under an id never change.
   const etag = `"${id}-${variant}"`
-  const file = await runAction(
-    openChatAttachment,
-    actor,
-    {
-      attachment_id: id,
-      variant: variant as "thumb" | "large" | "full",
-      known: request.headers.get("if-none-match")?.includes(etag) ?? false,
-    }
-  ).catch(() => null)
+  const file = await runAction(openChatAttachment, actor, {
+    attachment_id: id,
+    variant: variant as "thumb" | "large" | "full",
+    known: request.headers.get("if-none-match")?.includes(etag) ?? false,
+  }).catch(() => null)
   if (!file) return new Response("Not found", { status: 404 })
 
   // Durations only, so a measurement can split server time from network.
