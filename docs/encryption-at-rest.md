@@ -14,7 +14,7 @@ The one exception is a secret the portal must read back by itself (Google refres
 
 | Item                   | Where it lives                                                                                           | What encrypts it                                                                                | Status                       |
 | ---------------------- | -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ---------------------------- |
-| Member files in /cloud | The storage the file service mounts (`files/compose.yaml`, the `storage` volume, mounted at `/storage`)       | The encrypted volume or share under that mount                                                  | to verify                    |
+| Member files in /cloud | The storage the file service mounts (`files/compose.yaml`, the `storage` volume, mounted at `/storage`) | Nothing: the storage is not encrypted, accepted by Loki on 2026-12-21 (issue 724); the file service runs with `FILES_STORAGE_ENCRYPTION=none-accepted` | accepted |
 | Postgres data          | The `postgres` volume in `compose.yaml`                                                                  | The encrypted volume that holds the Docker volume                                               | to verify                    |
 | Postgres backups       | Wherever the operator's backup job writes them (the repo has no backup job)                              | Encryption of the backup itself, with a key kept apart from it                                  | to verify                    |
 | Mail outbox            | The `mail_outbox` table (`lib/db/mail.ts`), so the Postgres data above                                   | The Postgres volume; mails that carry a link are also blanked after sending (`redactAfterSend`) | to verify (follows Postgres) |
@@ -45,7 +45,8 @@ Run these on the host that has the item. Record the date and result here when do
 
 ## Residual risk
 
-- **Every status except the sealed tokens is `to verify`.** The repo cannot see the host, so only an operator can confirm the volumes. Until then, treat those items as not known to be encrypted.
+- **/cloud files are not encrypted at rest**, by decision (issue 724). Anyone with access to the storage's disks reads them in plain.
+- **Every other status except the sealed tokens is `to verify`.** The repo cannot see the host, so only an operator can confirm the volumes. Until then, treat those items as not known to be encrypted.
 - **No backup job in this repo.** Postgres backups are outside this repository, so their encryption is unknown until an operator records it.
 - **Temp music copies** are short-lived audio files, not member data. They are accepted at the encryption level of the temp disk.
 - **Data in use and in transit** are out of scope here. A running portal, file service or database process can read plain data, and so can an operator with a root shell on a mounted host.
