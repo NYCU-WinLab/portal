@@ -558,6 +558,34 @@ test.skipIf(!url)("the sweep removes only what is old", async () => {
   await gone(run(f.renewFileUpload, me.owner, { upload_id: started.upload_id }))
 })
 
+test.skipIf(!url)("the sweep deletes events older than 365 days", async () => {
+  const file = await put(me.owner, "event.txt", "e")
+  const row = (at: ReturnType<typeof sql>) => ({
+    kind: "upload",
+    nodeId: file.id,
+    nodeName: "event.txt",
+    spaceId: crypto.randomUUID(),
+    detail: "sweep-test",
+    at,
+  })
+  const [old, fresh] = await db
+    .insert(schema.cloudEvents)
+    .values([
+      row(sql`now() - interval '366 days'`),
+      row(sql`now() - interval '364 days'`),
+    ])
+    .returning({ id: schema.cloudEvents.id })
+  await f.sweepFiles()
+  const left = (
+    await db
+      .select({ id: schema.cloudEvents.id })
+      .from(schema.cloudEvents)
+      .where(eq(schema.cloudEvents.detail, "sweep-test"))
+  ).map((e) => e.id)
+  expect(left).toContain(fresh.id)
+  expect(left).not.toContain(old.id)
+})
+
 test.skipIf(!url)("the daily list finds each file without Portal", async () => {
   const dir = await folder(me.owner, "清單")
   const file = await put(me.owner, 'a "b".txt', "listed", dir.id)

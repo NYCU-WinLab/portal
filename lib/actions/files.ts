@@ -12,6 +12,7 @@ import { bytes } from "@/lib/bytes"
 import { db, type Db } from "@/lib/db"
 import {
   account,
+  cloudEvents,
   cloudLinks as links,
   cloudNodes as nodes,
   cloudShares as shares,
@@ -59,6 +60,9 @@ export const MAX_INLINE_BYTES = 10 * 1024 * 1024
 const UPLOAD_HOURS = 24
 const MAX_PENDING = 200
 export const TRASH_DAYS = 30
+/** How long the event log keeps an event. */
+export const EVENT_DAYS = 365
+const EVENT_BATCH = 500
 
 export const nodeId = z.uuid("找不到這個檔案")
 const folderId = z
@@ -1024,8 +1028,21 @@ export const purgeFile = defineAction({
   },
 })
 
-/** Old trash and uploads nobody finished. */
+/** Deletes events older than EVENT_DAYS, EVENT_BATCH at a time. */
+export async function purgeOldEvents() {
+  for (;;) {
+    const gone = await db.execute(sql`
+      delete from ${cloudEvents} where id in (
+        select id from ${cloudEvents}
+        where at < now() - make_interval(days => ${EVENT_DAYS})
+        limit ${EVENT_BATCH})`)
+    if ((gone.rowCount ?? 0) < EVENT_BATCH) return
+  }
+}
+
+/** Old trash, uploads nobody finished and old events. */
 export async function sweepFiles() {
+  await purgeOldEvents()
   if (!filesConfigured()) return
   const late = await db
     .select({ id: uploads.id })
