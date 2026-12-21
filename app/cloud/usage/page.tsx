@@ -48,8 +48,8 @@ export default async function UsagePage() {
             <>
               <div className="flex flex-col gap-2">
                 <p className="tabular-nums">
-                  全實驗室 {bytes(lab.stored)}，上限{" "}
-                  {bytes(lab.total)}，用了 {share(lab.stored, lab.total)}%
+                  全實驗室 {bytes(lab.stored)}，上限 {bytes(lab.total)}，用了{" "}
+                  {share(lab.stored, lab.total)}%
                 </p>
                 <Progress
                   value={share(lab.stored, lab.total)}
