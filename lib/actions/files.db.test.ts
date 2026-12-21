@@ -173,6 +173,7 @@ beforeAll(async () => {
     portalOrigin: "https://portal.test",
     receiptsUrl: `http://127.0.0.1:${portal.port}/api/cloud/receipts`,
     receiptEvery: 200,
+    hopFile: null,
     log: () => {},
   }
   const { server, start, stop } = createFileService(config)

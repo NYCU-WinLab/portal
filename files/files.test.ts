@@ -32,6 +32,7 @@ const keys = parseKeys(`${NEW},${OLD}`)
 const PAGE = "https://portal.test"
 
 let root: string
+let hop: string
 let bundle: string
 let portal: Server
 let service: ChildProcess | undefined
@@ -41,6 +42,10 @@ let logs = ""
 /** What the stand-in Portal says: a state, or an HTTP status to fail with. */
 let answer: string | number = "stored"
 const received: { id: string; size: number; sha256: string }[] = []
+
+/** What files/hop-check.sh writes when the path is as recorded. */
+const passedHop = (secondsAgo = 0) =>
+  `ok ${Math.floor(Date.now() / 1000) - secondsAgo} 10.0.0.1,10.0.1.1\n`
 
 const newId = () => randomBytes(16).toString("hex")
 const sha = (data: Uint8Array) =>
@@ -65,6 +70,7 @@ async function start(status = 200) {
       FILES_KEYS: `${NEW},${OLD}`,
       FILES_TOTAL_TB: "0.00005",
       FILES_STORAGE_ENCRYPTION: "volume",
+      FILES_HOP_FILE: hop,
       FILES_CHECK_MS: "300",
       FILES_URL: base,
       FILES_PORTAL_ORIGIN: PAGE,
@@ -91,6 +97,8 @@ async function kill(signal: NodeJS.Signals = "SIGKILL") {
 
 beforeAll(async () => {
   root = await mkdtemp(join(tmpdir(), "files-test-"))
+  hop = join(await mkdtemp(join(tmpdir(), "files-hop-")), "state")
+  await writeFile(hop, passedHop())
   const out = await mkdtemp(join(tmpdir(), "files-bundle-"))
   bundle = join(out, "files.mjs")
   const built = Bun.spawnSync([
@@ -669,6 +677,31 @@ describe("browser", () => {
   })
 })
 
+describe("path to the storage", () => {
+  const health = () => fetch(`${base}/healthz`).then((r) => r.status)
+
+  for (const [name, text] of [
+    ["failed", "fail 1700000000 hop 2 is 140.113.1.1, not private\n"],
+    ["old", passedHop(27 * 3600)],
+    ["empty", ""],
+  ] as const)
+    test(`a ${name} host check stops the service until a fresh pass`, async () => {
+      await writeFile(hop, text)
+      await until(async () => (await health()) === 503)
+      expect(logs).toContain("hop check")
+      await writeFile(hop, passedHop())
+      await until(async () => (await health()) === 200)
+    })
+
+  test("a start with no check result waits for one", async () => {
+    await rm(hop)
+    await kill()
+    await start(503)
+    await writeFile(hop, passedHop())
+    await until(async () => (await health()) === 200)
+  })
+})
+
 describe("storage encryption statement", () => {
   const run = (extra: Record<string, string>) =>
     Bun.spawnSync(["node", bundle], {
@@ -682,6 +715,7 @@ describe("storage encryption statement", () => {
         FILES_URL: "http://127.0.0.1:1",
         FILES_PORTAL_ORIGIN: PAGE,
         FILES_RECEIPTS_URL: "http://127.0.0.1:1/receipts",
+        FILES_HOP_FILE: "none",
         ...extra,
       },
       timeout: 1500,
@@ -698,6 +732,15 @@ describe("storage encryption statement", () => {
       expect(result.stderr.toString()).toContain("FILES_STORAGE_ENCRYPTION")
     })
 
+  test("refuses to start without FILES_HOP_FILE", () => {
+    const result = run({
+      FILES_STORAGE_ENCRYPTION: "volume",
+      FILES_HOP_FILE: "",
+    })
+    expect(result.exitCode).toBe(1)
+    expect(result.stderr.toString()).toContain("FILES_HOP_FILE")
+  })
+
   for (const value of ["volume", "none-accepted"])
     test(`starts with ${value} and logs it`, async () => {
       const child: ChildProcess = spawn("node", [bundle], {
@@ -709,6 +752,7 @@ describe("storage encryption statement", () => {
           FILES_KEYS: `${NEW},${OLD}`,
           FILES_TOTAL_TB: "1",
           FILES_STORAGE_ENCRYPTION: value,
+          FILES_HOP_FILE: "none",
           FILES_URL: "http://127.0.0.1:1",
           FILES_PORTAL_ORIGIN: PAGE,
           FILES_RECEIPTS_URL: "http://127.0.0.1:1/receipts",

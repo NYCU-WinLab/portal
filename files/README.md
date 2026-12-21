@@ -7,65 +7,86 @@ storage is protected, and how to mount the storage.
 
 ## The hop between the service and the storage
 
-Decision: the hop goes through an encrypted point-to-point tunnel
-(WireGuard), and NFS runs over the tunnel addresses.
+Decision (2026-12-21, accepted risk): NFS to the storage runs in clear
+(`sec=sys`), with no tunnel, because the measured path stays on the lab's
+private network. Instead of encrypting the hop, the service runs only while
+that path is the one recorded, and stops (fail closed) when it changes.
 
-Reason: it encrypts every byte with no Kerberos realm to run, and the service
-already treats the storage as a plain mount, so no code path changes.
+Reason: the storage is a NAS the lab does not run, so a tunnel or Kerberos
+would need software and keys on a machine outside our control, for a path
+that never leaves the room. The NAS export admits only the file host.
+
+What is accepted: someone with access to that private network could read the
+NFS traffic. What is not accepted: the same traffic over any other path.
 
 Rejected:
 
-- A private network alone: it isolates the traffic but does not encrypt it.
+- A WireGuard tunnel (the earlier decision): it needs a peer on the NAS.
 - NFS with Kerberos privacy (`sec=krb5p`): it needs a KDC and keytabs on both
   hosts, which is too much to run for one mount.
 
+## The path check
+
+`hop-check.sh` traces the path from the file host to the storage server and
+passes only when every hop before the server is a private address (RFC 1918)
+and the hops are exactly `FILES_HOPS`, in order. A hop that does not answer
+fails too. A path that differs is traced again (3 tries) before it counts.
+
+It writes `ok <time> <hops>` or `fail <time> <reason>` to a state file. The
+file service reads that file (`FILES_HOP_FILE`, from the host directory
+`FILES_HOP_DIR`) on every storage check and answers 503 unless the last check
+passed within 26 hours. So a changed path, a failed check, a check that did
+not run and a start before any check all stop the service.
+
+`files/host/` has the systemd units that run it at boot and once a day. A
+failed check logs `storage_down` with the reason in the service's log, and
+the health check from outside (`/healthz` answers 503) raises the alert.
+
+Install on the file host, once:
+
+1. Copy `hop-check.sh` to `/usr/local/sbin/portal-files-hop-check` (mode
+   `755`), and the two units to `/etc/systemd/system/`.
+2. Write `/etc/portal-files/hop.env` with `FILES_STORAGE`, `FILES_HOPS` (the
+   hops recorded in the private runbook) and
+   `FILES_HOP_STATE=/var/lib/portal-files-hop/state`.
+3. `systemctl daemon-reload`, `systemctl start portal-files-hop.service`, and
+   check the state file starts with `ok`. Then
+   `systemctl enable --now portal-files-hop.timer`.
+4. Set `FILES_HOP_DIR=/var/lib/portal-files-hop` for `compose.yaml`.
+
+After a planned change to the network, trace again by hand, update
+`FILES_HOPS` and the runbook, and run the service unit once.
+
 ## Mount recipe
 
-1. Bring up the WireGuard tunnel between the machine that runs the service and
-   the machine that holds the storage. Each side gets one tunnel address, and
-   the NFS export allows only the service's tunnel address.
-2. Mount the export through the storage's tunnel address, never its address on
-   the ordinary network:
+1. Mount the export on the file host:
 
    ```
-   <storage tunnel address>:<export>  <mount point>  nfs  hard,_netdev  0 0
+   <storage address>:<export>  <mount point>  nfs4  vers=4.1,hard,proto=tcp,_netdev,nofail  0 0
    ```
 
    Use `hard` (the default), never `soft`: a soft mount gives up on a write
    that may still arrive, and the file is then lost or half written. While the
    storage is away, the service answers 503 by itself (`mount.ts`) and
-   continues when it is back.
-3. Make the mount point the `FILES_STORAGE` of `compose.yaml`. The bind uses
+   continues when it is back. `nofail` lets the host boot without it.
+2. Check the export squashes root: a file written as root on the mount must
+   not be owned by uid 0, and root must not read the service user's private
+   files.
+3. Mount only a folder owned by the service user with mode `700`, never the
+   share root.
+4. Make the mount point the `FILES_STORAGE` of `compose.yaml`. The bind uses
    `rslave` propagation, so a mount that comes back after the container
    started is seen inside it.
-4. The first time only, run `init` once the storage is mounted (see the top of
-   `compose.yaml`).
-5. Keep the tunnel up before the mount: order the mount after the tunnel
-   interface (for example with a systemd `After=` on the WireGuard unit), so a
-   reboot does not mount an unreachable address.
-
-## Check the hop
-
-A mount that silently falls back to the plain network address would undo the
-encryption without any error. On the file host, after mounting and after any
-change to the mount or the tunnel, run:
-
-```
-FILES_STORAGE=<mount point> FILES_TUNNEL_CIDR=<tunnel subnet> files/hop-check.sh
-```
-
-It reads the mount's server address from `/proc/self/mountinfo`, prints the
-NFS version and options, and exits non-zero unless the address is inside the
-tunnel subnet (or the path is not an NFS mount at all). It is a manual check:
-`smoke.sh` does not call it, because CI has no NFS mount.
+5. Install the path check (above), then the first time only run `init` once
+   the storage is mounted (see the top of `compose.yaml`).
 
 ## Measured
 
 `files/bench.sh <mount point>` writes 1 GiB sequentially, reads it back (with
 the page cache dropped when run as root) and times 200 small
 create/fsync/rename operations. It refuses a directory that is not a mount
-unless `--allow-local` is given. Run it on the file host before the tunnel and
-again after it, and fill in the table (change = (after - before) / before).
+unless `--allow-local` is given. Run it on the file host and record the result in
+the table; compare a later run against it (change = (after - before) / before).
 
 | Figure                 | Before | After | Change (%) |
 | ---------------------- | ------ | ----- | ---------- |

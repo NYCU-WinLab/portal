@@ -2,11 +2,16 @@
 # The image as deployed: it starts on an empty directory, refuses a call
 # without a ticket, and does not start without its keys.
 set -euo pipefail
-# hop-check.sh (the mount runs over the tunnel) is manual on the host: CI has no NFS mount.
+# hop-check.sh itself runs on the host (CI has no NFS mount); here a passed
+# check is written by hand, as the host's timer would.
 cd "$(dirname "$0")"
 FILES_STORAGE=$(mktemp -d)
 chmod 777 "$FILES_STORAGE"
-export FILES_STORAGE FILES_VERSION=ci FILES_PORT=18080
+FILES_HOP_DIR=$(mktemp -d)
+echo "ok $(date +%s) ci" >"$FILES_HOP_DIR/state"
+chmod 755 "$FILES_HOP_DIR"
+chmod 644 "$FILES_HOP_DIR/state"
+export FILES_STORAGE FILES_HOP_DIR FILES_VERSION=ci FILES_PORT=18080
 export FILES_STORAGE_ENCRYPTION=none-accepted
 export FILES_URL=http://localhost:18080 FILES_PORTAL_ORIGIN=http://localhost:3000
 export FILES_RECEIPTS_URL=http://localhost:3000/api/cloud/receipts
@@ -33,7 +38,7 @@ container=$(docker compose ps -q files)
 test "$(docker inspect -f '{{json .HostConfig.CapDrop}}' "$container")" = '["ALL"]'
 docker inspect -f '{{json .HostConfig.SecurityOpt}}' "$container" | grep -q 'no-new-privileges:true'
 test "$(docker exec "$container" grep CapEff /proc/1/status | tr -d '[:space:]')" = CapEff:0000000000000000
-if docker run --rm -e FILES_ROOT=/tmp/x -e FILES_KEYS= -e FILES_TOTAL_TB=1 -e FILES_STORAGE_ENCRYPTION=none-accepted -e FILES_URL=http://x -e FILES_PORTAL_ORIGIN=http://x -e FILES_RECEIPTS_URL=http://x \
+if docker run --rm -e FILES_ROOT=/tmp/x -e FILES_KEYS= -e FILES_TOTAL_TB=1 -e FILES_STORAGE_ENCRYPTION=none-accepted -e FILES_HOP_FILE=none -e FILES_URL=http://x -e FILES_PORTAL_ORIGIN=http://x -e FILES_RECEIPTS_URL=http://x \
   ghcr.io/nycu-winlab/portal-files:ci; then
   echo "started without keys"
   exit 1

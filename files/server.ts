@@ -8,6 +8,7 @@ import { pipeline } from "node:stream/promises"
 
 import { Server as TusServer } from "@tus/server"
 
+import { checkHop } from "./hop"
 import { isTrouble, Mount } from "./mount"
 import { Receipts } from "./receipts"
 import { isFull, type Storage } from "./storage"
@@ -26,6 +27,9 @@ export type Config = {
   receiptEvery?: number
   /** How often the storage is checked, and how long it may take. */
   checkEvery?: number
+  /** The host's hop check result (files/hop.ts), or null when the storage
+   * is not on the network. */
+  hopFile: string | null
   log?: (event: string, fields?: Record<string, unknown>) => void
 }
 
@@ -78,7 +82,10 @@ export function createFileService(config: Config) {
   const store = new UploadStore(storage, receipts.send)
   const mount: Mount = new Mount(
     {
-      check: () => storage.check(),
+      check: async () => {
+        if (config.hopFile) await checkHop(config.hopFile)
+        await storage.check()
+      },
       up: () => storage.prepare(),
       back: receipts.send,
       // What waits on the storage would wait for ever. An upload continues

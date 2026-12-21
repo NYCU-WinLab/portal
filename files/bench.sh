@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Throughput and latency of the storage mount, run on the file host before and
-# after a change to the mount or the tunnel (see "Measured" in README.md).
+# after a change to the mount or the network (see "Measured" in README.md).
 #   files/bench.sh [--allow-local] <directory on the mount>
 # Writes 1 GiB sequentially, reads it back (page cache dropped when allowed),
 # then times 200 small create/fsync/rename operations. BENCH_MIB and BENCH_OPS

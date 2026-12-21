@@ -65,3 +65,12 @@ describe("compose encryption statement", () => {
     expect(text).toContain("docs/encryption-at-rest.md")
   })
 })
+
+describe("compose hop check", () => {
+  test("requires the host's check directory and mounts it read only", async () => {
+    const text = await compose
+    expect(text).toContain("${FILES_HOP_DIR:?set FILES_HOP_DIR}")
+    expect(text).toContain("FILES_HOP_FILE: /hop/state")
+    expect(text).toMatch(/target: \/hop\n\s+read_only: true/)
+  })
+})

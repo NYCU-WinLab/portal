@@ -9,8 +9,8 @@
 #   docker compose run --rm --pull always files node files.mjs init
 # Mount NFS with hard (the default), never soft: soft gives up on a write that
 # may still arrive. The service itself answers 503 while the mount does not.
-# How the storage hop is encrypted (WireGuard) and the mount recipe: README.md.
-# After mounting, check the mount runs over the tunnel: files/hop-check.sh.
+# The mount recipe, and the check of the network path to the storage that the
+# service waits for (files/hop-check.sh, run by files/host/): README.md.
 #
 # Image patching: the image is built only when files/, bun.lock or
 # .github/workflows/files.yml change, so its base image (node:24-slim) would
@@ -60,6 +60,9 @@ services:
       FILES_URL: ${FILES_URL:?set FILES_URL}
       FILES_PORTAL_ORIGIN: ${FILES_PORTAL_ORIGIN:?set FILES_PORTAL_ORIGIN}
       FILES_RECEIPTS_URL: ${FILES_RECEIPTS_URL:?set FILES_RECEIPTS_URL}
+      # The host's last check of the path to the storage. The service answers
+      # 503 unless it passed within 26 hours.
+      FILES_HOP_FILE: /hop/state
     ports:
       - ${FILES_BIND:-127.0.0.1}:${FILES_PORT:-8080}:8080
     volumes:
@@ -72,6 +75,13 @@ services:
         bind:
           create_host_path: false
           propagation: rslave
+      # The directory, not the file: the check replaces the file each time.
+      - type: bind
+        source: ${FILES_HOP_DIR:?set FILES_HOP_DIR}
+        target: /hop
+        read_only: true
+        bind:
+          create_host_path: false
     healthcheck:
       test:
         - CMD
