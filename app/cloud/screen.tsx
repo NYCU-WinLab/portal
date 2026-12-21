@@ -89,10 +89,10 @@ export function CloudScreen({
               {item("shared")}
               {item("trash")}
               {item("activity")}
-              {item("drive")}
             </ChannelSection>
             {(filesConfigured() || nextcloudConfigured()) && (
               <ChannelSection title="其他">
+                {filesConfigured() && item("drive")}
                 {filesConfigured() && item("usage")}
                 {nextcloudConfigured() && (
                   <ChannelItem

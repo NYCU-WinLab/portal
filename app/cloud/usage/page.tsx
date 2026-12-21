@@ -66,18 +66,17 @@ export default async function UsagePage() {
               </SettingsGroup>
             </>
           )}
-          <div className="flex flex-col items-start gap-2">
-            <p className="text-muted-foreground">
-              把你的所有檔案打包成 1 個 zip 下載，不含垃圾桶。
-            </p>
-            <Button
-              variant="outline"
-              render={<a href="/cloud/export" download />}
-            >
-              <DownloadIcon />
-              全部匯出
-            </Button>
-          </div>
+          <SettingsGroup>
+            <SettingsRow label="全部匯出" note="1 個 zip，不含垃圾桶">
+              <Button
+                variant="outline"
+                render={<a href="/cloud/export" download />}
+              >
+                <DownloadIcon />
+                下載
+              </Button>
+            </SettingsRow>
+          </SettingsGroup>
         </div>
       </ChatPane>
     </CloudScreen>
