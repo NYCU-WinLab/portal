@@ -5,6 +5,7 @@ import { mkdtemp, readFile, readdir, rm } from "node:fs/promises"
 import type { AddressInfo } from "node:net"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { RateLimited } from "@/lib/refusal"
 
 // The lab's own cloud (issue 667) against a real, migrated Postgres named by
 // FILES_TEST_DATABASE_URL and the real file service on a temporary folder,
@@ -727,6 +728,46 @@ test.skipIf(!url)("downloads are limited per member per hour", async () => {
   await refused(run(f.getFileDownload, editor, { id: file.id }), "下載太頻繁")
   const other = await put(member, "unlimited.txt", "u")
   await run(f.getFileDownload, member, { id: other.id })
+})
+
+test.skipIf(!url)("a share link is limited per link per hour", async () => {
+  const usage = await import("@/lib/actions/files-usage")
+  const { owner } = me
+  const tokenOf = async (name: string) => {
+    const file = await put(owner, name, "x")
+    const { url: link } = await run<{ url: string }>(s.createFileLink, owner, {
+      id: file.id,
+    })
+    const [row] = await db
+      .select({ id: schema.cloudLinks.id })
+      .from(schema.cloudLinks)
+      .where(eq(schema.cloudLinks.nodeId, file.id))
+    return { token: link.split("/").at(-1)!, linkId: row.id }
+  }
+  const a = await tokenOf("busy.txt")
+  const b = await tokenOf("quiet.txt")
+  await db.insert(schema.cloudAccessEvents).values(
+    Array.from({ length: usage.LINK_OPENS_PER_HOUR - 1 }, () => ({
+      kind: "link_open" as const,
+      linkId: a.linkId,
+    }))
+  )
+  expect(await s.openLink(a.token)).not.toBeNull()
+  await refused(s.openLink(a.token), "開太多次")
+  expect(await s.openLink(b.token)).not.toBeNull()
+
+  await db.insert(schema.cloudAccessEvents).values(
+    Array.from({ length: usage.LINK_DOWNLOADS_PER_HOUR }, () => ({
+      kind: "link_download" as const,
+      linkId: b.linkId,
+    }))
+  )
+  const again = await s.openLink(b.token, undefined, false)
+  await refused(again!.download(), "下載太多次")
+  // The route answers 429 only for a used up limit (see the route test).
+  const limit = await again!.download().catch((e: unknown) => e)
+  expect(limit).toBeInstanceOf(RateLimited)
+  expect((limit as RateLimited).retryAfter).toBe(3600)
 })
 
 test.skipIf(!url)("without the file service, names stay readable", async () => {

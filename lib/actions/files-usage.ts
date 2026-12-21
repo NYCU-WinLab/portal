@@ -21,6 +21,10 @@ export type AccessKind = "download" | "link_open" | "link_download"
 /** Downloads one member may start per rolling hour (issue 738). */
 export const DOWNLOADS_PER_HOUR = 100
 
+/** Opens and file downloads one share link allows per rolling hour (issue 739). */
+export const LINK_OPENS_PER_HOUR = 300
+export const LINK_DOWNLOADS_PER_HOUR = 100
+
 const KEEP_DAYS = 30
 /** Old rows a single insert removes at most, so it stays cheap. */
 const PRUNE_BATCH = 100
