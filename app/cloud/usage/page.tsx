@@ -55,7 +55,18 @@ export default async function UsagePage() {
                   aria-label="雲端用量"
                 />
               </div>
-              <SettingsGroup>
+              <SettingsGroup title="專案">
+                {[
+                  ["Alpha 計畫", "12.4 GB / 100 GB"],
+                  ["Beta 量測", "38.2 GB / 100 GB"],
+                  ["Gamma 平台", "91.0 GB / 150 GB"],
+                ].map(([label, value]) => (
+                  <SettingsRow key={label} label={label} value={value}>
+                    <Button variant="outline">調整上限</Button>
+                  </SettingsRow>
+                ))}
+              </SettingsGroup>
+              <SettingsGroup title="成員">
                 {lab.members.map((m) => (
                   <SettingsRow
                     key={m.user_id}

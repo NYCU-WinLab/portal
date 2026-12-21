@@ -1,5 +1,7 @@
 import {
   ActivityIcon,
+  ArchiveIcon,
+  FolderKanbanIcon,
   ChartPieIcon,
   CloudIcon,
   FolderIcon,
@@ -52,7 +54,14 @@ const places = {
     icon: <ChartPieIcon />,
   },
 }
-export type Place = keyof typeof places
+export type Place = keyof typeof places | `p:${string}` | "archived"
+
+// Prototype for issue 786: made-up projects.
+export const protoProjects = [
+  { slug: "alpha", name: "Alpha 計畫" },
+  { slug: "beta", name: "Beta 量測" },
+  { slug: "gamma", name: "Gamma 平台" },
+]
 
 // Every cloud page, laid out as chat is: the places on the left (the whole
 // screen on a phone at /cloud), the folder beside them, one thing's sharing
@@ -68,7 +77,7 @@ export function CloudScreen({
   aside?: React.ReactNode
   children: React.ReactNode
 }) {
-  const item = (key: Place) => (
+  const item = (key: keyof typeof places) => (
     <ChannelItem
       href={places[key].href}
       icon={places[key].icon}
@@ -76,6 +85,7 @@ export function CloudScreen({
       current={key === place}
     />
   )
+  const archivedOut = process.env.PROTO786_ARCHIVED === "1"
   return (
     <PortalShell page={cloudPage} layout="fill">
       <ChatLayout
@@ -89,6 +99,25 @@ export function CloudScreen({
               {item("shared")}
               {item("trash")}
               {item("activity")}
+            </ChannelSection>
+            <ChannelSection title="專案">
+              {protoProjects
+                .filter((p) => !(archivedOut && p.slug === "beta"))
+                .map((p) => (
+                  <ChannelItem
+                    key={p.slug}
+                    href={`/cloud/p786/${p.slug}`}
+                    icon={<FolderKanbanIcon />}
+                    label={p.name}
+                    current={place === `p:${p.slug}`}
+                  />
+                ))}
+              <ChannelItem
+                href="/cloud/p786/archived"
+                icon={<ArchiveIcon />}
+                label="已封存"
+                current={place === "archived"}
+              />
             </ChannelSection>
             {(filesConfigured() || nextcloudConfigured()) && (
               <ChannelSection title="其他">
