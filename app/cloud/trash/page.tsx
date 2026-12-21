@@ -12,7 +12,7 @@ export default async function TrashPage() {
   const actor = await requireActor("/cloud/trash")
   const { entries } = await runAction(listTrash, actor, {})
   return (
-    <CloudScreen actor={actor} place="trash">
+    <CloudScreen place="trash">
       <TrashPane
         rows={entries.map((e) => ({
           ...row(e),

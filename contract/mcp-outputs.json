@@ -6870,6 +6870,22 @@
     ],
     "type": "object"
   },
+  "get_my_cloud_usage": {
+    "additionalProperties": false,
+    "properties": {
+      "limit": {
+        "type": "number"
+      },
+      "stored": {
+        "type": "number"
+      }
+    },
+    "required": [
+      "stored",
+      "limit"
+    ],
+    "type": "object"
+  },
   "get_my_door_greeting": {
     "additionalProperties": false,
     "properties": {

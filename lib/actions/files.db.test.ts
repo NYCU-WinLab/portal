@@ -860,6 +860,15 @@ test.skipIf(!url)("the total limit holds and warns admins once", async () => {
     }>(space.getCloudUsage, viewer)
     expect(seen.stored).toBe(held)
     expect(seen.members.map((m) => m.user_id)).toContain(owner.userId)
+    // A member sees their own space, the pending upload included.
+    const mine = await run<{ stored: number; limit: number }>(
+      f.getMyCloudUsage,
+      owner
+    )
+    expect(mine.limit).toBe(50 * 1024 ** 3)
+    expect(mine.stored).toBe(
+      seen.members.find((m) => m.user_id === owner.userId)!.bytes + 600
+    )
   } finally {
     delete process.env.FILES_TOTAL_TB
     await db

@@ -10030,6 +10030,35 @@
     }
   },
   {
+    "name": "get_my_cloud_usage",
+    "title": "我的雲端用量",
+    "description": "How much of their own space in the lab's own cloud the signed-in member uses: stored (their files, trash included, plus unfinished uploads) and limit, in bytes. Uploads past the limit are refused.",
+    "kind": "query",
+    "app": "cloud",
+    "hash": "82271763f3355e2c",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {},
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "limit": {
+          "type": "number"
+        },
+        "stored": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "stored",
+        "limit"
+      ],
+      "type": "object"
+    }
+  },
+  {
     "name": "get_my_door_greeting",
     "title": "我的門口歡迎",
     "description": "How the lab door greets the signed-in member: suffix (shown after their name on the LED panel, null for the default ！！), speak_name (whether the door says \"Hi <given name>\" before the sound) and their playlist, the pool sounds the door picks from at random (empty plays one of the lab's defaults).",

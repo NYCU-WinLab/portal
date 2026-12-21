@@ -29,7 +29,7 @@ export default async function DrivePage() {
   if (!filesConfigured()) return null
   const drive = await runAction(listDrivePasswords, actor, {})
   return (
-    <CloudScreen actor={actor} place="drive">
+    <CloudScreen place="drive">
       <ChatPane
         title={<Path trail={[{ name: "網路磁碟", href: "/cloud/drive" }]} />}
         actions={

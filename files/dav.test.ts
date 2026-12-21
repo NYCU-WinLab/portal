@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test"
 import { once } from "node:events"
 import { createServer } from "node:http"
+import { connect } from "node:net"
 import type { AddressInfo } from "node:net"
 
 import { createDav, parsePath } from "./dav"
@@ -29,7 +30,7 @@ async function serve() {
         ...init.headers,
       },
     })
-  return { drive, ask, close: () => server.close() }
+  return { drive, ask, base, close: () => server.close() }
 }
 
 test("paths", () => {
@@ -100,6 +101,26 @@ test("PUT needs a known length", async () => {
   expect((await chunked({ "x-expected-entity-length": "5" })).status).toBe(201)
   expect(await (await ask("GET", "/c.bin")).text()).toBe("12345")
   expect((await chunked({})).status).toBe(411)
+  close()
+})
+
+test("a refused upload is answered at once and the connection closed", async () => {
+  const { base, close } = await serve()
+  // Over the drive's space, before a byte of the body: a proxy in front
+  // passes an answer on only once the body has gone, so the service must
+  // not wait to read it.
+  const socket = connect(Number(new URL(base).port), "127.0.0.1")
+  await once(socket, "connect")
+  socket.write(
+    "PUT /big.bin HTTP/1.1\r\nHost: x\r\n" +
+      `Authorization: Basic ${btoa("ann:pw")}\r\n` +
+      `Content-Length: ${2 * 1024 ** 3}\r\n\r\n`
+  )
+  let answer = ""
+  socket.on("data", (d) => (answer += d))
+  await once(socket, "close")
+  expect(answer).toStartWith("HTTP/1.1 507")
+  expect(answer.toLowerCase()).toContain("connection: close")
   close()
 })
 

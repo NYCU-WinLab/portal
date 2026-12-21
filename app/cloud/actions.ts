@@ -94,6 +94,7 @@ export async function browse(at: {
     result: {
       here: trail.at(-1)?.name,
       up: trail.at(-2)?.id ?? null,
+      upName: trail.at(-2)?.name ?? null,
       rows: result.entries.map((e) => ({ ...row(e), bytes: e.size })),
     },
   }
