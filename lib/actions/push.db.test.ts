@@ -14,6 +14,7 @@ const KEYS = ["alice", "bob", "carol"]
 type Payload = { title: string; body: string; url: string; tag: string }
 const sent: { endpoint: string; payload: Payload }[] = []
 const sentApns: string[] = []
+const apnsPushes: { token: string; type: string; payload: unknown }[] = []
 // The Keycloak sessions of the app that still exist, by Keycloak id.
 const appSessions = new Map<string, Set<string> | null>()
 
@@ -28,8 +29,13 @@ if (url) {
   }))
   mock.module("@/lib/apns", () => ({
     apnsConfigured: () => true,
-    sendApns: async (push: { token: string }) => {
+    sendApns: async (push: {
+      token: string
+      type: string
+      payload: unknown
+    }) => {
       sentApns.push(push.token)
+      apnsPushes.push(push)
       return "sent"
     },
   }))
@@ -307,3 +313,89 @@ test.skipIf(!url)(
     expect(left.map((r) => r.id)).not.toContain(ended.id)
   }
 )
+
+test.skipIf(!url)(
+  "reading on the website sends the phone one badge-only push with the new count",
+  async () => {
+    const token = `${TAG.slice(6)}b`.padStart(64, "0")
+    await run(pu.addAppDevice, { ...web.bob, via: "app" } as never, {
+      token,
+      server: "sandbox",
+      device: "iPhone bob",
+    })
+    const dm = await run<{ channel_id: string }>(ch.openDm, web.alice, {
+      with: u("bob"),
+    })
+    await send(web.alice, dm.channel_id, "one")
+    await send(web.alice, dm.channel_id, "two")
+    apnsPushes.length = 0
+    await flush()
+    const alerts = apnsPushes.filter((p) => p.token === token)
+    const before = await run<{ count: number }>(ch.getUnread, web.bob, {})
+    expect(before.count).toBeGreaterThanOrEqual(2)
+    expect(alerts.at(-1)!.payload).toMatchObject({
+      aps: { badge: before.count },
+    })
+
+    // A burst of reads on the website queues one row, not yet due.
+    const queued = () =>
+      db
+        .select()
+        .from(schema.apnsBadgeQueue)
+        .where(eq(schema.apnsBadgeQueue.userId, web.bob.userId))
+    await run(ch.markChannelRead, web.bob, {
+      channel_id: dm.channel_id,
+      seq: 1,
+    })
+    await run(ch.markChannelRead, web.bob, { channel_id: dm.channel_id })
+    expect(await queued()).toHaveLength(1)
+    apnsPushes.length = 0
+    const wait = await pu.sendBadges()
+    expect(wait).toBeGreaterThan(0)
+    expect(wait).toBeLessThanOrEqual(pu.BADGE_DELAY_MS)
+    expect(apnsPushes.filter((p) => p.token === token)).toEqual([])
+
+    // Once due: one push, the badge alone, at the count the header shows.
+    await db
+      .update(schema.apnsBadgeQueue)
+      .set({ dueAt: new Date(Date.now() - 1000) })
+      .where(eq(schema.apnsBadgeQueue.userId, web.bob.userId))
+    await pu.sendBadges()
+    const after = await run<{ count: number }>(ch.getUnread, web.bob, {})
+    expect(after.count).toBeLessThan(before.count)
+    const badges = apnsPushes.filter((p) => p.token === token)
+    expect(badges).toEqual([
+      {
+        token,
+        server: "sandbox",
+        type: "alert",
+        priority: 5,
+        payload: { aps: { badge: after.count } },
+      },
+    ] as never)
+    expect(await queued()).toHaveLength(0)
+
+    // Muting a channel changes the count too.
+    await run(ch.setChannelNotify, web.bob, {
+      channel_id: dm.channel_id,
+      notify: "none",
+    })
+    expect(await queued()).toHaveLength(1)
+    await db
+      .delete(schema.apnsBadgeQueue)
+      .where(eq(schema.apnsBadgeQueue.userId, web.bob.userId))
+  }
+)
+
+test.skipIf(!url)("a member with no phone queues no badge push", async () => {
+  const dm = await run<{ channel_id: string }>(ch.openDm, web.bob, {
+    with: u("alice"),
+  })
+  await send(web.bob, dm.channel_id, "hi alice")
+  await run(ch.markChannelRead, web.alice, { channel_id: dm.channel_id })
+  const rows = await db
+    .select()
+    .from(schema.apnsBadgeQueue)
+    .where(eq(schema.apnsBadgeQueue.userId, web.alice.userId))
+  expect(rows).toHaveLength(0)
+})

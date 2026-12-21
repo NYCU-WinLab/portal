@@ -19,7 +19,12 @@ import { chatCalls } from "@/lib/db/chat-calls"
 import { agents, chatChannels, chatMembers, chatMessages } from "@/lib/db/chat"
 import { announcements } from "@/lib/db/bulletin"
 import { inboxSettings } from "@/lib/db/inbox"
-import { apnsDevices, pushQueue, pushSubscriptions } from "@/lib/db/push"
+import {
+  apnsBadgeQueue,
+  apnsDevices,
+  pushQueue,
+  pushSubscriptions,
+} from "@/lib/db/push"
 import { apnsConfigured, sendApns } from "@/lib/apns"
 import { appSessionIds } from "@/lib/keycloak"
 import { emitErrorLog } from "@/lib/otel"
@@ -48,6 +53,24 @@ export async function queuePush(
     .insert(pushQueue)
     .values(ids.map((userId) => ({ userId, kind, refId })))
     .onConflictDoNothing()
+}
+
+/** Waits this long after a read before the badge push, so a burst of
+ * reads (a member going through channels) sends one. */
+export const BADGE_DELAY_MS = 3_000
+
+/** Queues a badge-only push to the member's iPhones (issue 801): call it
+ * in the transaction of a change that may lower their unread count, such
+ * as a read on the website. A member with no phone queues nothing; a row
+ * already waiting keeps its time, so a burst coalesces. */
+export async function queueBadge(tx: Db | Tx, userId: string) {
+  await tx.execute(sql`
+    insert into ${apnsBadgeQueue} (user_id, due_at)
+    select ${userId}::uuid,
+      now() + ${BADGE_DELAY_MS}::int * interval '1 millisecond'
+    where exists (
+      select 1 from ${apnsDevices} where ${apnsDevices.userId} = ${userId}::uuid)
+    on conflict do nothing`)
 }
 
 // ---- Devices ----
@@ -449,6 +472,86 @@ export async function sendQueued() {
   }
 }
 
+/** Sends the badge pushes that are due: each member's phones get their
+ * unread count as the icon's number, with no alert or sound. Returns the
+ * milliseconds until the next one is due, or null when none waits. */
+export async function sendBadges(): Promise<number | null> {
+  for (;;) {
+    const taken = await db.transaction(async (tx) => {
+      const rows = await tx.execute<{ user_id: string }>(sql`
+        select user_id from ${apnsBadgeQueue} where due_at <= now()
+        order by due_at limit 50 for update skip locked`)
+      if (!rows.rows.length) return []
+      return tx
+        .delete(apnsBadgeQueue)
+        .where(
+          inArray(
+            apnsBadgeQueue.userId,
+            rows.rows.map((r) => r.user_id)
+          )
+        )
+        .returning({ userId: apnsBadgeQueue.userId })
+    })
+    if (!taken.length) break
+    if (!apnsConfigured()) continue
+    const userIds = taken.map((t) => t.userId)
+    const apps = await db
+      .select()
+      .from(apnsDevices)
+      .where(inArray(apnsDevices.userId, userIds))
+    const signedIn = await phonesSignedIn(apps)
+    for (const userId of userIds) {
+      const phones = apps.filter(
+        (p) => p.userId === userId && signedIn.has(p.id)
+      )
+      if (!phones.length) continue
+      // One member's failure does not cost the others their push.
+      try {
+        const unread = await runAction(getUnread, { userId, via: "web" }, {})
+        for (const phone of phones) await badgeToApp(phone, unread.count)
+      } catch (error) {
+        emitErrorLog(error, { "push.sender": "badge" })
+      }
+    }
+  }
+  const [next] = await db
+    .select({
+      ms: sql<number>`greatest(0, extract(epoch from min(${apnsBadgeQueue.dueAt}) - now()) * 1000)`,
+    })
+    .from(apnsBadgeQueue)
+  return next?.ms == null ? null : Math.ceil(Number(next.ms))
+}
+
+/** The payload of a badge-only push: the icon's number, nothing shown. */
+export const badgePayload = (count: number) => ({ aps: { badge: count } })
+
+async function badgeToApp(
+  phone: typeof apnsDevices.$inferSelect,
+  count: number
+) {
+  const result = await sendApns({
+    token: phone.token,
+    server: phone.server as "sandbox" | "production",
+    // Apple files a push that only sets the badge under alert, and asks
+    // for priority 5 when it needs no action.
+    type: "alert",
+    priority: 5,
+    payload: badgePayload(count),
+  })
+  if (result === "sent")
+    await db
+      .update(apnsDevices)
+      .set({ lastSuccessAt: sql`now()` })
+      .where(eq(apnsDevices.id, phone.id))
+  else if (result === "gone")
+    await db.delete(apnsDevices).where(eq(apnsDevices.id, phone.id))
+  else
+    emitErrorLog(new Error(`apns failed: ${result.failed}`), {
+      "push.device": phone.id,
+      "push.type": "badge",
+    })
+}
+
 /** The phones whose sign-in still holds. A phone whose Keycloak session is
  * gone (revoked, or ended where the app could not tell the portal) is
  * dropped here, before anything is sent to it. No answer from Keycloak is
@@ -544,6 +647,7 @@ export async function startPushSender() {
   if (!pushConfigured() && !apnsConfigured()) return
   let running = false
   let again = false
+  let badgeTimer: ReturnType<typeof setTimeout> | null = null
   const run = async () => {
     if (running) return void (again = true)
     running = true
@@ -551,6 +655,15 @@ export async function startPushSender() {
       do {
         again = false
         await sendQueued()
+        const wait = await sendBadges()
+        // A badge waits out its delay: come back when the first is due.
+        if (wait !== null && !badgeTimer) {
+          badgeTimer = setTimeout(() => {
+            badgeTimer = null
+            void run()
+          }, wait + 100)
+          badgeTimer.unref()
+        }
       } while (again)
     } catch (error) {
       emitErrorLog(error, { "push.sender": "run" })

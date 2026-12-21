@@ -97,3 +97,14 @@ export const pushQueue = pgTable(
     ),
   ]
 )
+
+/** A member whose unread count may have dropped somewhere other than the
+ * iOS app (issue 801): their phones get a badge-only push with the new
+ * count once due_at passes. One row per member, so a burst of reads within
+ * a few seconds sends one push. */
+export const apnsBadgeQueue = pgTable("apns_badge_queue", {
+  userId: uuid()
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  dueAt: timestamp({ withTimezone: true }).notNull(),
+})
