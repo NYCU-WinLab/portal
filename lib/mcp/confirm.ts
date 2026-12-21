@@ -138,7 +138,13 @@ export function checkConfirm(
     JSON.stringify(parsed.success ? parsed.data : rest) ?? "null"
   )
   if (dry_run === true) {
-    if (!parsed.success) throw parsed.error
+    if (!parsed.success) {
+      const issue = parsed.error.issues[0]
+      const field = issue?.path.join(".") || "arguments"
+      throw new Refusal(
+        `${field}: ${issue?.message ?? "invalid"}. Fix ${field} and call ${action.name} with dry_run: true again; the tool's input schema lists every field.`
+      )
+    }
     const { code, expires } = confirmCode(caller, action.name, args, now)
     return {
       preview: {
@@ -155,11 +161,11 @@ export function checkConfirm(
   }
   if (typeof confirm !== "string" || !confirm)
     throw new Refusal(
-      `confirm_required: ${action.name} deletes data, mails people or acts on the door, so it needs the member's go-ahead. Call it with dry_run: true and the same arguments, show the member the preview, and once they agree call again with the confirm code it returns.`
+      `confirm_required: ${action.name} deletes data, mails people or acts on the door, so it needs the member's go-ahead. Call it with dry_run: true and the same arguments, show the member the preview, and once they agree call again with the confirm code it returns. Example: {...same arguments, "dry_run": true}, then {...same arguments, "confirm": "<code from the preview>"}.`
     )
   if (!confirmMatches(confirm, caller, action.name, args, now))
     throw new Refusal(
-      `confirm_mismatch: the confirm code is expired, or was given for other arguments, another tool or another member. Call ${action.name} with dry_run: true again and show the member the new preview.`
+      `confirm_mismatch: the confirm code is expired, or was given for other arguments, another tool or another member. The confirm field must be the code a dry run of this exact call returned within ${CONFIRM_TTL_SECONDS / 60} minutes. Call ${action.name} with the same arguments and "dry_run": true again, show the member the new preview, then pass its code as "confirm".`
     )
   return { run: rest }
 }
