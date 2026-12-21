@@ -34,6 +34,9 @@ export const cloudSpaces = cloudSchema.table(
       .references(() => user.id),
     groupId: text().unique(),
     createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+    // When the member's Keycloak account was first seen gone or disabled;
+    // null while it is active. Only recorded: nothing is deleted from it.
+    endedAt: timestamp({ withTimezone: true }),
   },
   (table) => [
     check(

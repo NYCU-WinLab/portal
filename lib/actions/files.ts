@@ -28,7 +28,11 @@ import {
   removeObject,
   uploadTicket,
 } from "@/lib/files"
-import { getKeycloakUserGroupPaths, projectGroups } from "@/lib/keycloak"
+import {
+  enabledAccountIds,
+  getKeycloakUserGroupPaths,
+  projectGroups,
+} from "@/lib/keycloak"
 import { emitErrorLog } from "@/lib/otel"
 
 // The lab's own cloud (issue 667): names, folders and permissions. The bytes
@@ -989,6 +993,42 @@ export const purgeFile = defineAction({
   },
 })
 
+/** Marks each member space whose Keycloak account is gone or disabled with
+ * the time it was first seen so, and clears the mark when the account is
+ * back. Deletes nothing. A space whose member has no Keycloak login row is
+ * left alone, and so is everything when Keycloak is down or lists no one. */
+export async function markEndedSpaces(
+  enabled?: ReadonlySet<string>
+): Promise<void> {
+  const active = enabled ?? (await enabledAccountIds())
+  if (active.size === 0) return
+  const rows = await db
+    .select({
+      id: spaces.id,
+      endedAt: spaces.endedAt,
+      sub: account.accountId,
+    })
+    .from(spaces)
+    .innerJoin(
+      account,
+      and(eq(account.userId, spaces.userId), eq(account.providerId, "keycloak"))
+    )
+  const ended = rows.filter((r) => !active.has(r.sub))
+  const back = rows.filter((r) => active.has(r.sub))
+  const newly = ended.filter((r) => !r.endedAt).map((r) => r.id)
+  const returned = back.filter((r) => r.endedAt).map((r) => r.id)
+  if (newly.length)
+    await db
+      .update(spaces)
+      .set({ endedAt: sql`now()` })
+      .where(and(inArray(spaces.id, newly), isNull(spaces.endedAt)))
+  if (returned.length)
+    await db
+      .update(spaces)
+      .set({ endedAt: null })
+      .where(inArray(spaces.id, returned))
+}
+
 /** Old trash and uploads nobody finished. */
 export async function sweepFiles() {
   if (!filesConfigured()) return
@@ -1006,6 +1046,7 @@ export async function sweepFiles() {
     )
     .limit(200)
   for (const node of old) await purge(node)
+  await markEndedSpaces().catch((error) => emitErrorLog(error, {}))
   await checkSpace()
 }
 
