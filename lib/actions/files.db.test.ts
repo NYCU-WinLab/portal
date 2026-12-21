@@ -5,6 +5,7 @@ import { mkdtemp, readFile, readdir, rm } from "node:fs/promises"
 import type { AddressInfo } from "node:net"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { RateLimited } from "@/lib/refusal"
 
 // The lab's own cloud (issue 667) against a real, migrated Postgres named by
 // FILES_TEST_DATABASE_URL and the real file service on a temporary folder,
@@ -762,6 +763,10 @@ test.skipIf(!url)("a share link is limited per link per hour", async () => {
   )
   const again = await s.openLink(b.token, undefined, false)
   await refused(again!.download(), "下載太多次")
+  // The route answers 429 only for a used up limit (see the route test).
+  const limit = await again!.download().catch((e: unknown) => e)
+  expect(limit).toBeInstanceOf(RateLimited)
+  expect((limit as RateLimited).retryAfter).toBe(3600)
 })
 
 test.skipIf(!url)("without the file service, names stay readable", async () => {

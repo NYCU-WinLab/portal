@@ -1,6 +1,6 @@
 import { openLink } from "@/lib/actions/files-share"
 import { filesConfigured } from "@/lib/files"
-import { Refusal } from "@/lib/refusal"
+import { RateLimited, Refusal } from "@/lib/refusal"
 
 // A file behind a share link: to the file service with a ticket of 5
 // minutes, so the link's end and its closing hold from the next download on.
@@ -29,8 +29,13 @@ export async function GET(
       },
     })
   } catch (error) {
-    if (error instanceof Refusal)
-      return plain(error.message, 429, { "retry-after": "3600" })
+    // Only a used up limit is 429; any other refusal (the file service
+    // timing out or failing) stays 503.
+    if (error instanceof RateLimited)
+      return plain(error.message, 429, {
+        "retry-after": String(error.retryAfter),
+      })
+    if (error instanceof Refusal) return plain(error.message, 503)
     throw error
   }
 }

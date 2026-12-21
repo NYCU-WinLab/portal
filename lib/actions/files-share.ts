@@ -20,6 +20,7 @@ import {
 } from "@/lib/db/schema"
 import { downloadUrl, linkIdOf, linkToken } from "@/lib/files"
 import { projectGroups, systemAccountIds } from "@/lib/keycloak"
+import { RateLimited } from "@/lib/refusal"
 
 // Who else may use a file or folder in the lab's own cloud. Only its owner
 // decides, so a share never passes itself on.
@@ -243,7 +244,7 @@ export async function openLink(
       since: new Date(Date.now() - 3600e3),
     })
     if (opens >= LINK_OPENS_PER_HOUR)
-      throw new Refusal("這個連結最近被開太多次，請稍後再試")
+      throw new RateLimited("這個連結最近被開太多次，請稍後再試", 3600)
     await recordAccess(db, { kind: "link_open", linkId: link.id })
   }
   const entries =
@@ -277,7 +278,7 @@ export async function openLink(
         since: new Date(Date.now() - 3600e3),
       })
       if (downloads >= LINK_DOWNLOADS_PER_HOUR)
-        throw new Refusal("這個連結最近被下載太多次，請稍後再試")
+        throw new RateLimited("這個連結最近被下載太多次，請稍後再試", 3600)
       const url = await downloadUrl(node.objectId!, node.name)
       await recordAccess(db, { kind: "link_download", linkId: link.id })
       return url
