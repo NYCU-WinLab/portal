@@ -384,6 +384,7 @@ export const submitApproveDocument = defineAction({
   description:
     "Sends one of the member's own drafts round: every field must have a signer, and each signer is mailed a link to sign. It can no longer be edited after this.",
   kind: "mutation",
+  confirm: true,
   input: z.object({ id }),
   run: async (actor, input) => {
     const doc = await draftOf(actor, input.id)
@@ -441,6 +442,7 @@ export const signApproveDocument = defineAction({
   description:
     "Signs a pending document as the member: values fills their non-signature fields by field id (empty ones fall back to what they entered last time, see to_fill in get_approve_document); signature fields take the signature saved on their account, never an image from the caller. Fails while any of their fields stays empty. When the last signer signs, the creator is mailed.",
   kind: "mutation",
+  confirm: true,
   input: z.object({
     id,
     values: z.record(z.string(), z.string().trim().max(500)).default({}),
@@ -584,6 +586,7 @@ export const deleteApproveDocument = defineAction({
   description:
     "Deletes one of the member's own documents that is not completed yet (a draft, or a pending one nobody needs to sign anymore). Completed documents stay.",
   kind: "mutation",
+  confirm: true,
   idempotent: true,
   input: z.object({ id }),
   run: async (actor, input) => {

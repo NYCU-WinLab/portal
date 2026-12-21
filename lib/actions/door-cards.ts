@@ -221,6 +221,7 @@ export const addDoorCard = defineAction({
   description:
     "Adds a card to the door reader, so it opens the lab door, and to the card list. Door admins only. holderId links it to a member (find ids with list_members), whose name goes on the reader unless holderName is given; a guest card needs holderName. A new card's number shows in list_door_cards under strangers once someone swipes it at the door. Re-adding a card the reader lost (sync_state missing or unknown) restores it and keeps its holder and note unless given.",
   kind: "mutation",
+  confirm: true,
   input: z.object({ cardId, ...holderInput }),
   run: async (actor, input) =>
     locked("add", actor.userId, input.cardId, async (tx, touched) => {
@@ -273,6 +274,7 @@ export const updateDoorCard = defineAction({
   description:
     "Changes who holds a card, its name on the reader or its note. Door admins only. Give the holder the same way as add_door_card: holderId for a member (their name unless holderName is given), holderId null and holderName for a guest; without holderId the card keeps its member. Only a new name touches the reader; it renames by deleting and re-adding the card.",
   kind: "mutation",
+  confirm: true,
   input: z.object({ cardId, ...holderInput }),
   run: async (actor, input) =>
     locked("update", actor.userId, input.cardId, async (tx, touched) => {
@@ -343,6 +345,7 @@ export const deleteDoorCard = defineAction({
   description:
     "Removes a card from the door reader, so it no longer opens the lab door, and from the card list. Door admins only. A card the reader already lacks is just dropped from the list. When the reader does not confirm, the card stays listed as deleting until a comparison finds it gone; delete it again to retry.",
   kind: "mutation",
+  confirm: true,
   idempotent: true,
   input: z.object({ cardId }),
   run: async (actor, { cardId: card }) =>
@@ -468,6 +471,7 @@ export const importDoorCards = defineAction({
   description:
     "Adds to the card list every card the door reader holds that the list lacks, named as on the reader and linked to no member; link them with update_door_card. Writes nothing to the reader. Door admins only.",
   kind: "mutation",
+  confirm: true,
   input: z.object({}),
   run: async (actor) =>
     locked("import", actor.userId, null, async (tx) => {

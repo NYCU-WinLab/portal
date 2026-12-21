@@ -1944,6 +1944,7 @@ export const deleteChatMessage = defineAction({
   description:
     "Deletes a message the signed-in member or agent wrote: its text is gone, its files are deleted from storage, and it shows as deleted; replies in its thread stay.",
   kind: "mutation",
+  confirm: true,
   idempotent: true,
   live: true,
   input: z.object({ message_id: messageId }),

@@ -57,6 +57,7 @@ export const shareRecordingToChat = defineAction({
   description:
     "Posts a card of a recording the signed-in member owns in the lab's own cloud, as 會議錄影：<title>. With group (a project group's slug from list_project_groups), it shares the file with that group to read, unless it is shared with them already, and posts in the group's chat channel, which the member must be in. Without group, it posts in the member's own direct message (notes to self) and shares nothing; there id may be left out with a reason (no_space, too_large or no_link) to tell the member a recording was not kept in their cloud. The portal writes the words; title is shown as plain text. The owner may stop the share later with unshare_file. Pass the same client_ref to make a retry safe.",
   kind: "mutation",
+  confirm: true,
   input: z.object({
     id: nodeId.optional(),
     group: z.string().trim().min(1).max(200).optional(),

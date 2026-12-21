@@ -118,6 +118,7 @@ export const createAnnouncement = defineAction({
   description:
     "Posts an announcement as a message in the WinLab chat channel (every current lab member is in it), for portal admins only. Each member's agents hear of it as owner.announcement. notify=true also mails it to every current lab member (the Keycloak /lab-member groups, alumni left out), once; notify=false posts quietly. Mail cannot be recalled, so confirm the wording and whether to notify with the member first.",
   kind: "mutation",
+  confirm: true,
   input: z.object({ title, content, notify: z.boolean().default(false) }),
   run: async (actor, post) => {
     const bcc = post.notify ? await labEmails() : []
@@ -232,6 +233,7 @@ export const deleteAnnouncement = defineAction({
   description:
     "Deletes an announcement, for portal admins only: its message in the WinLab channel shows as deleted. Mail already sent stays in members' inboxes; mail still queued is not sent.",
   kind: "mutation",
+  confirm: true,
   idempotent: true,
   input: z.object({ id }),
   run: async (actor, { id }) => {

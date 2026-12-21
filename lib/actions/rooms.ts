@@ -888,6 +888,7 @@ export const bookMeeting = defineAction({
   description:
     "Books a meeting as the member, 新增會議 on /meetings: a CS department room through the lab's shared account (the room the member names in room, or else the one /meetings would pick: open for the whole span, free before paid; a paid room only with allow_paid true, since the department charges for it), or no room with online_only. A booking gets a meet.winlab.tw room, recorded automatically with a transcript and meeting notes filed in GitLab, unless meet_room is false (a room booking only: the room alone, no join link anywhere and no recording; update_meeting can turn it on later), and every attendee and the member get a calendar invite by mail. Times are Asia/Taipei HH:MM on the 30-minute grid. A room booking runs between 08:00 and 22:00 (check list_room_availability first). An online_only meeting may be at any time from today to 90 days ahead, 30 to 300 minutes, ending by 24:00, and is refused when it overlaps another meeting the member booked or an appointment a labmate booked with them. attendees are portal user ids, emails or usernames; group is a project group's slug from list_project_groups, whose members are invited too unless invite_group_members is false, and which names the project the recording files under. epic (an iid from list_group_epics) needs a group linked to GitLab and the meet room. include_advisor has no default because it mails the advisor. repeat weekly or biweekly makes it a standing meeting from date on instead (list_standing_meetings): each occurrence is booked 7 days ahead, with a room (free first, else paid) or, with online_only, only its meet.winlab.tw meeting; epic may then only be a sync epic, and the answer is the standing meeting's id, how many occurrences were booked at once and why others were not. Never book the Monday lab meeting here; the portal books it itself. Read back the date, time, room or online, whether it has the meet room, title, attendees, advisor and the recording, and get the member's yes first.",
   kind: "mutation",
+  confirm: true,
   input: z.object({
     date: day,
     start_time: time,
@@ -1156,6 +1157,7 @@ export const cancelMeeting = defineAction({
   description:
     "Cancels one of the member's own bookings (by id from list_meetings), or a meeting a labmate booked with them through book_appointment: releases the department room, takes down its Teams meeting and mails everyone the cancellation. Only the member who booked it or, for an appointment, the member booked; fails on someone else's or one already cancelled. teams_error is set when the Teams meeting could not be taken down: it will still start and record unless someone deletes it in Teams.",
   kind: "mutation",
+  confirm: true,
   input: z.object({ id: z.uuid("id 是預約的 id") }),
   run: async (actor, { id }) => {
     const [booking] = await db
@@ -1186,6 +1188,7 @@ export const moveMeeting = defineAction({
   description:
     "Moves one of the member's own one-off bookings (by id from list_meetings) to another date or time, keeping its title, attendees, agenda, links and meet.winlab.tw room. A room booking stays in its room when that room is open for the new span (a paid room only when no free room is), its own reservation counted as open (on the same day the old span is released first and taken back if the new one is refused); otherwise it gets the room /meetings would pick (free before paid) and keeps 08:00 to 22:00. A paid room needs allow_paid true, also to keep a paid room for longer or at another time, but not for less of the same span; an online-only one keeps its own limits (today to 90 days ahead, 30 to 300 minutes, no overlap with the member's other meetings). A refused move changes nothing; if the old span cannot be taken back either, the move fails saying so, and the booking keeps its time without a room (everyone gets that invite). Everyone gets the updated calendar invite by mail. One week of a standing meeting moves the same way, that week only, but not onto a day the series meets on: the series keeps its day and time, and the daily run never books the old day again. Only the member who booked it; not for the Monday lab meeting or an appointment booked through book_appointment (cancel and book again). room_error is set when the old department room could not be released: release it by hand in the department system. meet_error is set when meet kept the old time. Read back the new date, time and room, and get the member's yes first.",
   kind: "mutation",
+  confirm: true,
   input: z.object({
     id: z.uuid("id 是預約的 id"),
     date: day,

@@ -279,6 +279,7 @@ export const deleteReimburseEgress = defineAction({
   description:
     "Deletes an egress entry (reimburse admins only). It cannot be undone; confirm with the member first.",
   kind: "mutation",
+  confirm: true,
   idempotent: true,
   input: z.object({ entryId: id }),
   run: async (actor, { entryId }) => {
@@ -347,6 +348,7 @@ export const deleteReimburseIngress = defineAction({
   description:
     "Deletes an ingress entry (reimburse admins only). It cannot be undone; confirm with the member first.",
   kind: "mutation",
+  confirm: true,
   idempotent: true,
   input: z.object({ entryId: id }),
   run: async (actor, { entryId }) => {

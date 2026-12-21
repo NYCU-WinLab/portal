@@ -2,6 +2,7 @@ import { fromJSONSchema, type ZodType } from "zod"
 import type { StandardSchemaWithJSON } from "@modelcontextprotocol/server"
 
 import contract from "@/contract/mcp-outputs.json"
+import { previewJsonSchema } from "@/lib/mcp/confirm"
 
 type Json = Record<string, unknown>
 
@@ -25,11 +26,37 @@ function rooted(schema: Json): Json {
   return schema
 }
 
+/** Whether a schema is an object, or a union of objects, at the root. */
+export const rootIsObject = (schema: Json) =>
+  schema.type === "object" ||
+  (schema.type === undefined &&
+    Array.isArray(schema.anyOf) &&
+    schema.anyOf.every((b) => (b as Json).type === "object"))
+
+/** The action's output schema in the contract, if any. */
+export const contractOutput = (name: string) => outputs.get(name)
+
 /** The action's output as a schema MCP can serve and validate with, or
  * undefined when the contract has none for this name. */
-export function servedOutput(name: string): StandardSchemaWithJSON | undefined {
-  const raw = outputs.get(name)
-  if (!raw) return undefined
+export function servedOutput(
+  name: string,
+  /** The tool needs a confirm (lib/mcp/confirm.ts): a dry run returns the
+   * preview instead of the action's own output. */
+  preview = false
+): StandardSchemaWithJSON | undefined {
+  const own = outputs.get(name)
+  if (!own) return undefined
+  const raw: Json =
+    preview && rootIsObject(own)
+      ? {
+          anyOf: [
+            ...(Array.isArray(own.anyOf) && own.type === undefined
+              ? (own.anyOf as Json[])
+              : [own]),
+            previewJsonSchema as unknown as Json,
+          ],
+        }
+      : own
   const json = rooted(raw)
   const zod: ZodType = fromJSONSchema(raw as never)
   const std = zod["~standard"]

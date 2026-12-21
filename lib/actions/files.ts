@@ -1241,6 +1241,7 @@ export const deleteFile = defineAction({
   title: "刪除",
   description: `Moves a file or folder in the lab's own cloud, with everything in it, to its owner's trash. restore_file brings it back for ${TRASH_DAYS} days; after that it is gone. Shares and links stop working meanwhile.`,
   kind: "mutation",
+  confirm: true,
   input: z.object({ id: nodeId }),
   run: async (actor, { id }) => {
     requireCloud(actor)
@@ -1407,6 +1408,7 @@ export const purgeFile = defineAction({
   description:
     "Removes a file or folder in the member's trash for good, with everything in it. It cannot be undone: confirm with the member first. Only its owner may.",
   kind: "mutation",
+  confirm: true,
   input: z.object({ id: nodeId }),
   run: async (actor, { id }) => {
     requireCloud(actor)

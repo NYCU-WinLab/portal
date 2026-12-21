@@ -6,7 +6,7 @@ import { readdir, readFile } from "node:fs/promises"
 import { join, relative, resolve } from "node:path"
 import ts from "typescript"
 
-import { servedOutput } from "@/lib/mcp/output"
+import { contractOutput, rootIsObject, servedOutput } from "@/lib/mcp/output"
 import { defined } from "@/lib/actions/define"
 import { cardActions } from "@/lib/actions/cards"
 import { actionGroups, actions } from "@/lib/actions/registry"
@@ -57,6 +57,25 @@ for (const action of actions) {
   )
     problems.push(`${action.name}: mcpExcludedBecause needs a reason`)
 }
+
+// A tool that needs a confirm (issue 793) is a write that can hurt, and its
+// dry run answers with a preview object, which the output schema must allow.
+for (const action of actions) {
+  if (!action.confirm) continue
+  if (action.kind !== "mutation" || action.additive)
+    problems.push(`${action.name}: confirm is for a destructive mutation`)
+  const output = contractOutput(action.name)
+  if (output && !rootIsObject(output))
+    problems.push(`${action.name}: confirm needs an object output`)
+}
+// Deleting for good always asks first over MCP.
+for (const action of actions)
+  if (
+    action.kind === "mutation" &&
+    /^(delete|purge|forget)_/.test(action.name) &&
+    !action.confirm
+  )
+    problems.push(`${action.name}: a delete needs confirm: true`)
 
 // A card in chat (issue 662) is pressed by whoever scrolls past it, so its
 // buttons may only add the presser's own record or set the same state again,

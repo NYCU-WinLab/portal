@@ -257,6 +257,7 @@ export const deleteDoorPhrase = defineAction({
   description:
     "Deletes one of your own phrases, or with default true one of the lab's defaults (door admins).",
   kind: "mutation",
+  confirm: true,
   idempotent: true,
   input: z.object({ id: z.uuid("找不到這條問候語"), default: lab }),
   run: async (actor, { id, default: isDefault }) => {

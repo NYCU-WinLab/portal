@@ -86,6 +86,7 @@ export const sendInvitation = defineAction({
   description:
     "Mails someone an invitation to open a link in a lab service (viewer.winlab.tw or meet.winlab.tw only), from the lab's mail address, in a fixed text that names the service. title names what the link opens (one line of plain words: no link, address, slash, colon or dotted word such as a file extension), access the access the link gives (view, comment or edit), expiresAt when the link stops working. member true says the person is a lab member who opens the link by signing in with their lab account, so the mail does not call the link a pass. At most 30 an hour for a member, 300 for a service key.",
   kind: "mutation",
+  confirm: true,
   input: z.object({
     to: z.email("收件人信箱格式不對"),
     url: linkInto,

@@ -411,6 +411,7 @@ export const deleteTripFile = defineAction({
   description:
     "Deletes a trip file: the member's own while the trip is open, or anyone's at any time for a trip admin. It cannot be undone.",
   kind: "mutation",
+  confirm: true,
   idempotent: true,
   input: z.object({ fileId: id }),
   run: async (actor, { fileId }) => {
@@ -486,6 +487,7 @@ export const deleteTrip = defineAction({
   description:
     "Deletes a trip with every file in it (trip admins only). It cannot be undone; confirm with the member first.",
   kind: "mutation",
+  confirm: true,
   idempotent: true,
   input: z.object({ tripId: id }),
   run: async (actor, { tripId }) => {
@@ -505,6 +507,7 @@ export const remindTripMember = defineAction({
   description:
     "Emails one member who has uploaded files to a trip, for trip admins only: message is written by the caller, say what may be missing. The mail copies accounting@winlab.tw and replies go to the caller. Refused when the member has no file in that trip, or has left the lab or had their account disabled (people[].remindable in get_trip says which members may be reminded). Sends every time it runs; it keeps no reminder history.",
   kind: "mutation",
+  confirm: true,
   input: z.object({ tripId: id, userId: id, message: reminderMessage }),
   run: async (actor, input) => {
     const trip = await findTrip(input.tripId)

@@ -441,6 +441,7 @@ export const uploadReceipt = defineAction({
   title: "上傳收據",
   description: `Uploads one file, for receipts admins only: a PDF or JPEG as base64 (a JPEG becomes a one-page PDF; convert PNGs to JPEG first), up to ${RECEIPT_FILE_LIMIT / 1024 / 1024} MB. kind receipt (the default) also records the expense it proves: name is the item, amount is in currency (TWD default, or USD), project the funding project (reuse one from list_expenses). A TWD receipt goes to review (審核中) at once into a claim with depositAccount (post = 郵局, esun = 玉山, required) and accounting is mailed a notice; a USD receipt stays draft (未請款) until its card statement gives the NT$ amount. expenseId (from list_expenses) adds the file to an expense already recorded, with no mail. kind card_statement or merged_invoice attaches to claimId (from list_claims). Ask the member for name, amount, project and account when not given; never invent them.`,
   kind: "mutation",
+  confirm: true,
   input: z.object({
     name,
     kind: kind.default("receipt"),
@@ -665,6 +666,7 @@ export const remindUploader = defineAction({
   description:
     "Emails whoever added one expense (the member who created it, else the one who uploaded its first receipt), for receipts admins only: message is written by the caller, say what may be missing. The mail copies accounting@winlab.tw and replies go to the caller. Refused when the expense has no member behind it, such as an imported one. Sends every time it runs; it keeps no reminder history.",
   kind: "mutation",
+  confirm: true,
   input: z.object({
     expenseId: id,
     message: reminderMessage,
@@ -722,6 +724,7 @@ export const deleteExpense = defineAction({
   description:
     "Deletes one expense, for receipts admins only, with any receipt file that proves nothing else.",
   kind: "mutation",
+  confirm: true,
   idempotent: true,
   input: z.object({ id }),
   run: async (actor, { id }) =>
@@ -892,6 +895,7 @@ export const deleteReceipt = defineAction({
   description:
     "Deletes one file, for receipts admins only; the expenses it proved stay. The notice already mailed to accounting stays sent.",
   kind: "mutation",
+  confirm: true,
   idempotent: true,
   input: z.object({ id }),
   run: async (actor, { id }) =>
