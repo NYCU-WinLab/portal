@@ -32,6 +32,8 @@ export type Config = {
   receiptEvery?: number
   /** How often the storage is checked, and how long it may take. */
   checkEvery?: number
+  /** How long a check may go unanswered before open transfers are cut. */
+  cutAfter?: number
   /** The host's hop check result (files/hop.ts), or null when the storage
    * is not on the network. */
   hopFile: string | null
@@ -117,13 +119,14 @@ export function createFileService(config: Config) {
       },
       up: () => storage.prepare(),
       back: receipts.send,
-      // What waits on the storage would wait for ever. An upload continues
-      // where it was, a download starts again.
+      // What waits on a storage that is gone would wait for ever. An upload
+      // continues where it was, a download starts again.
       down: () => server.closeAllConnections(),
       log,
     },
     config.checkEvery,
-    config.checkEvery
+    config.checkEvery,
+    config.cutAfter
   )
 
   const tus = new TusServer({

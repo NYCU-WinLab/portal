@@ -127,12 +127,21 @@ export class DirectoryStorage implements Storage {
     }
   }
 
+  /** Overwrites the probe file in place and syncs it, so the answer comes
+   * from the server, not a cache. The same path uploads take: no create,
+   * truncate or delete, which the storage server may hold for seconds while
+   * writes to open files go on (issue 818). */
   async check() {
     await this.mark()
-    // Written and synced, so the answer comes from the server, no cache.
-    const handle = await open(join(this.root, ".probe"), "w")
+    const probe = join(this.root, ".probe")
+    const handle = await open(probe, "r+").catch((error) => {
+      // Only a storage that has never been checked.
+      if (missing(error)) return open(probe, "wx")
+      throw error
+    })
     try {
-      await handle.writeFile(String(Date.now()))
+      // Always 16 characters, so nothing older is left past the end.
+      await handle.write(String(Date.now()).padStart(16, "0"), 0)
       await handle.sync()
     } catch (error) {
       // Full is not gone: downloads and deletes go on.

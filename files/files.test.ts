@@ -53,6 +53,9 @@ const sha = (data: Uint8Array) =>
   createHash("sha256").update(data).digest("hex")
 const ticket = (t: Ticket, ttl?: number) => signTicket(keys, t, ttl)
 
+/** How long a check may go unanswered before open transfers are cut. */
+const CUT_MS = 2500
+
 async function until(what: () => boolean | Promise<boolean>, ms = 8000) {
   const end = Date.now() + ms
   while (!(await what())) {
@@ -73,6 +76,7 @@ async function start(status = 200) {
       FILES_STORAGE_ENCRYPTION: "volume",
       FILES_HOP_FILE: hop,
       FILES_CHECK_MS: "300",
+      FILES_CUT_MS: String(CUT_MS),
       FILES_URL: base,
       FILES_PORTAL_ORIGIN: PAGE,
       FILES_RECEIPTS_URL: `http://127.0.0.1:${(portal.address() as AddressInfo).port}/receipts`,
@@ -526,6 +530,33 @@ describe("storage that goes away", () => {
     expect(sha(new Uint8Array(got))).toBe(sha(data))
   })
 
+  test("a short stall keeps an open upload going", async () => {
+    const data = randomBytes(200_000)
+    const id = newId()
+    await create(id, data.length)
+    const socket = await sendPart(id, data.length, 0, data.subarray(0, 100_000))
+    let reply = ""
+    socket.on("data", (d) => (reply += d))
+    const mark = join(root, ".portal-files")
+    await rename(mark, `${mark}-real`)
+    Bun.spawnSync(["mkfifo", mark])
+    await away()
+    expect((await create(newId(), 10)).status).toBe(503)
+    await Bun.sleep(500)
+
+    // The storage answers again before the cut limit.
+    await writeFile(mark, "")
+    await rm(mark)
+    await rename(`${mark}-real`, mark)
+    await back()
+    expect(socket.closed).toBe(false)
+    socket.write(data.subarray(100_000))
+    await until(() => reply.startsWith("HTTP/1.1 204"))
+    socket.destroy()
+    await until(() => !!receiptOf(id))
+    expect(receiptOf(id)!.sha256).toBe(sha(data))
+  })
+
   test("not answering: calls end, and an upload goes on after", async () => {
     const data = randomBytes(200_000)
     const id = newId()
@@ -537,7 +568,10 @@ describe("storage that goes away", () => {
     await rename(mark, `${mark}-real`)
     Bun.spawnSync(["mkfifo", mark])
     await away()
+    // A short stall only holds new requests back.
+    expect(socket.closed).toBe(false)
     await cut
+    expect(logs).toContain("storage_cut")
     // However many ask meanwhile, each hears at once.
     const asked = performance.now()
     for (let i = 0; i < 50; i += 1) expect(await health()).toBe(503)

@@ -67,6 +67,13 @@ not run and a start before any check all stop the service.
 failed check logs `storage_down` with the reason in the service's log, and
 the health check from outside (`/healthz` answers 503) raises the alert.
 
+The storage check overwrites `.probe` in place every 5 s (no create,
+truncate or delete, which the storage server can hold for seconds). A check
+with no answer after 5 s makes `/healthz` and new requests answer 503, and
+the open uploads and downloads go on; only a check that fails with an error,
+or one with no answer for 60 s (`FILES_CUT_MS`), cuts them and logs
+`storage_cut`.
+
 Install on the file host, once:
 
 1. Copy `hop-check.sh` to `/usr/local/sbin/portal-files-hop-check` (mode
@@ -106,6 +113,7 @@ other process or container mounts it.
    storage is away, the service answers 503 by itself (`mount.ts`) and
    continues when it is back. If the storage is away when the container
    starts, Docker does not start it.
+
 3. Run the service as the folder's user, never root: the service refuses to
    start as uid 0, and runs with no capability, so it cannot `chown` or reach
    another uid's files. Root squash on the export is not relied on: with
