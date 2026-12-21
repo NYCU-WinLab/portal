@@ -12,9 +12,41 @@ export const SCOPES = {
     restricted: true,
     description: "取得你的屆別、成員身分與專案群組名稱。",
   },
+  cloud: {
+    label: "雲端檔案",
+    restricted: true,
+    description:
+      "以你的身分列出、下載與上傳你在實驗室雲端能用的檔案；不能刪除或分享。",
+  },
 } as const
 export type Scope = keyof typeof SCOPES
+/** The scopes a member's data is read with at /api/developers/<scope>. */
 export const scopeSchema = z.enum(["profile", "name", "groups"])
+export type DataScope = z.infer<typeof scopeSchema>
+/** The scopes a portal admin approves one application at a time. */
+export const RESTRICTED = ["name", "groups", "cloud"] as const
+export type RestrictedScope = (typeof RESTRICTED)[number]
+
+/**
+ * What a token with the cloud scope may run on /api/actions, as the member
+ * who consented: read, download and add files, nothing that removes, moves,
+ * renames or shares one, so an application can never lose or expose a
+ * member's file. The actions check the member's own access as on the web.
+ */
+export const CLOUD_SCOPE_ACTIONS: ReadonlySet<string> = new Set([
+  "list_files",
+  "list_shared_files",
+  "find_files",
+  "get_file_info",
+  "get_file",
+  "get_file_download",
+  "get_cloud_usage",
+  "create_folder",
+  "upload_file",
+  "start_file_upload",
+  "renew_file_upload",
+  "cancel_file_upload",
+])
 
 export function approvedScopes(
   requested: string[],

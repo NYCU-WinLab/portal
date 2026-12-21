@@ -18,7 +18,7 @@ import {
   getDeveloperIntegration,
 } from "@/lib/actions/developers"
 import { requireActor } from "@/lib/auth/session"
-import { SCOPES, type Scope } from "@/lib/developers/policy"
+import { RESTRICTED, SCOPES, type Scope } from "@/lib/developers/policy"
 
 import { developersNav, developersPage } from "../nav"
 import { AppActions } from "./app-actions"
@@ -71,8 +71,11 @@ export default async function DeveloperAppPage({
               admin={admin}
               canRequest={
                 !pending &&
-                !["name", "groups"].every((s) => app.approvedScopes.includes(s))
+                !(app.keycloak ? RESTRICTED : ["name", "groups"]).every((s) =>
+                  app.approvedScopes.includes(s)
+                )
               }
+              keycloak={app.keycloak}
             />
           }
         />

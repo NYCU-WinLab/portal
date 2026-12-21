@@ -27,8 +27,11 @@ import {
   memberGroups,
   memberProjects,
   profileResponse,
+  RESTRICTED,
+  type RestrictedScope,
   SCOPES,
   type AuthorizationInput,
+  type DataScope,
   type Scope,
 } from "@/lib/developers/policy"
 import type {
@@ -70,7 +73,9 @@ type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0]
 type AppRow = typeof developerApps.$inferSelect
 
 const restrictedOf = (scopes: string[]) =>
-  scopes.filter((s): s is "name" | "groups" => s === "name" || s === "groups")
+  scopes.filter((s): s is RestrictedScope =>
+    (RESTRICTED as readonly string[]).includes(s)
+  )
 
 const specOf = (row: AppRow): ClientSpec => ({
   clientId: row.id,
@@ -276,7 +281,7 @@ async function invalidateGrants(appId: string) {
 }
 
 /** What a resource endpoint returns for a member, read live from Keycloak. */
-export async function memberData(userId: string, scope: Scope) {
+export async function memberData(userId: string, scope: DataScope) {
   const [link] = await db
     .select({ sub: account.accountId })
     .from(account)
@@ -285,7 +290,7 @@ export async function memberData(userId: string, scope: Scope) {
   return dataFor(link.sub, scope)
 }
 
-async function dataFor(sub: string, scope: Scope) {
+async function dataFor(sub: string, scope: DataScope) {
   const member = await getKeycloakUser(sub)
   if (!member.enabled) throw new Refusal("Member unavailable")
   if (scope === "profile") return { sub, ...profileResponse(member) }
@@ -313,9 +318,54 @@ async function dataFor(sub: string, scope: Scope) {
  * Keycloak client, carrying the scope the member consented to, which a portal
  * admin approved for that application. TokenRefused otherwise.
  */
-export async function keycloakMemberData(token: string, scope: Scope) {
+export async function keycloakMemberData(token: string, scope: DataScope) {
   const claims = await verifiedAccessClaims(token, developerApiAudience())
-  const clientId = String(claims.azp ?? "")
+  const app = await activeKeycloakApp(String(claims.azp ?? ""), claims.iat)
+  const granted = String(claims.scope ?? "").split(" ")
+  const needed =
+    scope === "profile" ? "portal-profile" : RESTRICTED_SCOPES[scope]
+  if (!granted.includes(needed) || !app.approvedScopes.includes(scope))
+    throw new TokenRefused(403, "insufficient_scope")
+  return {
+    data: await dataFor(claims.sub, scope),
+    redirectUris: app.redirectUris,
+  }
+}
+
+/**
+ * The member a Keycloak access token with the cloud scope acts for, and the
+ * application holding it: issued for portal's developer API to an
+ * application that is on, a Keycloak client and approved for cloud by a
+ * portal admin, carrying portal-cloud, which the member consented to.
+ * TokenRefused otherwise. Membership is the caller's to check.
+ */
+export async function keycloakCloudCaller(token: string) {
+  const claims = await verifiedAccessClaims(token, developerApiAudience())
+  const app = await activeKeycloakApp(String(claims.azp ?? ""), claims.iat)
+  if (
+    !String(claims.scope ?? "")
+      .split(" ")
+      .includes(RESTRICTED_SCOPES.cloud) ||
+    !app.approvedScopes.includes("cloud")
+  )
+    throw new TokenRefused(403, "insufficient_scope")
+  const [link] = await db
+    .select({ userId: account.userId })
+    .from(account)
+    .where(
+      and(eq(account.providerId, "keycloak"), eq(account.accountId, claims.sub))
+    )
+  if (!link)
+    throw new TokenRefused(
+      403,
+      "sign in at the portal website once, then connect again"
+    )
+  return { userId: link.userId, appId: app.id, appName: app.name }
+}
+
+/** A developer application a Keycloak token names in azp, when it is on, a
+ * Keycloak client and the token is newer than its last revocation. */
+async function activeKeycloakApp(clientId: string, iat: number | undefined) {
   const [app] = uuid.test(clientId)
     ? await db
         .select()
@@ -326,17 +376,9 @@ export async function keycloakMemberData(token: string, scope: Scope) {
     throw new TokenRefused(401, "token not issued to an active application")
   // Keycloak's notBefore stops refreshes; a token issued earlier still
   // verifies here until it expires, so compare it with the last revocation.
-  if ((claims.iat ?? 0) < (app.keycloakNotBefore ?? 0))
+  if ((iat ?? 0) < (app.keycloakNotBefore ?? 0))
     throw new TokenRefused(401, "token revoked")
-  const granted = String(claims.scope ?? "").split(" ")
-  const needed =
-    scope === "profile" ? "portal-profile" : RESTRICTED_SCOPES[scope]
-  if (!granted.includes(needed) || !app.approvedScopes.includes(scope))
-    throw new TokenRefused(403, "insufficient_scope")
-  return {
-    data: await dataFor(claims.sub, scope),
-    redirectUris: app.redirectUris,
-  }
+  return app
 }
 
 /** The application an authorize request names, if it may ask for this. */
@@ -720,20 +762,21 @@ export const requestDeveloperScopes = defineAction({
   name: "request_developer_scopes",
   title: "申請資料權限",
   description:
-    "Asks a portal admin to let one of the member's applications use the restricted scopes name and/or groups, with the purpose (10 to 2000 characters). One pending request per application; members still consent one by one.",
+    "Asks a portal admin to let one of the member's applications use the restricted scopes name, groups and/or cloud, with the purpose (10 to 2000 characters). cloud (the member's lab cloud files, through /api/actions) is only for an application signed in with Keycloak. One pending request per application; members still consent one by one.",
   kind: "mutation",
   input: z.object({
     app_id: z.uuid(),
-    scopes: z
-      .array(z.enum(["name", "groups"]))
-      .min(1)
-      .max(2),
+    scopes: z.array(z.enum(RESTRICTED)).min(1).max(RESTRICTED.length),
     purpose: z.string().trim().min(10).max(2000),
   }),
   run: async (actor, input) => {
     const app = await manageable(actor, input.app_id)
     if (app.ownerId !== actor.userId)
       throw new Refusal("只有應用程式擁有者可以申請")
+    // Only Keycloak tokens reach /api/actions; portal's old OAuth tokens
+    // never do, so the scope would grant nothing there.
+    if (input.scopes.includes("cloud") && !app.keycloak)
+      throw new Refusal("雲端檔案權限要先改用 Keycloak 登入")
     const [pending] = await db
       .select({ id: developerScopeRequests.id })
       .from(developerScopeRequests)
@@ -894,12 +937,7 @@ export const getDeveloperIntegration = defineAction({
         },
         {
           title: "3. 讀資料",
-          code: scopes
-            .map(
-              (scope) =>
-                `# ${SCOPES[scope].label}\ncurl ${base}/api/developers/${scope} \\\n  -H "Authorization: Bearer <access token>"`
-            )
-            .join("\n\n"),
+          code: scopes.map((scope) => readStep(base, scope)).join("\n\n"),
         },
         {
           title: "4. 換新的 token",
@@ -919,11 +957,20 @@ export const getDeveloperIntegration = defineAction({
         "redirect_uri 要與註冊的完全相同",
         "access token 10 分鐘；refresh token 只能用 1 次，重複使用會結束授權",
         "授權最長 30 天；secret、回呼網址、權限或狀態改變時結束",
-        "姓名與群組要先經 Portal 管理員核准",
+        "姓名、群組與雲端檔案要先經 Portal 管理員核准",
       ],
     }
   },
 })
+
+/** The curl line that reads with one scope. cloud runs the cloud actions
+ * (CLOUD_SCOPE_ACTIONS) as the member; the others read their data. */
+function readStep(base: string | undefined, scope: Scope) {
+  const bearer = `  -H "Authorization: Bearer <access token>"`
+  return scope === "cloud"
+    ? `# ${SCOPES.cloud.label}（list_files、get_file_download、start_file_upload 等）\ncurl ${base}/api/actions/list_files \\\n${bearer} \\\n  -H "Content-Type: application/json" -d '{}'`
+    : `# ${SCOPES[scope].label}\ncurl ${base}/api/developers/${scope} \\\n${bearer}`
+}
 
 /** How a Keycloak client application signs members in and reads their data. */
 function keycloakSteps(
@@ -974,12 +1021,7 @@ function keycloakSteps(
       },
       {
         title: "3. 讀資料",
-        code: scopes
-          .map(
-            (scope) =>
-              `# ${SCOPES[scope].label}\ncurl ${base}/api/developers/${scope} \\\n  -H "Authorization: Bearer <access token>"`
-          )
-          .join("\n\n"),
+        code: scopes.map((scope) => readStep(base, scope)).join("\n\n"),
       },
       {
         title: "4. 換新的 token",
@@ -1000,7 +1042,7 @@ function keycloakSteps(
       "redirect_uri 要與註冊的完全相同",
       "成員在 Keycloak 同意授權，可在帳號主控台的應用程式頁撤銷",
       "sub 是成員的 Keycloak 帳號 ID，與舊的 Portal 授權相同",
-      "姓名與群組要先經 Portal 管理員核准",
+      "姓名、群組與雲端檔案要先經 Portal 管理員核准",
     ],
   }
 }

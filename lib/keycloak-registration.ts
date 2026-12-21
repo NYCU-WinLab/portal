@@ -7,6 +7,7 @@
 // portal sends: consent required, no full scope, only the portal scopes
 // (pki/keycloak/developers-realm.sh). This module never touches the database.
 
+import type { RestrictedScope } from "@/lib/developers/policy"
 import { traced } from "@/lib/otel"
 
 const issuer = () => process.env.KEYCLOAK_ISSUER!
@@ -32,6 +33,7 @@ export const developerApiAudience = () =>
 export const RESTRICTED_SCOPES = {
   name: "portal-name",
   groups: "portal-groups",
+  cloud: "portal-cloud",
 } as const
 
 export class RegistrationLost extends Error {}
@@ -43,7 +45,7 @@ export type ClientSpec = {
   public: boolean
   redirectUris: string[]
   /** Restricted portal scopes a portal admin approved for this application. */
-  restricted: ("name" | "groups")[]
+  restricted: RestrictedScope[]
   /** Off: no member can sign in and no token is refreshed. */
   on: boolean
 }

@@ -9,7 +9,7 @@ import { Refusal } from "@/lib/actions/define"
 import { TokenRefused } from "@/lib/auth/keycloak-token"
 import { json, oauthError, preflight } from "@/lib/developers/http"
 import { createOAuthServer } from "@/lib/developers/oauth"
-import { scopeSchema, type Scope } from "@/lib/developers/policy"
+import { scopeSchema, type DataScope } from "@/lib/developers/policy"
 
 // A member's data for an application holding a token with this scope: a
 // Keycloak access token (a JWT) for applications that are Keycloak clients,
@@ -39,7 +39,7 @@ function allowedOrigin(request: Request, redirectUris: string[]) {
     : { ok: false as const }
 }
 
-async function fromKeycloak(request: Request, token: string, scope: Scope) {
+async function fromKeycloak(request: Request, token: string, scope: DataScope) {
   try {
     const { data, redirectUris } = await keycloakMemberData(token, scope)
     const cors = allowedOrigin(request, redirectUris)
@@ -61,7 +61,7 @@ async function fromKeycloak(request: Request, token: string, scope: Scope) {
   }
 }
 
-async function fromPortal(request: Request, scope: Scope) {
+async function fromPortal(request: Request, scope: DataScope) {
   let origin: string | undefined
   try {
     const store = createOAuthStore()

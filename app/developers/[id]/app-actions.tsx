@@ -34,6 +34,7 @@ export function AppActions({
   mine,
   admin,
   canRequest,
+  keycloak,
 }: {
   app: AppDraft & { id: string }
   confidential: boolean
@@ -41,11 +42,14 @@ export function AppActions({
   mine: boolean
   admin: boolean
   canRequest: boolean
+  /** A Keycloak client, the only kind that may ask for cloud. */
+  keycloak: boolean
 }) {
   const router = useRouter()
   const [secret, setSecret] = React.useState<string | null>(null)
   const [wantName, setWantName] = React.useState(false)
   const [wantGroups, setWantGroups] = React.useState(false)
+  const [wantCloud, setWantCloud] = React.useState(false)
   const [open, setOpen] = React.useState<
     "scopes" | "secret" | "disable" | "delete" | null
   >(null)
@@ -103,7 +107,7 @@ export function AppActions({
       </RowMenu>
       <FormDialog
         {...only("scopes")}
-        title="申請姓名或群組權限"
+        title="申請權限"
         submitLabel="送出"
         onSubmit={(data) =>
           report(
@@ -112,6 +116,7 @@ export function AppActions({
               scopes: [
                 ...(wantName ? ["name"] : []),
                 ...(wantGroups ? ["groups"] : []),
+                ...(wantCloud ? ["cloud"] : []),
               ],
               purpose: String(data.get("purpose") ?? ""),
             }),
@@ -135,6 +140,16 @@ export function AppActions({
             onCheckedChange={setWantGroups}
           />
         </div>
+        {keycloak && (
+          <div className="flex items-center justify-between gap-4">
+            <Label htmlFor="want-cloud">雲端檔案</Label>
+            <Switch
+              id="want-cloud"
+              checked={wantCloud}
+              onCheckedChange={setWantCloud}
+            />
+          </div>
+        )}
         <FormField label="用途（至少 10 字）" required>
           <Textarea name="purpose" rows={3} minLength={10} maxLength={2000} />
         </FormField>

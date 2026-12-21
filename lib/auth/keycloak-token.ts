@@ -1,5 +1,5 @@
 import { and, eq } from "drizzle-orm"
-import { createRemoteJWKSet, errors, jwtVerify } from "jose"
+import { createRemoteJWKSet, decodeJwt, errors, jwtVerify } from "jose"
 
 import { db } from "@/lib/db"
 import { account } from "@/lib/db/schema"
@@ -104,6 +104,17 @@ export async function verifyKeycloakToken(
 const appClient = () =>
   process.env.KEYCLOAK_APP_CLIENT_ID?.trim() || "portal-app"
 export const appAudience = "https://portal.winlab.tw/api"
+
+/** The audiences a JWT names, unverified: only to pick which check runs,
+ * and every check verifies its own. [] for a token that does not parse. */
+export function jwtAudiences(token: string): string[] {
+  try {
+    const { aud } = decodeJwt(token)
+    return Array.isArray(aud) ? aud : aud ? [aud] : []
+  } catch {
+    return []
+  }
+}
 
 /** Whether a bearer token is a JWT (a Keycloak token), not a portal key. */
 export const isJwt = (token: string) => /^[\w-]+\.[\w-]+\.[\w-]+$/.test(token)
