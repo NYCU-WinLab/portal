@@ -125,36 +125,38 @@ async function indexOne(): Promise<boolean> {
   })
 }
 
-let running = false
-let again = false
+// Route handlers (an upload's receipt) and instrumentation (which starts
+// the indexer) may be bundled apart, each with its own copy of this module,
+// so the state hangs on globalThis: a wake from either reaches the one loop.
+type IndexerState = { started: boolean; running: boolean; again: boolean }
+const indexer = ((
+  globalThis as { cloudTextIndexer?: IndexerState }
+).cloudTextIndexer ??= { started: false, running: false, again: false })
 
 /** Reads every file that waits, one at a time. Called again while it runs,
  * it goes round once more when done. */
 export async function indexTexts() {
   if (!filesConfigured()) return
-  if (running) {
-    again = true
+  if (indexer.running) {
+    indexer.again = true
     return
   }
-  running = true
+  indexer.running = true
   try {
     do {
-      again = false
+      indexer.again = false
       while (await indexOne()) {}
-    } while (again)
+    } while (indexer.again)
   } finally {
-    running = false
+    indexer.running = false
   }
 }
-
-/** Whether this process runs the indexer: the server does; a test or a
- * script calls indexTexts itself. */
-let started = false
 
 /** After an upload or a restore: read the new file soon, not in the
  * member's request. */
 export function wakeTextIndexer() {
-  if (!started) return
+  // Only the server runs the indexer; a test or a script calls indexTexts.
+  if (!indexer.started) return
   setTimeout(
     () => void indexTexts().catch((error) => emitErrorLog(error, {})),
     0
@@ -162,7 +164,7 @@ export function wakeTextIndexer() {
 }
 
 export function startTextIndexer() {
-  started = true
+  indexer.started = true
   setInterval(wakeTextIndexer, TICK_MS).unref()
   wakeTextIndexer()
 }
