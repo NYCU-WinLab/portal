@@ -104,7 +104,7 @@ export function CloudPicker({
             <Button
               variant="ghost"
               aria-label={`回到${upName}`}
-              className="min-w-0 shrink font-normal text-muted-foreground"
+              className="-ml-4 min-w-0 shrink font-normal text-muted-foreground"
               onClick={() => setFolder(found.up)}
             >
               <ArrowLeftIcon />

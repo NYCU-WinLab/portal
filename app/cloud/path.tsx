@@ -16,7 +16,7 @@ export function Path({ trail }: { trail: { name: string; href: string }[] }) {
         <Button
           variant="ghost"
           aria-label={`回到${up.name}`}
-          className="min-w-0 shrink font-normal text-muted-foreground md:hidden"
+          className="-ml-4 min-w-0 shrink font-normal text-muted-foreground md:hidden"
           render={<Link href={up.href} prefetch />}
         >
           <ArrowLeftIcon />

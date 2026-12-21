@@ -67,7 +67,7 @@ export function MoveDialog({
             <Button
               variant="ghost"
               aria-label={`回到${upName}`}
-              className="min-w-0 shrink font-normal text-muted-foreground"
+              className="-ml-4 min-w-0 shrink font-normal text-muted-foreground"
               disabled={pending}
               onClick={() => open(up || null)}
             >
