@@ -106,9 +106,8 @@ test("PUT needs a known length", async () => {
 
 test("a refused upload is answered at once and the connection closed", async () => {
   const { base, close } = await serve()
-  // Over the drive's space, before a byte of the body: a proxy in front
-  // passes an answer on only once the body has gone, so the service must
-  // not wait to read it.
+  // Over the drive's space, before a byte of the body: the answer comes
+  // at once and the connection closes, so the client stops sending.
   const socket = connect(Number(new URL(base).port), "127.0.0.1")
   await once(socket, "connect")
   socket.write(
