@@ -11,7 +11,15 @@ import {
 } from "@/lib/actions/define"
 import { actions, appOfAction } from "@/lib/actions/registry"
 import { apiApps, memberApiAppKeys } from "@/lib/api-apps"
-import { isJwt, TokenRefused, verifyAppToken } from "@/lib/auth/keycloak-token"
+import { keycloakCloudCaller } from "@/lib/actions/developers"
+import {
+  isJwt,
+  jwtAudiences,
+  TokenRefused,
+  verifyAppToken,
+} from "@/lib/auth/keycloak-token"
+import { CLOUD_SCOPE_ACTIONS } from "@/lib/developers/policy"
+import { developerApiAudience } from "@/lib/keycloak-registration"
 import { isLabMember } from "@/lib/auth/member"
 import { clientName } from "@/lib/client-name"
 import contract from "@/contract/actions.json"
@@ -68,6 +76,10 @@ type KeyHolder = {
   app?: true
   // With app: the Keycloak session the app signed in with.
   session?: string
+  // Set for a Keycloak token of a /developers application with the cloud
+  // scope: that application's name, acting for the member who consented,
+  // in the cloud app only and only for CLOUD_SCOPE_ACTIONS.
+  application?: string
 }
 
 /** The key in the Authorization header, or the response refusing it.
@@ -82,13 +94,28 @@ export async function authenticate(
     touch = true,
     stanny = false,
     agents = false,
-  }: { touch?: boolean; stanny?: boolean; agents?: boolean } = {}
+    cloud = false,
+  }: {
+    touch?: boolean
+    stanny?: boolean
+    agents?: boolean
+    cloud?: boolean
+  } = {}
 ): Promise<KeyHolder | Response> {
   const token = /^Bearer (\S{1,4096})$/i.exec(
     request.headers.get("authorization") ?? ""
   )?.[1]
   if (!token) return refuse(401, "missing bearer key")
-  if (isJwt(token)) return appHolder(token)
+  if (isJwt(token)) {
+    // Which verifier to use; each checks the signature and audience itself.
+    if (!jwtAudiences(token).includes(developerApiAudience()))
+      return appHolder(token)
+    if (!cloud)
+      return refuse(403, "an application token cannot be used here", {
+        key: "application",
+      })
+    return applicationHolder(token)
+  }
   if (token.length > 256) return refuse(401, "invalid or revoked key")
   if (token.startsWith("wst_") && !stanny)
     return refuse(403, "a Stanny session cannot be used here")
@@ -130,6 +157,33 @@ async function appHolder(token: string): Promise<KeyHolder | Response> {
     apps: new Set(memberApiAppKeys),
     app: true,
     session,
+  }
+}
+
+/** The member a /developers application's cloud token acts for, while
+ * still in the lab. */
+async function applicationHolder(token: string): Promise<KeyHolder | Response> {
+  let caller
+  try {
+    caller = await keycloakCloudCaller(token)
+  } catch (error) {
+    if (!(error instanceof TokenRefused)) throw error
+    return refuse(error.status, error.message, { key: "application" })
+  }
+  try {
+    if (!(await isLabMember(caller.userId)))
+      return refuse(403, "no longer a lab member", { key: "application" })
+  } catch {
+    return refuse(503, "cannot reach Keycloak to check membership", {
+      key: "application",
+    })
+  }
+  return {
+    userId: caller.userId,
+    keyId: `application:${caller.appId}`,
+    apps: new Set(["cloud"]),
+    actions: new Set(CLOUD_SCOPE_ACTIONS),
+    application: caller.appName,
   }
 }
 
@@ -194,10 +248,10 @@ export async function runWithKey(
         // The app is the member in person on their own phone (inPerson).
         via: holder.app ? "app" : "api",
         session: holder.session,
-        tokenId: holder.app ? undefined : holder.keyId,
+        tokenId: holder.app || holder.application ? undefined : holder.keyId,
         ip,
         service: holder.service,
-        client: clientName(request),
+        client: holder.application ?? clientName(request),
         agent: holder.agent,
         agentId: holder.agentId,
       },

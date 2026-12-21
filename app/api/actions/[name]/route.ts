@@ -8,7 +8,11 @@ export async function POST(
   request: Request,
   { params }: { params: Promise<{ name: string }> }
 ) {
-  const holder = await authenticate(request, { stanny: true, agents: true })
+  const holder = await authenticate(request, {
+    stanny: true,
+    agents: true,
+    cloud: true,
+  })
   if (holder instanceof Response) return holder
   const body = await readInput(request)
   if (body instanceof Response) return body
