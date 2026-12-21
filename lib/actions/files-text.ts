@@ -22,6 +22,9 @@ import type { Tx } from "@/lib/actions/files"
 
 /** Larger files are not read; their row says too_large. */
 export const MAX_READ_BYTES = 50 * 1024 * 1024
+/** A failed or timed out read is tried again after these minutes, one per
+ * failure (5 min, 20 min, 80 min, about 5 h, about 21 h), then given up. */
+export const RETRY_MINUTES = [5, 20, 80, 320, 1280]
 /** How often the indexer looks without being woken. */
 const TICK_MS = 60_000
 
@@ -63,6 +66,7 @@ type Candidate = {
   object_id: string
   size: string
   sha256: string
+  attempts: number
 }
 
 /** Reads one file and keeps its text: true when there was one to read,
@@ -71,10 +75,14 @@ type Candidate = {
 async function indexOne(): Promise<boolean> {
   return db.transaction(async (tx) => {
     const { rows } = await tx.execute<Candidate>(sql`
-      select n.id, n.name, n.object_id, n.size, n.sha256
+      select n.id, n.name, n.object_id, n.size, n.sha256,
+        coalesce(case when t.sha256 = n.sha256 then t.attempts end, 0) as attempts
       from ${nodes} n left join ${texts} t on t.node_id = n.id
       where n.kind = 'file' and n.trashed_at is null
-        and (t.node_id is null or t.sha256 <> n.sha256)
+        and (t.node_id is null or t.sha256 <> n.sha256
+          or (t.state in ('failed', 'timeout')
+            and t.attempts < ${RETRY_MINUTES.length}
+            and t.retry_at <= now()))
         and lower(n.name) ~ ${TEXT_NAME_PATTERN}
         and not exists (
           with recursive up as (
@@ -110,15 +118,23 @@ async function indexOne(): Promise<boolean> {
       }
       // Only for the bytes it read, and only while the file is not in the
       // trash: a delete meanwhile already took it out of the index.
+      // A failure counts and sets when to try again; new bytes start at 0.
+      const failed = found.state === "failed" || found.state === "timeout"
+      const attempts = failed ? file.attempts + 1 : 0
+      const delay = failed ? RETRY_MINUTES[attempts - 1] : null
       await tx.execute(sql`
-        insert into ${texts} (node_id, sha256, state, body)
-        select ${file.id}, ${file.sha256}, ${found.state}, ${found.text}
+        insert into ${texts} (node_id, sha256, state, body, attempts, retry_at)
+        select ${file.id}, ${file.sha256}, ${found.state}, ${found.text},
+          ${attempts}::int,
+          case when ${delay}::int is null then null
+            else now() + ${delay}::int * interval '1 minute' end
         where exists (
           select 1 from ${nodes}
           where id = ${file.id} and sha256 = ${file.sha256} and trashed_at is null)
         on conflict (node_id) do update set
           sha256 = excluded.sha256, state = excluded.state,
-          body = excluded.body, indexed_at = now()`)
+          body = excluded.body, attempts = excluded.attempts,
+          retry_at = excluded.retry_at, indexed_at = now()`)
       return true
     }
     return false

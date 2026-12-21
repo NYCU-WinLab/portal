@@ -5,6 +5,7 @@ import {
   boolean,
   check,
   index,
+  integer,
   pgSchema,
   text,
   timestamp,
@@ -266,6 +267,10 @@ export const cloudTexts = cloudSchema.table(
     state: text().notNull(),
     body: text().notNull().default(""),
     indexedAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+    // Failed or timeout reads are tried again (issue 796): how many have
+    // failed for these bytes, and when the next try is due.
+    attempts: integer().notNull().default(0),
+    retryAt: timestamp({ withTimezone: true }),
   },
   (table) => [
     // ILIKE on the body: Chinese has no spaces between words, so a word is

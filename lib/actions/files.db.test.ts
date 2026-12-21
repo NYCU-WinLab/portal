@@ -1321,6 +1321,71 @@ test.skipIf(!url)(
   }
 )
 
+test.skipIf(!url)(
+  "a failed text read is tried again with backoff, up to 5 times (issue 796)",
+  async () => {
+    const { owner } = me
+    const { indexTexts, RETRY_MINUTES } =
+      await import("@/lib/actions/files-text")
+    const dir = await folder(owner, "retry796")
+    // Not a zip, so reading it as a .docx fails.
+    const bad = await put(owner, "broken.docx", "not a zip at all", dir.id)
+    const row = async () =>
+      (
+        await db
+          .select()
+          .from(schema.cloudTexts)
+          .where(eq(schema.cloudTexts.nodeId, bad.id))
+      )[0]
+    const due = () =>
+      db.execute(
+        sql`update cloud.texts set retry_at = now() - interval '1 second' where node_id = ${bad.id}`
+      )
+
+    await indexTexts()
+    let r = await row()
+    expect(r.state).toBe("failed")
+    expect(r.attempts).toBe(1)
+    const minutes = (r.retryAt!.getTime() - Date.now()) / 60_000
+    expect(minutes).toBeGreaterThan(RETRY_MINUTES[0] - 1)
+    expect(minutes).toBeLessThanOrEqual(RETRY_MINUTES[0])
+
+    // Not due yet: left alone.
+    await indexTexts()
+    expect((await row()).attempts).toBe(1)
+
+    // Due: tried again, with a longer wait.
+    await due()
+    await indexTexts()
+    r = await row()
+    expect(r.attempts).toBe(2)
+    expect(r.retryAt!.getTime() - Date.now()).toBeGreaterThan(
+      (RETRY_MINUTES[1] - 1) * 60_000
+    )
+
+    // Up to the cap, then never again.
+    for (const n of [3, 4, 5]) {
+      await due()
+      await indexTexts()
+      expect((await row()).attempts).toBe(n)
+    }
+    await due()
+    await indexTexts()
+    expect((await row()).attempts).toBe(5)
+
+    // New bytes (a changed sha256) reset the count.
+    await db.execute(
+      sql`update cloud.nodes set sha256 = ${"0".repeat(64)} where id = ${bad.id}`
+    )
+    await indexTexts()
+    r = await row()
+    expect(r.sha256).toBe("0".repeat(64))
+    expect(r.attempts).toBe(1)
+    await run(f.deleteFile, owner, { id: dir.id })
+    await run(f.purgeFile, owner, { id: dir.id })
+  }
+)
+
 type Project = {
   folder_id: string
   name: string

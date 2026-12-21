@@ -981,6 +981,13 @@
       "when": 1797847934249,
       "tag": "0139_curious_wolfsbane",
       "breakpoints": true
+    },
+    {
+      "idx": 140,
+      "version": "7",
+      "when": 1797849372283,
+      "tag": "0140_flowery_blue_blade",
+      "breakpoints": true
     }
   ]
 }
