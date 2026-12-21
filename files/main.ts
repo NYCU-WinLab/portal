@@ -36,12 +36,12 @@ console.log(JSON.stringify({ event: "storage-encryption", value: encryption }))
 // for storage on the machine's own disk, never for a network mount.
 const hopFile = need("FILES_HOP_FILE")
 
-// The most this service ever holds, the same number as the portal's, which
-// counts first: this one holds even if the portal is wrong.
-const totalTb = Number(need("FILES_TOTAL_TB"))
-if (!(totalTb > 0)) throw new Error("FILES_TOTAL_TB is not a number above 0")
+// The most this service ever holds, in TiB, the same number as the portal's,
+// which counts first: this one holds even if the portal is wrong.
+const totalTib = Number(need("FILES_TOTAL_TIB"))
+if (!(totalTib > 0)) throw new Error("FILES_TOTAL_TIB is not a number above 0")
 
-const storage = new DirectoryStorage(need("FILES_ROOT"), totalTb * 1e12)
+const storage = new DirectoryStorage(need("FILES_ROOT"), totalTib * 1024 ** 4)
 const { server, start, stop } = createFileService({
   storage,
   keys: parseKeys(process.env.FILES_KEYS),
