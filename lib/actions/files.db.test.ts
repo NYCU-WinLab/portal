@@ -226,7 +226,8 @@ afterAll(async () => {
   await db.delete(schema.cloudWarnings)
   await db
     .delete(schema.mailOutbox)
-    .where(eq(schema.mailOutbox.kind, "cloud_space"))
+    .where(inArray(schema.mailOutbox.kind, ["cloud_space", "cloud_volume"]))
+  await db.delete(schema.cloudAccessEvents)
   await db.delete(schema.user).where(inArray(schema.user.id, ids))
   await rm(root, { recursive: true, force: true })
 })
@@ -997,5 +998,101 @@ test.skipIf(!url)(
     await gone(run(f.deleteFile, outsider, { id: file.id }))
     await gone(run(f.moveFile, outsider, { id: file.id, folder_id: null }))
     expect(await events(file.id)).toHaveLength(4)
+  }
+)
+
+test.skipIf(!url)(
+  "an export lists only the member's own untrashed files",
+  async () => {
+    const { outsider, robot } = me
+    const exp = await import("@/lib/actions/files-export")
+    type Exported = {
+      files: { path: string; address: () => Promise<string> }[]
+    }
+    const docs = await folder(outsider, "exp-docs")
+    const inner = await folder(outsider, "inner", docs.id)
+    await put(outsider, "top.txt", "top")
+    await put(outsider, "deep.txt", "deep", inner.id)
+    const gone = await put(outsider, "gone.txt", "gone", docs.id)
+    const dropped = await folder(outsider, "dropped")
+    await put(outsider, "under.txt", "under", dropped.id)
+    await run(f.deleteFile, outsider, { id: gone.id })
+    await run(f.deleteFile, outsider, { id: dropped.id })
+    await put(me.member, "theirs.txt", "theirs")
+
+    const { files } = await run<Exported>(exp.exportMyFiles, outsider)
+    expect(files.map((x) => x.path)).toEqual([
+      "exp-docs/inner/deep.txt",
+      "top.txt",
+    ])
+    const response = await fetch(await files[0].address())
+    expect(await response.text()).toBe("deep")
+    // Someone else's files never show, and a service or agent is refused.
+    const theirs = (
+      await run<Exported>(exp.exportMyFiles, me.member)
+    ).files.map((x) => x.path)
+    expect(theirs).toContain("theirs.txt")
+    expect(theirs).not.toContain("top.txt")
+    await refused(
+      run(exp.exportMyFiles, { ...robot, agent: "account" as const })
+    )
+  }
+)
+
+test.skipIf(!url)(
+  "a download spike warns admins once and re-arms",
+  async () => {
+    const usage = await import("@/lib/actions/files-usage")
+    const { viewer } = me
+    const mails = () =>
+      db
+        .select({ to: schema.mailOutbox.to })
+        .from(schema.mailOutbox)
+        .where(eq(schema.mailOutbox.kind, "cloud_volume"))
+    const burst = (n: number) =>
+      db
+        .insert(schema.cloudAccessEvents)
+        .values(Array.from({ length: n }, () => ({ kind: "download" })))
+    await db.delete(schema.cloudAccessEvents)
+    await db.delete(schema.cloudWarnings)
+    await db
+      .delete(schema.mailOutbox)
+      .where(eq(schema.mailOutbox.kind, "cloud_volume"))
+    await db
+      .insert(schema.admins)
+      .values({ userId: viewer.userId, app: "portal" })
+      .onConflictDoNothing()
+    try {
+      await burst(150)
+      await usage.recordAccess(db, {
+        kind: "download",
+        userId: me.owner.userId,
+      })
+      expect(await mails()).toHaveLength(0)
+      await burst(60)
+      await usage.recordAccess(db, {
+        kind: "download",
+        userId: me.owner.userId,
+      })
+      const sent = await mails()
+      expect(sent).toHaveLength(1)
+      expect(sent[0].to).toContain(`viewer@${TAG}.test`)
+      // A second spike while raised sends nothing.
+      await usage.recordAccess(db, {
+        kind: "download",
+        userId: me.owner.userId,
+      })
+      expect(await mails()).toHaveLength(1)
+      // Back under the line: the warning clears, and the next spike warns again.
+      await db.delete(schema.cloudAccessEvents)
+      await usage.checkVolume()
+      await burst(250)
+      await usage.checkVolume()
+      expect(await mails()).toHaveLength(2)
+    } finally {
+      await db
+        .delete(schema.admins)
+        .where(eq(schema.admins.userId, viewer.userId))
+    }
   }
 )
