@@ -18,6 +18,7 @@ import { account, user } from "@/lib/db/auth-schema"
 import { chatCalls } from "@/lib/db/chat-calls"
 import { agents, chatChannels, chatMembers, chatMessages } from "@/lib/db/chat"
 import { announcements } from "@/lib/db/bulletin"
+import { agentAvatars, memberAvatars } from "@/lib/db/avatars"
 import { inboxSettings } from "@/lib/db/inbox"
 import {
   apnsBadgeQueue,
@@ -275,12 +276,37 @@ const preview = (text: string) => {
 
 type Item = typeof pushQueue.$inferSelect
 
+/** Which chat message an app push is about and who sent it (issue 816), so
+ * the app can reply or mark it read from the notification and show the
+ * sender's picture. Only the app gets it; web push stays as it is. */
+export type ChatPushInfo = {
+  channel_id: string
+  seq: number
+  thread_root_id: string | null
+  channel_kind: "dm" | "public" | "private"
+  channel_name: string | null
+  author: {
+    id: string
+    kind: "member" | "agent"
+    display_name: string
+    avatar: string | null
+  } | null
+}
+
+/** The category of a chat push to the app: iOS shows the app's Reply and
+ * Mark as read actions for it. */
+export const CHAT_CATEGORY = "chat-message"
+
 /** What one queued push says, or null when it should not go out. */
 async function compose(
   item: Item,
   showText: boolean
 ): Promise<
-  (PushPayload & { call?: { id: string; channelId: string } }) | null
+  | (PushPayload & {
+      call?: { id: string; channelId: string }
+      chat?: ChatPushInfo
+    })
+  | null
 > {
   if (Date.now() - item.createdAt.getTime() > STALE_MS) return null
   if (item.kind === "announcement") {
@@ -312,6 +338,10 @@ async function compose(
       authorId: sql<
         string | null
       >`coalesce(${chatMessages.authorAgentId}, ${chatMessages.authorUserId})`,
+      authorAgentId: chatMessages.authorAgentId,
+      avatar: sql<
+        string | null
+      >`coalesce(${agentAvatars.version}, ${memberAvatars.version})`,
       owner: sql<
         string | null
       >`(select u.name from users u where u.id = ${agents.ownerId})`,
@@ -322,6 +352,14 @@ async function compose(
     .innerJoin(chatChannels, eq(chatChannels.id, chatMessages.channelId))
     .leftJoin(user, eq(user.id, chatMessages.authorUserId))
     .leftJoin(agents, eq(agents.id, chatMessages.authorAgentId))
+    .leftJoin(
+      memberAvatars,
+      eq(memberAvatars.userId, chatMessages.authorUserId)
+    )
+    .leftJoin(
+      agentAvatars,
+      eq(agentAvatars.agentId, chatMessages.authorAgentId)
+    )
     .leftJoin(
       chatMembers,
       and(
@@ -348,12 +386,28 @@ async function compose(
   // A reply opens at itself, its quote above it.
   const url = `/chat/${m.channelId}` + (m.rootId ? `?m=${m.seq}` : "")
   const tag = `chat:${m.channelId}`
+  const chat: ChatPushInfo = {
+    channel_id: m.channelId,
+    seq: m.seq,
+    thread_root_id: m.rootId,
+    channel_kind: m.kind as ChatPushInfo["channel_kind"],
+    channel_name: m.kind === "dm" ? null : m.channel,
+    author: m.authorId
+      ? {
+          id: m.authorId,
+          kind: m.authorAgentId ? "agent" : "member",
+          display_name: who,
+          avatar: m.avatar,
+        }
+      : null,
+  }
   if (item.kind === "task")
     return {
       title: who,
       body: said(showText ? preview(m.title ?? text) : "派了工作給你"),
       url: `/chat/${m.channelId}?m=${m.seq}`,
       tag,
+      chat,
     }
   if (item.kind === "mention" && m.kind !== "dm")
     return {
@@ -361,6 +415,7 @@ async function compose(
       body: said(showText ? preview(text) : "在訊息裡提到你"),
       url,
       tag,
+      chat,
     }
   // The message that announced a direct-message call still going on: the
   // push opens the call. Its row may not name the message yet.
@@ -390,6 +445,7 @@ async function compose(
     body: said(showText ? preview(text) : "傳了訊息給你"),
     url,
     tag,
+    chat,
   }
 }
 
@@ -449,9 +505,9 @@ export async function sendQueued() {
         { userId: item.userId, via: "web" },
         {}
       ).catch(() => null)
-      const { call, ...shown } = composed
+      const { call, chat, ...shown } = composed
       const payload = { ...shown, badge: unread?.count }
-      for (const phone of phones) await pushToApp(phone, payload, call)
+      for (const phone of phones) await pushToApp(phone, payload, call, chat)
       for (const target of pushConfigured() ? mine : []) {
         const result = await sendPush(target, payload)
         if (result === "sent")
@@ -585,13 +641,31 @@ async function phonesSignedIn(phones: (typeof apnsDevices.$inferSelect)[]) {
   return kept
 }
 
+/** The payload of a notification to the app. A chat message also carries
+ * its category, mutable-content (the app's Notification Service Extension
+ * adds the sender's picture) and which message it is (issue 816). */
+export function appAlertPayload(payload: PushPayload, chat?: ChatPushInfo) {
+  return {
+    aps: {
+      alert: { title: payload.title, body: payload.body },
+      sound: "default",
+      "thread-id": payload.tag,
+      ...(payload.badge === undefined ? {} : { badge: payload.badge }),
+      ...(chat ? { category: CHAT_CATEGORY, "mutable-content": 1 } : {}),
+    },
+    url: payload.url,
+    ...(chat ? { chat } : {}),
+  }
+}
+
 /** One push to an install of the iOS app: an incoming call through PushKit
  * when the app has a VoIP token (it rings like a phone call), anything else
  * as a notification. */
 async function pushToApp(
   phone: typeof apnsDevices.$inferSelect,
   payload: PushPayload,
-  call: { id: string; channelId: string } | undefined
+  call: { id: string; channelId: string } | undefined,
+  chat: ChatPushInfo | undefined
 ) {
   const voip = !!(call && phone.voipToken)
   const result = await sendApns(
@@ -611,15 +685,7 @@ async function pushToApp(
           server: phone.server as "sandbox" | "production",
           type: "alert",
           collapseId: payload.tag,
-          payload: {
-            aps: {
-              alert: { title: payload.title, body: payload.body },
-              sound: "default",
-              "thread-id": payload.tag,
-              ...(payload.badge === undefined ? {} : { badge: payload.badge }),
-            },
-            url: payload.url,
-          },
+          payload: appAlertPayload(payload, chat),
         }
   )
   if (result === "sent")
