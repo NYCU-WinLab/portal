@@ -8080,7 +8080,7 @@
   {
     "name": "get_file_download",
     "title": "下載雲端檔案",
-    "description": "An address that downloads one file of any size from the lab's own cloud, for a browser or curl. It works for 5 minutes for anyone who has it, so pass it on to nobody; use create_file_link to share.",
+    "description": "An address that downloads one file of any size from the lab's own cloud, for a browser or curl. It works for 5 minutes for anyone who has it, so pass it on to nobody; use create_file_link to share. A member may start at most 100 downloads per hour; beyond that it is refused.",
     "kind": "query",
     "app": "cloud",
     "hash": "e0dd83e9b7188cf3",

@@ -4,12 +4,14 @@ import { db, type Db } from "@/lib/db"
 import { cloudAccessEvents as events } from "@/lib/db/schema"
 
 // How often files are downloaded and links opened (issue 737). Counted in
-// Postgres here, not in the file service, which has no database. No limits
-// yet: this only records and counts.
+// Postgres here, not in the file service, which has no database.
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0]
 
 export type AccessKind = "download" | "link_open" | "link_download"
+
+/** Downloads one member may start per rolling hour (issue 738). */
+export const DOWNLOADS_PER_HOUR = 100
 
 const KEEP_DAYS = 30
 /** Old rows a single insert removes at most, so it stays cheap. */

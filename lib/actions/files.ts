@@ -7,7 +7,11 @@ import { announceChange } from "@/lib/actions/changes"
 import { type Actor, defineAction, Refusal } from "@/lib/actions/define"
 import { recordFileEvent } from "@/lib/actions/files-events"
 import { checkSpace, requireSpace } from "@/lib/actions/files-space"
-import { recordAccess } from "@/lib/actions/files-usage"
+import {
+  countAccess,
+  DOWNLOADS_PER_HOUR,
+  recordAccess,
+} from "@/lib/actions/files-usage"
 import { bytes } from "@/lib/bytes"
 import { db, type Db } from "@/lib/db"
 import {
@@ -527,13 +531,20 @@ export const getFileDownload = defineAction({
   name: "get_file_download",
   title: "下載雲端檔案",
   description:
-    "An address that downloads one file of any size from the lab's own cloud, for a browser or curl. It works for 5 minutes for anyone who has it, so pass it on to nobody; use create_file_link to share.",
+    "An address that downloads one file of any size from the lab's own cloud, for a browser or curl. It works for 5 minutes for anyone who has it, so pass it on to nobody; use create_file_link to share. A member may start at most 100 downloads per hour; beyond that it is refused.",
   kind: "query",
   input: z.object({ id: nodeId }),
   run: async (actor, { id }) => {
     requireCloud(actor)
     const { node } = await access(actor, id, "viewer")
     if (node.kind !== "file") throw new Refusal("資料夾不能下載")
+    const recent = await countAccess({
+      userId: actor.userId,
+      kind: "download",
+      since: new Date(Date.now() - 3600e3),
+    })
+    if (recent >= DOWNLOADS_PER_HOUR)
+      throw new Refusal("下載太頻繁，請稍後再試")
     const url = await downloadUrl(node.objectId!, node.name)
     await recordAccess(db, { kind: "download", userId: actor.userId })
     return {

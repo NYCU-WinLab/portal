@@ -712,6 +712,22 @@ test.skipIf(!url)("a download and a link open each add one row", async () => {
   expect(await mine("download")).toBe(before + 2)
 })
 
+test.skipIf(!url)("downloads are limited per member per hour", async () => {
+  const usage = await import("@/lib/actions/files-usage")
+  const { editor, member } = me
+  const file = await put(editor, "limited.txt", "l")
+  await db.insert(schema.cloudAccessEvents).values(
+    Array.from({ length: usage.DOWNLOADS_PER_HOUR - 1 }, () => ({
+      kind: "download" as const,
+      userId: editor.userId,
+    }))
+  )
+  await run(f.getFileDownload, editor, { id: file.id })
+  await refused(run(f.getFileDownload, editor, { id: file.id }), "下載太頻繁")
+  const other = await put(member, "unlimited.txt", "u")
+  await run(f.getFileDownload, member, { id: other.id })
+})
+
 test.skipIf(!url)("without the file service, names stay readable", async () => {
   const file = await put(me.owner, "there.txt", "t")
   const real = process.env.FILES_URL
