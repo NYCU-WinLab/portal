@@ -36,7 +36,7 @@ export default async function ActivityPage({
     cursor: valid ? new Date(valid).toISOString() : undefined,
   })
   return (
-    <CloudScreen actor={actor} place="activity">
+    <CloudScreen place="activity">
       <ChatPane
         title={<Path trail={[{ name: "動態", href: "/cloud/activity" }]} />}
       >

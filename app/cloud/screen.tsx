@@ -2,7 +2,6 @@ import {
   ActivityIcon,
   ChartPieIcon,
   CloudIcon,
-  DownloadIcon,
   FolderIcon,
   HardDriveIcon,
   Trash2Icon,
@@ -15,10 +14,7 @@ import {
   ChannelSection,
 } from "@/components/channel-list"
 import { ChatLayout, type ChatView } from "@/components/chat-layout"
-import { Button } from "@/components/ui/button"
 import { PortalShell } from "@/components/portal-shell"
-import { isAdmin } from "@/lib/actions/authz"
-import { type Actor } from "@/lib/actions/define"
 import { filesConfigured } from "@/lib/files"
 import { nextcloudConfigured } from "@/lib/nextcloud"
 
@@ -61,20 +57,17 @@ export type Place = keyof typeof places
 // Every cloud page, laid out as chat is: the places on the left (the whole
 // screen on a phone at /cloud), the folder beside them, one thing's sharing
 // at the right.
-export async function CloudScreen({
-  actor,
+export function CloudScreen({
   place,
   view = "conversation",
   aside,
   children,
 }: {
-  actor: Actor
   place: Place
   view?: ChatView
   aside?: React.ReactNode
   children: React.ReactNode
 }) {
-  const admin = await isAdmin(actor, "portal")
   const item = (key: Place) => (
     <ChannelItem
       href={places[key].href}
@@ -98,21 +91,9 @@ export async function CloudScreen({
               {item("activity")}
               {item("drive")}
             </ChannelSection>
-            {filesConfigured() && (
-              <div className="p-2">
-                <Button
-                  variant="outline"
-                  className="w-full"
-                  render={<a href="/cloud/export" download />}
-                >
-                  <DownloadIcon />
-                  全部匯出
-                </Button>
-              </div>
-            )}
-            {(admin || nextcloudConfigured()) && (
+            {(filesConfigured() || nextcloudConfigured()) && (
               <ChannelSection title="其他">
-                {admin && item("usage")}
+                {filesConfigured() && item("usage")}
                 {nextcloudConfigured() && (
                   <ChannelItem
                     href={nextcloudPage.href}

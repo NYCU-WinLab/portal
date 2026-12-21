@@ -12,7 +12,7 @@ export default async function SharedPage() {
   const actor = await requireActor("/cloud/shared")
   const { entries } = await runAction(listSharedFiles, actor, {})
   return (
-    <CloudScreen actor={actor} place="shared">
+    <CloudScreen place="shared">
       <FilesPane
         role="viewer"
         trail={[{ name: "共用", href: "/cloud/shared" }]}
