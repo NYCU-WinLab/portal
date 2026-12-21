@@ -5,6 +5,7 @@ import { z } from "zod"
 
 import { announceChange } from "@/lib/actions/changes"
 import { type Actor, defineAction, Refusal } from "@/lib/actions/define"
+import { recordFileEvent } from "@/lib/actions/files-events"
 import { checkSpace, requireSpace } from "@/lib/actions/files-space"
 import { recordAccess } from "@/lib/actions/files-usage"
 import { bytes } from "@/lib/bytes"
@@ -658,6 +659,14 @@ export async function completeUpload(receipt: {
       })
       .returning()
     await touch(tx, upload.parentId)
+    await recordFileEvent(tx, {
+      kind: "upload",
+      actorId: upload.userId,
+      nodeId: node.id,
+      nodeName: node.name,
+      spaceId: node.spaceId,
+      detail: node.parentId,
+    })
     return { state: "stored" as const, node }
   })
 }
@@ -853,6 +862,14 @@ export const moveFile = defineAction({
         .returning()
       await touch(tx, now.node.parentId)
       await touch(tx, into.parentId)
+      await recordFileEvent(tx, {
+        kind: "move",
+        actorId: actor.userId,
+        nodeId: id,
+        nodeName: row.name,
+        spaceId: row.spaceId,
+        detail: into.parentId,
+      })
       return shown(row)
     })
   },
@@ -875,6 +892,13 @@ export const deleteFile = defineAction({
         .set({ trashedAt: new Date() })
         .where(eq(nodes.id, id))
       await touch(tx, now.node.parentId)
+      await recordFileEvent(tx, {
+        kind: "delete",
+        actorId: actor.userId,
+        nodeId: id,
+        nodeName: now.node.name,
+        spaceId: now.node.spaceId,
+      })
       return { id, name: now.node.name, trashed: true }
     })
   },
@@ -937,6 +961,14 @@ export const restoreFile = defineAction({
         .where(eq(nodes.id, id))
         .returning()
       await touch(tx, parentId)
+      await recordFileEvent(tx, {
+        kind: "restore",
+        actorId: actor.userId,
+        nodeId: id,
+        nodeName: row.name,
+        spaceId: row.spaceId,
+        detail: parentId,
+      })
       return { ...shown(row), folder_id: parentId }
     })
   },

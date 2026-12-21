@@ -865,3 +865,52 @@ test.skipIf(!url)(
       .where(eq(schema.chatChannels.id, channel.id))
   }
 )
+
+test.skipIf(!url)(
+  "upload, move, delete and restore each leave one event",
+  async () => {
+    const { owner, outsider } = me
+    const events = async (nodeId: string) =>
+      (
+        await db
+          .select()
+          .from(schema.cloudEvents)
+          .where(eq(schema.cloudEvents.nodeId, nodeId))
+      )
+        .sort((a, b) => a.at.getTime() - b.at.getTime())
+        .map((e) => e.kind)
+    const file = await put(owner, "events.txt", "log me")
+    const [row] = await db
+      .select()
+      .from(schema.cloudNodes)
+      .where(eq(schema.cloudNodes.id, file.id))
+    const [up] = await db
+      .select()
+      .from(schema.cloudEvents)
+      .where(eq(schema.cloudEvents.nodeId, file.id))
+    expect(up).toMatchObject({
+      kind: "upload",
+      actorId: owner.userId,
+      nodeName: "events.txt",
+      spaceId: row.spaceId,
+    })
+
+    const dir = await folder(owner, "events dir")
+    await run(f.moveFile, owner, { id: file.id, folder_id: dir.id })
+    // Moving to where it already is changes nothing, so records nothing.
+    await run(f.moveFile, owner, { id: file.id, folder_id: dir.id })
+    await run(f.deleteFile, owner, { id: file.id })
+    await run(f.restoreFile, owner, { id: file.id })
+    expect(await events(file.id)).toEqual([
+      "upload",
+      "move",
+      "delete",
+      "restore",
+    ])
+
+    // A refused operation leaves no event.
+    await gone(run(f.deleteFile, outsider, { id: file.id }))
+    await gone(run(f.moveFile, outsider, { id: file.id, folder_id: null }))
+    expect(await events(file.id)).toHaveLength(4)
+  }
+)
