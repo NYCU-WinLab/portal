@@ -2,6 +2,7 @@
 # The image as deployed: it starts on an empty directory, refuses a call
 # without a ticket, and does not start without its keys.
 set -euo pipefail
+# hop-check.sh (the mount runs over the tunnel) is manual on the host: CI has no NFS mount.
 cd "$(dirname "$0")"
 FILES_STORAGE=$(mktemp -d)
 chmod 777 "$FILES_STORAGE"
