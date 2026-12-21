@@ -129,8 +129,9 @@ async function indexOne(): Promise<boolean> {
 // the indexer) may be bundled apart, each with its own copy of this module,
 // so the state hangs on globalThis: a wake from either reaches the one loop.
 type IndexerState = { started: boolean; running: boolean; again: boolean }
-const indexer = ((globalThis as { cloudTextIndexer?: IndexerState })
-  .cloudTextIndexer ??= { started: false, running: false, again: false })
+const indexer = ((
+  globalThis as { cloudTextIndexer?: IndexerState }
+).cloudTextIndexer ??= { started: false, running: false, again: false })
 
 /** Reads every file that waits, one at a time. Called again while it runs,
  * it goes round once more when done. */
