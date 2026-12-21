@@ -1,9 +1,9 @@
 import { getSessionCookie } from "better-auth/cookies"
 import { NextResponse, type NextRequest } from "next/server"
 
-/** Picture routes that also take the lab app's token (issue 783). */
+/** Picture and file routes that also take the lab app's token (issues 783, 821). */
 const bearerPictures =
-  /^\/(?:gallery\/media\/[0-9a-f-]{36}\/(?:thumb|large|original|face)|bento\/restaurants\/[^/]+\/menu-image)$/
+  /^\/(?:gallery\/media\/[0-9a-f-]{36}\/(?:thumb|large|original|face)|bento\/restaurants\/[^/]+\/menu-image|chat\/files\/[0-9a-f-]{36}\/(?:thumb|large|full))$/
 
 // A fast first gate: no session cookie, no page. Pages still check the
 // session itself (requireActor); a cookie alone proves nothing.
