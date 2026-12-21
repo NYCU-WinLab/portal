@@ -6,7 +6,7 @@ import { z } from "zod"
 import { announceChange } from "@/lib/actions/changes"
 import { type Actor, defineAction, Refusal } from "@/lib/actions/define"
 import { recordFileEvent } from "@/lib/actions/files-events"
-import { checkSpace, requireSpace } from "@/lib/actions/files-space"
+import { checkSpace, requireSpace, spaceLeft } from "@/lib/actions/files-space"
 import {
   countAccess,
   DOWNLOADS_PER_HOUR,
@@ -916,6 +916,48 @@ export const cancelFileUpload = defineAction({
   },
 })
 
+export const getFileUpload = defineAction({
+  name: "get_file_upload",
+  title: "上傳狀態",
+  description:
+    "Where an upload the signed-in member started with start_file_upload stands: done, with the file it became (id, name, size, sha256; the name may have a number when it was taken); open, with its size and when it expires (continue it with renew_file_upload); or gone, when it was cancelled, expired or its file was deleted.",
+  kind: "query",
+  input: z.object({ upload_id: uploadId }),
+  run: async (actor, { upload_id }) => {
+    requireCloud(actor)
+    const [open] = await db
+      .select()
+      .from(uploads)
+      .where(and(eq(uploads.id, upload_id), eq(uploads.userId, actor.userId)))
+    if (open)
+      return {
+        state: "open" as const,
+        size: open.size,
+        expires_at: open.expiresAt.toISOString(),
+      }
+    const [file] = await db
+      .select()
+      .from(nodes)
+      .where(
+        and(
+          eq(nodes.objectId, upload_id),
+          eq(nodes.createdBy, actor.userId),
+          isNull(nodes.trashedAt)
+        )
+      )
+    if (!file) return { state: "gone" as const }
+    return {
+      state: "done" as const,
+      file: {
+        id: file.id,
+        name: file.name,
+        size: file.size,
+        sha256: file.sha256!,
+      },
+    }
+  },
+})
+
 export const renameFile = defineAction({
   name: "rename_file",
   title: "重新命名",
@@ -1098,20 +1140,24 @@ export const getMyCloudUsage = defineAction({
   name: "get_my_cloud_usage",
   title: "我的雲端用量",
   description:
-    "How much of their own space in the lab's own cloud the signed-in member uses: stored (their files, trash included, plus unfinished uploads) and limit, in bytes. Uploads past the limit are refused.",
+    "How much of their own space in the lab's own cloud the signed-in member uses: stored (their files, trash included, plus unfinished uploads) and limit, in bytes. Uploads past the limit are refused. available is what one more upload may take now: their own room, or less when the whole cloud is nearly full; max_file is the largest single file.",
   kind: "query",
   input: z.object({}),
   run: async (actor) => {
     requireCloud(actor)
     const spaceId = await ownSpace(actor)
     const limit = maxMemberBytes()
-    if (!spaceId) return { stored: 0, limit }
-    const [{ used }] = (
-      await db.execute<{ used: string }>(sql`
-        select (select coalesce(sum(size), 0) from ${nodes} where space_id = ${spaceId})
-             + (select coalesce(sum(size), 0) from ${uploads} where space_id = ${spaceId}) as used`)
-    ).rows
-    return { stored: Number(used), limit }
+    let stored = 0
+    if (spaceId) {
+      const [{ used }] = (
+        await db.execute<{ used: string }>(sql`
+          select (select coalesce(sum(size), 0) from ${nodes} where space_id = ${spaceId})
+               + (select coalesce(sum(size), 0) from ${uploads} where space_id = ${spaceId}) as used`)
+      ).rows
+      stored = Number(used)
+    }
+    const available = Math.max(0, Math.min(limit - stored, await spaceLeft()))
+    return { stored, limit, available, max_file: maxFileBytes() }
   },
 })
 

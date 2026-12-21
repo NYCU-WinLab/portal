@@ -106,7 +106,14 @@ function representation(
       "portal-profile",
       "portal-developers",
     ],
-    optionalClientScopes: spec.restricted.map((s) => RESTRICTED_SCOPES[s]),
+    // An application approved for cloud may also keep a member's files
+    // reachable after they leave (issue 721: meet uploads a recording hours
+    // after the room opened). The member still consents to it, and revoking
+    // the consent ends the offline session at once.
+    optionalClientScopes: [
+      ...spec.restricted.map((s) => RESTRICTED_SCOPES[s]),
+      ...(spec.restricted.includes("cloud") ? ["offline_access"] : []),
+    ],
     attributes: {
       "pkce.code.challenge.method": "S256",
       "oauth2.device.authorization.grant.enabled": "false",

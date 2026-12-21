@@ -5357,6 +5357,100 @@
     ],
     "type": "object"
   },
+  "get_file_upload": {
+    "anyOf": [
+      {
+        "additionalProperties": false,
+        "properties": {
+          "expires_at": {
+            "type": "null"
+          },
+          "file": {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string"
+              },
+              "size": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "size",
+              "sha256"
+            ],
+            "type": "object"
+          },
+          "size": {
+            "type": "null"
+          },
+          "state": {
+            "const": "done",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "file"
+        ],
+        "type": "object"
+      },
+      {
+        "additionalProperties": false,
+        "properties": {
+          "expires_at": {
+            "type": "null"
+          },
+          "file": {
+            "type": "null"
+          },
+          "size": {
+            "type": "null"
+          },
+          "state": {
+            "const": "gone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "type": "object"
+      },
+      {
+        "additionalProperties": false,
+        "properties": {
+          "expires_at": {
+            "type": "string"
+          },
+          "file": {
+            "type": "null"
+          },
+          "size": {
+            "type": "number"
+          },
+          "state": {
+            "const": "open",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "size",
+          "expires_at"
+        ],
+        "type": "object"
+      }
+    ]
+  },
   "get_inbox_settings": {
     "additionalProperties": false,
     "properties": {
@@ -6873,7 +6967,13 @@
   "get_my_cloud_usage": {
     "additionalProperties": false,
     "properties": {
+      "available": {
+        "type": "number"
+      },
       "limit": {
+        "type": "number"
+      },
+      "max_file": {
         "type": "number"
       },
       "stored": {
@@ -6882,7 +6982,9 @@
     },
     "required": [
       "stored",
-      "limit"
+      "limit",
+      "available",
+      "max_file"
     ],
     "type": "object"
   },
@@ -22686,6 +22788,22 @@
     ],
     "type": "object"
   },
+  "set_developer_app_recordings": {
+    "additionalProperties": false,
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "posts_recordings": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "id",
+      "posts_recordings"
+    ],
+    "type": "object"
+  },
   "set_door_playlist": {
     "additionalProperties": false,
     "properties": {
@@ -23135,6 +23253,21 @@
       "id",
       "shares",
       "link"
+    ],
+    "type": "object"
+  },
+  "share_recording_to_chat": {
+    "additionalProperties": false,
+    "properties": {
+      "channel_id": {
+        "type": "string"
+      },
+      "message_id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "channel_id"
     ],
     "type": "object"
   },

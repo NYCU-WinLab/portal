@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, mock, test } from "bun:test"
-import { randomBytes } from "node:crypto"
+import { createHash, randomBytes } from "node:crypto"
 import { once } from "node:events"
 import { mkdtemp, rm } from "node:fs/promises"
 import type { AddressInfo } from "node:net"
@@ -29,7 +29,13 @@ if (url) {
     ...keycloak,
     enabledAccountIds: async () => new Set([sub("a"), sub("b")]),
     systemAccountIds: async () => new Set<string>(),
-    projectGroups: async () => [],
+    projectGroups: async () =>
+      ["proj", "other"].map((key) => ({
+        id: `${TAG}-${key}-id`,
+        name: `${TAG}-${key}`,
+        label: key,
+        gitlabPath: null,
+      })),
     getKeycloakUserGroupPaths: async () => [],
   }))
   const member = await import("@/lib/auth/member")
@@ -186,6 +192,19 @@ afterAll(async () => {
   if (!url) return
   close()
   const members = Object.values(ids)
+  await db
+    .delete(schema.mailOutbox)
+    .where(eq(schema.mailOutbox.kind, "cloud_recording"))
+  await db.delete(schema.chatChannels).where(
+    inArray(
+      schema.chatChannels.dmKey,
+      members.map((id) => `u:${id}`)
+    )
+  )
+  for (const key of ["proj", "other"])
+    await db
+      .delete(schema.chatChannels)
+      .where(eq(schema.chatChannels.groupSlug, `${TAG}-${key}`))
   const spaces = db
     .select({ id: schema.cloudSpaces.id })
     .from(schema.cloudSpaces)
@@ -350,5 +369,199 @@ test.skipIf(!url)(
     } finally {
       left.delete(ids.a)
     }
+  }
+)
+
+test.skipIf(!url)(
+  "a cloud token sees its room and tells the member's own project",
+  async () => {
+    const bearer = await token()
+    const usage = await post("get_my_cloud_usage", bearer)
+    expect(usage.status).toBe(200)
+    expect(usage.body.available).toBeGreaterThan(0)
+    expect(usage.body.available).toBeLessThanOrEqual(usage.body.limit)
+
+    // a is in the project's channel; nobody is in the other one.
+    const channel = async (key: string, members: string[]) => {
+      const [row] = await db
+        .insert(schema.chatChannels)
+        .values({ kind: "private", name: key, groupSlug: `${TAG}-${key}` })
+        .returning({ id: schema.chatChannels.id })
+      for (const userId of members)
+        await db
+          .insert(schema.chatMembers)
+          .values({ channelId: row.id, userId })
+      return row.id
+    }
+    const project = await channel("proj", [ids.a])
+    await channel("other", [])
+    const messagesIn = (id: string) =>
+      db
+        .select()
+        .from(schema.chatMessages)
+        .where(eq(schema.chatMessages.channelId, id))
+    const sharesOf = (id: string) =>
+      db
+        .select()
+        .from(schema.cloudShares)
+        .where(eq(schema.cloudShares.nodeId, id))
+
+    const mine = await upload(ids.a, "meeting.mp4", "recording")
+    // Only an application a portal admin let post recordings may: the
+    // cloud scope alone does not.
+    const first = {
+      id: mine.id,
+      title: "週會",
+      client_ref: crypto.randomUUID(),
+    }
+    expect((await post("share_recording_to_chat", bearer, first)).status).toBe(
+      403
+    )
+    await db
+      .update(schema.developerApps)
+      .set({ postsRecordings: true })
+      .where(eq(schema.developerApps.id, apps.cloud))
+    const self = await post("share_recording_to_chat", bearer, {
+      id: mine.id,
+      title: "週會 @all https://portal.winlab.tw/cloud [x](y)",
+      client_ref: `${TAG}-self`,
+    })
+    expect(self.status).toBe(200)
+    const [own] = await db
+      .select({ id: schema.chatChannels.id })
+      .from(schema.chatChannels)
+      .where(eq(schema.chatChannels.dmKey, `u:${ids.a}`))
+    expect(self.body.channel_id).toBe(own.id)
+    expect(await sharesOf(mine.id)).toEqual([])
+
+    const [noted] = await messagesIn(self.body.channel_id)
+    // The portal's words, with the title as plain words: no mention, link
+    // or card beyond the file's own.
+    expect(noted.body).toBe(
+      "會議錄影：週會 all https portal winlab tw cloud x y"
+    )
+    expect(noted.refs).toEqual([{ kind: "file", id: mine.id }])
+    const sent = { id: mine.id, group: `${TAG}-proj`, title: "週會" }
+    for (let i = 0; i < 2; i++) {
+      const answer = await post("share_recording_to_chat", bearer, {
+        ...sent,
+        client_ref: `${TAG}-proj`,
+      })
+      expect(answer.status).toBe(200)
+    }
+    const posted = await messagesIn(project)
+    expect(posted.length).toBe(1)
+    expect(posted[0].authorUserId).toBe(ids.a)
+    expect(posted[0].origin).toBe("agent")
+    expect(posted[0].refs).toEqual([{ kind: "file", id: mine.id }])
+    const shared = await sharesOf(mine.id)
+    expect(shared.map((x) => [x.groupId, x.role])).toEqual([
+      [`${TAG}-proj-id`, "viewer"],
+    ])
+
+    // Not a channel a is in, not a's file, not a file: nothing is shared.
+    const refused = [
+      { ...sent, group: `${TAG}-other` },
+      { ...sent, group: `${TAG}-nowhere` },
+      { ...sent, id: (await upload(ids.b, "theirs.mp4", "b")).id },
+    ]
+    for (const input of refused) {
+      const answer = await post("share_recording_to_chat", bearer, {
+        ...input,
+        client_ref: crypto.randomUUID(),
+      })
+      expect(answer.status).toBe(400)
+    }
+    expect((await sharesOf(mine.id)).length).toBe(1)
+    const folder = await post("create_folder", bearer, {
+      name: "Meet 錄影",
+      folder_id: null,
+    })
+    const notFile = await post("share_recording_to_chat", bearer, {
+      id: folder.body.id,
+      title: "x",
+      client_ref: crypto.randomUUID(),
+    })
+    expect(notFile.status).toBe(400)
+
+    // A note alone goes only to the member's own dm.
+    const note = {
+      title: "週會",
+      reason: "no_space",
+      client_ref: crypto.randomUUID(),
+    }
+    const alone = await post("share_recording_to_chat", bearer, note)
+    expect(alone.status).toBe(200)
+    expect(alone.body.channel_id).toBe(own.id)
+    // Mailed to the member alone, without the meeting's title; once.
+    const mails = await db
+      .select()
+      .from(schema.mailOutbox)
+      .where(eq(schema.mailOutbox.kind, "cloud_recording"))
+    const toA = mails.filter((m) => m.to.includes(`a@${TAG}.test`))
+    expect(toA.length).toBe(1)
+    expect(toA[0].to).toEqual([`a@${TAG}.test`])
+    expect(toA[0].text).not.toContain("週會")
+    expect(
+      (await post("share_recording_to_chat", bearer, note)).body.message_id
+    ).toBe(alone.body.message_id)
+    expect(
+      (
+        await db
+          .select()
+          .from(schema.mailOutbox)
+          .where(eq(schema.mailOutbox.kind, "cloud_recording"))
+      ).filter((m) => m.to.includes(`a@${TAG}.test`)).length
+    ).toBe(1)
+    const said = (await messagesIn(own.id)).map((m) => m.body)
+    expect(said).toContain(
+      "會議錄影「週會」沒存進你的雲端（雲端空間不夠），先留在原本的地方，沒有刪除。"
+    )
+    // A reason with a file, or neither, is refused.
+    for (const input of [
+      { ...note, id: mine.id },
+      { title: "週會", client_ref: crypto.randomUUID() },
+    ])
+      expect(
+        (await post("share_recording_to_chat", bearer, input)).status
+      ).toBe(400)
+    const toGroup = await post("share_recording_to_chat", bearer, {
+      ...note,
+      group: `${TAG}-proj`,
+      client_ref: crypto.randomUUID(),
+    })
+    expect(toGroup.status).toBe(400)
+  }
+)
+
+test.skipIf(!url)(
+  "a cloud token follows its own upload to the file it became",
+  async () => {
+    const bearer = await token()
+    const started = await post("start_file_upload", bearer, {
+      name: "long-meeting.mp4",
+      folder_id: null,
+      size: 5,
+    })
+    expect(started.status).toBe(200)
+    const id = started.body.upload_id
+    const open = await post("get_file_upload", bearer, { upload_id: id })
+    expect(open.body).toMatchObject({ state: "open", size: 5 })
+    const someoneElse = await token({ sub: sub("b") })
+    const theirs = await post("get_file_upload", someoneElse, { upload_id: id })
+    expect(theirs.body).toEqual({ state: "gone" })
+
+    const sha256 = createHash("sha256").update("hello").digest("hex")
+    await f.completeUpload({ id, size: 5, sha256 })
+    const done = await post("get_file_upload", bearer, { upload_id: id })
+    expect(done.body).toMatchObject({
+      state: "done",
+      file: { name: "long-meeting.mp4", size: 5, sha256 },
+    })
+    const info = await post("get_file_info", bearer, { id: done.body.file.id })
+    expect(info.status).toBe(200)
+    expect(
+      (await post("get_file_upload", someoneElse, { upload_id: id })).body
+    ).toEqual({ state: "gone" })
   }
 )

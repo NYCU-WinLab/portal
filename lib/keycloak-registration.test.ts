@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test"
 import {
   deleteClientAsAdmin,
   deleteClientOrAdmin,
+  registerClient,
   reissueRegistrationToken,
 } from "@/lib/keycloak-registration"
 
@@ -139,4 +140,32 @@ test("delete with another registrar failure still throws", async () => {
       : new Response(null, { status: 500 })
   )
   expect(deleteClientOrAdmin("app-1", "rat")).rejects.toThrow("DELETE 500")
+})
+
+test("only an application approved for cloud may ask for offline access", async () => {
+  const bodies: { optionalClientScopes: string[] }[] = []
+  globalThis.fetch = (async (
+    input: string | URL | Request,
+    init?: RequestInit
+  ) => {
+    if (String(input).endsWith("/protocol/openid-connect/token"))
+      return Response.json({ access_token: "registrar-token" })
+    bodies.push(JSON.parse(String(init?.body)))
+    return Response.json({ registrationAccessToken: "rat" }, { status: 201 })
+  }) as typeof fetch
+  const spec = {
+    clientId: "app-1",
+    name: "App",
+    description: "",
+    public: true,
+    redirectUris: ["https://app.example.test/cb"],
+    on: true,
+  }
+  await registerClient({ ...spec, restricted: ["name"] })
+  await registerClient({ ...spec, restricted: ["cloud"] })
+  expect(bodies[0].optionalClientScopes).toEqual(["portal-name"])
+  expect(bodies[1].optionalClientScopes).toEqual([
+    "portal-cloud",
+    "offline_access",
+  ])
 })

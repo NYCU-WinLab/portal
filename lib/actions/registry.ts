@@ -212,6 +212,7 @@ import {
   revokeMyAuthorization,
   rotateDeveloperSecret,
   setDeveloperAppEnabled,
+  setDeveloperAppRecordings,
   updateDeveloperApp,
 } from "@/lib/actions/developers"
 import {
@@ -223,6 +224,7 @@ import {
 } from "@/lib/actions/cloud"
 import {
   cancelFileUpload,
+  getFileUpload,
   createFolder,
   deleteFile,
   getFile,
@@ -241,6 +243,7 @@ import {
   startFileUpload,
   uploadFile,
 } from "@/lib/actions/files"
+import { shareRecordingToChat } from "@/lib/actions/files-chat"
 import { listFileEvents } from "@/lib/actions/files-events"
 import { exportMyFiles } from "@/lib/actions/files-export"
 import { getCloudUsage } from "@/lib/actions/files-space"
@@ -997,6 +1000,7 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       updateDeveloperApp,
       rotateDeveloperSecret,
       setDeveloperAppEnabled,
+      setDeveloperAppRecordings,
       deleteDeveloperApp,
       moveDeveloperAppToKeycloak,
       recoverDeveloperAppToken,
@@ -1108,6 +1112,7 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       startFileUpload,
       renewFileUpload,
       cancelFileUpload,
+      getFileUpload,
       renameFile,
       moveFile,
       deleteFile,
@@ -1117,6 +1122,7 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       listFileShares,
       shareFile,
       unshareFile,
+      shareRecordingToChat,
       createFileLink,
       removeFileLink,
       getCloudUsage,
