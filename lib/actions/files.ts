@@ -546,6 +546,15 @@ export const getFileDownload = defineAction({
     if (recent >= DOWNLOADS_PER_HOUR)
       throw new Refusal("下載太頻繁，請稍後再試")
     const url = await downloadUrl(node.objectId!, node.name)
+    // Not one transaction: recordAccess checks the volume on another
+    // connection, which a held transaction would wait on.
+    await recordFileEvent(db, {
+      kind: "download",
+      actorId: actor.userId,
+      nodeId: node.id,
+      nodeName: node.name,
+      spaceId: node.spaceId,
+    })
     await recordAccess(db, { kind: "download", userId: actor.userId })
     return {
       name: node.name,
