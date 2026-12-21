@@ -8198,6 +8198,121 @@
     }
   },
   {
+    "name": "get_file_upload",
+    "title": "上傳狀態",
+    "description": "Where an upload the signed-in member started with start_file_upload stands: done, with the file it became (id, name, size, sha256; the name may have a number when it was taken); open, with its size and when it expires (continue it with renew_file_upload); or gone, when it was cancelled, expired or its file was deleted.",
+    "kind": "query",
+    "app": "cloud",
+    "hash": "9bf18edff6b68b15",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "upload_id": {
+          "pattern": "^[0-9a-f]{32}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "upload_id"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "anyOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "expires_at": {
+              "type": "null"
+            },
+            "file": {
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "sha256": {
+                  "type": "string"
+                },
+                "size": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "size",
+                "sha256"
+              ],
+              "type": "object"
+            },
+            "size": {
+              "type": "null"
+            },
+            "state": {
+              "const": "done",
+              "type": "string"
+            }
+          },
+          "required": [
+            "state",
+            "file"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "expires_at": {
+              "type": "null"
+            },
+            "file": {
+              "type": "null"
+            },
+            "size": {
+              "type": "null"
+            },
+            "state": {
+              "const": "gone",
+              "type": "string"
+            }
+          },
+          "required": [
+            "state"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "expires_at": {
+              "type": "string"
+            },
+            "file": {
+              "type": "null"
+            },
+            "size": {
+              "type": "number"
+            },
+            "state": {
+              "const": "open",
+              "type": "string"
+            }
+          },
+          "required": [
+            "state",
+            "size",
+            "expires_at"
+          ],
+          "type": "object"
+        }
+      ]
+    }
+  },
+  {
     "name": "get_inbox_settings",
     "title": "看收件匣設定",
     "description": "The member's inbox settings: mail_messages and mail_tasks (how they hear of new messages and tasks by mail), push_preview (whether a push to their devices shows the text on the lock screen; off shows only who wrote) and the members they blocked.",

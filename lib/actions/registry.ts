@@ -223,6 +223,7 @@ import {
 } from "@/lib/actions/cloud"
 import {
   cancelFileUpload,
+  getFileUpload,
   createFolder,
   deleteFile,
   getFile,
@@ -1109,6 +1110,7 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       startFileUpload,
       renewFileUpload,
       cancelFileUpload,
+      getFileUpload,
       renameFile,
       moveFile,
       deleteFile,

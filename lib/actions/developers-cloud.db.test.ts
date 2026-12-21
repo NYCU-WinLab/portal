@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, mock, test } from "bun:test"
-import { randomBytes } from "node:crypto"
+import { createHash, randomBytes } from "node:crypto"
 import { once } from "node:events"
 import { mkdtemp, rm } from "node:fs/promises"
 import type { AddressInfo } from "node:net"
@@ -471,5 +471,37 @@ test.skipIf(!url)(
       client_ref: crypto.randomUUID(),
     })
     expect(toGroup.status).toBe(400)
+  }
+)
+
+test.skipIf(!url)(
+  "a cloud token follows its own upload to the file it became",
+  async () => {
+    const bearer = await token()
+    const started = await post("start_file_upload", bearer, {
+      name: "long-meeting.mp4",
+      folder_id: null,
+      size: 5,
+    })
+    expect(started.status).toBe(200)
+    const id = started.body.upload_id
+    const open = await post("get_file_upload", bearer, { upload_id: id })
+    expect(open.body).toMatchObject({ state: "open", size: 5 })
+    const someoneElse = await token({ sub: sub("b") })
+    const theirs = await post("get_file_upload", someoneElse, { upload_id: id })
+    expect(theirs.body).toEqual({ state: "gone" })
+
+    const sha256 = createHash("sha256").update("hello").digest("hex")
+    await f.completeUpload({ id, size: 5, sha256 })
+    const done = await post("get_file_upload", bearer, { upload_id: id })
+    expect(done.body).toMatchObject({
+      state: "done",
+      file: { name: "long-meeting.mp4", size: 5, sha256 },
+    })
+    const info = await post("get_file_info", bearer, { id: done.body.file.id })
+    expect(info.status).toBe(200)
+    expect(
+      (await post("get_file_upload", someoneElse, { upload_id: id })).body
+    ).toEqual({ state: "gone" })
   }
 )

@@ -49,6 +49,7 @@ export const CLOUD_SCOPE_ACTIONS: ReadonlySet<string> = new Set([
   "start_file_upload",
   "renew_file_upload",
   "cancel_file_upload",
+  "get_file_upload",
   "share_file_to_chat",
 ])
 

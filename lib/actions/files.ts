@@ -916,6 +916,48 @@ export const cancelFileUpload = defineAction({
   },
 })
 
+export const getFileUpload = defineAction({
+  name: "get_file_upload",
+  title: "上傳狀態",
+  description:
+    "Where an upload the signed-in member started with start_file_upload stands: done, with the file it became (id, name, size, sha256; the name may have a number when it was taken); open, with its size and when it expires (continue it with renew_file_upload); or gone, when it was cancelled, expired or its file was deleted.",
+  kind: "query",
+  input: z.object({ upload_id: uploadId }),
+  run: async (actor, { upload_id }) => {
+    requireCloud(actor)
+    const [open] = await db
+      .select()
+      .from(uploads)
+      .where(and(eq(uploads.id, upload_id), eq(uploads.userId, actor.userId)))
+    if (open)
+      return {
+        state: "open" as const,
+        size: open.size,
+        expires_at: open.expiresAt.toISOString(),
+      }
+    const [file] = await db
+      .select()
+      .from(nodes)
+      .where(
+        and(
+          eq(nodes.objectId, upload_id),
+          eq(nodes.createdBy, actor.userId),
+          isNull(nodes.trashedAt)
+        )
+      )
+    if (!file) return { state: "gone" as const }
+    return {
+      state: "done" as const,
+      file: {
+        id: file.id,
+        name: file.name,
+        size: file.size,
+        sha256: file.sha256!,
+      },
+    }
+  },
+})
+
 export const renameFile = defineAction({
   name: "rename_file",
   title: "重新命名",

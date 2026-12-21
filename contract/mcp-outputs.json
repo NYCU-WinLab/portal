@@ -5357,6 +5357,100 @@
     ],
     "type": "object"
   },
+  "get_file_upload": {
+    "anyOf": [
+      {
+        "additionalProperties": false,
+        "properties": {
+          "expires_at": {
+            "type": "null"
+          },
+          "file": {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string"
+              },
+              "size": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "size",
+              "sha256"
+            ],
+            "type": "object"
+          },
+          "size": {
+            "type": "null"
+          },
+          "state": {
+            "const": "done",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "file"
+        ],
+        "type": "object"
+      },
+      {
+        "additionalProperties": false,
+        "properties": {
+          "expires_at": {
+            "type": "null"
+          },
+          "file": {
+            "type": "null"
+          },
+          "size": {
+            "type": "null"
+          },
+          "state": {
+            "const": "gone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "type": "object"
+      },
+      {
+        "additionalProperties": false,
+        "properties": {
+          "expires_at": {
+            "type": "string"
+          },
+          "file": {
+            "type": "null"
+          },
+          "size": {
+            "type": "number"
+          },
+          "state": {
+            "const": "open",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "size",
+          "expires_at"
+        ],
+        "type": "object"
+      }
+    ]
+  },
   "get_inbox_settings": {
     "additionalProperties": false,
     "properties": {
