@@ -26,6 +26,11 @@ if (encryption !== "volume" && encryption !== "none-accepted")
   )
 console.log(JSON.stringify({ event: "storage-encryption", value: encryption }))
 
+// The host checks the network path to the storage (files/hop-check.sh) and
+// writes the result here; the service runs only while it passed. "none" is
+// for storage on the machine's own disk, never for a network mount.
+const hopFile = need("FILES_HOP_FILE")
+
 // The most this service ever holds, the same number as the portal's, which
 // counts first: this one holds even if the portal is wrong.
 const totalTb = Number(need("FILES_TOTAL_TB"))
@@ -39,6 +44,7 @@ const { server, start, stop } = createFileService({
   portalOrigin: new URL(need("FILES_PORTAL_ORIGIN")).origin,
   receiptsUrl: need("FILES_RECEIPTS_URL"),
   checkEvery: Number(process.env.FILES_CHECK_MS) || undefined,
+  hopFile: hopFile === "none" ? null : hopFile,
 })
 server.listen(Number(process.env.PORT ?? 8080), () => {
   console.log(JSON.stringify({ event: "listening" }))

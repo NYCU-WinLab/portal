@@ -27,7 +27,7 @@ The one exception is a secret the portal must read back by itself (Google refres
 
 Run these on the host that has the item. Record the date and result here when done, and change the status to `verified`.
 
-- **/cloud files.** Find the device behind the mount of `FILES_STORAGE` (`findmnt -T "$FILES_STORAGE"`). For a local block device, `lsblk -o NAME,TYPE,FSTYPE` must show a `crypt` layer (LUKS) between the disk and the mount. For a network share, the share must be on an encrypted volume on the server, and the link must be encrypted in transit (Kerberos privacy for NFS, or encryption required for SMB).
+- **/cloud files.** Find the device behind the mount of `FILES_STORAGE` (`findmnt -T "$FILES_STORAGE"`). For a local block device, `lsblk -o NAME,TYPE,FSTYPE` must show a `crypt` layer (LUKS) between the disk and the mount. For a network share, the share must be on an encrypted volume on the server. The link to it runs in clear on a private path, an accepted risk that the file service enforces by checking the path (`files/README.md`).
 - **Postgres.** Find the device that holds Docker's volume directory (`docker volume inspect <project>_postgres`, then `findmnt -T <Mountpoint>`), and check the same `crypt` layer with `lsblk`.
 - **Backups.** Open the backup job's settings and confirm that its output is encrypted (for example a repository password in the backup tool, or an encrypted target volume), then try a restore on a scratch machine using only the key holder's key.
 - **Temp music copies.** Run `findmnt -T "${MUSIC_AUDIO_DIR:-/tmp}"` and check the `crypt` layer as above, or confirm the directory is on memory-backed `tmpfs`.

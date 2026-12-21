@@ -1,0 +1,17 @@
+# Checks the network path to the file service's storage (files/hop-check.sh)
+# and writes the result the service reads. Installed by hand on the file host;
+# see files/README.md. Settings in /etc/portal-files/hop.env:
+#   FILES_STORAGE=<mount point>
+#   FILES_HOPS=<the recorded hops, comma separated>
+#   FILES_HOP_STATE=/var/lib/portal-files-hop/state
+[Unit]
+Description=Check the network path to the portal file storage
+Wants=network-online.target
+After=network-online.target remote-fs.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/portal-files/hop.env
+StateDirectory=portal-files-hop
+StateDirectoryMode=0755
+ExecStart=/usr/local/sbin/portal-files-hop-check
