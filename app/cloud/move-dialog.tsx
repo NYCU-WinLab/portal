@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { ArrowUpIcon } from "lucide-react"
+import { ArrowLeftIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import { EmptyState } from "@/components/empty-state"
@@ -52,6 +52,7 @@ export function MoveDialog({
   // Someone else's files start at the folder they shared.
   const top = here && !here.own ? here.trail[0]?.id : null
   const up = here && at !== top && (here.trail.at(-2)?.id ?? null)
+  const upName = here?.trail.at(-2)?.name ?? "我的檔案"
   const label = here?.trail.at(-1)?.name ?? "我的檔案"
   const others = here?.folders.filter((f) => f.id !== id) ?? []
 
@@ -65,12 +66,13 @@ export function MoveDialog({
           {here && at !== top && (
             <Button
               variant="ghost"
-              size="icon"
-              aria-label="上一層"
+              aria-label={`回到${upName}`}
+              className="-ml-4 min-w-0 shrink font-normal text-muted-foreground"
               disabled={pending}
               onClick={() => open(up || null)}
             >
-              <ArrowUpIcon />
+              <ArrowLeftIcon />
+              <span className="max-w-28 truncate">{upName}</span>
             </Button>
           )}
           <span className="truncate font-medium">{here && label}</span>

@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { ArrowUpIcon } from "lucide-react"
+import { ArrowLeftIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import { browse, type Place } from "@/app/cloud/actions"
@@ -69,6 +69,8 @@ export function CloudPicker({
     setChosen([...chosen, file])
   }
 
+  const upName = found?.upName ?? (place === "shared" ? "共用" : "我的檔案")
+
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent sheet className="md:h-144">
@@ -101,11 +103,12 @@ export function CloudPicker({
           <div className="flex min-h-10 items-center gap-2">
             <Button
               variant="ghost"
-              size="icon"
-              aria-label="上一層"
+              aria-label={`回到${upName}`}
+              className="-ml-4 min-w-0 shrink font-normal text-muted-foreground"
               onClick={() => setFolder(found.up)}
             >
-              <ArrowUpIcon />
+              <ArrowLeftIcon />
+              <span className="max-w-28 truncate">{upName}</span>
             </Button>
             <span className="truncate font-medium">{found.here}</span>
           </div>

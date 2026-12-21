@@ -41,7 +41,6 @@ export async function Folder({
   const own = here.role === "owner"
   return (
     <CloudScreen
-      actor={actor}
       place={own ? "mine" : "shared"}
       view={view}
       aside={shared && <Sharing actor={actor} {...shared} />}
