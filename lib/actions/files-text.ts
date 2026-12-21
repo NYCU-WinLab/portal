@@ -152,13 +152,22 @@ export async function indexTexts() {
   }
 }
 
+/** A failed query's message carries its parameters, here a file's text:
+ * only the database's error code goes to the log. */
+function logQuietly(error: unknown) {
+  const code = (error as { cause?: { code?: unknown } })?.cause?.code
+  emitErrorLog(new Error("Cloud text indexing failed"), {
+    "db.code": typeof code === "string" ? code : "",
+  })
+}
+
 /** After an upload or a restore: read the new file soon, not in the
  * member's request. */
 export function wakeTextIndexer() {
   // Only the server runs the indexer; a test or a script calls indexTexts.
   if (!indexer.started) return
   setTimeout(
-    () => void indexTexts().catch((error) => emitErrorLog(error, {})),
+    () => void indexTexts().catch((error) => logQuietly(error)),
     0
   ).unref()
 }

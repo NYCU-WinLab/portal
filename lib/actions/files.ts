@@ -575,6 +575,9 @@ export const findFiles = defineAction({
         select one.*, ${inName} as by_name,
           case when t.state = 'indexed' then ${at} end as at, t.body
         from one left join ${cloudTexts} t on t.node_id = one.id
+          -- Text of the bytes the file has now: not words it held before an
+          -- overwrite, until the indexer reads it again.
+          and t.sha256 = (select n.sha256 from ${nodes} n where n.id = one.id)
         where ${found}
         order by ${inName} desc, one.updated_at desc, one.id
         limit ${MAX_FOUND}
