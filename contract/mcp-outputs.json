@@ -11541,6 +11541,12 @@
             "appId": {
               "type": "string"
             },
+            "approvedScopes": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
             "createdAt": {
               "format": "date-time",
               "type": "string"
@@ -11554,6 +11560,12 @@
             "purpose": {
               "type": "string"
             },
+            "redirectUris": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
             "scopes": {
               "items": {
                 "type": "string"
@@ -11566,6 +11578,8 @@
             "appId",
             "app",
             "owner",
+            "approvedScopes",
+            "redirectUris",
             "scopes",
             "purpose",
             "createdAt"
@@ -21337,6 +21351,22 @@
     },
     "required": [
       "ok"
+    ],
+    "type": "object"
+  },
+  "review_developer_scopes": {
+    "additionalProperties": false,
+    "properties": {
+      "approved": {
+        "type": "boolean"
+      },
+      "id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "id",
+      "approved"
     ],
     "type": "object"
   },

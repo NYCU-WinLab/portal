@@ -295,6 +295,10 @@ test.skipIf(!url)("a cloud token runs nothing outside its list", async () => {
     ["whoami", {}],
     ["send_chat_message", { channel_id: crypto.randomUUID(), text: "hi" }],
     ["open_door", {}],
+    [
+      "review_developer_scopes",
+      { id: crypto.randomUUID(), approve: true, note: "ok" },
+    ],
   ] as const) {
     const answer = await post(name, bearer, input)
     expect([403, 404]).toContain(answer.status)

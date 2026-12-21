@@ -804,7 +804,7 @@ export const listDeveloperScopeRequests = defineAction({
   admin: "portal",
   title: "待審資料權限",
   description:
-    "Pending scope requests from every application, oldest first, for portal admins: application, owner, scopes and purpose.",
+    "Pending scope requests from every application, oldest first, for portal admins: application, owner, the scopes already approved, the scopes requested, the purpose and the redirect URIs.",
   kind: "query",
   input: z.object({}),
   run: async () => {
@@ -815,6 +815,8 @@ export const listDeveloperScopeRequests = defineAction({
           appId: developerScopeRequests.appId,
           app: developerApps.name,
           owner: user.name,
+          approvedScopes: developerApps.approvedScopes,
+          redirectUris: developerApps.redirectUris,
           scopes: developerScopeRequests.scopes,
           purpose: developerScopeRequests.purpose,
           createdAt: developerScopeRequests.createdAt,
@@ -835,10 +837,9 @@ export const reviewDeveloperScopes = defineAction({
   name: "review_developer_scopes",
   admin: "portal",
   title: "審核資料權限",
-  description: "A portal admin approves or rejects a pending scope request.",
+  description:
+    "A portal admin approves or rejects a pending scope request, with a note. Approving lets the application ask members for those scopes (members still consent one by one) and resets its existing grants. Refused to everyone who is not a portal admin, to agent keys and to cloud-scope tokens. Read list_developer_scope_requests first.",
   kind: "mutation",
-  mcpExcludedBecause:
-    "granting access to members' data is a portal admin's own review on /developers/review",
   input: z.object({
     id: z.uuid(),
     approve: z.boolean(),
