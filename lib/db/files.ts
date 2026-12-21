@@ -273,9 +273,9 @@ export const cloudTexts = cloudSchema.table(
     retryAt: timestamp({ withTimezone: true }),
   },
   (table) => [
-    // ILIKE on the body: Chinese has no spaces between words, so a word is
-    // found as a substring; the trigram index speeds up 3 characters or more.
-    index("texts_body_trgm").using("gin", sql`${table.body} gin_trgm_ops`),
+    // No trigram index on body (issue 799): find_files reads texts only for
+    // files the walk reached, as a hash join, so the planner never chose it,
+    // and it cost far more disk than the table. ILIKE reads those rows.
     check(
       "texts_state",
       sql`${table.state} in ('indexed', 'no_text', 'too_large', 'timeout', 'failed')`
