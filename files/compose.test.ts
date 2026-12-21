@@ -55,3 +55,13 @@ describe("compose", () => {
     expect(text).toContain("docker compose ps -q files")
   })
 })
+
+describe("compose encryption statement", () => {
+  test("requires FILES_STORAGE_ENCRYPTION and points to the docs", async () => {
+    const text = await compose
+    expect(text).toContain(
+      "${FILES_STORAGE_ENCRYPTION:?set FILES_STORAGE_ENCRYPTION}"
+    )
+    expect(text).toContain("docs/encryption-at-rest.md")
+  })
+})

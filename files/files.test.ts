@@ -64,6 +64,7 @@ async function start(status = 200) {
       FILES_ROOT: root,
       FILES_KEYS: `${NEW},${OLD}`,
       FILES_TOTAL_TB: "0.00005",
+      FILES_STORAGE_ENCRYPTION: "volume",
       FILES_CHECK_MS: "300",
       FILES_URL: base,
       FILES_PORTAL_ORIGIN: PAGE,
@@ -666,4 +667,61 @@ describe("browser", () => {
   test("no ticket reached the log", () => {
     expect(logs).not.toContain("eyJ")
   })
+})
+
+describe("storage encryption statement", () => {
+  const run = (extra: Record<string, string>) =>
+    Bun.spawnSync(["node", bundle], {
+      env: {
+        NODE_ENV: "production",
+        PATH: process.env.PATH,
+        PORT: "0",
+        FILES_ROOT: root,
+        FILES_KEYS: `${NEW},${OLD}`,
+        FILES_TOTAL_TB: "1",
+        FILES_URL: "http://127.0.0.1:1",
+        FILES_PORTAL_ORIGIN: PAGE,
+        FILES_RECEIPTS_URL: "http://127.0.0.1:1/receipts",
+        ...extra,
+      },
+      timeout: 1500,
+    })
+
+  for (const [name, env] of [
+    ["unset", {}],
+    ["empty", { FILES_STORAGE_ENCRYPTION: "" }],
+    ["unknown", { FILES_STORAGE_ENCRYPTION: "yes" }],
+  ] as const)
+    test(`refuses to start when ${name}`, () => {
+      const result = run(env)
+      expect(result.exitCode).toBe(1)
+      expect(result.stderr.toString()).toContain("FILES_STORAGE_ENCRYPTION")
+    })
+
+  for (const value of ["volume", "none-accepted"])
+    test(`starts with ${value} and logs it`, async () => {
+      const child: ChildProcess = spawn("node", [bundle], {
+        env: {
+          NODE_ENV: "production",
+          PATH: process.env.PATH,
+          PORT: "0",
+          FILES_ROOT: root,
+          FILES_KEYS: `${NEW},${OLD}`,
+          FILES_TOTAL_TB: "1",
+          FILES_STORAGE_ENCRYPTION: value,
+          FILES_URL: "http://127.0.0.1:1",
+          FILES_PORTAL_ORIGIN: PAGE,
+          FILES_RECEIPTS_URL: "http://127.0.0.1:1/receipts",
+        },
+      })
+      let out = ""
+      child.stdout!.on("data", (d) => (out += d))
+      try {
+        await until(() => out.includes("listening"))
+        expect(out).toContain(`"value":"${value}"`)
+      } finally {
+        child.kill("SIGKILL")
+        await once(child, "exit")
+      }
+    })
 })
