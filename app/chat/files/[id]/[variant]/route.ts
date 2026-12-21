@@ -1,9 +1,10 @@
 import { openChatAttachment } from "@/lib/actions/chat-attachments"
 import { runAction } from "@/lib/actions/define"
-import { getSession } from "@/lib/auth/session"
+import { mediaActor } from "@/lib/media-actor"
 
-// Every chat file passes through here (issue 519): the session, then the
-// channel, are checked on every request. The browser may keep a copy but
+// Every chat file passes through here (issue 519): the session (or the lab
+// app's token, as for photos: mediaActor), then the channel, are checked on
+// every request. The browser may keep a copy but
 // must ask again each time (no-cache), so a member who left the channel or
 // a deleted file gets nothing; an unchanged file answers 304. Anything that
 // is not an image is a download only, and next.config.ts puts every
@@ -18,21 +19,17 @@ export async function GET(
   const { id, variant } = await params
   if (!variants.has(variant) || !/^[0-9a-f-]{36}$/.test(id))
     return new Response("Not found", { status: 404 })
-  const session = await getSession()
+  const actor = await mediaActor(request)
   const authDone = performance.now()
-  if (!session) return new Response("Sign in first", { status: 401 })
+  if (actor instanceof Response) return actor
 
   // The bytes under an id never change.
   const etag = `"${id}-${variant}"`
-  const file = await runAction(
-    openChatAttachment,
-    { userId: session.user.id, via: "web" },
-    {
-      attachment_id: id,
-      variant: variant as "thumb" | "large" | "full",
-      known: request.headers.get("if-none-match")?.includes(etag) ?? false,
-    }
-  ).catch(() => null)
+  const file = await runAction(openChatAttachment, actor, {
+    attachment_id: id,
+    variant: variant as "thumb" | "large" | "full",
+    known: request.headers.get("if-none-match")?.includes(etag) ?? false,
+  }).catch(() => null)
   if (!file) return new Response("Not found", { status: 404 })
 
   // Durations only, so a measurement can split server time from network.
