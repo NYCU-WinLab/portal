@@ -18,6 +18,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { sendToChat } from "@/lib/chat/refs"
 import { report } from "@/lib/report"
+import { viewerLink } from "@/lib/viewer-link"
 import { cn } from "@/lib/utils"
 
 import { addFolder, address, rename, restore, trash } from "./actions"
@@ -46,6 +47,13 @@ async function download(id: string) {
   const { result, error } = await address(id)
   if (result) window.location.assign(result.url)
   else toast.error(error)
+}
+
+/** A document or a sheet opens in the viewer, as the file page's button
+ * does. */
+function openInViewer(row: Row) {
+  const link = viewerLink(row)
+  if (link) window.location.assign(link)
 }
 
 async function remove(row: Row) {
@@ -105,6 +113,11 @@ export function FilesPane({
             }
           >
             分享
+          </DropdownMenuItem>
+        )}
+        {r.kind === "file" && viewerLink(r) && (
+          <DropdownMenuItem onClick={() => openInViewer(r)}>
+            在 Viewer 打開
           </DropdownMenuItem>
         )}
         {r.kind === "file" && (
@@ -220,7 +233,10 @@ export function FilesPane({
                 current={r.id === current}
                 {...(r.kind === "folder"
                   ? { href: `/cloud/${r.id}`, prefetch: true }
-                  : { onPress: () => void download(r.id) })}
+                  : {
+                      onPress: () =>
+                        viewerLink(r) ? openInViewer(r) : void download(r.id),
+                    })}
                 actions={actions(r)}
               />
             ))}
