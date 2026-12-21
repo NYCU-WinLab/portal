@@ -53,6 +53,10 @@ services:
       # Never holds more than this, in TB of 10^12 bytes. Keep it equal to
       # the portal's.
       FILES_TOTAL_TB: ${FILES_TOTAL_TB:-2}
+      # How the storage is encrypted: volume or none-accepted. The operator
+      # sets it before the deploy, or the service does not start. See
+      # docs/encryption-at-rest.md.
+      FILES_STORAGE_ENCRYPTION: ${FILES_STORAGE_ENCRYPTION:?set FILES_STORAGE_ENCRYPTION}
       FILES_URL: ${FILES_URL:?set FILES_URL}
       FILES_PORTAL_ORIGIN: ${FILES_PORTAL_ORIGIN:?set FILES_PORTAL_ORIGIN}
       FILES_RECEIPTS_URL: ${FILES_RECEIPTS_URL:?set FILES_RECEIPTS_URL}
