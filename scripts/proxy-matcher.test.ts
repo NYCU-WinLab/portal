@@ -30,7 +30,14 @@ test("card pictures pass with a bearer token, nothing else does", () => {
     proxy(new NextRequest(`https://portal.winlab.tw${path}`, { headers }))
   const passes = (response: Response) => !response.headers.get("location")
   const bearer = { authorization: "Bearer x" }
-  for (const path of [photo, "/bento/restaurants/abc/menu-image"]) {
+  const chatFile = "/chat/files/0b8c2f1e-4a6d-4c3b-9e2f-1a2b3c4d5e6f"
+  for (const path of [
+    photo,
+    "/bento/restaurants/abc/menu-image",
+    `${chatFile}/thumb`,
+    `${chatFile}/large`,
+    `${chatFile}/full`,
+  ]) {
     expect(passes(run(path, bearer))).toBe(true)
     expect(passes(run(path, {}))).toBe(false)
   }
@@ -40,6 +47,8 @@ test("card pictures pass with a bearer token, nothing else does", () => {
     "/gallery/media/0b8c2f1e-4a6d-4c3b-9e2f-1a2b3c4d5e6f/other",
     "/bento/restaurants/abc",
     "/chat",
+    `${chatFile}/other`,
+    `${chatFile}/full/x`,
   ])
     expect(passes(run(path, bearer))).toBe(false)
 })
