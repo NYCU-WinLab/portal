@@ -158,6 +158,29 @@ export const cloudLinks = cloudSchema.table("links", {
   createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
 })
 
+/** One row per download or link open, kept 30 days (issue 737), so usage can
+ * be counted later. user_id is the member who downloaded; a link has no
+ * member. No cascade: the row is only a count and ages out by itself. */
+export const cloudAccessEvents = cloudSchema.table(
+  "access_events",
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    kind: text().notNull(),
+    userId: uuid(),
+    linkId: uuid(),
+    createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index().on(table.userId, table.createdAt),
+    index().on(table.linkId, table.createdAt),
+    index().on(table.createdAt),
+    check(
+      "access_events_kind",
+      sql`${table.kind} in ('download', 'link_open', 'link_download')`
+    ),
+  ]
+)
+
 /** What happened in the cloud, kept 365 days. node_id has no foreign key
  * because a purge deletes the node; node_name and space_id say what and
  * where it was. actor_id is null for an anonymous link open. */

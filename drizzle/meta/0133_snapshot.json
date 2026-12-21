@@ -1,5 +1,5 @@
 {
-  "id": "29393d0b-bf0e-459c-b95f-28c25c051615",
+  "id": "5f9be231-f4eb-4473-b1f3-8c20818277a1",
   "prevId": "598927c7-1b93-4763-b60b-507e8b34fdcc",
   "version": "7",
   "dialect": "postgresql",
@@ -14865,8 +14865,8 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "cloud.events": {
-      "name": "events",
+    "cloud.access_events": {
+      "name": "access_events",
       "schema": "cloud",
       "columns": {
         "id": {
@@ -14876,64 +14876,46 @@
           "notNull": true,
           "default": "gen_random_uuid()"
         },
-        "at": {
-          "name": "at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
         "kind": {
           "name": "kind",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "actor_id": {
-          "name": "actor_id",
+        "user_id": {
+          "name": "user_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
         },
-        "node_id": {
-          "name": "node_id",
+        "link_id": {
+          "name": "link_id",
           "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "node_name": {
-          "name": "node_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "space_id": {
-          "name": "space_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "detail": {
-          "name": "detail",
-          "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
         }
       },
       "indexes": {
-        "events_space_id_at_index": {
-          "name": "events_space_id_at_index",
+        "access_events_user_id_created_at_index": {
+          "name": "access_events_user_id_created_at_index",
           "columns": [
             {
-              "expression": "space_id",
+              "expression": "user_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             },
             {
-              "expression": "at",
+              "expression": "created_at",
               "isExpression": false,
-              "asc": false,
+              "asc": true,
               "nulls": "last"
             }
           ],
@@ -14942,19 +14924,19 @@
           "method": "btree",
           "with": {}
         },
-        "events_actor_id_at_index": {
-          "name": "events_actor_id_at_index",
+        "access_events_link_id_created_at_index": {
+          "name": "access_events_link_id_created_at_index",
           "columns": [
             {
-              "expression": "actor_id",
+              "expression": "link_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             },
             {
-              "expression": "at",
+              "expression": "created_at",
               "isExpression": false,
-              "asc": false,
+              "asc": true,
               "nulls": "last"
             }
           ],
@@ -14963,11 +14945,11 @@
           "method": "btree",
           "with": {}
         },
-        "events_at_index": {
-          "name": "events_at_index",
+        "access_events_created_at_index": {
+          "name": "access_events_created_at_index",
           "columns": [
             {
-              "expression": "at",
+              "expression": "created_at",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -14979,28 +14961,14 @@
           "with": {}
         }
       },
-      "foreignKeys": {
-        "events_actor_id_users_id_fk": {
-          "name": "events_actor_id_users_id_fk",
-          "tableFrom": "events",
-          "tableTo": "users",
-          "columnsFrom": [
-            "actor_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
+      "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
-        "events_kind": {
-          "name": "events_kind",
-          "value": "\"cloud\".\"events\".\"kind\" in ('upload', 'download', 'share', 'unshare', 'link_open', 'move', 'delete', 'restore')"
+        "access_events_kind": {
+          "name": "access_events_kind",
+          "value": "\"cloud\".\"access_events\".\"kind\" in ('download', 'link_open', 'link_download')"
         }
       },
       "isRLSEnabled": false

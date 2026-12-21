@@ -48,6 +48,8 @@ This starts Postgres, runs the migrations once, then serves the portal from `ghc
 
 portal.winlab.tw deploys on every push to `main`. The release workflow pushes the image, then sends a Carrel app release (`winfra/portal`). On the machine, carrel-deployd runs [deploy/carrel-start.sh](deploy/carrel-start.sh): it starts the new image in the idle one of 2 slots (`app-blue`, `app-green`), waits until it is healthy, points `web` (Caddy, which holds the port) at it, then stops the old slot. Open requests get 60 s to finish, and no request fails. A version that does not start leaves the old slot serving, and carrel-deployd rolls back to the previous release. After a change to `.env` on the machine, run `sudo systemctl restart carrel-app-portal`: it starts the same version with the new values the same way. `docker compose up` would start the wrong slot. The app unit has a drop-in with `Type=notify`, `NotifyAccess=all` and `TimeoutStartSec=300`, so the check waits for the new container.
 
+What is encrypted at rest, and what an operator still has to verify, is in [docs/encryption-at-rest.md](docs/encryption-at-rest.md).
+
 ## Use
 
 1. In your Keycloak realm, create a confidential OpenID Connect client with the redirect URI `<BETTER_AUTH_URL>/api/auth/callback/keycloak`, and put its ID and secret in `.env`.
