@@ -157,3 +157,29 @@ export const cloudLinks = cloudSchema.table("links", {
   expiresAt: timestamp({ withTimezone: true }).notNull(),
   createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
 })
+
+/** What happened in the cloud, kept 365 days. node_id has no foreign key
+ * because a purge deletes the node; node_name and space_id say what and
+ * where it was. actor_id is null for an anonymous link open. */
+export const cloudEvents = cloudSchema.table(
+  "events",
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    at: timestamp({ withTimezone: true }).defaultNow().notNull(),
+    kind: text().notNull(),
+    actorId: uuid().references(() => user.id, { onDelete: "set null" }),
+    nodeId: uuid().notNull(),
+    nodeName: text().notNull(),
+    spaceId: uuid().notNull(),
+    detail: text(),
+  },
+  (table) => [
+    index().on(table.spaceId, table.at.desc()),
+    index().on(table.actorId, table.at.desc()),
+    index().on(table.at),
+    check(
+      "events_kind",
+      sql`${table.kind} in ('upload', 'download', 'share', 'unshare', 'link_open', 'move', 'delete', 'restore')`
+    ),
+  ]
+)
