@@ -19,6 +19,7 @@ import { join } from "node:path"
 
 import { SignJWT } from "jose"
 
+import { refuseRoot } from "./identity"
 import { parseRange } from "./server"
 import { DirectoryStorage } from "./storage"
 import { parseKeys, readTicket, signTicket, type Ticket } from "./ticket"
@@ -768,4 +769,12 @@ describe("storage encryption statement", () => {
         await once(child, "exit")
       }
     })
+})
+
+describe("identity", () => {
+  test("refuses uid 0 and takes any other", () => {
+    expect(() => refuseRoot(0)).toThrow("must not run as root")
+    expect(() => refuseRoot(1030)).not.toThrow()
+    expect(() => refuseRoot(undefined)).not.toThrow()
+  })
 })

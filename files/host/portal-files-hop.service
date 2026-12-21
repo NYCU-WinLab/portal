@@ -1,7 +1,7 @@
 # Checks the network path to the file service's storage (files/hop-check.sh)
 # and writes the result the service reads. Installed by hand on the file host;
 # see files/README.md. Settings in /etc/portal-files/hop.env:
-#   FILES_STORAGE=<mount point>
+#   FILES_STORAGE=/var/lib/docker/volumes/portal-files_storage/_data
 #   FILES_HOPS=<the recorded hops, comma separated>
 #   FILES_HOP_STATE=/var/lib/portal-files-hop/state
 [Unit]

@@ -38,7 +38,7 @@ file service reads that file (`FILES_HOP_FILE`, from the host directory
 passed within 26 hours. So a changed path, a failed check, a check that did
 not run and a start before any check all stop the service.
 
-`files/host/` has the systemd units that run it at boot and once a day. A
+`files/host/` has the systemd units that run it at boot and every hour. A
 failed check logs `storage_down` with the reason in the service's log, and
 the health check from outside (`/healthz` answers 503) raises the alert.
 
@@ -46,7 +46,8 @@ Install on the file host, once:
 
 1. Copy `hop-check.sh` to `/usr/local/sbin/portal-files-hop-check` (mode
    `755`), and the two units to `/etc/systemd/system/`.
-2. Write `/etc/portal-files/hop.env` with `FILES_STORAGE`, `FILES_HOPS` (the
+2. Write `/etc/portal-files/hop.env` with `FILES_STORAGE` (the storage
+   volume's mount point, `/var/lib/docker/volumes/portal-files_storage/_data`), `FILES_HOPS` (the
    hops recorded in the private runbook) and
    `FILES_HOP_STATE=/var/lib/portal-files-hop/state`.
 3. `systemctl daemon-reload`, `systemctl start portal-files-hop.service`, and
@@ -59,26 +60,33 @@ After a planned change to the network, trace again by hand, update
 
 ## Mount recipe
 
-1. Mount the export on the file host:
+Only the file service's container mounts the storage. Docker mounts it, from
+the named volume `storage` in `compose.yaml`, when the container starts, and
+lets go of it when the container stops. The host has no fstab entry, and no
+other process or container mounts it.
+
+1. Make one folder on the storage for the service, owned by the service's
+   user (`FILES_USER`) with mode `700`. Mount only that folder, never the
+   share root.
+2. Set the volume for `compose.yaml`:
 
    ```
-   <storage address>:<export>  <mount point>  nfs4  vers=4.1,hard,proto=tcp,_netdev,nofail  0 0
+   FILES_STORAGE_TYPE=nfs4
+   FILES_STORAGE_OPTIONS=addr=<server>,vers=4.1,hard,proto=tcp
+   FILES_STORAGE_DEVICE=:<export>/<folder>
    ```
 
    Use `hard` (the default), never `soft`: a soft mount gives up on a write
    that may still arrive, and the file is then lost or half written. While the
    storage is away, the service answers 503 by itself (`mount.ts`) and
-   continues when it is back. `nofail` lets the host boot without it.
-2. Check the export squashes root: a file written as root on the mount must
-   not be owned by uid 0, and root must not read the service user's private
-   files.
-3. Mount only a folder owned by the service user with mode `700`, never the
-   share root.
-4. Make the mount point the `FILES_STORAGE` of `compose.yaml`. The bind uses
-   `rslave` propagation, so a mount that comes back after the container
-   started is seen inside it.
-5. Install the path check (above), then the first time only run `init` once
-   the storage is mounted (see the top of `compose.yaml`).
+   continues when it is back. If the storage is away when the container
+   starts, Docker does not start it.
+3. Run the service as the folder's user, never root: the service refuses to
+   start as uid 0, and runs with no capability, so it cannot `chown` or reach
+   another uid's files. Root squash on the export is not relied on: with
+   `sec=sys` a client's root can act as any uid anyway.
+4. Install the path check (above), then the first time only run `init` (see
+   the top of `compose.yaml`).
 
 ## Measured
 

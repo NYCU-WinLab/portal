@@ -1,12 +1,13 @@
-# Runs portal-files-hop.service at boot and once a day. The file service
-# stops (503) when the last pass is older than 26 hours.
+# Runs portal-files-hop.service at boot and every hour: hourly, so a check
+# that ran before the storage was mounted (a boot) is soon replaced. The
+# file service stops (503) when the last pass is older than 26 hours.
 [Unit]
-Description=Check the network path to the portal file storage daily
+Description=Check the network path to the portal file storage hourly
 
 [Timer]
-OnBootSec=1min
-OnCalendar=daily
-RandomizedDelaySec=15min
+OnBootSec=2min
+OnCalendar=hourly
+RandomizedDelaySec=5min
 Persistent=true
 
 [Install]

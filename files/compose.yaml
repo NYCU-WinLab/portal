@@ -8,7 +8,8 @@
 # then the service answers 503 and --wait reports it unhealthy):
 #   docker compose run --rm --pull always files node files.mjs init
 # Mount NFS with hard (the default), never soft: soft gives up on a write that
-# may still arrive. The service itself answers 503 while the mount does not.
+# may still arrive. The service itself answers 503 while the mount does not
+# answer.
 # The mount recipe, and the check of the network path to the storage that the
 # service waits for (files/hop-check.sh, run by files/host/): README.md.
 #
@@ -35,9 +36,10 @@ services:
     image: ghcr.io/nycu-winlab/portal-files:${FILES_VERSION:?set FILES_VERSION}
     restart: unless-stopped
     init: true
-    # The user that owns the storage directory. With every capability
-    # dropped, even 0:0 cannot write storage another uid owns.
-    user: ${FILES_USER:-1000:1000}
+    # The user that owns the storage folder, never root: the service refuses
+    # to start as uid 0. With every capability dropped it cannot chown or
+    # reach files another uid owns.
+    user: ${FILES_USER:?set FILES_USER}
     read_only: true
     # The service binds a port above 1024 and needs no capability, and no
     # process in it may gain privileges.
@@ -66,15 +68,10 @@ services:
     ports:
       - ${FILES_BIND:-127.0.0.1}:${FILES_PORT:-8080}:8080
     volumes:
-      # rslave: a mount that comes, or comes back, after the start is seen
-      # here. Until then the directory lacks the file init wrote, and the
-      # service writes nothing to the machine's own disk.
-      - type: bind
-        source: ${FILES_STORAGE:?set FILES_STORAGE}
-        target: /storage
-        bind:
-          create_host_path: false
-          propagation: rslave
+      # Docker mounts the storage for this container only, while it runs; no
+      # other process or container on the host has it. If the mount fails,
+      # the container does not start, so nothing lands on the host's disk.
+      - storage:/storage
       # The directory, not the file: the check replaces the file each time.
       - type: bind
         source: ${FILES_HOP_DIR:?set FILES_HOP_DIR}
@@ -91,3 +88,17 @@ services:
       interval: 10s
       start_period: 30s
       start_interval: 1s
+
+volumes:
+  # The options are fixed when Docker creates the volume. After a change,
+  # stop the service and remove the volume (docker compose down, then
+  # docker volume rm portal-files_storage); the files stay on the storage.
+  # NFS: type nfs4, options addr=<server>,vers=4.1,hard,proto=tcp, device
+  # :<export>/<folder>. A local folder (tests): type none, options bind,
+  # device <path>.
+  storage:
+    driver: local
+    driver_opts:
+      type: ${FILES_STORAGE_TYPE:?set FILES_STORAGE_TYPE}
+      o: ${FILES_STORAGE_OPTIONS:?set FILES_STORAGE_OPTIONS}
+      device: ${FILES_STORAGE_DEVICE:?set FILES_STORAGE_DEVICE}

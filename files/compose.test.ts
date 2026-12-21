@@ -74,3 +74,19 @@ describe("compose hop check", () => {
     expect(text).toMatch(/target: \/hop\n\s+read_only: true/)
   })
 })
+
+describe("compose storage", () => {
+  test("Docker mounts the storage for this container only", async () => {
+    const text = await compose
+    expect(text).toContain("- storage:/storage")
+    expect(text).not.toContain("propagation: rslave")
+    for (const name of ["TYPE", "OPTIONS", "DEVICE"])
+      expect(text).toContain(
+        `\${FILES_STORAGE_${name}:?set FILES_STORAGE_${name}}`
+      )
+  })
+
+  test("requires FILES_USER instead of a default", async () => {
+    expect(await compose).toContain("user: ${FILES_USER:?set FILES_USER}")
+  })
+})
