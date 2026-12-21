@@ -1,20 +1,19 @@
 import { getBentoMenuImage } from "@/lib/actions/bento-restaurants"
 import { runAction } from "@/lib/actions/define"
-import { getSession } from "@/lib/auth/session"
+import { mediaActor } from "@/lib/media-actor"
 
-// The menu photo, for members signed in; the page links here.
+// The menu photo, for members signed in or in the lab's app; the page and
+// the bento card link here.
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const session = await getSession()
-  if (!session) return new Response("Unauthorized", { status: 401 })
+  const actor = await mediaActor(request)
+  if (actor instanceof Response) return actor
   const { id } = await params
-  const { image } = await runAction(
-    getBentoMenuImage,
-    { userId: session.user.id, via: "web" },
-    { restaurantId: id }
-  ).catch(() => ({ image: null }))
+  const { image } = await runAction(getBentoMenuImage, actor, {
+    restaurantId: id,
+  }).catch(() => ({ image: null }))
   if (!image) return new Response("Not found", { status: 404 })
   return new Response(Buffer.from(image.base64, "base64"), {
     headers: {

@@ -4,14 +4,14 @@ import { join } from "node:path"
 
 import sharp from "sharp"
 
-import { runAction } from "@/lib/actions/define"
+import { type Actor, runAction } from "@/lib/actions/define"
 import { getFace } from "@/lib/actions/gallery-faces"
 import { getPhotoFile } from "@/lib/actions/gallery"
-import { getSession } from "@/lib/auth/session"
 import { getPhotoFile as fetchFile } from "@/lib/gallery/nextcloud"
+import { mediaActor } from "@/lib/media-actor"
 
 // Photos are for members only, so every file passes through here: the
-// session is checked, then the file comes from Nextcloud. thumb and large
+// session (or the lab app's token) is checked, then the file comes from Nextcloud. thumb and large
 // never change once written, so they are kept on local disk after the first
 // read; the original (videos included) streams through with Range intact.
 // /media/<face id>/face is one face cut from its photo's large.webp.
@@ -36,13 +36,9 @@ async function cachedFile(id: string, variant: "thumb" | "large") {
   return body
 }
 
-async function faceCrop(faceId: string, actor: { userId: string }) {
+async function faceCrop(faceId: string, actor: Actor) {
   // Looked up before the cache: a face gone with its photo is never served.
-  const face = await runAction(
-    getFace,
-    { ...actor, via: "web" },
-    { id: faceId }
-  )
+  const face = await runAction(getFace, actor, { id: faceId })
   if (!face) return null
   const cached = join(cacheDir, `${faceId}-face.webp`)
   const hit = await readFile(cached).catch(() => null)
@@ -79,10 +75,8 @@ export async function GET(
   const { id, variant } = await params
   if (!variants.has(variant) || !/^[0-9a-f-]{36}$/.test(id))
     return new Response("Not found", { status: 404 })
-  const session = await getSession()
-  if (!session) return new Response("Sign in first", { status: 401 })
-
-  const actor = { userId: session.user.id, via: "web" as const }
+  const actor = await mediaActor(request)
+  if (actor instanceof Response) return actor
   if (variant === "thumb" || variant === "large") {
     // Looked up before the cache, like faces: a deleted photo is never
     // served from a copy left on disk.
