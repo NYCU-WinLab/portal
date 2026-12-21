@@ -23,7 +23,11 @@ export const announcements = pgTable(
     id: uuid().defaultRandom().primaryKey(),
     title: text().notNull(),
     content: text().notNull(),
-    authorId: uuid().references(() => user.id, { onDelete: "set null" }),
+    // Required since issue 810: members are never deleted, and a post with
+    // no author showed up as one who had left the lab.
+    authorId: uuid()
+      .notNull()
+      .references(() => user.id, { onDelete: "restrict" }),
     mailId: uuid().references(() => mailOutbox.id, { onDelete: "set null" }),
     messageId: uuid()
       .unique()

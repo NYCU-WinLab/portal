@@ -545,3 +545,33 @@ test.skipIf(!url)(
     expect(gone.deletedAt).not.toBeNull()
   }
 )
+
+test.skipIf(!url)(
+  "an announcement always has an author, who cannot be deleted under it",
+  async () => {
+    // Issue 810: posts imported with no author showed as a member who left.
+    const failed = (query: PromiseLike<unknown>) =>
+      Promise.resolve(query).then(
+        () => false,
+        () => true
+      )
+    expect(
+      await failed(
+        db
+          .insert(schema.announcements)
+          .values({ title: TAG, content: "x" } as never)
+      )
+    ).toBe(true)
+    const created = await run<{ id: string }>(
+      bl.createAnnouncement,
+      web.admin,
+      { title: `${TAG} author`, content: "x", notify: false }
+    )
+    expect(
+      await failed(
+        db.delete(schema.user).where(eq(schema.user.id, web.admin.userId))
+      )
+    ).toBe(true)
+    await run(bl.deleteAnnouncement, web.admin, { id: created.id })
+  }
+)
