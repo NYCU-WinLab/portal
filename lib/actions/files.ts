@@ -6,6 +6,7 @@ import { z } from "zod"
 import { announceChange } from "@/lib/actions/changes"
 import { type Actor, defineAction, Refusal } from "@/lib/actions/define"
 import { checkSpace, requireSpace } from "@/lib/actions/files-space"
+import { recordAccess } from "@/lib/actions/files-usage"
 import { bytes } from "@/lib/bytes"
 import { db, type Db } from "@/lib/db"
 import {
@@ -528,11 +529,13 @@ export const getFileDownload = defineAction({
     requireCloud(actor)
     const { node } = await access(actor, id, "viewer")
     if (node.kind !== "file") throw new Refusal("資料夾不能下載")
+    const url = await downloadUrl(node.objectId!, node.name)
+    await recordAccess(db, { kind: "download", userId: actor.userId })
     return {
       name: node.name,
       size: node.size,
       sha256: node.sha256!,
-      ...(await downloadUrl(node.objectId!, node.name)),
+      ...url,
     }
   },
 })

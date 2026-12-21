@@ -4,6 +4,7 @@ import { z } from "zod"
 import { listMembers } from "@/lib/actions/admins"
 import { defineAction, Refusal } from "@/lib/actions/define"
 import { access, chainOf, nodeId, requireCloud } from "@/lib/actions/files"
+import { recordAccess } from "@/lib/actions/files-usage"
 import { db } from "@/lib/db"
 import {
   account,
@@ -212,7 +213,12 @@ export const removeFileLink = defineAction({
  * the shared file or folder, or something inside it. Null for a link that is
  * wrong, ended or closed, and for anything outside it, all alike.
  */
-export async function openLink(token: string, inside?: string) {
+export async function openLink(
+  token: string,
+  inside?: string,
+  /** False for the download route, which records a download instead. */
+  opening = true
+) {
   const linkId = linkIdOf(token)
   if (!linkId || (inside && !nodeId.safeParse(inside).success)) return null
   const [link] = await db
@@ -225,6 +231,7 @@ export async function openLink(token: string, inside?: string) {
   if (at < 0 || chain.some((s) => s.trashed)) return null
   const [node] = await db.select().from(nodes).where(eq(nodes.id, chain[0].id))
   if (!node) return null
+  if (opening) await recordAccess(db, { kind: "link_open", linkId: link.id })
   const entries =
     node.kind === "folder"
       ? await db
@@ -248,7 +255,11 @@ export async function openLink(token: string, inside?: string) {
     entries: entries.sort(
       (a, b) => Number(a.kind === "file") - Number(b.kind === "file")
     ),
-    download: () =>
-      node.kind === "file" ? downloadUrl(node.objectId!, node.name) : null,
+    download: async () => {
+      if (node.kind !== "file") return null
+      const url = await downloadUrl(node.objectId!, node.name)
+      await recordAccess(db, { kind: "link_download", linkId: link.id })
+      return url
+    },
   }
 }
