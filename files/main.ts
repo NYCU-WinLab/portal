@@ -16,6 +16,16 @@ if (process.argv[2] === "init") {
   process.exit(0)
 }
 
+// The service cannot see how its mount is encrypted, so the operator says it:
+// `volume` (an encrypted disk or share) or `none-accepted` (an explicit choice).
+// See docs/encryption-at-rest.md.
+const encryption = process.env.FILES_STORAGE_ENCRYPTION
+if (encryption !== "volume" && encryption !== "none-accepted")
+  throw new Error(
+    "FILES_STORAGE_ENCRYPTION must be volume or none-accepted (see docs/encryption-at-rest.md)"
+  )
+console.log(JSON.stringify({ event: "storage-encryption", value: encryption }))
+
 // The most this service ever holds, the same number as the portal's, which
 // counts first: this one holds even if the portal is wrong.
 const totalTb = Number(need("FILES_TOTAL_TB"))

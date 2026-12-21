@@ -7,6 +7,7 @@ cd "$(dirname "$0")"
 FILES_STORAGE=$(mktemp -d)
 chmod 777 "$FILES_STORAGE"
 export FILES_STORAGE FILES_VERSION=ci FILES_PORT=18080
+export FILES_STORAGE_ENCRYPTION=none-accepted
 export FILES_URL=http://localhost:18080 FILES_PORTAL_ORIGIN=http://localhost:3000
 export FILES_RECEIPTS_URL=http://localhost:3000/api/cloud/receipts
 FILES_KEYS="ci:$(openssl rand -base64 32)"
@@ -32,7 +33,7 @@ container=$(docker compose ps -q files)
 test "$(docker inspect -f '{{json .HostConfig.CapDrop}}' "$container")" = '["ALL"]'
 docker inspect -f '{{json .HostConfig.SecurityOpt}}' "$container" | grep -q 'no-new-privileges:true'
 test "$(docker exec "$container" grep CapEff /proc/1/status | tr -d '[:space:]')" = CapEff:0000000000000000
-if docker run --rm -e FILES_ROOT=/tmp/x -e FILES_KEYS= -e FILES_TOTAL_TB=1 -e FILES_URL=http://x -e FILES_PORTAL_ORIGIN=http://x -e FILES_RECEIPTS_URL=http://x \
+if docker run --rm -e FILES_ROOT=/tmp/x -e FILES_KEYS= -e FILES_TOTAL_TB=1 -e FILES_STORAGE_ENCRYPTION=none-accepted -e FILES_URL=http://x -e FILES_PORTAL_ORIGIN=http://x -e FILES_RECEIPTS_URL=http://x \
   ghcr.io/nycu-winlab/portal-files:ci; then
   echo "started without keys"
   exit 1
