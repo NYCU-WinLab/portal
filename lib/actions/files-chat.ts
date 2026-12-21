@@ -11,8 +11,10 @@ import { defineAction, Refusal } from "@/lib/actions/define"
 import { access, nodeId, requireCloud } from "@/lib/actions/files"
 import { listFileShares, shareFile } from "@/lib/actions/files-share"
 import { clientRef } from "@/lib/actions/inbox-safety"
+import { queueMail } from "@/lib/actions/mail"
 import { db } from "@/lib/db"
-import { chatChannels } from "@/lib/db/schema"
+import { chatChannels, user } from "@/lib/db/schema"
+import { mailBody } from "@/lib/mail-body"
 
 // Issue 721: a lab service that keeps a member's file in their cloud (a
 // meeting recording) tells the people it belongs to. With a project group,
@@ -111,6 +113,32 @@ export const shareRecordingToChat = defineAction({
       refs: input.id ? [{ kind: "file", id: input.id }] : [],
       client_ref: input.client_ref,
     })
+    // A note to oneself raises no unread count and no push, so a recording
+    // that was not kept is also mailed: to the member alone, in fixed words
+    // without the meeting's title, once per client_ref.
+    if (input.reason && !sent.duplicate) {
+      const [me] = await db
+        .select({ email: user.email })
+        .from(user)
+        .where(eq(user.id, actor.userId))
+      if (me?.email)
+        await queueMail(db, {
+          kind: "cloud_recording",
+          to: [me.email],
+          subject: "[WinLab] 一支會議錄影沒存進你的雲端",
+          ...mailBody({
+            title: "一支會議錄影沒存進你的雲端",
+            paragraphs: [
+              `原因：${REASONS[input.reason]}。`,
+              "錄影沒有刪除，先留在原本的地方。處理好之後，可以到 meet 的錄影頁再存一次。",
+            ],
+            action: {
+              label: "看錄影",
+              url: "https://meet.winlab.tw/recordings",
+            },
+          }),
+        })
+    }
     return { channel_id: channelId, message_id: sent.message_id }
   },
 })

@@ -34,6 +34,9 @@ export const developerApps = pgTable(
       .default(sql`array['profile']`)
       .notNull(),
     enabled: boolean().default(true).notNull(),
+    /** A portal admin let it post a member's meeting recordings to chat
+     * (share_recording_to_chat, issue 721): meet only, never by scope. */
+    postsRecordings: boolean().default(false).notNull(),
     secretHash: text(),
     // Set once the application is a Keycloak client (same client id): its
     // registration access token, sealed (lib/developers/seal.ts). Null for

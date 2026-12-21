@@ -22788,6 +22788,22 @@
     ],
     "type": "object"
   },
+  "set_developer_app_recordings": {
+    "additionalProperties": false,
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "posts_recordings": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "id",
+      "posts_recordings"
+    ],
+    "type": "object"
+  },
   "set_door_playlist": {
     "additionalProperties": false,
     "properties": {

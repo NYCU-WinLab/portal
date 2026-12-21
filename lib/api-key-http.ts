@@ -18,7 +18,7 @@ import {
   TokenRefused,
   verifyAppToken,
 } from "@/lib/auth/keycloak-token"
-import { CLOUD_SCOPE_ACTIONS } from "@/lib/developers/policy"
+import { CLOUD_SCOPE_ACTIONS, RECORDING_ACTIONS } from "@/lib/developers/policy"
 import { developerApiAudience } from "@/lib/keycloak-registration"
 import { isLabMember } from "@/lib/auth/member"
 import { clientName } from "@/lib/client-name"
@@ -182,7 +182,10 @@ async function applicationHolder(token: string): Promise<KeyHolder | Response> {
     userId: caller.userId,
     keyId: `application:${caller.appId}`,
     apps: new Set(["cloud"]),
-    actions: new Set(CLOUD_SCOPE_ACTIONS),
+    actions: new Set([
+      ...CLOUD_SCOPE_ACTIONS,
+      ...(caller.postsRecordings ? RECORDING_ACTIONS : []),
+    ]),
     application: caller.appName,
   }
 }

@@ -1,0 +1,1 @@
+ALTER TABLE "developer_apps" ADD COLUMN "posts_recordings" boolean DEFAULT false NOT NULL;

@@ -192,6 +192,9 @@ afterAll(async () => {
   if (!url) return
   close()
   const members = Object.values(ids)
+  await db
+    .delete(schema.mailOutbox)
+    .where(eq(schema.mailOutbox.kind, "cloud_recording"))
   await db.delete(schema.chatChannels).where(
     inArray(
       schema.chatChannels.dmKey,
@@ -404,6 +407,20 @@ test.skipIf(!url)(
         .where(eq(schema.cloudShares.nodeId, id))
 
     const mine = await upload(ids.a, "meeting.mp4", "recording")
+    // Only an application a portal admin let post recordings may: the
+    // cloud scope alone does not.
+    const first = {
+      id: mine.id,
+      title: "週會",
+      client_ref: crypto.randomUUID(),
+    }
+    expect((await post("share_recording_to_chat", bearer, first)).status).toBe(
+      403
+    )
+    await db
+      .update(schema.developerApps)
+      .set({ postsRecordings: true })
+      .where(eq(schema.developerApps.id, apps.cloud))
     const self = await post("share_recording_to_chat", bearer, {
       id: mine.id,
       title: "週會 @all https://portal.winlab.tw/cloud [x](y)",
@@ -476,6 +493,26 @@ test.skipIf(!url)(
     const alone = await post("share_recording_to_chat", bearer, note)
     expect(alone.status).toBe(200)
     expect(alone.body.channel_id).toBe(own.id)
+    // Mailed to the member alone, without the meeting's title; once.
+    const mails = await db
+      .select()
+      .from(schema.mailOutbox)
+      .where(eq(schema.mailOutbox.kind, "cloud_recording"))
+    const toA = mails.filter((m) => m.to.includes(`a@${TAG}.test`))
+    expect(toA.length).toBe(1)
+    expect(toA[0].to).toEqual([`a@${TAG}.test`])
+    expect(toA[0].text).not.toContain("週會")
+    expect(
+      (await post("share_recording_to_chat", bearer, note)).body.message_id
+    ).toBe(alone.body.message_id)
+    expect(
+      (
+        await db
+          .select()
+          .from(schema.mailOutbox)
+          .where(eq(schema.mailOutbox.kind, "cloud_recording"))
+      ).filter((m) => m.to.includes(`a@${TAG}.test`)).length
+    ).toBe(1)
     const said = (await messagesIn(own.id)).map((m) => m.body)
     expect(said).toContain(
       "會議錄影「週會」沒存進你的雲端（雲端空間不夠），先留在原本的地方，沒有刪除。"

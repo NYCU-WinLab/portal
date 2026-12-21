@@ -360,7 +360,12 @@ export async function keycloakCloudCaller(token: string) {
       403,
       "sign in at the portal website once, then connect again"
     )
-  return { userId: link.userId, appId: app.id, appName: app.name }
+  return {
+    userId: link.userId,
+    appId: app.id,
+    appName: app.name,
+    postsRecordings: app.postsRecordings,
+  }
 }
 
 /** A developer application a Keycloak token names in azp, when it is on, a
@@ -672,6 +677,31 @@ export const setDeveloperAppEnabled = defineAction({
     })
     await invalidateGrants(id)
     return { id, enabled }
+  },
+})
+
+export const setDeveloperAppRecordings = defineAction({
+  name: "set_developer_app_recordings",
+  title: "允許發會議錄影",
+  description:
+    "Portal admins only: lets one application approved for cloud post a member's meeting recording to chat as that member (share_recording_to_chat: a card in their project's channel, which shares the file with the project to read, or a note to themselves and a mail when it was not kept), or stops it. It is meant for meet alone; no scope gives it.",
+  kind: "mutation",
+  admin: "portal",
+  idempotent: true,
+  input: z.object({ id: z.uuid(), on: z.boolean() }),
+  run: async (_actor, { id, on }) => {
+    const [app] = await db
+      .select({ approved: developerApps.approvedScopes })
+      .from(developerApps)
+      .where(eq(developerApps.id, id))
+    if (!app) throw new Refusal("找不到應用程式")
+    if (on && !app.approved.includes("cloud"))
+      throw new Refusal("要先核准雲端檔案權限")
+    await db
+      .update(developerApps)
+      .set({ postsRecordings: on })
+      .where(eq(developerApps.id, id))
+    return { id, posts_recordings: on }
   },
 })
 

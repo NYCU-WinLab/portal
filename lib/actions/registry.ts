@@ -212,6 +212,7 @@ import {
   revokeMyAuthorization,
   rotateDeveloperSecret,
   setDeveloperAppEnabled,
+  setDeveloperAppRecordings,
   updateDeveloperApp,
 } from "@/lib/actions/developers"
 import {
@@ -999,6 +1000,7 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       updateDeveloperApp,
       rotateDeveloperSecret,
       setDeveloperAppEnabled,
+      setDeveloperAppRecordings,
       deleteDeveloperApp,
       moveDeveloperAppToKeycloak,
       recoverDeveloperAppToken,
