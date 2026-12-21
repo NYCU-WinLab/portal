@@ -44,6 +44,21 @@ Rejected:
    interface (for example with a systemd `After=` on the WireGuard unit), so a
    reboot does not mount an unreachable address.
 
+## Check the hop
+
+A mount that silently falls back to the plain network address would undo the
+encryption without any error. On the file host, after mounting and after any
+change to the mount or the tunnel, run:
+
+```
+FILES_STORAGE=<mount point> FILES_TUNNEL_CIDR=<tunnel subnet> files/hop-check.sh
+```
+
+It reads the mount's server address from `/proc/self/mountinfo`, prints the
+NFS version and options, and exits non-zero unless the address is inside the
+tunnel subnet (or the path is not an NFS mount at all). It is a manual check:
+`smoke.sh` does not call it, because CI has no NFS mount.
+
 ## Measurements
 
 Put throughput and latency measurements of the mount (and of the tunnel) in
