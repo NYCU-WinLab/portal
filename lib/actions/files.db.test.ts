@@ -558,6 +558,36 @@ test.skipIf(!url)("the sweep removes only what is old", async () => {
   await gone(run(f.renewFileUpload, me.owner, { upload_id: started.upload_id }))
 })
 
+test.skipIf(!url)("a space records when its account ended", async () => {
+  await put(me.outsider, "x.txt", "x")
+  const all = new Set(KEYS.map(sub))
+  const without = new Set(all)
+  without.delete(sub("outsider"))
+  const endedAt = async () =>
+    (
+      await db
+        .select({ at: schema.cloudSpaces.endedAt })
+        .from(schema.cloudSpaces)
+        .where(eq(schema.cloudSpaces.userId, me.outsider.userId))
+    )[0].at
+
+  await f.markEndedSpaces(all)
+  expect(await endedAt()).toBeNull()
+  await f.markEndedSpaces(without)
+  const first = await endedAt()
+  expect(first).toBeInstanceOf(Date)
+  await Bun.sleep(20)
+  await f.markEndedSpaces(without)
+  expect((await endedAt())?.getTime()).toBe(first!.getTime())
+  // Keycloak listing no one is not a reason to end anyone.
+  await f.markEndedSpaces(new Set())
+  expect((await endedAt())?.getTime()).toBe(first!.getTime())
+  await f.markEndedSpaces(all)
+  expect(await endedAt()).toBeNull()
+  // Nothing was deleted.
+  expect(await names(me.outsider)).toContain("x.txt")
+})
+
 test.skipIf(!url)("the daily list finds each file without Portal", async () => {
   const dir = await folder(me.owner, "清單")
   const file = await put(me.owner, 'a "b".txt', "listed", dir.id)

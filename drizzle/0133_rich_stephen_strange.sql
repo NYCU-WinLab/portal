@@ -1,0 +1,1 @@
+ALTER TABLE "cloud"."spaces" ADD COLUMN "ended_at" timestamp with time zone;
