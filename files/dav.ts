@@ -586,7 +586,14 @@ export function createDav(config: DavConfig) {
       })
     }
     if (!given) return challenge()
-    const session = await config.backend.signIn(given.user, given.password)
+    let session: DavSession | null
+    try {
+      session = await config.backend.signIn(given.user, given.password)
+    } catch (error) {
+      if (!(error instanceof DavError)) throw error
+      req.resume()
+      return send(res, error.status, error.message)
+    }
     if (!session) {
       fail(`ip:${ip}`)
       fail(userKey)

@@ -768,14 +768,16 @@ async function replaceFile(
       trashedAt: now,
     })
   await touch(tx, upload.parentId)
-  await recordFileEvent(tx, {
-    kind: "upload",
-    actorId: upload.userId,
-    nodeId: node.id,
-    nodeName: node.name,
-    spaceId: node.spaceId,
-    detail: node.parentId,
-  })
+  // Bytes after an empty file finish its upload, already in the log.
+  if (old.size > 0)
+    await recordFileEvent(tx, {
+      kind: "upload",
+      actorId: upload.userId,
+      nodeId: node.id,
+      nodeName: node.name,
+      spaceId: node.spaceId,
+      detail: node.parentId,
+    })
   return { node, emptied: old.size === 0 ? old.objectId : null }
 }
 

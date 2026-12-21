@@ -295,8 +295,8 @@ export function createFileService(config: Config) {
       return end(res, 404, "Not found\n")
     } catch (error) {
       // A reader that went away is not a failure.
-      if ((error as { code?: string }).code === "ERR_STREAM_PREMATURE_CLOSE")
-        return
+      const code = (error as { code?: string }).code
+      if (code === "ERR_STREAM_PREMATURE_CLOSE" || code === "ECONNRESET") return
       // The path only: the query may hold a ticket.
       log("request_failed", { method: req.method, path, error: String(error) })
       const trouble = isTrouble(error)
