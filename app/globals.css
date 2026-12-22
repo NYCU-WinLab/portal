@@ -104,6 +104,10 @@
      the page: 58px and 16px of air while it floats, 65px and the safe area as
      a footer from md up. Not to its own space, not to an overlay, which
      covers it, and not inside the panes that end at the footer. */
+  :root {
+    --toast-bottom: calc(1.5rem + var(--dock, 0px));
+    --toast-right: 1.5rem;
+  }
   :root:has([data-slot="app-shell-dock"]) {
     --dock: 4.625rem;
   }

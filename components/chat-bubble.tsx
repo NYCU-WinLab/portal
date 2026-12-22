@@ -1,18 +1,37 @@
 "use client"
 
 import { MessageCircleIcon, XIcon } from "lucide-react"
+import { catchError } from "next/error"
 import { usePathname } from "next/navigation"
 import * as React from "react"
 
 import { theBubble, watchBubble } from "@/components/chat-bubble-state"
+import { WindowFrame } from "@/components/window-frame"
+import { loadExtra } from "@/lib/reload-dead"
 import { cn } from "@/lib/utils"
 
 // The whole of chat loads with the first look at the button, never with the
 // page.
-const load = () => import("@/app/chat/window")
+const load = () => loadExtra(() => import("@/app/chat/window"))
 const ChatWindow = React.lazy(() =>
   load().then((module) => ({ default: module.ChatWindow }))
 )
+
+// A tab left open over a deploy may ask for code that is gone. The page under
+// the window must not go with it; a full load of chat brings the new build.
+const Guard = catchError(({ onClose }: { onClose: () => void }) => (
+  <WindowFrame label="聊天" onClose={onClose}>
+    <div className="flex flex-1 flex-col items-center justify-center gap-4 text-muted-foreground">
+      <p role="alert">聊天打不開</p>
+      {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- a full load, for the new build */}
+      <a href="/chat" className="text-primary underline underline-offset-4">
+        開啟 Chat
+      </a>
+    </div>
+  </WindowFrame>
+))
+// The click reports a failure; a hover only gets ahead of it.
+const warm = () => void load().catch(() => {})
 
 /** Which conversation the window shows; without an id, the list. */
 export type ChatView = { id?: string; hit?: number }
@@ -89,26 +108,28 @@ function Bubble({ session, count }: { session: string; count: number }) {
       className="pointer-events-none fixed right-4 bottom-(--bubble-bottom) z-40 flex flex-col items-end gap-2 *:pointer-events-auto"
     >
       {open && (
-        <React.Suspense>
-          <ChatWindow
-            view={view}
-            takeFocus={pressed}
-            onView={(next) => {
-              setPressed(true)
-              keep({ open: true, view: next })
-            }}
-            onClose={close}
-            onLeave={() => keep({ open: false, view })}
-          />
-        </React.Suspense>
+        <Guard onClose={close}>
+          <React.Suspense>
+            <ChatWindow
+              view={view}
+              takeFocus={pressed}
+              onView={(next) => {
+                setPressed(true)
+                keep({ open: true, view: next })
+              }}
+              onClose={close}
+              onLeave={() => keep({ open: false, view })}
+            />
+          </React.Suspense>
+        </Guard>
       )}
       <button
         ref={button}
         type="button"
         aria-label={label}
         aria-expanded={open}
-        onPointerEnter={() => void load()}
-        onFocus={() => void load()}
+        onPointerEnter={warm}
+        onFocus={warm}
         onClick={() => {
           if (open) return close()
           setPressed(true)
