@@ -89,9 +89,19 @@ function Bar({
     : playing.paused
       ? (playing.error ?? "已暫停")
       : (playing.error ?? stateLabel[state])
+  const { artist } = current.track
+  const added = addedLine(current)
+  // A phone's bar keeps the room for the song; its panel says who added it.
   const detail =
     note ??
-    [current.track.artist, addedLine(current)].filter(Boolean).join("，")
+    (artist ? (
+      <>
+        {artist}
+        {added && <span className="max-md:hidden">，{added}</span>}
+      </>
+    ) : (
+      added
+    ))
 
   const volume = {
     level: playing.volume,
@@ -142,6 +152,7 @@ function Bar({
           <div className="flex flex-col gap-1">
             <div className="flex items-center justify-between gap-2 px-3 text-muted-foreground tabular-nums">
               <span>{total || live ? duration(position) : " "}</span>
+              <span className="min-w-0 truncate md:hidden">{added}</span>
               <span>{live ? "直播" : duration(total)}</span>
             </div>
             <div className="flex gap-2 p-1 md:hidden">

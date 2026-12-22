@@ -190,13 +190,40 @@ function VolumeIcon({ level }: { level: number }) {
   return level < 50 ? <Volume1Icon /> : <Volume2Icon />
 }
 
+/** How long the phone's volume stays after the finger lets go. */
+const VOLUME_STAYS_MS = 3000
+
 /** The same volume for a phone's bar: the speaker opens it over the whole
- * bar, where a thumb has room to drag. */
+ * bar, where a thumb has room to drag, and it closes by itself after. */
 function PlayerBarVolumePanel(
   props: Omit<React.ComponentProps<typeof PlayerBarVolume>, "className">
 ) {
+  const [open, setOpen] = React.useState(false)
+  const [held, setHeld] = React.useState<boolean | null>(null)
+  // Only a finger or a mouse starts the clock: someone on a keyboard or a
+  // screen reader closes it themselves.
+  React.useEffect(() => {
+    if (!open || held === null) return
+    if (!held) {
+      const timer = setTimeout(() => setOpen(false), VOLUME_STAYS_MS)
+      return () => clearTimeout(timer)
+    }
+    const release = () => setHeld(false)
+    window.addEventListener("pointerup", release)
+    window.addEventListener("pointercancel", release)
+    return () => {
+      window.removeEventListener("pointerup", release)
+      window.removeEventListener("pointercancel", release)
+    }
+  }, [open, held])
   return (
-    <ToolbarPanel>
+    <ToolbarPanel
+      open={open}
+      onOpenChange={(next) => {
+        setHeld(null)
+        setOpen(next)
+      }}
+    >
       <ToolbarPanelTrigger
         render={
           <Button
@@ -209,7 +236,10 @@ function PlayerBarVolumePanel(
       >
         <VolumeIcon level={props.level} />
       </ToolbarPanelTrigger>
-      <ToolbarPanelContent aria-label="音量">
+      <ToolbarPanelContent
+        aria-label="音量"
+        onPointerDownCapture={() => setHeld(true)}
+      >
         <PlayerBarVolume {...props} className="pr-4" />
       </ToolbarPanelContent>
     </ToolbarPanel>
