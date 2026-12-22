@@ -173,10 +173,13 @@ function AppShell({
         aria-hidden
         data-slot="app-shell-top"
         className={cn(
-          "pointer-events-none fixed inset-x-0 top-0 z-40 h-16 bg-background",
+          "pointer-events-none fixed inset-x-0 top-0 z-40 bg-background",
           // Nothing scrolls under the corners of fill, so its band is plain
-          // and ends in a line.
-          fill ? "border-b border-border" : "mask-b-from-80% backdrop-blur-md"
+          // and ends in a line, as far below the corners' text as the
+          // window's edge is above it.
+          fill
+            ? "h-14 border-b border-border"
+            : "h-16 mask-b-from-80% backdrop-blur-md"
         )}
       />
       {!bottomOff && (
@@ -266,7 +269,7 @@ function AppShell({
       {fill ? (
         <main
           data-slot="app-shell-fill"
-          className="flex h-svh w-full flex-col px-4 pt-16 md:pb-(--dock,0px)"
+          className="flex h-svh w-full flex-col px-4 pt-14 md:pb-(--dock,0px)"
         >
           {children}
         </main>

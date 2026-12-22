@@ -17,8 +17,9 @@ const noSubscription = () => () => {}
 // Put it in app-shell's fill layout: it takes the height it is given and
 // each pane scrolls on its own, down to the window's edge, with the space
 // under the last row inside what scrolls (pb-edge). The lines between panes
-// start at the shell's line under the top corners; each pane keeps 8px
-// between that line and its first row, so the rows line up across panes.
+// start at the shell's line under the top corners; each pane keeps 16px,
+// the space at its sides, between that line and its first row of 48px, so
+// the first rows share one middle line.
 // The list and the aside are equally wide, whatever the aside holds. It
 // slides open and shut, its content at full width from the start, so nothing
 // in it wraps again on the way.
@@ -66,7 +67,7 @@ function ChatLayout({
       <nav
         aria-label={labels.channels}
         className={cn(
-          "min-h-0 w-full scroll-pb-edge flex-col overflow-y-auto pt-2 md:flex md:w-72 md:shrink-0 md:pr-4 xl:w-80",
+          "min-h-0 w-full scroll-pb-edge flex-col overflow-y-auto pt-4 md:flex md:w-72 md:shrink-0 md:pr-4 xl:w-80",
           view === "channels" ? "flex" : "hidden",
           aside && "md:hidden lg:flex"
         )}
@@ -135,7 +136,7 @@ function ChatPane({
         className
       )}
     >
-      <header className="flex min-h-14 shrink-0 items-center gap-2 pt-2">
+      <header className="flex min-h-16 shrink-0 items-center gap-2 pt-4">
         <div className="flex min-w-0 flex-1 items-baseline gap-2">
           <h2 className="max-w-full shrink-0 truncate font-semibold">
             {title}
