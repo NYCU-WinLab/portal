@@ -64,10 +64,10 @@ export async function MyCas({ actor }: { actor: Actor }) {
                   <span className="font-mono">{ca.fingerprint}</span>
                 </KeyField>
                 <KeyField label="憑證紀錄" wrap>
-                  在主機，不在 Portal
+                  只在主機
                 </KeyField>
                 <KeyField label="收回" wrap>
-                  主機下次讀名單，約 1 分鐘
+                  約 1 分鐘
                 </KeyField>
                 {ca.expires_at && (
                   <KeyField label="到期" wrap>
