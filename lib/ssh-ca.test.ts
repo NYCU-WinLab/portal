@@ -31,7 +31,7 @@ const ca = {
   username: "alice",
   type: "ssh-ed25519",
   blob: ed25519(),
-  principals: ["lab-winlab"],
+  principals: ["lab-agent"],
   sourceAddresses: ["203.0.113.0/24"],
 }
 
@@ -62,7 +62,7 @@ const breakouts = [
 describe("memberCaLine", () => {
   test("carries the principals and the addresses", () => {
     expect(memberCaLine(ca)).toBe(
-      `cert-authority,principals="lab-winlab",from="203.0.113.0/24" ssh-ed25519 ${ca.blob} member-ca:alice`
+      `cert-authority,principals="lab-agent",from="203.0.113.0/24" ssh-ed25519 ${ca.blob} member-ca:alice`
     )
     const many = memberCaLine({
       ...ca,
@@ -95,7 +95,7 @@ describe("memberCaLine", () => {
 
 describe("what a member types", () => {
   test("principals", () => {
-    for (const ok of ["lab-winlab", "a", "A.b_c@d-1"])
+    for (const ok of ["lab-agent", "a", "A.b_c@d-1"])
       expect(readPrincipal(ok)).toBe(ok)
     for (const bad of [...breakouts, "agent:kilo", "AGENT:x", "svc:b09", "a:b"])
       expect(() => readPrincipal(bad)).toThrow()
@@ -125,7 +125,7 @@ describe("what a member types", () => {
   test("another member's account, however it is written", () => {
     for (const name of ["bob.lin", "BOB-LIN", "boblin", "bob_lin@winlab.tw"])
       expect(looksLike(name, "bob.lin")).toBe(true)
-    expect(looksLike("lab-winlab", "winlab")).toBe(false)
+    expect(looksLike("lab-agent", "agent")).toBe(false)
   })
 
   test("a CA key, whole and nothing else", () => {
