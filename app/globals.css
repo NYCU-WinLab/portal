@@ -100,11 +100,11 @@
     @apply font-sans;
   }
   /* A dock at the bottom (app-shell) adds its height to pb-edge everywhere on
-     the page: 58px and 8px of air while it floats, 65px and the safe area as
+     the page: 58px and 16px of air while it floats, 65px and the safe area as
      a footer from md up. Not to its own space, not to an overlay, which
      covers it, and not inside the panes that end at the footer. */
   :root:has([data-slot="app-shell-dock"]) {
-    --dock: 4.125rem;
+    --dock: 4.625rem;
   }
   @media (width >= 48rem) {
     :root:has([data-slot="app-shell-dock"]) {
@@ -123,6 +123,25 @@
 
 @utility pb-safe {
   padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* A divider separates 2 rows, so the last row of a list draws none, whether
+   the row is the item itself or a link or label filling it. */
+@layer utilities {
+  :is(ul, ol, dl, [data-slot="list-skeleton"]) > .border-b:last-child,
+  :is(ul, ol) > li:last-child > .border-b {
+    border-bottom-width: 0;
+  }
+}
+
+/* A list in columns: put it on the list, and no border on its rows. Each line
+   is the top of the row under it, and the list clips the first ones, so the
+   last row of every column has none whatever the number of columns. */
+@utility row-grid {
+  clip-path: inset(1px -1rem -1rem);
+  & > * {
+    border-top: 1px solid var(--border);
+  }
 }
 
 @utility w-menu {

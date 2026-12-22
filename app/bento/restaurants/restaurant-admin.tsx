@@ -235,7 +235,7 @@ function OptionsEditor({
         {rows.map((group, index) => (
           <div
             key={index}
-            className="flex flex-col gap-2 border-b border-border pb-6"
+            className="flex flex-col gap-2 border-b border-border pb-6 last:border-b-0"
           >
             <div className="flex flex-wrap gap-2">
               <Input

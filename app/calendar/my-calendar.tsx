@@ -52,7 +52,7 @@ export function GoogleAccount({ google }: { google: Google }) {
     )
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex min-h-14 items-center gap-4 border-b border-border py-2">
+      <div className="flex min-h-14 items-center gap-4 py-2">
         <span className="shrink-0 text-muted-foreground">Google</span>
         <span className="min-w-0 flex-1 truncate">{google.email}</span>
         <ConfirmDialog
@@ -94,7 +94,7 @@ function SourceRow({ source }: { source: Source }) {
   const detail =
     source.kind === "ics" ? source.host : source.primary ? "主要日曆" : null
   return (
-    <div className="flex flex-col gap-2 border-b border-border py-3">
+    <div className="flex flex-col gap-2 border-b border-border py-3 last:border-b-0">
       <div className="flex min-h-10 flex-wrap items-center gap-4">
         <div className="flex min-w-0 flex-1 items-center gap-2 max-sm:basis-full">
           <Badge>{KIND[source.kind]}</Badge>

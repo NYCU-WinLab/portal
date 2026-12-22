@@ -60,7 +60,7 @@ export default async function Home() {
             <Link
               prefetch
               href="/bulletin"
-              className="flex min-h-14 items-center border-b border-border transition-colors duration-state hover:text-muted-foreground"
+              className="flex min-h-14 items-center transition-colors duration-state hover:text-muted-foreground"
             >
               {fresh.title}
             </Link>
@@ -69,12 +69,9 @@ export default async function Home() {
         {groups.map((group) => (
           <section key={group.title} className="flex flex-col gap-2">
             <SectionHeader title={group.title} />
-            <ul className="grid stagger-rise grid-cols-1 gap-x-8 sm:grid-cols-2 lg:grid-cols-3">
+            <ul className="grid stagger-rise grid-cols-1 gap-x-8 row-grid sm:grid-cols-2 lg:grid-cols-3">
               {group.apps.map((app) => (
-                <li
-                  key={app.key}
-                  className="flex items-center gap-2 border-b border-border"
-                >
+                <li key={app.key} className="flex items-center gap-2">
                   <Link
                     href={app.href}
                     {...(app.href.startsWith("https") && {

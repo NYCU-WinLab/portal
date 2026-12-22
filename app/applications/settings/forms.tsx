@@ -180,7 +180,7 @@ export function ApplySiteSection({
   return (
     <section className="flex flex-col gap-2">
       <SectionHeader title="申請網站" />
-      <div className={row}>
+      <div className="flex min-h-14 items-center gap-4 py-2">
         <span className="flex min-w-0 flex-1 flex-col">
           {url ? (
             <span className="truncate font-mono">{url}</span>
