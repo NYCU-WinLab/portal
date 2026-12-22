@@ -242,7 +242,10 @@ function AppShell({
       )}
 
       {showBottomRight && (
-        <div className="fixed right-4 bottom-4 z-50 flex items-center gap-4">
+        <div
+          data-slot="corner-bottom-right"
+          className="fixed right-4 bottom-4 z-50 flex items-center gap-4"
+        >
           {corners?.bottomRight ?? (
             <CornerTip tip="NYCU WinLab" corner="bottom-right">
               <span

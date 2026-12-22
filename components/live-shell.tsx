@@ -5,6 +5,7 @@ import * as React from "react"
 import { AppBadge } from "@/components/app-badge"
 import { AppShell } from "@/components/app-shell"
 import { IncomingCall } from "@/components/incoming-call"
+import { showBubble } from "@/components/chat-bubble-state"
 import { readUnread } from "@/components/unread-action"
 import { followAs, liveEvents } from "@/lib/live-events"
 
@@ -31,6 +32,16 @@ export function LiveShell({
     setNotice(unread)
   }
   const signedIn = unread !== null
+  // The chat bubble lives in the root layout, so its window stays open from
+  // page to page; a page with this shell says it belongs there.
+  const count = notice?.count
+  React.useEffect(
+    () =>
+      session && count !== undefined
+        ? showBubble({ session, count })
+        : undefined,
+    [session, count]
+  )
   // Calls ringing are read again on every message event (IncomingCall).
   const [pulse, setPulse] = React.useState(0)
   // The streams open a tick after the effects, so this always comes first.

@@ -23,6 +23,7 @@ import {
   attachToMessage,
   deleteAttachments,
 } from "@/lib/actions/chat-attachments"
+import { SELF_NOTE } from "@/lib/chat/shown-name"
 import { isRef, plainText, refsIn } from "@/lib/actions/cards"
 import {
   type Actor,
@@ -424,9 +425,6 @@ type Peer = ReturnType<typeof namesOf> & {
  * never meets the key of a dm with someone else or with their own agent. */
 export const selfDmKey = (userId: string) => `u:${userId}`
 
-/** How a member's dm with themselves is named beside their name. */
-export const SELF_NOTE = "自己"
-
 const selfPeer = (
   names: ReturnType<typeof namesOf>,
   id: string,
@@ -680,10 +678,40 @@ async function stannyDm(actor: Actor) {
   return { id: null, name: stub.display_name, peer: stub }
 }
 
+/** A message in one line, for a quote or a list. */
+const oneLine = (r: MessageRow) =>
+  (r.threadTitle ?? plainText(r.body, r.refs))
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 120)
+
+/** What a list says of each channel's last message, by channel. */
+async function lastMessages(who: Who, ids: string[]) {
+  const map = new Map<
+    string,
+    { author: string | null; mine: boolean; text: string }
+  >()
+  if (!ids.length) return map
+  const rows = (await selectMessages().where(
+    inArray(chatMessages.id, ids)
+  )) as MessageRow[]
+  const nicknames = await nicknamesOf(rows.map((r) => r.channelId))
+  for (const r of rows)
+    map.set(r.channelId, {
+      author: authorOf(r, nicknames)?.display_name ?? null,
+      mine:
+        who.kind === "agent"
+          ? r.authorAgentId === who.id
+          : r.authorUserId === who.id && r.authorAgentId === null,
+      text: oneLine(r),
+    })
+  return map
+}
+
 export const listChannels = defineAction({
   name: "list_channels",
   title: "聊天頻道",
-  description: `The channels the signed-in member (or agent) is in, newest activity first: id, kind (public, private or dm), name (a dm shows the other party's display_name), peer (a dm's other party: kind, id, its names, handle for an agent, avatar version (null without a picture), self (the member's own dm with themselves, notes to self); null otherwise), topic, winlab (the channel of the whole lab, where announcements are), unread (messages by others after their read mark, replies included), announcements (lab announcements the member has not read, in the WinLab channel only), mentions (messages that @mention them after their read mark), last_seq, last_read_seq, notify and archived. self_dm is the member's own dm with themselves (notes to self), always given to a member (null for an agent): its id, name and peer; id is null until it is first opened, which open_dm with their own id does. Once opened it is also in channels. stanny_dm is the member's dm with 小昱宏 (handle stanny, the lab's assistant), given once it is open to them (null otherwise): its id is null until open_dm with "stanny" first opens it, then it is also in channels. browse lists public channels they have not joined (a member only). me says who is acting: a member, or an agent with its handle. ${NAMES} ${UNTRUSTED}`,
+  description: `The channels the signed-in member (or agent) is in, newest activity first (last_at, when its last message was written): id, kind (public, private or dm), name (a dm shows the other party's display_name), peer (a dm's other party: kind, id, its names, handle for an agent, avatar version (null without a picture), self (the member's own dm with themselves, notes to self); null otherwise), topic, winlab (the channel of the whole lab, where announcements are), unread (messages by others after their read mark, replies included), announcements (lab announcements the member has not read, in the WinLab channel only), mentions (messages that @mention them after their read mark), last (its last message that is not deleted: author (its display_name, null when they left), mine (the member or agent asking wrote it) and text, the start of it in one line, empty for a message of files only; null when there is none), last_seq, last_read_seq, notify and archived. self_dm is the member's own dm with themselves (notes to self), always given to a member (null for an agent): its id, name and peer; id is null until it is first opened, which open_dm with their own id does. Once opened it is also in channels. stanny_dm is the member's dm with 小昱宏 (handle stanny, the lab's assistant), given once it is open to them (null otherwise): its id is null until open_dm with "stanny" first opens it, then it is also in channels. browse lists public channels they have not joined (a member only). me says who is acting: a member, or an agent with its handle. ${NAMES} ${UNTRUSTED}`,
   kind: "query",
   input: z.object({
     kind: z.enum(["public", "private", "dm"]).optional(),
@@ -706,6 +734,9 @@ export const listChannels = defineAction({
         unread: unreadAfter(who, chatMembers.lastReadSeq),
         mentions: mentionsAfter(who, chatMembers.lastReadSeq),
         lastAt: sql<Date | null>`(select max(m.created_at) from ${chatMessages} m where m.channel_id = ${chatChannels.id} and m.system is null)`,
+        lastId: sql<
+          string | null
+        >`(select m.id from ${chatMessages} m where m.channel_id = ${chatChannels.id} and m.system is null and m.deleted_at is null order by m.seq desc limit 1)`,
       })
       .from(chatMembers)
       .innerJoin(chatChannels, eq(chatChannels.id, chatMembers.channelId))
@@ -719,6 +750,10 @@ export const listChannels = defineAction({
     const peers = await dmPeers(
       rows.filter((r) => r.kind === "dm").map((r) => r.id),
       who
+    )
+    const lasts = await lastMessages(
+      who,
+      rows.flatMap((r) => (r.lastId ? [r.lastId] : []))
     )
     // Announcements stay unread for a member until they open them, whatever
     // the channel's notify setting says.
@@ -741,6 +776,7 @@ export const listChannels = defineAction({
         unread: r.unread,
         mentions: r.mentions,
         announcements: r.keycloakGroupId === WINLAB_KEY ? notices : 0,
+        last: lasts.get(r.id) ?? null,
         last_seq: r.lastSeq,
         last_read_seq: r.lastReadSeq,
         notify: r.notify as "all" | "mentions" | "none",
@@ -1023,12 +1059,7 @@ async function repliedTo(nicknames: Nicknames, ids: string[]) {
       seq: r.seq,
       author: author?.display_name ?? null,
       author_note: author?.note ?? null,
-      text: r.deletedAt
-        ? ""
-        : (r.threadTitle ?? plainText(r.body, r.refs))
-            .replace(/\s+/g, " ")
-            .trim()
-            .slice(0, 120),
+      text: r.deletedAt ? "" : oneLine(r),
       deleted: r.deletedAt !== null,
     })
   }

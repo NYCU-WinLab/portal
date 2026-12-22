@@ -1,9 +1,9 @@
 "use client"
 
 import { CheckIcon, ChevronDownIcon } from "lucide-react"
-import { useRouter } from "next/navigation"
 import * as React from "react"
 
+import { useChatPlace } from "@/components/chat-place"
 import { Badge } from "@/components/ui/badge"
 import {
   DropdownMenu,
@@ -69,7 +69,7 @@ export function TaskLine({
   title: React.ReactNode
   children?: React.ReactNode
 }) {
-  const router = useRouter()
+  const { refresh: reload } = useChatPlace()
   const [dating, setDating] = React.useState(false)
   const status = task.status as TaskStatus
   const finished = status === "done" || status === "cancelled"
@@ -99,7 +99,7 @@ export function TaskLine({
                 changeTask({ thread_id: threadId, status: value }),
                 "已更新"
               )
-              router.refresh()
+              reload()
             }}
           >
             {taskStatusLabel[value]}
@@ -142,7 +142,7 @@ export function TaskLine({
             }),
             "已更新"
           )
-          router.refresh()
+          reload()
         }}
       >
         <FormField label="期限">

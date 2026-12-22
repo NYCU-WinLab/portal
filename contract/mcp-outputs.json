@@ -10863,6 +10863,40 @@
               ],
               "type": "string"
             },
+            "last": {
+              "anyOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "author": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "mine": {
+                      "type": "boolean"
+                    },
+                    "text": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "author",
+                    "mine",
+                    "text"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "last_at": {
               "anyOf": [
                 {
@@ -11019,6 +11053,7 @@
             "unread",
             "mentions",
             "announcements",
+            "last",
             "last_seq",
             "last_read_seq",
             "notify",

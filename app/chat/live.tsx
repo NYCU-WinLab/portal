@@ -1,8 +1,8 @@
 "use client"
 
-import { useRouter } from "next/navigation"
 import * as React from "react"
 
+import { useChatPlace } from "@/components/chat-place"
 import { liveEvents } from "@/lib/live-events"
 
 import { markRead } from "./actions"
@@ -12,7 +12,7 @@ import { markRead } from "./actions"
 // and the others a moment later, for the numbers in the list beside them: they
 // have to agree with the header's. Bursts refresh once.
 export function ChatLive({ channelId }: { channelId?: string }) {
-  const router = useRouter()
+  const { refresh: reload } = useChatPlace()
   React.useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined
     let due = 0
@@ -24,7 +24,7 @@ export function ChatLive({ channelId }: { channelId?: string }) {
       due = at
       timer = setTimeout(() => {
         timer = undefined
-        router.refresh()
+        reload()
       }, delay)
     }
     const stop = liveEvents(
@@ -67,7 +67,7 @@ export function ChatLive({ channelId }: { channelId?: string }) {
       clearTimeout(timer)
       stop()
     }
-  }, [router, channelId])
+  }, [reload, channelId])
   return null
 }
 

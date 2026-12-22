@@ -23,7 +23,8 @@
   --spacing-avatar-row: calc((1.5rem + 1rem * 1.625) / 2 + 1rem);
   --spacing-avatar-row-top: calc((1.5rem - 1rem) / 2);
   --spacing-edge: calc(
-    max(1rem, env(safe-area-inset-bottom)) + var(--dock, 0px)
+    max(1rem, env(safe-area-inset-bottom)) + var(--dock, 0px) +
+      var(--bubble, 0px)
   );
   --spacing-edge-top: max(1rem, env(safe-area-inset-top));
   --spacing-edge-right: max(1rem, env(safe-area-inset-right));
@@ -103,6 +104,10 @@
      the page: 58px and 16px of air while it floats, 65px and the safe area as
      a footer from md up. Not to its own space, not to an overlay, which
      covers it, and not inside the panes that end at the footer. */
+  :root {
+    --toast-bottom: calc(1.5rem + var(--dock, 0px));
+    --toast-right: 1.5rem;
+  }
   :root:has([data-slot="app-shell-dock"]) {
     --dock: 4.625rem;
   }
@@ -113,11 +118,29 @@
     [data-slot="app-shell-fill"] > * {
       --dock: 0px;
     }
+    /* The chat bubble (chat-bubble) stands in the bottom right corner, over
+       the words there and over a dock. A page ends above it: 48px of button
+       and 16px of air. Toasts clear it, and stay left of its window. */
+    :root:has([data-slot="chat-bubble"]) {
+      --bubble: 4rem;
+      --bubble-bottom: calc(1rem + var(--dock, 0px));
+      --toast-bottom: calc(var(--bubble-bottom) + 3.5rem);
+    }
+    :root:has([data-slot="chat-bubble"]):has(
+        [data-slot="corner-bottom-right"]
+      ) {
+      --bubble-bottom: 3rem;
+    }
+    :root:has([data-slot="chat-window"]) {
+      --toast-right: 25.75rem;
+      --toast-bottom: 1.5rem;
+    }
   }
   [data-slot="app-shell-dock"],
   [role="dialog"],
   [role="alertdialog"] {
     --dock: 0px;
+    --bubble: 0px;
   }
 }
 
@@ -142,6 +165,11 @@
   & > * {
     border-top: 1px solid var(--border);
   }
+}
+
+/* The chat window: from its button up to 16px under the header. */
+@utility max-h-chat-window {
+  max-height: calc(100svh - var(--bubble-bottom) - 3.5rem - 5rem);
 }
 
 @utility w-menu {
