@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 
-import { closeTimeOf, openLabel, taipeiParts } from "@/lib/bento"
+import { closeTimeOf, untilLabel, taipeiParts } from "@/lib/bento"
 
 const now = new Date("2026-12-22T17:30:00Z") // 12/23 01:30 in Taipei
 
@@ -24,11 +24,11 @@ describe("closeTimeOf", () => {
   })
 })
 
-describe("openLabel", () => {
+describe("untilLabel", () => {
   test("says until when, and stops once that has passed", () => {
     const at = new Date("2026-12-27T10:00:00Z")
-    expect(openLabel(null, now)).toBe("開放點餐")
-    expect(openLabel(at, now)).toBe("開放點餐到 12/27 18:00")
-    expect(openLabel(at, at)).toBe("開放點餐")
+    expect(untilLabel(null, now)).toBe("")
+    expect(untilLabel(at, now)).toBe("到 12/27 18:00")
+    expect(untilLabel(at, at)).toBe("")
   })
 })

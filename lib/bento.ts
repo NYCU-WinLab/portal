@@ -40,10 +40,10 @@ export function closeTimeOf(
   return `${date || taipeiParts(now).date}T${time || "23:59"}:00+08:00`
 }
 
-/** "開放點餐到 12/27 18:00"; without the time once it has passed, because
+/** "到 12/27 18:00"; empty without a time or once it has passed, because
  * the order still takes lines until an admin closes it. */
-export function openLabel(closesAt: Date | null, now: Date = new Date()) {
-  if (!closesAt || closesAt <= now) return "開放點餐"
+export function untilLabel(closesAt: Date | null, now: Date = new Date()) {
+  if (!closesAt || closesAt <= now) return ""
   const { date, time } = taipeiParts(closesAt)
-  return `開放點餐到 ${dateLabel(date)} ${time}`
+  return `到 ${dateLabel(date)} ${time}`
 }

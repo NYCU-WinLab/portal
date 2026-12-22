@@ -18,7 +18,7 @@ import { getBentoRecap } from "@/lib/actions/bento-recap"
 import { listBentoRestaurants } from "@/lib/actions/bento-restaurants"
 import { runAction } from "@/lib/actions/define"
 import { requireActor } from "@/lib/auth/session"
-import { dishLabel, openLabel } from "@/lib/bento"
+import { dishLabel, untilLabel } from "@/lib/bento"
 import { recapYear } from "@/lib/bento-recap"
 import { ntd } from "@/lib/money"
 import { dateLabel, taipeiToday } from "@/lib/leave-dates"
@@ -37,6 +37,7 @@ const when = (order: { date: string; batch: number | null }) =>
   `${dateLabel(order.date)}${order.batch ? ` 第 ${order.batch} 批` : ""}`
 
 function OrderRow({ order }: { order: Listed }) {
+  const until = order.status === "open" && untilLabel(order.closesAt)
   return (
     <li className="border-b border-border">
       <Link
@@ -49,10 +50,8 @@ function OrderRow({ order }: { order: Listed }) {
         </span>
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate">{order.restaurant}</span>
-          {order.status === "open" && order.closesAt && (
-            <span className="text-muted-foreground tabular-nums">
-              {openLabel(order.closesAt)}
-            </span>
+          {until && (
+            <span className="text-muted-foreground tabular-nums">{until}</span>
           )}
         </span>
         <span className="shrink-0 text-muted-foreground tabular-nums">
@@ -118,7 +117,8 @@ export default async function BentoPage() {
             <div className="group/focus relative flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
               <div className="flex min-w-0 flex-col gap-3">
                 <FocusLabel>
-                  {when(focus.order)}，{openLabel(focus.order.closesAt)}
+                  {when(focus.order)}，開放點餐
+                  {untilLabel(focus.order.closesAt)}
                 </FocusLabel>
                 <FocusTitle>
                   <Link
