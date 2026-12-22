@@ -6,15 +6,12 @@ import { getSession } from "@/lib/auth/session"
 // again every time, so a new picture shows at once (a 304 when unchanged).
 // With ?v=<version>, as lists that carry the version link it, the bytes at
 // that version never change: the browser keeps them for a year and a long
-// list asks for none again. One with none gets a 404 for a minute: the
-// initial shows.
+// list asks for none again. Someone without a picture is a normal answer, a
+// 204 for a minute: the image fails to load and the initial shows. A 404
+// would count as an error in the traces (issue 835).
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-const notFound = () =>
-  new Response("Not found", {
-    status: 404,
-    headers: { "Cache-Control": "private, max-age=60" },
-  })
+const none = { "Cache-Control": "private, max-age=60" }
 
 type Image = { contentType: string; version: string; base64: string }
 
@@ -25,7 +22,8 @@ export async function avatarResponse(
 ) {
   const session = await getSession()
   if (!session) return new Response("Unauthorized", { status: 401 })
-  if (!UUID.test(id)) return notFound()
+  if (!UUID.test(id))
+    return new Response("Not found", { status: 404, headers: none })
   const query = new URL(request.url).searchParams
   const size = query.get("size") === "large" ? "large" : "small"
   const avatar = await read(
@@ -38,7 +36,7 @@ export async function avatarResponse(
       status: 503,
       headers: { "Cache-Control": "no-store" },
     })
-  if (!avatar) return notFound()
+  if (!avatar) return new Response(null, { status: 204, headers: none })
   const etag = `"${avatar.version}-${size}"`
   const pinned = query.get("v") === avatar.version
   const headers = {
