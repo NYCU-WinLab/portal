@@ -101,7 +101,8 @@ export async function queueWidgets() {
     on conflict do nothing`)
 }
 
-/** What each member's widgets show now, as a hash. */
+/** What each member's widgets show now, as a hash; a member whose unread
+ * count cannot be read is left out. */
 export async function widgetStates(userIds: string[]) {
   const today = taipeiToday()
   const [meeting, orders, lines] = await Promise.all([
@@ -151,7 +152,16 @@ export async function widgetStates(userIds: string[]) {
   for (const userId of userIds) {
     // Not through runAction: a span per member after every change would
     // bury the others.
-    const { count } = await getUnread.run({ userId, via: "app" }, {})
+    // One member's failure does not cost the others their push; theirs is
+    // compared again at the next minute.
+    const unread = await getUnread
+      .run({ userId, via: "app" }, {})
+      .catch((error) => {
+        emitErrorLog(error, { "push.sender": "widgets" })
+        return null
+      })
+    if (!unread) continue
+    const { count } = unread
     const mine = lines
       .filter((line) => line.userId === userId)
       .map(({ orderId, name, options }) => ({ orderId, name, options }))
@@ -203,7 +213,10 @@ export async function sendWidgets(): Promise<number | null> {
       )
     if (!phones.length) continue
     const states = await widgetStates([...new Set(phones.map((p) => p.userId))])
-    const old = phones.filter((p) => p.widgetState !== states.get(p.userId))
+    const old = phones.filter((p) => {
+      const state = states.get(p.userId)
+      return state !== undefined && state !== p.widgetState
+    })
     // Keycloak is asked only about phones that get a push.
     const signedIn = await phonesSignedIn(old)
     for (const phone of old)
