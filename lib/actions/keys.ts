@@ -64,6 +64,9 @@ import { MAX_KEY_TEXT, TOO_LONG } from "@/lib/ssh-key-text"
 // read.
 
 const MAX_KEYS = 20
+/** A service whose machines read the list of every member within these days
+ * takes members' CAs. One that stopped, or never did, does not. */
+const LIST_READ_DAYS = 30
 const TOKEN_PREFIX = "wkk_"
 const SERVICE_TOKEN = /^wkk_[A-Za-z0-9_-]{43}$/
 
@@ -248,7 +251,7 @@ export const listMySshKeys = defineAction({
   name: "list_my_ssh_keys",
   title: "我的 SSH 金鑰",
   description:
-    "The signed-in member's SSH public keys (id, label, the machine that holds the private key, what the key is for, type, fingerprint, the public key line, where it came from, when it was added, expiresAt (the day a key from OpenPGP runs out, else null; an expired key is given to no service), and the slugs of the services that use it), the member's name and account username, and the services the member may use (slug, name, keyIds, the ids of the keys that service uses, and keyId, the first of them). A service uses the keys the member turned on with set_ssh_service_key. Until the member turns a key on or off for a service it uses their first key; after that it uses exactly the keys that are on, so keyIds can be empty and keyId null.",
+    "The signed-in member's SSH public keys (id, label, the machine that holds the private key, what the key is for, type, fingerprint, the public key line, where it came from, when it was added, expiresAt (the day a key from OpenPGP runs out, else null; an expired key is given to no service), and the slugs of the services that use it), the member's name and account username, and the services the member may use (slug, name, keyIds, the ids of the keys that service uses, keyId, the first of them, and takesCa, whether the member's own SSH CA works there: its machines read the list that carries CAs). A service uses the keys the member turned on with set_ssh_service_key. Until the member turns a key on or off for a service it uses their first key; after that it uses exactly the keys that are on, so keyIds can be empty and keyId null.",
   kind: "query",
   input: z.object({}),
   run: async (actor) => {
@@ -274,7 +277,11 @@ export const listMySshKeys = defineAction({
         .innerJoin(sshServices, eq(sshServices.id, sshServiceChoices.serviceId))
         .where(eq(sshServiceChoices.userId, actor.userId)),
       db
-        .select({ slug: sshServices.slug, name: sshServices.name })
+        .select({
+          slug: sshServices.slug,
+          name: sshServices.name,
+          takesCa: sql<boolean>`coalesce(${sshServices.listReadAt} > now() - make_interval(days => ${LIST_READ_DAYS}), false)`,
+        })
         .from(sshServices)
         .leftJoin(
           sshServiceGrants,
@@ -1015,15 +1022,20 @@ export const listSshKeyChanges = defineAction({
   },
 })
 
-/** The service a read key belongs to, when it is the one named. */
+/** The service a read key belongs to, when it is the one named. wholeList:
+ * this read is of the text list of every member. */
 async function serviceOf(
   token: string,
-  slug: string
+  slug: string,
+  wholeList = false
 ): Promise<{ refused: 401 | 403 } | { id: string; open: boolean }> {
   if (!SERVICE_TOKEN.test(token)) return { refused: 401 }
   const [service] = await db
     .update(sshServices)
-    .set({ lastReadAt: sql`now()` })
+    .set({
+      lastReadAt: sql`now()`,
+      ...(wholeList && { listReadAt: sql`now()` }),
+    })
     .where(eq(sshServices.tokenHash, hash(token)))
     .returning({
       id: sshServices.id,
@@ -1088,14 +1100,16 @@ export async function readServiceAgent(
  * the lines of the members' own CAs, for the every-member list only. They
  * are read from the database every time, never from the last good list, so
  * one removed or expired is gone at the next read even while Keycloak is
- * down.
+ * down. text says the answer goes out as authorized_keys text: only then do
+ * the CA lines reach the machine, which is what listReadAt records.
  */
 export async function readServiceKeys(
   token: string,
   slug: string,
-  username?: string
+  username?: string,
+  text = false
 ): Promise<{ refused: 401 | 403 } | (ServiceList & { authorities: string[] })> {
-  const service = await serviceOf(token, slug)
+  const service = await serviceOf(token, slug, text && !username)
   if ("refused" in service) return service
   const list = await lastGoodOr(
     `${service.id}\n${username?.toLowerCase() ?? ""}`,

@@ -12,10 +12,11 @@ import { CaForm, ConfirmCa, DeleteCa } from "./ca-forms"
 
 /** The member's own CAs (issue 838): what each may do, and until when. */
 export async function MyCas({ actor }: { actor: Actor }) {
-  const [{ cas }, { services }] = await Promise.all([
+  const [{ cas }, { services: all }] = await Promise.all([
     runAction(listMySshCas, actor, {}),
     runAction(listMySshKeys, actor, {}),
   ])
+  const services = all.filter((service) => service.takesCa)
   const names = new Map(services.map(({ slug, name }) => [slug, name]))
   return (
     <section id="ca" className="flex scroll-mt-24 flex-col gap-2">
@@ -66,10 +67,10 @@ export async function MyCas({ actor }: { actor: Actor }) {
                   <span className="font-mono">{ca.fingerprint}</span>
                 </KeyField>
                 <KeyField label="憑證紀錄" wrap>
-                  主機
+                  只在主機，Portal 看不到單張憑證
                 </KeyField>
                 <KeyField label="收回" wrap>
-                  約 1 分鐘
+                  平常約 1 分鐘，主機連不上 Portal 時沒有上限
                 </KeyField>
                 {ca.expires_at && (
                   <KeyField label="到期" wrap>

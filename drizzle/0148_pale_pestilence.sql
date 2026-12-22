@@ -1,0 +1,1 @@
+ALTER TABLE "ssh_services" ADD COLUMN "list_read_at" timestamp with time zone;

@@ -38,6 +38,7 @@ A member can also register their own SSH CA for a service, on the certificates p
 
 - The line is only in the text list of every member. JSON, the one-member list and the lists of members' keys never carry it, so a reader of plain keys cannot take a CA for a login key. A script that reads the text list itself must skip or keep lines that start with `cert-authority`, never cut the key out of them.
 - It is gone at the next read once its member removes it, loses the service or leaves, or has not used the portal in a browser for 90 days. There is no revocation list, so a machine refuses its certificates after its next read of the list; one that cannot reach the portal goes on with its last copy: up to `MAX_AGE` (one day) with `portal-keys`, and for as long as it is cut off with a sync of your own that keeps the old file. A connection already open stays open.
+- Only a service that read this list in the last 30 days takes a CA: the page offers no other, and `register_ssh_ca` refuses it. A new service is offered after its first read.
 - An agent may ask for a CA or a change to one through MCP, but it waits until the member confirms it on the page.
 - Principals take letters, digits and `. _ @ -`, at most 5; addresses are at most 10, no wider than a /16, or a /48 for IPv6: one campus or one site. A wider one would let a stolen CA be used from networks its owner has nothing to do with.
 
