@@ -47,7 +47,7 @@ export async function MyCas({ actor }: { actor: Actor }) {
                 )}
               </span>
               {ca.description && (
-                <span className="text-muted-foreground">{ca.description}</span>
+                <span className="max-w-prose text-muted-foreground">{ca.description}</span>
               )}
               <dl className="mt-3 flex flex-col gap-1">
                 <KeyField label="Principal" wrap>
@@ -64,7 +64,7 @@ export async function MyCas({ actor }: { actor: Actor }) {
                   <span className="font-mono">{ca.fingerprint}</span>
                 </KeyField>
                 <KeyField label="憑證紀錄" wrap>
-                  只在主機
+                  主機
                 </KeyField>
                 <KeyField label="收回" wrap>
                   約 1 分鐘
