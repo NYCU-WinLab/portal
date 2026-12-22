@@ -45,44 +45,44 @@ export async function legacyMcp(request: Request) {
 type Claims = Parameters<Parameters<typeof requireMcpAuth>[1]>[1]
 
 async function answer(request: Request, claims: Claims) {
-    // A client_credentials token names the client, not a member.
-    const clientId = String(claims.azp ?? claims.client_id ?? "")
-    if (!claims.sub || claims.sub === clientId)
-      return refuse(403, "not a member token")
-    // A valid token is not enough: the member must still be in the lab.
-    try {
-      if (!(await isLabMember(claims.sub)))
-        return refuse(403, "no longer a lab member")
-    } catch {
-      return refuse(503, "cannot reach Keycloak to check membership")
-    }
-    let adminApps: string[]
-    try {
-      adminApps = [...(await adminAppsOf({ userId: claims.sub, via: "mcp" }))]
-    } catch {
-      return refuse(503, "cannot read the member's admin roles")
-    }
-    return mcpHandler.fetch(request, {
-      authInfo: {
-        token: "",
-        clientId,
-        scopes: String(claims.scope ?? "")
-          .split(" ")
-          .filter(Boolean),
-        expiresAt: claims.exp,
-        extra: {
-          userId: claims.sub,
-          adminApps,
-          client: clientName(request),
-          toolsets: [
-            ...parseToolsets(
-              new URL(request.url).searchParams.get("toolsets") ??
-                request.headers.get("x-portal-toolsets")
-            ),
-          ],
-        },
+  // A client_credentials token names the client, not a member.
+  const clientId = String(claims.azp ?? claims.client_id ?? "")
+  if (!claims.sub || claims.sub === clientId)
+    return refuse(403, "not a member token")
+  // A valid token is not enough: the member must still be in the lab.
+  try {
+    if (!(await isLabMember(claims.sub)))
+      return refuse(403, "no longer a lab member")
+  } catch {
+    return refuse(503, "cannot reach Keycloak to check membership")
+  }
+  let adminApps: string[]
+  try {
+    adminApps = [...(await adminAppsOf({ userId: claims.sub, via: "mcp" }))]
+  } catch {
+    return refuse(503, "cannot read the member's admin roles")
+  }
+  return mcpHandler.fetch(request, {
+    authInfo: {
+      token: "",
+      clientId,
+      scopes: String(claims.scope ?? "")
+        .split(" ")
+        .filter(Boolean),
+      expiresAt: claims.exp,
+      extra: {
+        userId: claims.sub,
+        adminApps,
+        client: clientName(request),
+        toolsets: [
+          ...parseToolsets(
+            new URL(request.url).searchParams.get("toolsets") ??
+              request.headers.get("x-portal-toolsets")
+          ),
+        ],
       },
-    })
+    },
+  })
 }
 
 // A refresh token Better Auth issued, from a client that signed in before
