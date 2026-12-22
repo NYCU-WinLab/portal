@@ -51,12 +51,12 @@ function refuse(
     "api_key.id": attributes.key,
     "refusal.reason": error.slice(0, 100),
   })
+  // A 503 (keys or membership out of reach) is over in a moment.
+  const retryAfter = attributes.retryAfter ?? (status === 503 ? 5 : undefined)
   return apiError(
     status,
     error,
-    attributes.retryAfter
-      ? { "retry-after": String(attributes.retryAfter) }
-      : {}
+    retryAfter ? { "retry-after": String(retryAfter) } : {}
   )
 }
 

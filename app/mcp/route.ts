@@ -8,6 +8,7 @@ import { TokenRefused, verifyKeycloakToken } from "@/lib/auth/keycloak-token"
 import { legacyMcp } from "@/lib/auth/legacy-mcp"
 import { isLabMember } from "@/lib/auth/member"
 import { clientName } from "@/lib/client-name"
+import { refuse as refusal } from "@/lib/mcp/refuse"
 import { mcpHandler } from "@/lib/mcp/server"
 import { parseToolsets } from "@/lib/mcp/toolsets"
 
@@ -19,17 +20,14 @@ const metadata = new URL(
 ).toString()
 
 const refuse = (status: number, message: string, error?: string) =>
-  Response.json(
-    { jsonrpc: "2.0", error: { code: -32000, message }, id: null },
-    {
-      status,
-      headers:
-        status === 401
-          ? {
-              "www-authenticate": `Bearer resource_metadata="${metadata}"${error ? `, error="${error}"` : ""}`,
-            }
-          : undefined,
-    }
+  refusal(
+    status,
+    message,
+    status === 401
+      ? {
+          "www-authenticate": `Bearer resource_metadata="${metadata}"${error ? `, error="${error}"` : ""}`,
+        }
+      : {}
   )
 
 // Better Auth's own tokens name this site as issuer.
