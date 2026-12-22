@@ -62,7 +62,7 @@ export async function MyCas({ actor }: { actor: Actor }) {
                   <span className="font-mono">{ca.fingerprint}</span>
                 </KeyField>
                 {ca.expires_at && (
-                  <KeyField label="到期">
+                  <KeyField label="到期" wrap>
                     {day(new Date(ca.expires_at))}
                     {ca.status === "active" && "，登入 Portal 會自動延長"}
                   </KeyField>
