@@ -43,12 +43,14 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
+    # /mcp/ready loads the keys that check tokens, so the first call after a
+    # deploy does not wait for them.
     healthcheck:
       test:
         - CMD
         - node
         - -e
-        - fetch('http://localhost:3000/.well-known/oauth-protected-resource').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))
+        - fetch('http://localhost:3000/mcp/ready').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))
       interval: 10s
       retries: 10
       # Checked every second while starting, so a deploy waits ~1 s, not 10.
