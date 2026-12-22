@@ -21,23 +21,34 @@ export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0]
  * item whenever it has any item, and the player's version moves on. A queue
  * left with nothing waiting gets a recommendation after the commit. */
 export async function withQueue<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
-  const result = await inQueue(fn)
+  return (await withQueueVersion(fn)).result
+}
+
+/** withQueue, with the player's version after it: a page that pressed a
+ * control shows what it pressed until it reads this version or a later one. */
+export async function withQueueVersion<T>(fn: (tx: Tx) => Promise<T>) {
+  const done = await writeQueue(fn)
   setTimeout(() => void fillQueue(), 0)
-  return result
+  return done
 }
 
 /** withQueue without the recommendation, for autoplay itself. */
 export async function inQueue<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
+  return (await writeQueue(fn)).result
+}
+
+async function writeQueue<T>(fn: (tx: Tx) => Promise<T>) {
   return db.transaction(async (tx) => {
     await tx.insert(musicPlayer).values({ id: 1 }).onConflictDoNothing()
     await tx.execute(sql`select 1 from ${musicPlayer} where id = 1 for update`)
     const result = await fn(tx)
     await promote(tx)
-    await tx
+    const [{ version }] = await tx
       .update(musicPlayer)
       .set({ version: sql`${musicPlayer.version} + 1`, updatedAt: new Date() })
       .where(eq(musicPlayer.id, 1))
-    return result
+      .returning({ version: musicPlayer.version })
+    return { result, version }
   })
 }
 
@@ -234,6 +245,26 @@ export async function queuedItems(tx: Tx | typeof db = db) {
 /** Volume changes by one member within this long before their last one read as
  * one: the level they settled on. */
 const VOLUME_RUN_MS = 60_000
+
+/** Logs a volume change. A drag sends several a second, so one that follows
+ * the same member's last one moves that entry instead of adding its own. */
+export async function logVolume(tx: Tx, userId: string, volume: number) {
+  const [last] = await tx
+    .select()
+    .from(musicActivities)
+    .orderBy(desc(musicActivities.id))
+    .limit(1)
+  if (
+    last?.kind === "volume" &&
+    last.userId === userId &&
+    Date.now() - last.createdAt.getTime() < VOLUME_RUN_MS
+  )
+    await tx
+      .update(musicActivities)
+      .set({ detail: { volume }, createdAt: new Date() })
+      .where(eq(musicActivities.id, last.id))
+  else await logActivity(tx, { userId, kind: "volume", detail: { volume } })
+}
 
 export async function recentActivities(limit: number) {
   const rows = await db

@@ -24157,10 +24157,10 @@
   {
     "name": "now_playing",
     "title": "正在播放",
-    "description": "The song playing on the lab HomePod: title, artist, who added it and how (queue, next or cut_in), whether the caller liked it, position in seconds, paused, volume (0-100), autoplay (recommend a song when the queue runs dry) and whether the player on the lab network is online.",
+    "description": "The song playing on the lab HomePod: title, artist, who added it and how (queue, next or cut_in), whether the caller liked it, position in seconds, paused, volume (0-100), autoplay (recommend a song when the queue runs dry) and whether the player on the lab network is online. version grows with every change to the queue or the player.",
     "kind": "query",
     "app": "music",
-    "hash": "43e38547bf1925cc",
+    "hash": "b1649d6655289f1e",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {},
@@ -24343,12 +24343,16 @@
           ],
           "type": "string"
         },
+        "version": {
+          "type": "number"
+        },
         "volume": {
           "type": "number"
         }
       },
       "required": [
         "current",
+        "version",
         "paused",
         "volume",
         "autoplay",
@@ -24608,7 +24612,7 @@
     "description": "Play the song that ended most recently and is not in the queue now. The current song goes back to the front of the queue and resumes where it was, so pressing again steps further back.",
     "kind": "mutation",
     "app": "music",
-    "hash": "3e9de13431109356",
+    "hash": "10bae71a33e52b77",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {},
@@ -24619,9 +24623,11 @@
       "properties": {
         "itemId": {
           "type": "string"
-        }
+        },
+        "version": {}
       },
       "required": [
+        "version",
         "itemId"
       ],
       "type": "object"
@@ -28384,7 +28390,7 @@
     "description": "Turn autoplay on or off for everyone. On, when nothing waits in the queue, music adds a song YouTube Music recommends after one a member picked recently (added_as auto). Skipping it works like any song.",
     "kind": "mutation",
     "app": "music",
-    "hash": "54c001d78e8ba34d",
+    "hash": "50d8c71dc9d7b49f",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -28402,9 +28408,11 @@
       "properties": {
         "autoplay": {
           "type": "boolean"
-        }
+        },
+        "version": {}
       },
       "required": [
+        "version",
         "autoplay"
       ],
       "type": "object"
@@ -29309,7 +29317,7 @@
     "description": "Pause (paused=true) or resume (paused=false) the music on the lab HomePod. Resuming continues the song where it stopped.",
     "kind": "mutation",
     "app": "music",
-    "hash": "2f8a351cf9e80968",
+    "hash": "b8f168deb9e1eb9a",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -29327,9 +29335,11 @@
       "properties": {
         "paused": {
           "type": "boolean"
-        }
+        },
+        "version": {}
       },
       "required": [
+        "version",
         "paused"
       ],
       "type": "object"
@@ -29677,7 +29687,7 @@
     "description": "Set the lab HomePod's volume for the music, 0 to 100.",
     "kind": "mutation",
     "app": "music",
-    "hash": "279ef375311d7981",
+    "hash": "f7b4e895fb066023",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -29695,11 +29705,13 @@
     "output": {
       "additionalProperties": false,
       "properties": {
+        "version": {},
         "volume": {
           "type": "number"
         }
       },
       "required": [
+        "version",
         "volume"
       ],
       "type": "object"
@@ -29954,13 +29966,19 @@
   {
     "name": "skip_song",
     "title": "跳過",
-    "description": "Skip the playing song; the next waiting song starts. Pass the playing item's id so a late click cannot skip the song after it.",
+    "description": "Skip the playing song; the next waiting song starts. Pass the playing item's id so a late click cannot skip the song after it. count also skips that many songs in a row, the playing one included.",
     "kind": "mutation",
     "app": "music",
-    "hash": "829d667b164a18fa",
+    "hash": "61689c77c1d294a5",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
+        "count": {
+          "default": 1,
+          "maximum": 20,
+          "minimum": 1,
+          "type": "integer"
+        },
         "itemId": {
           "format": "uuid",
           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
@@ -29977,9 +29995,11 @@
       "properties": {
         "ok": {
           "type": "boolean"
-        }
+        },
+        "version": {}
       },
       "required": [
+        "version",
         "ok"
       ],
       "type": "object"

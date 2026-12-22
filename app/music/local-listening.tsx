@@ -5,11 +5,13 @@ import * as React from "react"
 import { useHold } from "@/components/new-version"
 import { PlayerBarRow } from "@/components/player-bar"
 import { Switch } from "@/components/ui/switch"
-import type { listQueue, nowPlaying } from "@/lib/actions/music"
+import type { nowPlaying } from "@/lib/actions/music"
 import { cn } from "@/lib/utils"
 
+import { useControls } from "./controls"
+import type { Snapshot } from "./controls-state"
+
 type Playing = Awaited<ReturnType<typeof nowPlaying.run>>
-type Item = Awaited<ReturnType<typeof listQueue.run>>["items"][number]
 
 // Listening in the browser: the page plays the same songs as the lab, from
 // the same queue, in an <audio> of its own. Only which song is current is
@@ -152,14 +154,11 @@ function stop() {
 }
 
 /** Plays along wherever the player bar may show; no interface. */
-export function ListeningEngine({
-  playing,
-  upcoming,
-}: {
-  playing: Playing
-  upcoming: Item[]
-}) {
-  const { current, paused } = playing
+export function ListeningEngine({ snapshot }: { snapshot: Snapshot }) {
+  const { playing, upcoming } = snapshot
+  const { current } = playing
+  // A pause pressed here stops this device at once, not after the server.
+  const { paused } = useControls(snapshot).playing
   const { on } = useListening()
   // A page that comes back may not play before a click.
   useHold(on)

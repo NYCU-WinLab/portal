@@ -20788,12 +20788,16 @@
         ],
         "type": "string"
       },
+      "version": {
+        "type": "number"
+      },
       "volume": {
         "type": "number"
       }
     },
     "required": [
       "current",
+      "version",
       "paused",
       "volume",
       "autoplay",
@@ -20964,9 +20968,11 @@
     "properties": {
       "itemId": {
         "type": "string"
-      }
+      },
+      "version": {}
     },
     "required": [
+      "version",
       "itemId"
     ],
     "type": "object"
@@ -23341,9 +23347,11 @@
     "properties": {
       "autoplay": {
         "type": "boolean"
-      }
+      },
+      "version": {}
     },
     "required": [
+      "version",
       "autoplay"
     ],
     "type": "object"
@@ -23750,9 +23758,11 @@
     "properties": {
       "paused": {
         "type": "boolean"
-      }
+      },
+      "version": {}
     },
     "required": [
+      "version",
       "paused"
     ],
     "type": "object"
@@ -23909,11 +23919,13 @@
   "set_volume": {
     "additionalProperties": false,
     "properties": {
+      "version": {},
       "volume": {
         "type": "number"
       }
     },
     "required": [
+      "version",
       "volume"
     ],
     "type": "object"
@@ -24049,9 +24061,11 @@
     "properties": {
       "ok": {
         "type": "boolean"
-      }
+      },
+      "version": {}
     },
     "required": [
+      "version",
       "ok"
     ],
     "type": "object"

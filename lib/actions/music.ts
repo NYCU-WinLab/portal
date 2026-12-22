@@ -12,6 +12,7 @@ import {
   likedAmong,
   liveItemOf,
   logActivity,
+  logVolume,
   playerRow,
   positionNow,
   queuedItems,
@@ -20,6 +21,7 @@ import {
   sortKeys,
   type Tx,
   withQueue,
+  withQueueVersion,
 } from "@/lib/actions/music-queue"
 import { db } from "@/lib/db"
 import {
@@ -70,7 +72,7 @@ export const nowPlaying = defineAction({
   name: "now_playing",
   title: "正在播放",
   description:
-    "The song playing on the lab HomePod: title, artist, who added it and how (queue, next or cut_in), whether the caller liked it, position in seconds, paused, volume (0-100), autoplay (recommend a song when the queue runs dry) and whether the player on the lab network is online.",
+    "The song playing on the lab HomePod: title, artist, who added it and how (queue, next or cut_in), whether the caller liked it, position in seconds, paused, volume (0-100), autoplay (recommend a song when the queue runs dry) and whether the player on the lab network is online. version grows with every change to the queue or the player.",
   kind: "query",
   input: z.object({}),
   run: async (actor) => {
@@ -83,6 +85,7 @@ export const nowPlaying = defineAction({
     const [current] = item ? await describeItems(db, actor.userId, [item]) : []
     return {
       current: current ?? null,
+      version: state?.version ?? 0,
       paused: state?.paused ?? false,
       volume: state?.volume ?? 40,
       autoplay: state?.autoplay ?? true,
@@ -327,11 +330,14 @@ export const skipSong = defineAction({
   name: "skip_song",
   title: "跳過",
   description:
-    "Skip the playing song; the next waiting song starts. Pass the playing item's id so a late click cannot skip the song after it.",
+    "Skip the playing song; the next waiting song starts. Pass the playing item's id so a late click cannot skip the song after it. count also skips that many songs in a row, the playing one included.",
   kind: "mutation",
-  input: z.object({ itemId }),
-  run: async (actor, { itemId: id }) =>
-    withQueue(async (tx) => {
+  input: z.object({
+    itemId,
+    count: z.number().int().min(1).max(20).default(1),
+  }),
+  run: async (actor, { itemId: id, count }) => {
+    const { result, version } = await withQueueVersion(async (tx) => {
       const skipped = await tx
         .update(musicQueueItems)
         .set({ status: "skipped", endedAt: new Date(), endedBy: actor.userId })
@@ -341,8 +347,27 @@ export const skipSong = defineAction({
         .returning({ id: musicQueueItems.id })
       if (!skipped.length) throw new Refusal("這首已經播完了")
       await logActivity(tx, { userId: actor.userId, kind: "skip", itemId: id })
+      const more = (await queuedItems(tx)).slice(0, count - 1)
+      for (const [i, item] of more.entries()) {
+        await tx
+          .update(musicQueueItems)
+          .set({
+            status: "skipped",
+            // Later than the one before it, so previous steps back in order.
+            endedAt: new Date(Date.now() + i + 1),
+            endedBy: actor.userId,
+          })
+          .where(eq(musicQueueItems.id, item.id))
+        await logActivity(tx, {
+          userId: actor.userId,
+          kind: "skip",
+          itemId: item.id,
+        })
+      }
       return { ok: true }
-    }),
+    })
+    return { ...result, version }
+  },
 })
 
 export const previousSong = defineAction({
@@ -352,8 +377,8 @@ export const previousSong = defineAction({
     "Play the song that ended most recently and is not in the queue now. The current song goes back to the front of the queue and resumes where it was, so pressing again steps further back.",
   kind: "mutation",
   input: z.object({}),
-  run: async (actor) =>
-    withQueue(async (tx) => {
+  run: async (actor) => {
+    const { result, version } = await withQueueVersion(async (tx) => {
       const live = (await queuedItems(tx)).map((item) => item.videoId)
       const playing = await currentItem(tx)
       if (playing) live.push(playing.videoId)
@@ -386,7 +411,9 @@ export const previousSong = defineAction({
         itemId: item.id,
       })
       return { itemId: item.id }
-    }),
+    })
+    return { ...result, version }
+  },
 })
 
 export const removeSong = defineAction({
@@ -447,8 +474,8 @@ export const setPaused = defineAction({
     "Pause (paused=true) or resume (paused=false) the music on the lab HomePod. Resuming continues the song where it stopped.",
   kind: "mutation",
   input: z.object({ paused: z.boolean() }),
-  run: async (actor, { paused }) =>
-    withQueue(async (tx) => {
+  run: async (actor, { paused }) => {
+    const { result, version } = await withQueueVersion(async (tx) => {
       const state = await playerRow(tx)
       if (state?.paused === paused) return { paused }
       const playing = await currentItem(tx)
@@ -459,7 +486,14 @@ export const setPaused = defineAction({
           .where(eq(musicQueueItems.id, playing.id))
       await tx
         .update(musicPlayer)
-        .set({ paused, error: null })
+        .set({
+          paused,
+          error: null,
+          // Where it stopped, not the player's last report from before.
+          ...(paused && state
+            ? { positionS: positionNow(state), positionAt: new Date() }
+            : {}),
+        })
         .where(eq(musicPlayer.id, 1))
       await logActivity(tx, {
         userId: actor.userId,
@@ -467,7 +501,9 @@ export const setPaused = defineAction({
         itemId: playing?.id,
       })
       return { paused }
-    }),
+    })
+    return { ...result, version }
+  },
 })
 
 export const setVolume = defineAction({
@@ -476,16 +512,14 @@ export const setVolume = defineAction({
   description: "Set the lab HomePod's volume for the music, 0 to 100.",
   kind: "mutation",
   input: z.object({ volume: z.number().int().min(0).max(100) }),
-  run: async (actor, { volume }) =>
-    withQueue(async (tx) => {
+  run: async (actor, { volume }) => {
+    const { result, version } = await withQueueVersion(async (tx) => {
       await tx.update(musicPlayer).set({ volume }).where(eq(musicPlayer.id, 1))
-      await logActivity(tx, {
-        userId: actor.userId,
-        kind: "volume",
-        detail: { volume },
-      })
+      await logVolume(tx, actor.userId, volume)
       return { volume }
-    }),
+    })
+    return { ...result, version }
+  },
 })
 
 export const listPlayed = defineAction({
@@ -571,8 +605,8 @@ export const setAutoplay = defineAction({
     "Turn autoplay on or off for everyone. On, when nothing waits in the queue, music adds a song YouTube Music recommends after one a member picked recently (added_as auto). Skipping it works like any song.",
   kind: "mutation",
   input: z.object({ on: z.boolean() }),
-  run: async (actor, { on }) =>
-    withQueue(async (tx) => {
+  run: async (actor, { on }) => {
+    const { result, version } = await withQueueVersion(async (tx) => {
       await tx
         .update(musicPlayer)
         .set({ autoplay: on })
@@ -584,7 +618,9 @@ export const setAutoplay = defineAction({
         detail: { on },
       })
       return { autoplay: on }
-    }),
+    })
+    return { ...result, version }
+  },
 })
 
 /** Most songs one member can keep liked. */
