@@ -271,10 +271,11 @@ export async function runWithKey(
   }
 }
 
-/** The JSON body as the action's input; {} when there is none. */
-export async function readInput(
-  request: Request
-): Promise<{ input: unknown } | Response> {
+/** The body as text, up to maxBytes, or the response refusing it. */
+export async function readText(
+  request: Request,
+  maxBytes: number
+): Promise<string | Response> {
   // Read up to the limit and stop, whatever Content-Length claims.
   const chunks: Uint8Array[] = []
   let size = 0
@@ -288,13 +289,21 @@ export async function readInput(
     const { done, value } = chunk
     if (done) break
     size += value.byteLength
-    if (size > MAX_BODY_BYTES) {
+    if (size > maxBytes) {
       await reader.cancel()
-      return apiError(413, "body over 20 MB")
+      return apiError(413, `body over ${maxBytes / 1024 / 1024} MB`)
     }
     chunks.push(value)
   }
-  const text = Buffer.concat(chunks).toString("utf8")
+  return Buffer.concat(chunks).toString("utf8")
+}
+
+/** The JSON body as the action's input; {} when there is none. */
+export async function readInput(
+  request: Request
+): Promise<{ input: unknown } | Response> {
+  const text = await readText(request, MAX_BODY_BYTES)
+  if (text instanceof Response) return text
   if (!text.trim()) return { input: {} }
   try {
     return { input: JSON.parse(text) }

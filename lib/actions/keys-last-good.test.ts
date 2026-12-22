@@ -6,6 +6,7 @@ const { lastGoodOr } = await import("@/lib/actions/keys")
 const list = (name: string) => ({
   members: [{ username: name, keys: [`ssh-ed25519 AAAA ${name}`] }],
   certified: [name],
+  agents: [],
 })
 const never = () => new Promise<never>(() => {})
 const down = async () => {

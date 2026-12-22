@@ -15,6 +15,8 @@ Without `?format=text` (or `Accept: text/plain`) the answer is JSON: `[{"usernam
 
 The text list of every member starts with `cert-authority,principals="<usernames>"` lines for the lab CA (ca.winlab.tw), naming every member the service lets in now, at most 40 per line: OpenSSH 9.1 reads only the first 40 names of a `principals=` option, so keep every such line, not just the first. Such a member can then log in with a lab SSH certificate as well as a key, with nothing to change on the machine, and one taken out is refused at the next login. The one-member list has no such line.
 
+A member can also let their own agent in, on the agent settings page. The list then has separate lines like `cert-authority,principals="agent:<handle>"`. That agent logs in only with a short certificate of its own, whose key id names the agent and its owner, so the machine's log shows who it was. Turning the agent or the service off takes the name off the list. A script that reads this list must keep these lines too.
+
 | Status | Meaning |
 |--------|---------|
 | `401` | No read key, or one the portal does not know (replaced or its service deleted) |

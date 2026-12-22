@@ -42,7 +42,7 @@ export const config = {
   // MCP and MCP sign-in (/oauth) endpoints (they answer with OAuth errors, not redirects), Keycloak's
   // back-channel logout (a signed token), the running version, the card
   // reader's bridge (its own secret), the SSH key lists machines and API
-  // keys read (a bearer key), calendar subscription links (a key in
+  // keys read (a bearer key), an agent's registration code and SSH certificate (its code or key), calendar subscription links (a key in
   // the path), the about and privacy pages Google links to, the offline page (no data in it), discovery documents and static files,
   // including the portal's and the door's home-screen manifests, icons and launch screens, the service worker (a redirected one is refused and the old one stays), and the lab SSH
   // certificate setup script (public/ssh-ca/setup.sh) and the S/MIME script (public/ca/smime.sh),
@@ -50,6 +50,6 @@ export const config = {
   // the file service's receipts and drive questions (signed too) and the cloud's share links
   // (the token in the path).
   matcher: [
-    "/((?!(?:sign-in|consent|privacy|about|offline|api/auth|api/(?:chat|gallery|music)/upload|api/keycloak/backchannel-logout|api/door/(?:events|greetings|meeting|sounds|voice|open)|api/version|api/rooms|api/chat/calls/webhook|api/agents/claim|api/actions|api/ssh-keys|api/ssh-ca|api/calendar/feed|api/music/player|api/stanny/worker|api/cloud/(?:receipts|drive)|cloud/link|api/developers|rooms/join|mcp|oauth|\\.well-known|_next/static|_next/image)(?:/|$)|icon\\.png$|apple-icon\\.png$|ssh-ca/setup\\.sh$|ca/smime\\.sh$|manifest\\.webmanifest$|sw\\.js$|icon-[\\w-]+\\.png$|splash/[\\w-]+\\.png$|door/(?:manifest\\.webmanifest|[\\w-]+\\.png)$).*)",
+    "/((?!(?:sign-in|consent|privacy|about|offline|api/auth|api/(?:chat|gallery|music)/upload|api/keycloak/backchannel-logout|api/door/(?:events|greetings|meeting|sounds|voice|open)|api/version|api/rooms|api/chat/calls/webhook|api/agents/(?:claim|ssh-certificate)|api/actions|api/ssh-keys|api/ssh-ca|api/calendar/feed|api/music/player|api/stanny/worker|api/cloud/(?:receipts|drive)|cloud/link|api/developers|rooms/join|mcp|oauth|\\.well-known|_next/static|_next/image)(?:/|$)|icon\\.png$|apple-icon\\.png$|ssh-ca/setup\\.sh$|ca/smime\\.sh$|manifest\\.webmanifest$|sw\\.js$|icon-[\\w-]+\\.png$|splash/[\\w-]+\\.png$|door/(?:manifest\\.webmanifest|[\\w-]+\\.png)$).*)",
   ],
 }

@@ -11,7 +11,8 @@ export const PRINCIPALS_PER_LINE = 40
 /** The authorized_keys lines that admit a lab certificate of a member the
  * service lets in now: a certificate names its member's username, and the
  * lines list exactly the members allowed at this read, so a member taken
- * out is refused at the next login like a removed key. A shared account
+ * out is refused at the next login like a removed key. Agents (agentPrincipal)
+ * get lines of their own. A shared account
  * (B09's p4user) then takes certificates with no change on the machine.
  * One line per 40 members; sshd tries each line in turn. */
 export function certificateLines(members: string[]): string[] {
@@ -22,3 +23,7 @@ export function certificateLines(members: string[]): string[] {
   }
   return lines
 }
+
+/** The name an agent's certificate carries (issue 826). The colon keeps it
+ * apart from every username and every account on a machine. */
+export const agentPrincipal = (handle: string) => `agent:${handle}`

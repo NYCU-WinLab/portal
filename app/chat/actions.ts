@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache"
 
 import { removeAgentAvatar, setAgentAvatar } from "@/lib/actions/agent-avatars"
 import { setAgentNoticeSettings } from "@/lib/actions/agent-notices"
+import { setAgentSsh } from "@/lib/actions/agent-ssh"
 import {
   pingAgentWebhook,
   removeAgentWebhook,
@@ -126,6 +127,8 @@ export const saveAgentAvatar = async (agent_id: string, base64: string) =>
   call(setAgentAvatar, { agent_id, base64 })
 export const dropAgentAvatar = async (agent_id: string) =>
   call(removeAgentAvatar, { agent_id })
+
+export const saveAgentSsh = async (input: unknown) => call(setAgentSsh, input)
 
 export const saveAgentWebhook = async (
   agent_id: string,

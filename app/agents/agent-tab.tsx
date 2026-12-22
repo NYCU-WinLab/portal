@@ -4,6 +4,7 @@ import { SettingsGroup, SettingsHead } from "@/components/settings-list"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { getAgentNoticeSettings } from "@/lib/actions/agent-notices"
+import { getAgentSsh } from "@/lib/actions/agent-ssh"
 import { listMyAgents } from "@/lib/actions/agents"
 import { type Actor, runAction } from "@/lib/actions/define"
 import { avatarSrc } from "@/lib/avatar-src"
@@ -13,6 +14,7 @@ import { AgentMenu } from "./agent-menu"
 import { AgentInMessages, AgentNotices } from "./agent-settings"
 import { KeyRow } from "./key-row"
 import { NewAgent } from "./new-agent"
+import { SshRow } from "./ssh-row"
 
 // The member's agents, their keys and what they hear: a tab of the chat
 // settings page (/inbox/settings?tab=agent).
@@ -22,6 +24,14 @@ export async function AgentTab({ actor }: { actor: Actor }) {
     runAction(getAgentNoticeSettings, actor, {}),
   ])
   const working = agents.filter((a) => !a.disabled)
+  const ssh = new Map(
+    await Promise.all(
+      working.map(
+        async ({ id }) =>
+          [id, await runAction(getAgentSsh, actor, { agent_id: id })] as const
+      )
+    )
+  )
   return (
     <div className="flex flex-col gap-8">
       <section className="flex flex-col gap-4">
@@ -68,6 +78,9 @@ export async function AgentTab({ actor }: { actor: Actor }) {
                     via={k.registered?.via ?? null}
                   />
                 ))}
+              {ssh.has(a.id) && (
+                <SshRow id={a.id} name={a.name} ssh={ssh.get(a.id)!} />
+              )}
               {a.webhook && <WebhookRow webhook={a.webhook} agent={a.id} />}
             </SettingsGroup>
           )

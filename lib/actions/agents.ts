@@ -51,7 +51,7 @@ const agentId = z.uuid("找不到這個 agent")
 /** Agents are made and keyed only by the member's own sign-in: a page or
  * an MCP client signed in as them. Never an agent key, Stanny, a service
  * key or an API key, so a leaked key cannot mint more keys (issue 506). */
-function requireOwnSignIn(actor: Actor) {
+export function requireOwnSignIn(actor: Actor) {
   if (
     (actor.via !== "web" && actor.via !== "mcp") ||
     actor.agent ||

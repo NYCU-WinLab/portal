@@ -551,6 +551,11 @@ import {
   updateAgent,
 } from "@/lib/actions/agents"
 import {
+  getAgentSsh,
+  issueSshCertificate,
+  setAgentSsh,
+} from "@/lib/actions/agent-ssh"
+import {
   getAgentAvatar,
   removeAgentAvatar,
   setAgentAvatar,
@@ -991,6 +996,12 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       revokeDrivePassword,
       registerAgent,
       revokeAgentKey,
+      // Letting an agent into machines is its owner's own sign-in; the
+      // certificate itself takes the agent's key (/mcp, or
+      // /api/agents/ssh-certificate).
+      getAgentSsh,
+      setAgentSsh,
+      issueSshCertificate,
       listDoorCards,
       addDoorCard,
       updateDoorCard,

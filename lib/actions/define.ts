@@ -111,7 +111,8 @@ export type Action<
 export { Refusal }
 
 /** The only actions an agent account may run, whatever route it came by:
- * the chat it takes part in, as itself. Everything else (the owner's inbox,
+ * the chat it takes part in, as itself, and an SSH certificate in its own
+ * name once its owner allows it. Everything else (the owner's inbox,
  * profile, door, admin tools) is refused, so an agent key never reaches
  * what is its owner's alone. */
 export const AGENT_ACTIONS: ReadonlySet<string> = new Set<string>([
@@ -137,6 +138,7 @@ export const AGENT_ACTIONS: ReadonlySet<string> = new Set<string>([
   "remove_chat_attachment",
   "set_agent_avatar",
   "remove_agent_avatar",
+  "issue_ssh_certificate",
 ])
 
 /** Refused before any action an agent account may not run. */
