@@ -437,6 +437,38 @@ dbTest("a service's list names the agents that are on for it", async () => {
   expect(await agents()).not.toContain(me)
 })
 
+dbTest("a service asks which agent a handle names", async () => {
+  const { GET } =
+    await import("@/app/api/ssh-keys/services/[service]/agents/[handle]/route")
+  const ask = async (handle: string, token = openToken, name = slug.open) => {
+    const response = await GET(
+      new Request("https://portal.test/", {
+        headers: { authorization: `Bearer ${token}` },
+      }),
+      { params: Promise.resolve({ service: name, handle }) }
+    )
+    return { status: response.status, body: await response.json() }
+  }
+  const handle = `${TAG}-${n}`
+  const mine = { id: agentId, handle }
+  expect(await ask(handle)).toEqual({
+    status: 200,
+    body: { agent: { ...mine, disabled: false } },
+  })
+  // A disabled agent keeps its handle.
+  await db
+    .update(s.agents)
+    .set({ disabledAt: new Date() })
+    .where(eq(s.agents.id, agentId))
+  expect((await ask(handle)).body.agent).toEqual({ ...mine, disabled: true })
+  expect(await ask(`${TAG}-nobody`)).toEqual({
+    status: 200,
+    body: { agent: null },
+  })
+  expect((await ask(handle, wkk())).status).toBe(401)
+  expect((await ask(handle, openToken, slug.closed)).status).toBe(403)
+})
+
 dbTest("members' own certificates are as before", async () => {
   const email = `${TAG}-alice@example.test`
   const got = await keys.readCertificatePrincipals(email, { forCA: true })

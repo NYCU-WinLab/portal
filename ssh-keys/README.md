@@ -85,3 +85,5 @@ The 成員 page (`/keys/members`) and the `list_ssh_key_members` tool list every
 ## Carrel
 
 Carrel reads `/api/ssh-keys/services/carrel/<username>` for each member of a tenant with its own read key. Tenant membership stays in Carrel; the portal answers per member.
+
+An owner on Carrel may also let an agent into one machine by its handle. Carrel then asks `/api/ssh-keys/services/carrel/agents/<handle>`, which answers `{"agent": {"id", "handle", "disabled"}}`, or `{"agent": null}` for a handle nobody has. Carrel keeps the id: when it is gone or another one, the name comes off the machine.

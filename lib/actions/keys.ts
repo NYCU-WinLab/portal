@@ -1015,6 +1015,55 @@ export const listSshKeyChanges = defineAction({
   },
 })
 
+/** The service a read key belongs to, when it is the one named. */
+async function serviceOf(
+  token: string,
+  slug: string
+): Promise<{ refused: 401 | 403 } | { id: string; open: boolean }> {
+  if (!SERVICE_TOKEN.test(token)) return { refused: 401 }
+  const [service] = await db
+    .update(sshServices)
+    .set({ lastReadAt: sql`now()` })
+    .where(eq(sshServices.tokenHash, hash(token)))
+    .returning({
+      id: sshServices.id,
+      slug: sshServices.slug,
+      open: sshServices.open,
+    })
+  if (!service) return { refused: 401 }
+  if (service.slug !== slug) return { refused: 403 }
+  return { id: service.id, open: service.open }
+}
+
+/** Which agent a handle names now, for a service that writes agent:<handle>
+ * on a machine (issue 826). A handle is free again once its owner's account
+ * is deleted, so the service keeps the id and drops the name when the id is
+ * gone or another one. Says nothing about what the agent may do. */
+export async function readServiceAgent(
+  token: string,
+  slug: string,
+  handle: string
+): Promise<
+  | { refused: 401 | 403 }
+  | { agent: { id: string; handle: string; disabled: boolean } | null }
+> {
+  const service = await serviceOf(token, slug)
+  if ("refused" in service) return service
+  const [agent] = await db
+    .select({
+      id: agents.id,
+      handle: agents.handle,
+      disabledAt: agents.disabledAt,
+    })
+    .from(agents)
+    .where(eq(agents.handle, handle))
+  return {
+    agent: agent
+      ? { id: agent.id, handle: agent.handle, disabled: !!agent.disabledAt }
+      : null,
+  }
+}
+
 /**
  * What a service's machines read: each member allowed in, with the keys
  * they turned on for the service. A member who never chose is read their
@@ -1046,18 +1095,8 @@ export async function readServiceKeys(
   slug: string,
   username?: string
 ): Promise<{ refused: 401 | 403 } | (ServiceList & { authorities: string[] })> {
-  if (!SERVICE_TOKEN.test(token)) return { refused: 401 }
-  const [service] = await db
-    .update(sshServices)
-    .set({ lastReadAt: sql`now()` })
-    .where(eq(sshServices.tokenHash, hash(token)))
-    .returning({
-      id: sshServices.id,
-      slug: sshServices.slug,
-      open: sshServices.open,
-    })
-  if (!service) return { refused: 401 }
-  if (service.slug !== slug) return { refused: 403 }
+  const service = await serviceOf(token, slug)
+  if ("refused" in service) return service
   const list = await lastGoodOr(
     `${service.id}\n${username?.toLowerCase() ?? ""}`,
     () => listServiceKeys(service, username)
