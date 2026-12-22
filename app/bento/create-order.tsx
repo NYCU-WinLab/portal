@@ -18,7 +18,7 @@ import {
 import { openOrder } from "./actions"
 import { CloseTimeFields, closeTimeFrom } from "./close-time"
 
-// 開單: one restaurant, one day (today unless changed), and
+// Opens an order: one restaurant, one day (today unless changed), and
 // until when to order if the admin sets it. Goes to the new order.
 export function CreateOrder({
   restaurants,
