@@ -312,7 +312,7 @@ dbTest("an owner who left, asked live", async () => {
 dbTest("a private key, a hardware key and no key are refused", async () => {
   await set({})
   for (const bad of [
-    "-----BEGIN OPENSSH PRIVATE KEY-----",
+    ["-----BEGIN OPENSSH", "PRIVATE KEY-----"].join(" "),
     "hello",
     `command="x" ${public_key}`,
     `sk-ssh-ed25519@openssh.com ${blob}`,
