@@ -2037,6 +2037,18 @@
     ],
     "type": "object"
   },
+  "delete_ssh_ca": {
+    "additionalProperties": false,
+    "properties": {
+      "deleted": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "deleted"
+    ],
+    "type": "object"
+  },
   "delete_ssh_key": {
     "additionalProperties": false,
     "properties": {
@@ -17359,6 +17371,102 @@
       }
     ]
   },
+  "list_my_ssh_cas": {
+    "additionalProperties": false,
+    "properties": {
+      "cas": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "created_at": {
+              "type": "string"
+            },
+            "description": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "expires_at": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "fingerprint": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            },
+            "label": {
+              "type": "string"
+            },
+            "principals": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "public_key": {
+              "type": "string"
+            },
+            "services": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "source_addresses": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "status": {
+              "enum": [
+                "active",
+                "expired",
+                "waiting"
+              ],
+              "type": "string"
+            },
+            "type": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "label",
+            "description",
+            "type",
+            "fingerprint",
+            "public_key",
+            "principals",
+            "source_addresses",
+            "services",
+            "status",
+            "created_at",
+            "expires_at"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "cas"
+    ],
+    "type": "object"
+  },
   "list_my_ssh_keys": {
     "additionalProperties": false,
     "properties": {
@@ -19103,6 +19211,16 @@
               "format": "date-time",
               "type": "string"
             },
+            "detail": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
             "fingerprint": {
               "anyOf": [
                 {
@@ -19140,7 +19258,8 @@
             "action",
             "member",
             "service",
-            "fingerprint"
+            "fingerprint",
+            "detail"
           ],
           "type": "object"
         },
@@ -20929,6 +21048,30 @@
     "required": [
       "id",
       "secret"
+    ],
+    "type": "object"
+  },
+  "register_ssh_ca": {
+    "additionalProperties": false,
+    "properties": {
+      "fingerprint": {
+        "type": "string"
+      },
+      "id": {
+        "type": "string"
+      },
+      "status": {
+        "enum": [
+          "active",
+          "waiting"
+        ],
+        "type": "string"
+      }
+    },
+    "required": [
+      "id",
+      "fingerprint",
+      "status"
     ],
     "type": "object"
   },

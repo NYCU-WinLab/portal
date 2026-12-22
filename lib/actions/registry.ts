@@ -88,6 +88,12 @@ import {
   setSshServiceKey,
   updateSshKey,
 } from "@/lib/actions/keys"
+import {
+  confirmSshCa,
+  deleteSshCa,
+  listMySshCas,
+  registerSshCa,
+} from "@/lib/actions/ssh-cas"
 import type { Action } from "@/lib/actions/define"
 import type { ApiApp } from "@/lib/api-apps"
 import { listHomePins, setHomePin } from "@/lib/actions/home"
@@ -1054,6 +1060,9 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       importSshKeys,
       deleteSshKey,
       setSshServiceKey,
+      registerSshCa,
+      confirmSshCa,
+      deleteSshCa,
       // The account-application review, its invites and its settings: accounts admins
       // only, so no API key or service key may reach them.
       listLabApplications,
@@ -1072,7 +1081,12 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
   },
   {
     app: "keys",
-    actions: [listMySshKeys, listMemberSshKeys, listSshKeyMembers],
+    actions: [
+      listMySshKeys,
+      listMemberSshKeys,
+      listSshKeyMembers,
+      listMySshCas,
+    ],
   },
   {
     app: "music",

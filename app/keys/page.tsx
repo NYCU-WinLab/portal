@@ -12,6 +12,7 @@ import { listMySshKeys } from "@/lib/actions/keys"
 import { requireActor } from "@/lib/auth/session"
 import { type KeyHost, keyHostIds, keyHosts } from "@/lib/ssh-keys"
 
+import { KeyField } from "./key-field"
 import {
   AddKey,
   CopyKey,
@@ -25,22 +26,6 @@ import { day, keysNav, keysPage } from "./nav"
 export const dynamic = "force-dynamic"
 
 const hosts = keyHostIds.map((id) => ({ value: id, label: keyHosts[id].label }))
-
-/** One named value of a key: the name muted, the value beside it. */
-function KeyField({
-  label,
-  children,
-}: {
-  label: string
-  children: React.ReactNode
-}) {
-  return (
-    <div className="flex gap-6">
-      <dt className="w-16 shrink-0 text-muted-foreground">{label}</dt>
-      <dd className="min-w-0 truncate">{children}</dd>
-    </div>
-  )
-}
 
 export default async function KeysPage() {
   const actor = await requireActor("/keys")

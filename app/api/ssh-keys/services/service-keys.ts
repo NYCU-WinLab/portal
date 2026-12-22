@@ -30,13 +30,18 @@ export async function serviceKeys(
         : "this key reads another service",
       service
     )
-  const { members, certified, agents } = result
+  const { members, certified, agents, authorities } = result
   const keys = members.flatMap((member) => member.keys)
   return keysResponse(
     request,
     username
       ? keys
-      : [...certificateLines(certified), ...certificateLines(agents), ...keys],
+      : [
+          ...certificateLines(certified),
+          ...certificateLines(agents),
+          ...authorities,
+          ...keys,
+        ],
     username
       ? (members[0] ?? { username: username.toLowerCase(), keys: [] })
       : members

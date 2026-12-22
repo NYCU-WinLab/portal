@@ -1,7 +1,18 @@
 import { Refusal } from "./define"
 import { createHash, randomBytes } from "node:crypto"
 
-import { and, asc, count, desc, eq, inArray, isNull, sql } from "drizzle-orm"
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gt,
+  inArray,
+  isNotNull,
+  isNull,
+  sql,
+} from "drizzle-orm"
 import { alias } from "drizzle-orm/pg-core"
 import { z } from "zod"
 
@@ -12,6 +23,8 @@ import {
   agents,
   agentSsh,
   agentSshServices,
+  sshCas,
+  sshCaServices,
   sshKeyChanges,
   sshKeys,
   sshKeyServices,
@@ -28,6 +41,7 @@ import {
   realmAccounts,
 } from "@/lib/keycloak"
 import { setSpanAttributes } from "@/lib/otel"
+import { memberCaLine } from "@/lib/ssh-ca"
 import { agentPrincipal } from "@/lib/ssh-certificate-lines"
 import {
   hostedKeys,
@@ -64,25 +78,43 @@ function newToken() {
   }
 }
 
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0]
+export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0]
 type Change = Omit<typeof sshKeyChanges.$inferInsert, "actorId">
 
 /** One member's key changes run one at a time (until the transaction ends). */
-const lockKeys = (tx: Tx, userId: string) =>
+export const lockKeys = (tx: Tx, userId: string) =>
   tx.execute(
     sql`select pg_advisory_xact_lock(hashtext(${`ssh_keys:${userId}`}))`
   )
 
-const record = (tx: Tx, actor: Actor, change: Change) =>
+/** One key is added as a login key or registered as a CA one at a time, so
+ * it never becomes both. In one order, so two members never wait on each
+ * other. */
+export async function lockFingerprints(tx: Tx, fingerprints: string[]) {
+  for (const one of [...new Set(fingerprints)].sort())
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtext(${`ssh_fingerprint:${one}`}))`
+    )
+}
+
+export const record = (tx: Tx, actor: Actor, change: Change) =>
   tx.insert(sshKeyChanges).values({ actorId: actor.userId, ...change })
 
 /**
- * Takes a member's keys out of one service. A key on for a service means
+ * Takes a member's keys and CAs out of one service. A key on for a service means
  * the member chose for it, but code before ssh_service_choices left such
  * keys without a choice row; write it first, or the service would be read
  * the member's first key, which they never turned on for it.
  */
 const clearServiceKeys = async (tx: Tx, serviceId: string, userId: string) => {
+  await tx
+    .delete(sshCaServices)
+    .where(
+      and(
+        eq(sshCaServices.serviceId, serviceId),
+        sql`${sshCaServices.caId} in (select id from ssh_cas where user_id = ${userId})`
+      )
+    )
   await tx
     .insert(sshServiceChoices)
     .select(
@@ -136,6 +168,20 @@ async function addKeys(
     await tx.execute(
       sql`select pg_advisory_xact_lock(hashtext(${`ssh_keys:${actor.userId}`}))`
     )
+    const fingerprints = keys.map((key) => key.fingerprint)
+    await lockFingerprints(tx, fingerprints)
+    const [ca] = await tx
+      .select({ label: sshCas.label })
+      .from(sshCas)
+      .where(
+        and(
+          inArray(sshCas.fingerprint, fingerprints),
+          isNotNull(sshCas.confirmedAt)
+        )
+      )
+      .limit(1)
+    // A CA's key as a login key would get in with no principal or address.
+    if (ca) throw new Refusal("這把金鑰已登記成 CA，不能當登入金鑰")
     const [{ held }] = await tx
       .select({ held: count() })
       .from(sshKeys)
@@ -813,7 +859,7 @@ export const listSshKeyChanges = defineAction({
   name: "list_ssh_key_changes",
   title: "SSH 金鑰異動紀錄",
   description:
-    "Portal admins only: the last 200 changes to who can log in where, newest first: when, who did it, the action (add_key, delete_key, use_key, unuse_key, create_service, delete_service, rotate_service, grant, revoke), the member it is about, the service slug and the key fingerprint.",
+    "Portal admins only: the last 200 changes to who can log in where, newest first: when, who did it, the action (add_key, delete_key, use_key, unuse_key, create_service, delete_service, rotate_service, grant, revoke; for a member's own SSH CA request_ca, an agent asked and it waits, add_ca, change_ca, restore_ca, delete_ca), the member it is about, the service slug, the key fingerprint and, for a CA, detail: the principals, addresses and services it was given. A CA's date moving on by itself is not recorded.",
   kind: "query",
   admin: "portal",
   input: z.object({}),
@@ -827,6 +873,7 @@ export const listSshKeyChanges = defineAction({
         member: user.name,
         service: sshKeyChanges.service,
         fingerprint: sshKeyChanges.fingerprint,
+        detail: sshKeyChanges.detail,
       })
       .from(sshKeyChanges)
       .leftJoin(actor, eq(actor.id, sshKeyChanges.actorId))
@@ -857,13 +904,17 @@ export const listSshKeyChanges = defineAction({
  * a member taken out of the service is refused at the next login even with
  * a certificate signed before. agents names the agents (agent:<handle>)
  * whose owner turned the service on for them and is a current member the
- * service lets in: a disabled agent is out the same way.
+ * service lets in: a disabled agent is out the same way. authorities are
+ * the lines of the members' own CAs, for the every-member list only. They
+ * are read from the database every time, never from the last good list, so
+ * one removed or expired is gone at the next read even while Keycloak is
+ * down.
  */
 export async function readServiceKeys(
   token: string,
   slug: string,
   username?: string
-): Promise<{ refused: 401 | 403 } | ServiceList> {
+): Promise<{ refused: 401 | 403 } | (ServiceList & { authorities: string[] })> {
   if (!SERVICE_TOKEN.test(token)) return { refused: 401 }
   const [service] = await db
     .update(sshServices)
@@ -876,15 +927,22 @@ export async function readServiceKeys(
     })
   if (!service) return { refused: 401 }
   if (service.slug !== slug) return { refused: 403 }
-  return lastGoodOr(`${service.id}\n${username?.toLowerCase() ?? ""}`, () =>
-    listServiceKeys(service, username)
+  const list = await lastGoodOr(
+    `${service.id}\n${username?.toLowerCase() ?? ""}`,
+    () => listServiceKeys(service, username)
   )
+  return {
+    ...list,
+    authorities: await memberCaLines(service.id, list.admitted),
+  }
 }
 
 type ServiceList = {
   members: { username: string; keys: string[] }[]
   certified: string[]
   agents: string[]
+  /** The accounts behind certified. */
+  admitted: { sub: string; name: string }[]
 }
 
 /** How long a list read once stands in while Keycloak gives no answer:
@@ -1072,7 +1130,43 @@ async function listServiceKeys(
       .filter((member) => member.keys.length > 0),
     certified,
     agents: agentNames,
+    admitted,
   }
+}
+
+/** The lines of these members' own CAs that are on for the service now. */
+async function memberCaLines(
+  serviceId: string,
+  admitted: ServiceList["admitted"]
+) {
+  if (admitted.length === 0) return []
+  const names = new Map(admitted.map(({ sub, name }) => [sub, name]))
+  const rows = await db
+    .select({
+      sub: account.accountId,
+      type: sshCas.type,
+      blob: sshCas.blob,
+      principals: sshCas.principals,
+      sourceAddresses: sshCas.sourceAddresses,
+    })
+    .from(sshCaServices)
+    .innerJoin(sshCas, eq(sshCas.id, sshCaServices.caId))
+    .innerJoin(
+      account,
+      and(eq(account.userId, sshCas.userId), eq(account.providerId, "keycloak"))
+    )
+    .where(
+      and(
+        eq(sshCaServices.serviceId, serviceId),
+        isNotNull(sshCas.confirmedAt),
+        gt(sshCas.expiresAt, sql`now()`),
+        inArray(account.accountId, [...names.keys()])
+      )
+    )
+    .orderBy(asc(sshCas.fingerprint))
+  return rows.flatMap(
+    (row) => memberCaLine({ ...row, username: names.get(row.sub)! }) ?? []
+  )
 }
 
 /** The agents of these owners that are on for the service. */

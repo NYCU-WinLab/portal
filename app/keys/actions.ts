@@ -16,6 +16,7 @@ import {
   setSshServiceKey,
   updateSshKey,
 } from "@/lib/actions/keys"
+import { confirmSshCa, deleteSshCa, registerSshCa } from "@/lib/actions/ssh-cas"
 import { requireActor } from "@/lib/auth/session"
 
 // The pages' writes: the same actions MCP runs (making and re-keying a
@@ -115,5 +116,27 @@ export async function revokeSshServiceGrantAction(input: {
   user_id: string
 }) {
   const { error } = await run(revokeSshServiceGrant, input)
+  return { error }
+}
+
+export async function registerSshCaAction(input: {
+  public_key: string
+  label: string
+  description: string
+  principals: string[]
+  source_addresses: string[]
+  services: string[]
+}) {
+  const { error } = await run(registerSshCa, input)
+  return { error }
+}
+
+export async function confirmSshCaAction(id: string) {
+  const { error } = await run(confirmSshCa, { id })
+  return { error }
+}
+
+export async function deleteSshCaAction(id: string) {
+  const { error } = await run(deleteSshCa, { id })
   return { error }
 }
