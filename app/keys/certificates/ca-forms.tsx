@@ -160,7 +160,7 @@ export function DeleteCa({ id, label }: { id: string; label: string }) {
           <Trash2Icon />
         </Button>
       }
-      title={`拿掉「${label}」？`}
+      title={`拿掉「${label}」？通常 1 分鐘內失效，最慢 1 天`}
       confirmLabel="拿掉"
       variant="destructive"
       onConfirm={() => report(deleteSshCaAction(id), "已拿掉")}

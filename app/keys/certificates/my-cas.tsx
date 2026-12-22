@@ -1,3 +1,5 @@
+import Link from "next/link"
+
 import { Badge } from "@/components/ui/badge"
 import { runAction } from "@/lib/actions/define"
 import type { Actor } from "@/lib/actions/define"
@@ -61,10 +63,12 @@ export async function MyCas({ actor }: { actor: Actor }) {
                 <KeyField label="指紋">
                   <span className="font-mono">{ca.fingerprint}</span>
                 </KeyField>
+                <KeyField label="憑證" wrap>
+                  Portal 看不到，只在主機的登入紀錄
+                </KeyField>
                 {ca.expires_at && (
                   <KeyField label="到期" wrap>
                     {day(new Date(ca.expires_at))}
-                    {ca.status === "active" && "，登入 Portal 會自動延長"}
                   </KeyField>
                 )}
               </dl>
@@ -85,14 +89,12 @@ export async function MyCas({ actor }: { actor: Actor }) {
           </li>
         ))}
       </ul>
-      <p className="max-w-prose text-muted-foreground">
-        Portal 看不到 CA 簽了哪些憑證。主機的登入紀錄會寫 CA 指紋和憑證的 Key
-        ID。
-      </p>
-      <p className="max-w-prose text-muted-foreground">
-        拿掉 CA 後，主機下次讀名單就不收它簽的憑證，通常 1 分鐘內。主機連不到
-        Portal 時會先用舊名單，最久 1 天。已經連上的不會斷。
-      </p>
+      <Link
+        href="/wiki/infra/lab-ca#用自己的-ca"
+        className="inline-flex min-h-10 items-center self-start underline underline-offset-4"
+      >
+        登入紀錄與收回時間
+      </Link>
     </section>
   )
 }

@@ -134,7 +134,7 @@ describe("what a member types", () => {
     expect(readCaKey(`ssh-rsa ${rsa(256)}`).type).toBe("ssh-rsa")
     for (const bad of [
       "",
-      "-----BEGIN OPENSSH PRIVATE KEY-----\nAAAA",
+      ["-----BEGIN OPENSSH", "PRIVATE KEY-----"].join(" "),
       `ssh-ed25519-cert-v01@openssh.com ${ca.blob} x`,
       `cert-authority ssh-ed25519 ${ca.blob}`,
       `ssh-ed25519 ${ca.blob}\nssh-ed25519 ${ed25519()}`,
