@@ -1,4 +1,4 @@
-import { panelVoiceClip } from "@/lib/actions/door-voice"
+import { speakerVoiceClip } from "@/lib/actions/door-voice"
 import { voiceLinkValid } from "@/lib/door-greeting"
 
 // A voice clip, by the signed link in /api/door/greetings.
@@ -14,7 +14,7 @@ export async function GET(
     !voiceLinkValid(id, Number(query.get("exp")), query.get("sig") ?? "")
   )
     return new Response("forbidden", { status: 403 })
-  const clip = await panelVoiceClip(id)
+  const clip = await speakerVoiceClip(id)
   if (!clip) return new Response("gone", { status: 410 })
   return new Response(new Uint8Array(clip.bytes), {
     headers: {

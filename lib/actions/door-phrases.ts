@@ -9,7 +9,7 @@ import { db } from "@/lib/db"
 import { doorPhrases } from "@/lib/db/schema"
 import {
   clock,
-  panelName,
+  doorLabel,
   reminderText,
   taipeiWeekMinute,
   weekRanges,
@@ -206,7 +206,7 @@ export const listDoorPhrases = defineAction({
 
 export const createDoorPhrase = defineAction({
   name: "create_door_phrase",
-  refreshesDoorPanel: true,
+  refreshesDoorSpeaker: true,
   title: "新增門口問候語",
   description:
     "Adds one of your own phrases to what the door says when you open it, or with default true one of the lab's defaults (door admins). The door speaks it in voice (CC's by default) once the voice job has made its clips, and in the lab's or the stock voice until then.",
@@ -228,7 +228,7 @@ export const createDoorPhrase = defineAction({
 
 export const updateDoorPhrase = defineAction({
   name: "update_door_phrase",
-  refreshesDoorPanel: true,
+  refreshesDoorSpeaker: true,
   title: "修改門口問候語",
   description:
     "Replaces one of your own phrases, or with default true one of the lab's defaults (door admins); send every field back as list_door_phrases returns it, since a field left out goes back to its default. Set enabled false to pause it without deleting it.",
@@ -251,7 +251,7 @@ export const updateDoorPhrase = defineAction({
 
 export const deleteDoorPhrase = defineAction({
   name: "delete_door_phrase",
-  refreshesDoorPanel: true,
+  refreshesDoorSpeaker: true,
   title: "刪除門口問候語",
   description:
     "Deletes one of your own phrases, or with default true one of the lab's defaults (door admins).",
@@ -269,30 +269,30 @@ export const deleteDoorPhrase = defineAction({
   },
 })
 
-// What the door reads (not actions: the panel is a machine with its own
+// What the door reads (not actions: the speaker is a machine with its own
 // secret, /api/door/greetings), and the voice job in lib/actions/door-voice.
 
-export type PanelRule = {
+export type SpeakerRule = {
   before: string
   after: string
   start: number
   end: number
   days: number
   first: boolean
-  /** The voice the phrase names, as stored; the panel resolves it. */
+  /** The voice the phrase names, as stored; the speaker resolves it. */
   voice: string | null
 }
 
 /** The enabled rules, as the door evaluates them at open time: the lab's
  * defaults, and each member's own by the member's id. */
-export async function panelPhrases() {
+export async function speakerPhrases() {
   const rows = await db
     .select()
     .from(doorPhrases)
     .where(eq(doorPhrases.enabled, true))
     .orderBy(asc(doorPhrases.startsAt))
-  const defaults: PanelRule[] = []
-  const members = new Map<string, PanelRule[]>()
+  const defaults: SpeakerRule[] = []
+  const members = new Map<string, SpeakerRule[]>()
   for (const row of rows) {
     const rule = {
       before: row.before,
@@ -315,7 +315,7 @@ export async function meetingReminder() {
   const next = await nextMeeting()
   if (!next) return null
   return reminderText(
-    next.presenter ? panelName(next.presenter.name) : null,
+    next.presenter ? doorLabel(next.presenter.name) : null,
     next.location ?? ""
   )
 }

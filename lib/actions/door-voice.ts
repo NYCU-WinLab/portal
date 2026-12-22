@@ -4,7 +4,7 @@ import { z } from "zod"
 
 import { announceChange, announceProgress } from "@/lib/actions/changes"
 import { defineAction } from "@/lib/actions/define"
-import { meetingReminder, panelPhrases } from "@/lib/actions/door-phrases"
+import { meetingReminder, speakerPhrases } from "@/lib/actions/door-phrases"
 import { db } from "@/lib/db"
 import {
   doorCards,
@@ -16,7 +16,7 @@ import {
 import { reloadGreetings } from "@/lib/display"
 import {
   DEFAULT_BEFORE,
-  panelName,
+  doorLabel,
   soundType,
   spokenName,
   voiceLink,
@@ -114,8 +114,8 @@ export async function voiceTexts({ paused = false } = {}) {
       }
     }
   }
-  for (const member of members) add(panelName(member.name), member.id)
-  for (const card of cards) add(panelName(card.name), card.holderId)
+  for (const member of members) add(doorLabel(member.name), member.id)
+  for (const card of cards) add(doorLabel(card.name), card.holderId)
   const reminder = await meetingReminder()
   if (reminder) put({ voice: LAB_VOICE, text: reminder })
   return [...items.values()].sort(
@@ -123,12 +123,12 @@ export async function voiceTexts({ paused = false } = {}) {
   )
 }
 
-type PanelClip = { url: string; version: string; level?: true }
+type SpeakerClip = { url: string; version: string; level?: true }
 
 /** Links to the clips the door has, keyed by text: voice in the lab's,
  * voices by every other voice. level marks a clip the door still has to
  * loudness-level. */
-export async function panelVoice() {
+export async function speakerVoice() {
   const rows = await db
     .select({
       id: doorVoiceClips.id,
@@ -137,10 +137,10 @@ export async function panelVoice() {
       leveled: doorVoiceClips.leveled,
     })
     .from(doorVoiceClips)
-  const voice: Record<string, PanelClip> = {}
-  const voices: Record<string, Record<string, PanelClip>> = {}
+  const voice: Record<string, SpeakerClip> = {}
+  const voices: Record<string, Record<string, SpeakerClip>> = {}
   for (const row of rows) {
-    const clip: PanelClip = {
+    const clip: SpeakerClip = {
       url: voiceLink(row.id),
       version: row.id,
       ...(!row.leveled && { level: true as const }),
@@ -185,7 +185,7 @@ export async function missingVoiceTexts() {
     db
       .select({ voice: doorVoiceClips.voice, text: doorVoiceClips.text })
       .from(doorVoiceClips),
-    panelPhrases(),
+    speakerPhrases(),
     meetingReminder(),
   ])
   const done = new Set(have.map(key))
@@ -405,7 +405,7 @@ export const listDoorVoiceClips = defineAction({
   },
 })
 
-export async function panelVoiceClip(id: string) {
+export async function speakerVoiceClip(id: string) {
   const [row] = await db
     .select({ audio: doorVoiceClips.audio, type: doorVoiceClips.audioType })
     .from(doorVoiceClips)
@@ -422,7 +422,7 @@ export const getDoorVoiceClip = defineAction({
   kind: "query",
   input: z.object({ id: z.uuid("找不到這段語音") }),
   run: async (actor, { id }) => {
-    const clip = await panelVoiceClip(id)
+    const clip = await speakerVoiceClip(id)
     if (!clip) throw new Refusal("找不到這段語音")
     return { contentType: clip.type, base64: clip.bytes.toString("base64") }
   },
@@ -431,7 +431,7 @@ export const getDoorVoiceClip = defineAction({
 export const deleteDoorVoiceClip = defineAction({
   name: "delete_door_voice_clip",
   admin: "door",
-  refreshesDoorPanel: true,
+  refreshesDoorSpeaker: true,
   title: "重錄門口語音",
   description:
     "Deletes one voice clip, for example a badly pronounced name. The door speaks that text in the stock voice until the voice job makes it again, usually within a minute. Door admins only.",

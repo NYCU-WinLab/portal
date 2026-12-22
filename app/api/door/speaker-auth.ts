@@ -1,12 +1,12 @@
 import { createHash, timingSafeEqual } from "node:crypto"
 
-// The door panel (idm-display) reads with DISPLAY_API_SECRET, the same
+// The door speaker (idm-display) reads with DISPLAY_API_SECRET, the same
 // secret the portal sends its greetings with.
 
 const noStore = { "cache-control": "no-store" }
 
-/** A response when the caller is not the panel, else null. */
-export function panelRefused(request: Request) {
+/** A response when the caller is not the speaker, else null. */
+export function speakerRefused(request: Request) {
   const secret = process.env.DISPLAY_API_SECRET
   if (!secret || secret.length < 32)
     return Response.json(
@@ -25,5 +25,5 @@ export function panelRefused(request: Request) {
   return null
 }
 
-export const panelJson = (body: unknown) =>
+export const speakerJson = (body: unknown) =>
   Response.json(body, { headers: noStore })

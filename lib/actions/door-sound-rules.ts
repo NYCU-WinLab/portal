@@ -136,7 +136,7 @@ export type DoorSoundRule = Awaited<
 export const createDoorSoundRule = defineAction({
   name: "create_door_sound_rule",
   admin: "door",
-  refreshesDoorPanel: true,
+  refreshesDoorSpeaker: true,
   title: "新增門口音效排程",
   description:
     "Adds a rule to the lab's door sound schedule: during the time range on those days, members with an empty playlist hear one of these pool sounds. Rules may overlap; then the sounds of every rule in force are pooled. Door admins only.",
@@ -156,7 +156,7 @@ export const createDoorSoundRule = defineAction({
 export const updateDoorSoundRule = defineAction({
   name: "update_door_sound_rule",
   admin: "door",
-  refreshesDoorPanel: true,
+  refreshesDoorSpeaker: true,
   title: "修改門口音效排程",
   description:
     "Replaces a door sound rule's times, days, sounds and enabled flag, by its id from list_door_sound_rules. Door admins only.",
@@ -178,7 +178,7 @@ export const updateDoorSoundRule = defineAction({
 export const deleteDoorSoundRule = defineAction({
   name: "delete_door_sound_rule",
   admin: "door",
-  refreshesDoorPanel: true,
+  refreshesDoorSpeaker: true,
   title: "刪除門口音效排程",
   description:
     "Deletes a door sound rule by its id. Door admins only; to pause one, update it with enabled false.",
@@ -198,15 +198,15 @@ export const deleteDoorSoundRule = defineAction({
 })
 
 /** A rule as the door evaluates it at open time. */
-export type PanelSoundRule = {
+export type SpeakerSoundRule = {
   start: number
   end: number
   days: number
   sounds: string[]
 }
 
-/** The enabled rules with their sounds that still exist, for the panel. */
-export async function panelSoundRules(): Promise<PanelSoundRule[]> {
+/** The enabled rules with their sounds that still exist, for the speaker. */
+export async function speakerSoundRules(): Promise<SpeakerSoundRule[]> {
   const [rows, sounds] = await Promise.all([
     db
       .select()

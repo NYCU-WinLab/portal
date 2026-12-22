@@ -1,4 +1,4 @@
-import { panelSound } from "@/lib/actions/door-sounds"
+import { speakerSound } from "@/lib/actions/door-sounds"
 import { soundLinkValid } from "@/lib/door-greeting"
 
 // A pool sound, by the signed link in /api/door/greetings.
@@ -14,7 +14,7 @@ export async function GET(
     !soundLinkValid(id, Number(query.get("exp")), query.get("sig") ?? "")
   )
     return new Response("forbidden", { status: 403 })
-  const sound = await panelSound(id)
+  const sound = await speakerSound(id)
   if (!sound) return new Response("gone", { status: 410 })
   return new Response(new Uint8Array(sound.bytes), {
     headers: {

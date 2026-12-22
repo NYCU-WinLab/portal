@@ -23,10 +23,9 @@ test("greet sends the member id when it has one", async () => {
   expect(await sent("u1")).toEqual({
     name: "Ada",
     member_id: "u1",
-    seconds: 10,
   })
 })
 
 test("greet leaves member_id out when unknown", async () => {
-  expect(await sent(null)).toEqual({ name: "Ada", seconds: 10 })
+  expect(await sent(null)).toEqual({ name: "Ada" })
 })

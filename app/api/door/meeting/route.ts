@@ -1,8 +1,10 @@
-import { panelMeeting } from "@/lib/actions/door-greetings"
+import { speakerMeeting } from "@/lib/actions/door-greetings"
 
-import { panelJson, panelRefused } from "../panel-auth"
+import { speakerJson, speakerRefused } from "../speaker-auth"
 
-// The next lab meeting for the door panel's countdown, or {meeting: null}.
+// The next lab meeting for the door speaker's reminder, or {meeting: null}.
 export async function GET(request: Request) {
-  return panelRefused(request) ?? panelJson({ meeting: await panelMeeting() })
+  return (
+    speakerRefused(request) ?? speakerJson({ meeting: await speakerMeeting() })
+  )
 }
