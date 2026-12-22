@@ -177,11 +177,11 @@ function SshSettings({
           />
         ))}
       </SettingsGroup>
-      <FormField label="只能從這些位址連線（空白是不限）">
+      <FormField label="來源位址">
         <Textarea
           name="sources"
           rows={2}
-          placeholder="203.0.113.7"
+          placeholder="不限"
           defaultValue={ssh.source_addresses.join("\n")}
         />
       </FormField>
