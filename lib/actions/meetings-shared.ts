@@ -2,7 +2,7 @@
 // the schedule as members read it, and the questioner assignment that runs
 // after every change to the schedule or the presenter list.
 import { type Actor, Refusal } from "./define"
-import { and, asc, eq, gt, inArray, isNotNull, sql } from "drizzle-orm"
+import { and, asc, eq, gte, inArray, isNotNull, sql } from "drizzle-orm"
 
 import { joinUrl } from "@/lib/actions/rooms-meetings"
 import { db } from "@/lib/db"
@@ -283,7 +283,8 @@ export async function changeSchedule<T>(
   })
 }
 
-/** The whole schedule as members read it, soonest first. */
+/** The whole schedule as members read it, soonest first; from fromDate on,
+ * that day included, when given. */
 export async function readSchedule(where?: { fromDate?: string }) {
   const rows = await db
     .select({
@@ -307,7 +308,7 @@ export async function readSchedule(where?: { fromDate?: string }) {
     .from(meetings)
     .leftJoin(user, eq(user.id, meetings.presenterId))
     .leftJoin(papers, eq(papers.id, meetings.paperId))
-    .where(where?.fromDate ? gt(meetings.date, where.fromDate) : undefined)
+    .where(where?.fromDate ? gte(meetings.date, where.fromDate) : undefined)
     .orderBy(asc(meetings.date))
   const terms = await db
     .select({ start: semesters.start, weeks: semesters.weeks })
@@ -364,6 +365,13 @@ export async function readSchedule(where?: { fromDate?: string }) {
 }
 
 export type ScheduledMeeting = Awaited<ReturnType<typeof readSchedule>>[number]
+
+/** The next lab meeting that is not a holiday, today's included all day, or
+ * null when none is scheduled. */
+export async function nextMeeting() {
+  const schedule = await readSchedule({ fromDate: taipeiToday() })
+  return schedule.find((row) => row.kind !== "holiday") ?? null
+}
 
 /** The meeting on date, or an error members can read. */
 export async function meetingOn(tx: Tx, date: string) {
