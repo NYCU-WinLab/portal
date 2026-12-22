@@ -451,3 +451,32 @@ dbTest("members' own certificates are as before", async () => {
   people[SUB].enabled = false
   expect(await keys.readCertificatePrincipals(email)).toEqual({ member: false })
 })
+
+dbTest("the members' webhook refuses an agent's name", async () => {
+  const { POST } = await import("@/app/api/ssh-ca/authorize/route")
+  const now = Math.floor(Date.now() / 1000)
+  const allow = async (keyId: string, principals: string[]) => {
+    const response = await POST(
+      new Request("https://portal.test/api/ssh-ca/authorize", {
+        method: "POST",
+        body: JSON.stringify({
+          sshCertificate: {
+            type: "user",
+            keyId,
+            principals,
+            validAfter: now,
+            validBefore: now + 3600,
+          },
+        }),
+      })
+    )
+    return ((await response.json()) as { allow?: boolean }).allow === true
+  }
+  const email = `${TAG}-alice@example.test`
+  const me = `agent:${TAG}-${n}`
+  await set({ services: [slug.open] })
+  expect(await allow(email, [`${TAG}-alice`])).toBe(true)
+  expect(await allow(email, [`${TAG}-alice`, me])).toBe(false)
+  expect(await allow(email, [me])).toBe(false)
+  expect(await allow(`${me} owner:${TAG}-alice id:x`, [me])).toBe(false)
+})
