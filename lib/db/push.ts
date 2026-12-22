@@ -56,6 +56,13 @@ export const apnsDevices = pgTable(
       .references(() => user.id, { onDelete: "cascade" }),
     token: text().notNull().unique(),
     voipToken: text().unique(),
+    /** WidgetKit's token for the app's widgets (issue 827), from the widget
+     * extension; null while the phone shows none. */
+    widgetToken: text().unique(),
+    /** What the widgets showed as of the last widget push, as a hash, and
+     * when that push was tried. */
+    widgetState: text(),
+    widgetPushedAt: timestamp({ withTimezone: true }),
     server: text().notNull(),
     device: text().notNull(),
     // The Keycloak session (sid) of the app's sign-in. Once it ends (revoked,
@@ -103,6 +110,16 @@ export const pushQueue = pgTable(
  * count once due_at passes. One row per member, so a burst of reads within
  * a few seconds sends one push. */
 export const apnsBadgeQueue = pgTable("apns_badge_queue", {
+  userId: uuid()
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  dueAt: timestamp({ withTimezone: true }).notNull(),
+})
+
+/** A member whose widgets may show something old (issue 827): once due_at
+ * passes, what they show is compared with the last widget push, and only a
+ * difference is pushed. One row per member, so a burst is one comparison. */
+export const apnsWidgetQueue = pgTable("apns_widget_queue", {
   userId: uuid()
     .primaryKey()
     .references(() => user.id, { onDelete: "cascade" }),

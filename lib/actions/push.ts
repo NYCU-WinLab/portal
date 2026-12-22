@@ -612,7 +612,9 @@ async function badgeToApp(
  * gone (revoked, or ended where the app could not tell the portal) is
  * dropped here, before anything is sent to it. No answer from Keycloak is
  * no reason to drop one: it stays and gets the push. */
-async function phonesSignedIn(phones: (typeof apnsDevices.$inferSelect)[]) {
+export async function phonesSignedIn(
+  phones: (typeof apnsDevices.$inferSelect)[]
+) {
   const kept = new Set(phones.filter((p) => !p.sessionId).map((p) => p.id))
   const checked = phones.filter((p) => p.sessionId)
   if (!checked.length) return kept
