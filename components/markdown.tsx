@@ -282,6 +282,12 @@ const InlineParagraph = styled("span", "")
 // In a message the blocks sit closer and code takes less room, so a phone
 // shows more of the text around it.
 const messageParts: Components = {
+  // The text is as wide as the pane; a picture is not.
+  img: ({ src, alt }) => (
+    <span className="inline-block max-w-prose">
+      <Image src={src} alt={alt} />
+    </span>
+  ),
   pre: styled(
     "pre",
     "overflow-x-auto rounded-control bg-muted px-3 py-2 font-mono leading-6"
