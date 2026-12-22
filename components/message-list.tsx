@@ -222,6 +222,7 @@ function Message({
 }) {
   const head = !grouped || !!title
   const live = !deleted
+  const hasBar = actions.length > 0 || !!onReact
   const [picking, setPicking] = React.useState(false)
   const text = React.useRef<HTMLDivElement>(null)
   const menu: MessageAction[] = live
@@ -351,7 +352,8 @@ function Message({
           <div
             ref={text}
             className={cn(
-              "max-w-prose leading-read wrap-anywhere whitespace-pre-wrap",
+              "leading-read wrap-anywhere whitespace-pre-wrap",
+              grouped && !quote && live && hasBar && besideBar,
               deleted && "text-muted-foreground"
             )}
           >
@@ -363,8 +365,9 @@ function Message({
           {live && <ReactionChips reactions={reactions} onReact={onReact} />}
         </div>
       </div>
-      {live && (actions.length > 0 || onReact) && (
+      {live && hasBar && (
         <MessageActions
+          grouped={grouped}
           actions={actions}
           reactions={reactions}
           onReact={onReact}
@@ -402,6 +405,13 @@ function Message({
   )
 }
 
+// The text is as wide as the row, and a row in a run has no name line for the
+// bar to sit over: the first line of its Markdown ends before the bar (four
+// 32px buttons). The other lines run the full width. A list is a flex column,
+// so there the room is in its first item.
+const besideBar =
+  "pointer-fine:[&>[data-slot=markdown]:first-child_:is([data-slot=markdown]>:first-child:not(ul,ol),[data-slot=markdown]>:is(ul,ol):first-child>li:first-child)]:before:float-right pointer-fine:[&>[data-slot=markdown]:first-child_:is([data-slot=markdown]>:first-child:not(ul,ol),[data-slot=markdown]>:is(ul,ol):first-child>li:first-child)]:before:h-lh pointer-fine:[&>[data-slot=markdown]:first-child_:is([data-slot=markdown]>:first-child:not(ul,ol),[data-slot=markdown]>:is(ul,ol):first-child>li:first-child)]:before:w-36"
+
 /** How far a swipe goes before it counts, in px. */
 const SWIPE = 56
 
@@ -427,17 +437,20 @@ function MenuItems({ actions }: { actions: MessageAction[] }) {
   )
 }
 
-// The bar sits half above its row. In the row under the pane's head there is
+// The bar sits half above its row, over the name line; in a run it sits lower,
+// between the last line above and the second line of its own text. In the row under the pane's head there is
 // no room above, so it slides down (sticky) inside a box that starts above
 // the row and ends just below it: it is never cut. The row clips nothing (Safari
 // would cut the bar at the row's corners); the list stops a swipe at its
 // own edge. The row is above its neighbours while the bar shows, and a hidden
 // bar takes no pointer, since it lies over the row before.
 function MessageActions({
+  grouped,
   actions,
   reactions,
   onReact,
 }: {
+  grouped: boolean
   actions: MessageAction[]
   reactions: Reaction[]
   onReact?: OnReact
@@ -451,9 +464,14 @@ function MessageActions({
   // edge and a gap below it.
   const bar = React.useRef<HTMLDivElement>(null)
   const button =
-    "flex size-10 items-center justify-center rounded-control text-muted-foreground transition-colors duration-state outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 [&_svg]:size-4"
+    "flex size-8 items-center justify-center rounded-control text-muted-foreground transition-colors duration-state outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 [&_svg]:size-4"
   return (
-    <div className="pointer-events-none absolute -top-4 right-2 -bottom-2 pointer-coarse:hidden">
+    <div
+      className={cn(
+        "pointer-events-none absolute right-2 -bottom-2 pointer-coarse:hidden",
+        grouped ? "-top-2" : "-top-4"
+      )}
+    >
       <div
         data-slot="message-actions"
         ref={bar}
