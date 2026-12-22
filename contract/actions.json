@@ -10362,7 +10362,7 @@
   {
     "name": "get_my_door_greeting",
     "title": "我的門口歡迎",
-    "description": "How the lab door greets the signed-in member: suffix (shown after their name on the LED panel, null for the default ！！), speak_name (whether the door says \"Hi <given name>\" before the sound) and their playlist, the pool sounds the door picks from at random (empty plays one of the lab's defaults).",
+    "description": "How the lab door greets the signed-in member: suffix (said right after their name, null for none), speak_name (whether the door says \"Hi <given name>\" before the sound) and their playlist, the pool sounds the door picks from at random (empty plays one of the lab's defaults).",
     "kind": "query",
     "app": "greetings",
     "hash": "615d56c923e69bd4",
@@ -29004,7 +29004,7 @@
   {
     "name": "set_door_suffix",
     "title": "設定門口後綴",
-    "description": "Sets what the door's LED panel shows after the signed-in member's name, at most 3 CJK characters or 6 ASCII characters; null or an empty string goes back to the default ！！.",
+    "description": "Sets what the door says right after the signed-in member's name, at most 3 CJK characters or 6 ASCII characters; only letters, digits and Han characters are said. Null or an empty string says the name alone.",
     "kind": "mutation",
     "app": "greetings",
     "hash": "91206055d08943fa",

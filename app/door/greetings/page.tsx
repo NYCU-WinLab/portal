@@ -18,7 +18,7 @@ import { listDoorPhrases } from "@/lib/actions/door-phrases"
 import { listDoorVoiceClips, listDoorVoices } from "@/lib/actions/door-voice"
 import { whoami } from "@/lib/actions/users"
 import { requireActor } from "@/lib/auth/session"
-import { givenName, panelName, voiceParts } from "@/lib/door-greeting"
+import { givenName, doorLabel, voiceParts } from "@/lib/door-greeting"
 
 import { doorNav, doorPage, greetingTabs } from "../nav"
 import { DoorTabs } from "../tabs"
@@ -55,7 +55,7 @@ export default async function DoorGreetingsPage() {
       return []
     })
   )
-  const sample = givenName(panelName(me.name ?? "")) || "名字"
+  const sample = givenName(doorLabel(me.name ?? "")) || "名字"
   const [only] =
     now.length === 1
       ? [...mine, ...defaults].filter((p) => p.id === now[0])

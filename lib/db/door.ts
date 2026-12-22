@@ -120,8 +120,8 @@ export const doorCardChanges = pgTable(
 
 const bytea = customType<{ data: Buffer }>({ dataType: () => "bytea" })
 
-// How the door greets a member: the suffix after their name on the LED
-// panel ("歡迎 詠翔！！"). The sound after it comes from their playlist.
+// How the door greets a member: the suffix said after their name
+// ("Hi 詠翔學長"). The sound after it comes from their playlist.
 export const doorGreetings = pgTable("door_greetings", {
   userId: uuid()
     .primaryKey()
@@ -138,7 +138,7 @@ export const doorGreetings = pgTable("door_greetings", {
 
 // The lab's pool of door sounds: every member's upload, shared, so anyone
 // can play one or put it on their playlist. version changes whenever its
-// file is replaced, and the panel and the players cache by it. is_default
+// file is replaced, and the speaker and the players cache by it. is_default
 // marks the ones played for a member with an empty playlist; door admins
 // pick them.
 export const doorSounds = pgTable(

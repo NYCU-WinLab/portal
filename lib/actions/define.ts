@@ -79,8 +79,8 @@ export type Action<
   /** Set only to keep it off MCP, with the reason. */
   mcpExcludedBecause?: string
   /** Set when it changes what /api/door/greetings serves, so the door
-   * panel fetches it again right after the change. */
-  refreshesDoorPanel?: true
+   * speaker fetches it again right after the change. */
+  refreshesDoorSpeaker?: true
   /** Set on a write only its own member sees (closing the release dialog),
    * so it does not refresh every open page in the lab. */
   quiet?: true
@@ -183,7 +183,7 @@ export async function runAction<Input extends z.ZodObject, Output>(
         await announceChange(
           action.live ? `chat:${action.name}` : action.name
         ).catch(() => {})
-      if (action.kind === "mutation" && action.refreshesDoorPanel)
+      if (action.kind === "mutation" && action.refreshesDoorSpeaker)
         void reloadGreetings()
       return result
     },

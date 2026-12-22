@@ -157,7 +157,7 @@ export const getDoorSound = defineAction({
 
 export const uploadDoorSound = defineAction({
   name: "upload_door_sound",
-  refreshesDoorPanel: true,
+  refreshesDoorSpeaker: true,
   title: "上傳門口音效",
   description: `Adds a sound to the lab's door sound pool as base64 (mp3, m4a, aac, wav or ogg, up to ${SOUND_MAX_BYTES / 1024 / 1024} MB; the door plays its first ${SOUND_MAX_SECONDS} seconds) with a label, and puts it on the signed-in member's playlist. A member can have ${SOUND_UPLOADS_MAX} sounds in the pool.`,
   kind: "mutation",
@@ -196,7 +196,7 @@ export const uploadDoorSound = defineAction({
 
 export const renameDoorSound = defineAction({
   name: "rename_door_sound",
-  refreshesDoorPanel: true,
+  refreshesDoorSpeaker: true,
   title: "改門口音效名稱",
   description:
     "Renames a sound in the door sound pool. Only its uploader or a door admin may.",
@@ -214,7 +214,7 @@ export const renameDoorSound = defineAction({
 
 export const replaceDoorSound = defineAction({
   name: "replace_door_sound",
-  refreshesDoorPanel: true,
+  refreshesDoorSpeaker: true,
   title: "換門口音效的音檔",
   description: `Replaces the audio file of a sound in the door sound pool with new base64 audio (same formats and ${SOUND_MAX_BYTES / 1024 / 1024} MB limit as upload_door_sound). The sound keeps its id, label, default mark and every playlist it is on, so every member who has it hears the new file from the next door open. Only its uploader or a door admin may.`,
   kind: "mutation",
@@ -234,7 +234,7 @@ export const replaceDoorSound = defineAction({
 
 export const deleteDoorSound = defineAction({
   name: "delete_door_sound",
-  refreshesDoorPanel: true,
+  refreshesDoorSpeaker: true,
   title: "刪除門口音效",
   description:
     "Deletes a sound from the door sound pool and from every playlist it is on. Only its uploader or a door admin may.",
@@ -251,7 +251,7 @@ export const deleteDoorSound = defineAction({
 
 export const setDoorPlaylist = defineAction({
   name: "set_door_playlist",
-  refreshesDoorPanel: true,
+  refreshesDoorSpeaker: true,
   title: "設定我的開門清單",
   description: `Replaces the signed-in member's door playlist with these pool sounds (at most ${PLAYLIST_MAX}). The door plays one of them at random each time they come in, so a playlist of one always plays that sound; an empty playlist plays one of the lab's defaults. Use list_door_sounds for the ids.`,
   kind: "mutation",
@@ -291,7 +291,7 @@ export const setDoorPlaylist = defineAction({
 export const setDoorSoundDefault = defineAction({
   name: "set_door_sound_default",
   admin: "door",
-  refreshesDoorPanel: true,
+  refreshesDoorSpeaker: true,
   title: "設定預設門口音效",
   description:
     "Marks a pool sound as one of the lab's defaults, played at random for members with an empty playlist, or unmarks it. Door admins only.",
@@ -308,11 +308,11 @@ export const setDoorSoundDefault = defineAction({
   },
 })
 
-// What the door panel reads (not an action: the panel is a machine with its
+// What the door speaker reads (not an action: the speaker is a machine with its
 // own secret, /api/door/sounds/<id>).
 
 /** A pool sound's bytes, or null once it is deleted. */
-export async function panelSound(soundId: string) {
+export async function speakerSound(soundId: string) {
   const [row] = await db
     .select({ sound: doorSounds.sound, type: doorSounds.soundType })
     .from(doorSounds)
@@ -321,8 +321,8 @@ export async function panelSound(soundId: string) {
 }
 
 /** Every playlist, by member, the defaults and each sound's version: what
- * the panel plays. */
-export async function panelPlaylists() {
+ * the speaker plays. */
+export async function speakerPlaylists() {
   const [items, defaults, versions] = await Promise.all([
     db
       .select({

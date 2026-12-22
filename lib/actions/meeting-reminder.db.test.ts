@@ -12,7 +12,7 @@ const { db } = await import("@/lib/db")
 const { inArray } = await import("drizzle-orm")
 const schema = await import("@/lib/db/schema")
 const { meetingReminder } = await import("@/lib/actions/door-phrases")
-const { panelMeeting } = await import("@/lib/actions/door-greetings")
+const { speakerMeeting } = await import("@/lib/actions/door-greetings")
 const { voiceTexts } = await import("@/lib/actions/door-voice")
 const { taipeiToday } = await import("@/lib/leave-dates")
 
@@ -53,7 +53,7 @@ afterAll(async () => {
 test.skipIf(!url)("the clip kept on the day is today's reminder", async () => {
   const reminder = "10 分鐘後開會，報告人是今天，地點EC411"
   expect(await meetingReminder()).toBe(reminder)
-  expect((await panelMeeting())?.reminder).toBe(reminder)
+  expect((await speakerMeeting())?.reminder).toBe(reminder)
   const kept = (await voiceTexts({ paused: true })).map((item) => item.text)
   expect(kept).toContain(reminder)
 })

@@ -3,10 +3,10 @@ import { eq, inArray, isNotNull, or, sql } from "drizzle-orm"
 import { z } from "zod"
 
 import { defineAction } from "@/lib/actions/define"
-import { type PanelRule, panelPhrases } from "@/lib/actions/door-phrases"
-import { panelVoice } from "@/lib/actions/door-voice"
-import { panelSoundRules } from "@/lib/actions/door-sound-rules"
-import { panelPlaylists } from "@/lib/actions/door-sounds"
+import { type SpeakerRule, speakerPhrases } from "@/lib/actions/door-phrases"
+import { speakerVoice } from "@/lib/actions/door-voice"
+import { speakerSoundRules } from "@/lib/actions/door-sound-rules"
+import { speakerPlaylists } from "@/lib/actions/door-sounds"
 import { nextMeeting } from "@/lib/actions/meetings-shared"
 import { db } from "@/lib/db"
 import {
@@ -14,11 +14,10 @@ import {
   doorGreetings,
   doorPlaylistItems,
   doorSounds,
-  leaves,
   user,
 } from "@/lib/db/schema"
 import {
-  panelName,
+  doorLabel,
   REMIND_MINUTES,
   reminderText,
   soundLink,
@@ -43,7 +42,7 @@ export const getMyDoorGreeting = defineAction({
   name: "get_my_door_greeting",
   title: "我的門口歡迎",
   description:
-    'How the lab door greets the signed-in member: suffix (shown after their name on the LED panel, null for the default ！！), speak_name (whether the door says "Hi <given name>" before the sound) and their playlist, the pool sounds the door picks from at random (empty plays one of the lab\'s defaults).',
+    'How the lab door greets the signed-in member: suffix (said right after their name, null for none), speak_name (whether the door says "Hi <given name>" before the sound) and their playlist, the pool sounds the door picks from at random (empty plays one of the lab\'s defaults).',
   kind: "query",
   input: z.object({}),
   run: async (actor) => {
@@ -76,10 +75,10 @@ export const getMyDoorGreeting = defineAction({
 
 export const setDoorSuffix = defineAction({
   name: "set_door_suffix",
-  refreshesDoorPanel: true,
+  refreshesDoorSpeaker: true,
   title: "設定門口後綴",
   description:
-    "Sets what the door's LED panel shows after the signed-in member's name, at most 3 CJK characters or 6 ASCII characters; null or an empty string goes back to the default ！！.",
+    "Sets what the door says right after the signed-in member's name, at most 3 CJK characters or 6 ASCII characters; only letters, digits and Han characters are said. Null or an empty string says the name alone.",
   kind: "mutation",
   input: z.object({ suffix: z.string().max(64).nullable() }),
   run: async (actor, { suffix }) => {
@@ -93,7 +92,7 @@ export const setDoorSuffix = defineAction({
 
 export const setDoorSpeakName = defineAction({
   name: "set_door_speak_name",
-  refreshesDoorPanel: true,
+  refreshesDoorSpeaker: true,
   title: "開門念名字",
   description:
     'Sets whether the lab door says "Hi <given name>" before the signed-in member\'s door sound (speak true, the default) or plays only the sound (false). Self only.',
@@ -105,15 +104,14 @@ export const setDoorSpeakName = defineAction({
   },
 })
 
-// What the door panel reads (not actions: the panel is a machine with its
+// What the door speaker reads (not actions: the speaker is a machine with its
 // own secret, /api/door/greetings and /api/door/meeting).
 
 /**
- * Keyed by the name the panel shows (the member's name and the holder name
+ * Keyed by the label the door knows a member by (the member's name and the holder name
  * on each of their cards): suffix, and playlist, the pool sound ids the
  * door picks one of at random. pool links every listed sound, default
- * lists the ones for everyone else. color stays empty; per-member colors
- * were dropped in the move. quiet lists the names the door greets without
+ * lists the ones for everyone else. quiet lists the names the door greets without
  * saying "Hi <name>". phrases is the lab's default spoken greeting
  * schedule the door picks from at open time, member_phrases each member's
  * own by name, which win over the defaults while one is in force; voice
@@ -123,7 +121,7 @@ export const setDoorSpeakName = defineAction({
  * sound schedule: for a member with no playlist, one of the sounds of the
  * rules in force, before default.
  */
-export async function panelGreetings() {
+export async function speakerGreetings() {
   const [
     suffixRows,
     { playlists, defaults, versions },
@@ -142,15 +140,15 @@ export async function panelGreetings() {
       .where(
         or(isNotNull(doorGreetings.suffix), eq(doorGreetings.speakName, false))
       ),
-    panelPlaylists(),
-    panelPhrases(),
-    panelVoice(),
-    panelSoundRules(),
+    speakerPlaylists(),
+    speakerPhrases(),
+    speakerVoice(),
+    speakerSoundRules(),
     availableVoices(),
   ])
   // Each rule names its voice only when it is one the door may use now.
   const used = new Set<string>()
-  const spoken = ({ voice: stored, ...rule }: PanelRule) => {
+  const spoken = ({ voice: stored, ...rule }: SpeakerRule) => {
     const voice = resolveVoice(stored, available)
     if (voice === LAB_VOICE) return rule
     used.add(voice)
@@ -195,7 +193,6 @@ export async function panelGreetings() {
     {
       name: string
       suffix: string | null
-      color: null
       playlist: string[]
       quiet: boolean
       voice: string | null
@@ -214,16 +211,15 @@ export async function panelGreetings() {
     const labels = [
       name,
       ...cards.filter((c) => c.holderId === userId).map((c) => c.name),
-    ].map(panelName)
+    ].map(doorLabel)
     const own = suffixes.get(userId)
     const list = playlists.get(userId) ?? []
     const rules = ownPhrases.get(userId)
     // Keyed by member id, so labels that shorten alike never share state.
     const spokenRules = rules ? rules.map(spoken) : []
     byMember[userId] = {
-      name: panelName(name),
+      name: doorLabel(name),
       suffix: own ?? null,
-      color: null,
       playlist: list,
       quiet: silent.has(userId),
       // A voice only when the member's own phrases name one; else the lab's.
@@ -251,7 +247,6 @@ export async function panelGreetings() {
   for (const rule of soundRules) rule.sounds.forEach(link)
   return {
     suffix,
-    color: {},
     // Additive: the same per-member data keyed by member id.
     members: byMember,
     playlist,
@@ -272,33 +267,18 @@ export async function panelGreetings() {
   }
 }
 
-const kindLabel: Record<string, string> = {
-  regular: "報告",
-  thesis: "碩論",
-  speaker: "演講",
-}
-
-/** The next lab meeting, for the panel's countdown, or null. */
-export async function panelMeeting() {
+/** The next lab meeting, for the door's spoken reminder, or null. */
+export async function speakerMeeting() {
   const next = await nextMeeting()
   if (!next) return null
-  const away = await db
-    .select({ name: user.name })
-    .from(leaves)
-    .innerJoin(user, eq(user.id, leaves.userId))
-    .where(eq(leaves.date, next.date))
-    .orderBy(leaves.createdAt)
   return {
     starts_at: `${next.date}T${next.startsAt}:00+08:00`,
     location: next.location ?? "",
-    type_label: kindLabel[next.kind] ?? "報告",
-    presenter: next.presenter ? panelName(next.presenter.name) : null,
-    questioners: next.questioners.map((q) => panelName(q.name)),
-    absent: away.map((row) => panelName(row.name)),
+    presenter: next.presenter ? doorLabel(next.presenter.name) : null,
     // What to say REMIND_MINUTES before it; the clip for this text is in
     // the voice links once the voice job has made it.
     reminder: reminderText(
-      next.presenter ? panelName(next.presenter.name) : null,
+      next.presenter ? doorLabel(next.presenter.name) : null,
       next.location ?? ""
     ),
     remind_minutes: REMIND_MINUTES,

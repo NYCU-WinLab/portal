@@ -16,7 +16,7 @@ import { report } from "@/lib/report"
 import { PlayButton, soundSrc } from "../door/sounds/play-button"
 import { saveDoorSpeakName, saveDoorSuffix } from "./actions"
 
-// What the door says when the member comes in: the panel's suffix after
+// What the door says when the member comes in: the suffix after
 // their name, whether the door says "Hi <name>" first, and the playlist it
 // picks a sound from (kept on /door/sounds).
 export function DoorGreetingSettings({
@@ -88,7 +88,7 @@ function SuffixInput({ saved }: { saved: string }) {
     <span className="w-32 md:w-40">
       <Input
         value={text}
-        placeholder="！！"
+        placeholder="例如 學長"
         aria-label="名字後面"
         maxLength={64}
         onChange={(event) => setText(event.target.value)}

@@ -1,10 +1,10 @@
-// What the LED panel and speaker at the door (idm-display) say when a member
+// What the speaker at the door (idm-display) says when a member
 // comes in: the suffix after their name and a sound from their playlist.
-// The panel reads them from /api/door/greetings with DISPLAY_API_SECRET and
+// The speaker reads them from /api/door/greetings with DISPLAY_API_SECRET and
 // downloads each sound from a link signed with the same secret.
 import { createHmac, timingSafeEqual } from "node:crypto"
 
-/** The panel is 64 px wide after "歡迎 name": a CJK glyph is 10, ASCII 5. */
+/** Short enough to say in one breath: a CJK character is 10, ASCII 5. */
 const SUFFIX_MAX_WIDTH = 32
 const DISALLOWED = /[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}]/u
 
@@ -14,9 +14,9 @@ export const suffixWidth = (text: string) =>
     return width + (code >= 0x20 && code <= 0x7e ? 5 : 10)
   }, 0)
 
-/** Why the panel cannot show suffix, or null when it can. */
+/** Why the door cannot take suffix, or null when it can. */
 export function suffixProblem(suffix: string) {
-  if (DISALLOWED.test(suffix)) return "含有看板無法顯示的字元"
+  if (DISALLOWED.test(suffix)) return "含有不能用的字元"
   if (suffixWidth(suffix) > SUFFIX_MAX_WIDTH)
     return "太長了，最多 3 個中文字或 6 個英數字"
   return null
@@ -48,10 +48,10 @@ export function soundType(bytes: Uint8Array): string | null {
 
 const han = (char: string) => /\p{Script=Han}/u.test(char)
 
-/** The label the panel shows for a name, by idm-display's display_name:
+/** The label the door knows a name by, from idm-display's display_name:
  * "詠翔 詹" -> "詹詠翔", Han names cut to 4 characters, a Latin name to its
- * first word in ASCII, at most 8. The panel looks suffixes up by it. */
-export function panelName(name: string) {
+ * first word in ASCII, at most 8. The speaker looks suffixes up by it. */
+export function doorLabel(name: string) {
   let collapsed = name.trim().replace(/\s+/g, " ")
   const parts = /^(\S+) (\S+)$/.exec(collapsed)
   if (parts && [...parts[1], ...parts[2]].every(han))
@@ -93,7 +93,7 @@ function linkValid(key: string, expires: number, sig: string) {
   return given.length === expected.length && timingSafeEqual(given, expected)
 }
 
-/** An hour-long link to a pool sound; the panel fetches it without a
+/** An hour-long link to a pool sound; the speaker fetches it without a
  * header, and re-reads greetings every few minutes. */
 export const soundLink = (soundId: string) =>
   signedLink(`/api/door/sounds/${soundId}`, soundId)
@@ -130,7 +130,7 @@ const COMPOUND_SURNAMES = [
   "范姜",
 ]
 
-/** A panel label without its (compound) Han surname; idm-display given_name. */
+/** A door label without its (compound) Han surname; idm-display given_name. */
 export function givenName(label: string) {
   const chars = [...label]
   if (chars.length < 2 || !chars.every(han)) return label
@@ -144,7 +144,7 @@ export const REMIND_MINUTES = 10
 
 /** The door's reminder before the lab meeting, said in one clip in CC's
  * voice once the voice job has made it: "10 分鐘後開會，報告人是詠翔，地點
- * EC411". presenter is a panel label. */
+ * EC411". presenter is a door label. */
 export function reminderText(presenter: string | null, location: string) {
   let text = `${REMIND_MINUTES} 分鐘後開會`
   if (presenter) text += `，報告人是${givenName(presenter)}`
