@@ -83,6 +83,7 @@ import {
   listSshKeyMembers,
   listSshKeyChanges,
   listSshServices,
+  previewSshKeys,
   revokeSshServiceGrant,
   rotateSshServiceKey,
   setSshServiceKey,
@@ -1056,6 +1057,7 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       // Adding a key and picking it for a service is how a member gets into
       // a machine, so a leaked API key must not be able to do it.
       addSshKey,
+      previewSshKeys,
       updateSshKey,
       importSshKeys,
       deleteSshKey,

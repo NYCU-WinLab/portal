@@ -18,6 +18,8 @@ import { user } from "@/lib/db/auth-schema"
 // source is "paste" or the host it was imported from. machine is the
 // computer that holds the private key and description what the key is for:
 // both are the member's own words, shown to whoever reads their keys.
+// expires_at comes from an OpenPGP key (lib/ssh-key-formats.ts): from then on
+// no machine and no member is given the key. Null never runs out.
 export const sshKeys = pgTable(
   "ssh_keys",
   {
@@ -32,6 +34,7 @@ export const sshKeys = pgTable(
     blob: text().notNull(),
     fingerprint: text().notNull(),
     source: text().notNull(),
+    expiresAt: timestamp({ withTimezone: true }),
     createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [unique().on(table.userId, table.fingerprint)]

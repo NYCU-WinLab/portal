@@ -43,14 +43,14 @@ import {
 import { setSpanAttributes } from "@/lib/otel"
 import { memberCaLine } from "@/lib/ssh-ca"
 import { agentPrincipal } from "@/lib/ssh-certificate-lines"
+import { hostedKeys, hostUsername, keyHostIds, keyHosts } from "@/lib/ssh-keys"
 import {
-  hostedKeys,
-  hostUsername,
-  keyHostIds,
-  keyHosts,
-  type ParsedKey,
-  parsePublicKey,
-} from "@/lib/ssh-keys"
+  MAX_READ_KEYS,
+  type ReadKey,
+  type ReadKeys,
+  readPublicKeys,
+} from "@/lib/ssh-key-formats"
+import { MAX_KEY_TEXT, TOO_LONG } from "@/lib/ssh-key-text"
 
 // SSH keys: a member keeps their public keys here; a service's machines
 // read each member's keys with the service's read key (readServiceKeys,
@@ -154,13 +154,21 @@ const line = (key: { type: string; blob: string }, username: string) =>
 // machine read must agree on the first key.
 const oldestFirst = [asc(sshKeys.createdAt), asc(sshKeys.id)] as const
 
+/** A key from OpenPGP past its day. It stays on the member's page, where a
+ * newer copy of the same PGP key renews it, and is given to nobody. As the
+ * first key of a member who never chose, it is not replaced by the next one:
+ * a service never gets a key by default just because time passed. */
+const expired = (key: { expiresAt: Date | null }) =>
+  key.expiresAt !== null && key.expiresAt <= new Date()
+const notExpired = sql`(${sshKeys.expiresAt} is null or ${sshKeys.expiresAt} > now())`
+
 const machineInput = z.string().trim().max(60, "機器最多 60 字")
 const descriptionInput = z.string().trim().max(200, "用途最多 200 字")
 type KeyNotes = { label: string; machine?: string; description?: string }
 
 async function addKeys(
   actor: Actor,
-  keys: (ParsedKey & KeyNotes)[],
+  keys: (ReadKey & KeyNotes)[],
   source: string
 ) {
   return db.transaction(async (tx) => {
@@ -199,6 +207,7 @@ async function addKeys(
               blob: key.blob,
               fingerprint: key.fingerprint,
               source,
+              expiresAt: key.expiresAt ?? null,
             }))
           )
           .onConflictDoNothing()
@@ -206,13 +215,32 @@ async function addKeys(
       : []
     if (held + added.length > MAX_KEYS)
       throw new Refusal(`最多 ${MAX_KEYS} 把金鑰`)
-    for (const key of added)
+    // The same PGP key pasted again after its owner moved its day. A form
+    // that cannot name a day leaves the one kept.
+    const renewed = []
+    for (const key of keys) {
+      if (key.expiresAt === undefined) continue
+      renewed.push(
+        ...(await tx
+          .update(sshKeys)
+          .set({ expiresAt: key.expiresAt })
+          .where(
+            and(
+              eq(sshKeys.userId, actor.userId),
+              eq(sshKeys.fingerprint, key.fingerprint),
+              sql`${sshKeys.expiresAt} is distinct from ${key.expiresAt}`
+            )
+          )
+          .returning({ id: sshKeys.id, fingerprint: sshKeys.fingerprint }))
+      )
+    }
+    for (const key of [...added, ...renewed])
       await record(tx, actor, {
         action: "add_key",
         userId: actor.userId,
         fingerprint: key.fingerprint,
       })
-    return added
+    return { added, renewed }
   })
 }
 
@@ -220,7 +248,7 @@ export const listMySshKeys = defineAction({
   name: "list_my_ssh_keys",
   title: "我的 SSH 金鑰",
   description:
-    "The signed-in member's SSH public keys (id, label, the machine that holds the private key, what the key is for, type, fingerprint, the public key line, where it came from, when it was added, and the slugs of the services that use it), the member's name and account username, and the services the member may use (slug, name, keyIds, the ids of the keys that service uses, and keyId, the first of them). A service uses the keys the member turned on with set_ssh_service_key. Until the member turns a key on or off for a service it uses their first key; after that it uses exactly the keys that are on, so keyIds can be empty and keyId null.",
+    "The signed-in member's SSH public keys (id, label, the machine that holds the private key, what the key is for, type, fingerprint, the public key line, where it came from, when it was added, expiresAt (the day a key from OpenPGP runs out, else null; an expired key is given to no service), and the slugs of the services that use it), the member's name and account username, and the services the member may use (slug, name, keyIds, the ids of the keys that service uses, and keyId, the first of them). A service uses the keys the member turned on with set_ssh_service_key. Until the member turns a key on or off for a service it uses their first key; after that it uses exactly the keys that are on, so keyIds can be empty and keyId null.",
   kind: "query",
   input: z.object({}),
   run: async (actor) => {
@@ -270,7 +298,10 @@ export const listMySshKeys = defineAction({
       const chose =
         picked.size > 0 || chosen.some((one) => one.slug === service.slug)
       const keyIds = keys
-        .filter((key, index) => (chose ? picked.has(key.id) : index === 0))
+        .filter(
+          (key, index) =>
+            (chose ? picked.has(key.id) : index === 0) && !expired(key)
+        )
         .map((key) => key.id)
       // keyId is the first of keyIds, kept for clients written when a
       // service used one key.
@@ -289,6 +320,8 @@ export const listMySshKeys = defineAction({
         publicKey: `${key.type} ${key.blob}`,
         source: key.source,
         createdAt: key.createdAt,
+        expiresAt: key.expiresAt,
+        expired: expired(key),
         services: used
           .filter((service) => service.keyIds.includes(key.id))
           .map((service) => service.slug),
@@ -302,7 +335,7 @@ export const listMemberSshKeys = defineAction({
   name: "list_member_ssh_keys",
   title: "成員的 SSH 公鑰",
   description:
-    "Every SSH public key one lab member keeps on the portal, by their account username. keys is one authorized_keys line each (type, key, username); details says for each, in the same order, its label, the machine that holds the private key, what the member says it is for, and its fingerprint. Use it to let a member into a machine you run, picking the key by machine and purpose. Fails when no member has that username.",
+    "Every SSH public key one lab member keeps on the portal, by their account username. keys is one authorized_keys line each (type, key, username); details says for each, in the same order, its label, the machine that holds the private key, what the member says it is for, its fingerprint and expiresAt, the day a key from OpenPGP runs out (else null). An expired key is left out. Use it to let a member into a machine you run, picking the key by machine and purpose. Fails when no member has that username.",
   kind: "query",
   input: z.object({ username: z.string().trim().min(1).max(64) }),
   run: async (_actor, { username }) => {
@@ -319,9 +352,10 @@ export const listMemberSshKeys = defineAction({
         machine: sshKeys.machine,
         description: sshKeys.description,
         fingerprint: sshKeys.fingerprint,
+        expiresAt: sshKeys.expiresAt,
       })
       .from(sshKeys)
-      .where(eq(sshKeys.userId, member.id))
+      .where(and(eq(sshKeys.userId, member.id), notExpired))
       .orderBy(...oldestFirst)
     return {
       username: member.username,
@@ -332,6 +366,7 @@ export const listMemberSshKeys = defineAction({
         machine: key.machine,
         description: key.description,
         fingerprint: key.fingerprint,
+        expiresAt: key.expiresAt,
       })),
     }
   },
@@ -341,7 +376,7 @@ export const listSshKeyMembers = defineAction({
   name: "list_ssh_key_members",
   title: "有 SSH 公鑰的成員",
   description:
-    "Every lab member who keeps SSH public keys on the portal, by name, each with their keys oldest first: line is one authorized_keys line (type, key, username), beside its label, the machine that holds the private key, what the member says it is for, and its fingerprint. Use it to find whose key to put on a machine you open for them; list_member_ssh_keys reads one member by username.",
+    "Every lab member who keeps SSH public keys on the portal, by name, each with their keys oldest first: line is one authorized_keys line (type, key, username), beside its label, the machine that holds the private key, what the member says it is for, and its fingerprint. An expired key is left out. Use it to find whose key to put on a machine you open for them; list_member_ssh_keys reads one member by username.",
   kind: "query",
   input: z.object({}),
   run: async () => {
@@ -358,6 +393,7 @@ export const listSshKeyMembers = defineAction({
       })
       .from(sshKeys)
       .innerJoin(user, eq(user.id, sshKeys.userId))
+      .where(notExpired)
       .orderBy(asc(user.name), asc(user.id), ...oldestFirst)
     const members: {
       username: string
@@ -393,38 +429,117 @@ export const listSshKeyMembers = defineAction({
   },
 })
 
+const publicKeyInput = z
+  .string()
+  .trim()
+  .min(1, "請貼上公鑰")
+  .max(MAX_KEY_TEXT, TOO_LONG)
+
+const FORMATS =
+  "one or more OpenSSH lines (ssh-ed25519, ssh-rsa of at least 2048 bits, ecdsa-sha2-* or a sk-* hardware key; blank lines and # comments are skipped), an armored OpenPGP public key (gpg --armor --export: its valid authentication subkey is taken, as gpg --export-ssh-key does), PEM (BEGIN PUBLIC KEY, BEGIN RSA PUBLIC KEY) or the SSH2 file PuTTYgen saves"
+
+export const previewSshKeys = defineAction({
+  name: "preview_ssh_keys",
+  title: "檢查 SSH 公鑰",
+  description: `Reads public key text without saving anything and returns the SSH keys in it: type, fingerprint, the OpenSSH line, its comment, expiresAt (an OpenPGP key's day, else null) and state: new, held (the member already has it) or renew (held, and this copy moves its expiry). choose is true when one OpenPGP key holds several valid authentication keys, newest first: pass the wanted fingerprint to add_ssh_key. Takes ${FORMATS}. Refuses with the cause and the fix. Never pass a private key.`,
+  kind: "query",
+  input: z.object({ public_key: publicKeyInput }),
+  run: async (actor, input) => {
+    const { keys, choose } = await readPublicKeys(input.public_key)
+    const held = await db
+      .select({
+        fingerprint: sshKeys.fingerprint,
+        expiresAt: sshKeys.expiresAt,
+      })
+      .from(sshKeys)
+      .where(eq(sshKeys.userId, actor.userId))
+    return {
+      choose,
+      keys: keys.map((key) => {
+        const mine = held.find((one) => one.fingerprint === key.fingerprint)
+        const moved =
+          mine &&
+          key.expiresAt !== undefined &&
+          mine.expiresAt?.getTime() !== key.expiresAt?.getTime()
+        const state: "new" | "held" | "renew" = !mine
+          ? "new"
+          : moved
+            ? "renew"
+            : "held"
+        return {
+          type: key.type,
+          fingerprint: key.fingerprint,
+          publicKey: `${key.type} ${key.blob}`,
+          comment: key.comment,
+          expiresAt: key.expiresAt ?? null,
+          state,
+        }
+      }),
+    }
+  },
+})
+
+/** The keys of a paste that are to be added: the ones named, or all. */
+function chosenKeys({ keys, choose }: ReadKeys, fingerprints?: string[]) {
+  if (fingerprints?.length) {
+    const wanted = new Set(fingerprints)
+    const found = keys.filter((key) => wanted.has(key.fingerprint))
+    if (found.length < wanted.size)
+      throw new Refusal("貼上的內容裡沒有選的那把金鑰")
+    return found
+  }
+  if (choose)
+    throw new Refusal(
+      `這把 PGP 金鑰有 ${keys.length} 把可用的驗證金鑰，請選 1 把：${keys.map((key) => key.fingerprint).join("、")}`
+    )
+  return keys
+}
+
 export const addSshKey = defineAction({
   name: "add_ssh_key",
   title: "新增 SSH 金鑰",
-  description:
-    "Adds one SSH public key to the signed-in member: the whole line of a .pub file (ssh-ed25519, ssh-rsa, ecdsa-sha2-* or a sk-* hardware key). The label defaults to the line's comment; machine names the computer that holds the private key and description says what the key is for, both shown to members who read this member's keys. A member's first key is the one every service they may use reads, until set_ssh_service_key picks another for a service. Fails for a private key, a line that is no public key, or a key the member already has.",
+  description: `Adds SSH public keys to the signed-in member. public_key is ${FORMATS}. Every key in the text is added, or only those whose fingerprints are listed; an OpenPGP key with several valid authentication keys needs that choice, and the refusal lists them (preview_ssh_keys shows them first). An OpenPGP key's expiry is kept: after that day no service is given the key, and adding a newer copy of the same key moves the day. label defaults to each key's comment and is used only when one key is added; machine names the computer that holds the private key and description says what the key is for, both shown to members who read this member's keys. A member's first key is the one every service they may use reads, until set_ssh_service_key picks another for a service. Refuses a private key (never pass one), an SSH certificate, a line with authorized_keys options, a DSA or short RSA key, a revoked or expired OpenPGP key, and keys the member already has. Returns keys, the ones added, and renewed, the ones whose expiry moved; id and fingerprint are the first of them.`,
   kind: "mutation",
   input: z.object({
-    public_key: z.string().trim().min(1, "請貼上公鑰").max(8192, "公鑰太長"),
+    public_key: publicKeyInput,
+    fingerprints: z
+      .array(z.string().trim().max(100))
+      .max(MAX_READ_KEYS)
+      .optional(),
     label: z.string().trim().max(60, "名稱最多 60 字").optional(),
     machine: machineInput.optional(),
     description: descriptionInput.optional(),
   }),
   run: async (actor, input) => {
-    if (input.public_key.includes("PRIVATE KEY"))
-      throw new Refusal("這是私鑰，請貼上 .pub 檔的內容")
-    const key = parsePublicKey(input.public_key)
-    if (!key) throw new Refusal("這不是 SSH 公鑰，請貼上 .pub 檔的整行內容")
-    const label = (input.label || key.comment || key.type).slice(0, 60)
-    const [added] = await addKeys(
+    const keys = chosenKeys(
+      await readPublicKeys(input.public_key),
+      input.fingerprints
+    )
+    const { added, renewed } = await addKeys(
       actor,
-      [
-        {
-          ...key,
-          label,
-          machine: input.machine,
-          description: input.description,
-        },
-      ],
+      keys.map((key) => ({
+        ...key,
+        label: (
+          (keys.length === 1 && input.label) ||
+          key.comment ||
+          key.type
+        ).slice(0, 60),
+        machine: input.machine,
+        description: input.description,
+      })),
       "paste"
     )
-    if (!added) throw new Refusal("這把金鑰已經加過了")
-    return { id: added.id, fingerprint: added.fingerprint }
+    const [first] = [...added, ...renewed]
+    if (!first)
+      throw new Refusal(
+        keys.length > 1 ? "這些金鑰都已經加過了" : "這把金鑰已經加過了"
+      )
+    return {
+      id: first.id,
+      fingerprint: first.fingerprint,
+      keys: added,
+      renewed,
+    }
   },
 })
 
@@ -432,23 +547,31 @@ export const importSshKeys = defineAction({
   name: "import_ssh_keys",
   title: "匯入 SSH 金鑰",
   description:
-    "Adds to the signed-in member the public keys a Git host lists for one of its accounts (https://<host>/<username>.keys): host is github, gitlab or winlab-gitlab. Keys the member already has are skipped. Returns how many were added and how many were skipped. Delete the ones not wanted with delete_ssh_key.",
+    "Adds to the signed-in member the public keys a Git host lists for one of its accounts (https://<host>/<username>.keys): host is github, gitlab or winlab-gitlab. Keys the member already has are skipped, and so are ones the portal does not take (DSA, RSA under 2048 bits). Returns how many were added, how many the member already had (skipped) and how many were not taken (refused). Delete the ones not wanted with delete_ssh_key.",
   kind: "mutation",
   input: z.object({
     host: z.enum(keyHostIds),
     username: z.string().trim().regex(hostUsername, "帳號格式不對"),
   }),
   run: async (actor, { host, username }) => {
-    const found = await hostedKeys(host, username)
+    const { keys: found, refused } = await hostedKeys(host, username)
     if (found.length === 0)
-      throw new Refusal(`${keyHosts[host].label} 的 ${username} 沒有公鑰`)
+      throw new Refusal(
+        refused
+          ? `${keyHosts[host].label} 的 ${username} 只有太弱或不支援的公鑰`
+          : `${keyHosts[host].label} 的 ${username} 沒有公鑰`
+      )
     const label = `${keyHosts[host].label} ${username}`.slice(0, 60)
-    const added = await addKeys(
+    const { added } = await addKeys(
       actor,
       found.map((key) => ({ ...key, label })),
       host
     )
-    return { added: added.length, skipped: found.length - added.length }
+    return {
+      added: added.length,
+      skipped: found.length - added.length,
+      refused,
+    }
   },
 })
 
@@ -537,7 +660,7 @@ export const setSshServiceKey = defineAction({
   name: "set_ssh_service_key",
   title: "設定服務用不用這把金鑰",
   description:
-    "Turns one of the signed-in member's SSH keys on or off for a service: service is a slug from list_my_ssh_keys' services, id one of the member's keys, used true (the default) to let the service's machines accept it and false to stop. A service can use several keys, one for each machine the member logs in from; its machines read the change on their next read. A service that was only using the member's first key by default keeps it when another key is turned on. Once a member has turned a key on or off, the service uses exactly the keys that are on: turning the last one off, or deleting it, leaves the service with none of the member's keys until one is turned on again. Fails for a service the member may not use or a key that is not the member's. Returns keyIds, the keys the service uses now.",
+    "Turns one of the signed-in member's SSH keys on or off for a service: service is a slug from list_my_ssh_keys' services, id one of the member's keys, used true (the default) to let the service's machines accept it and false to stop. A service can use several keys, one for each machine the member logs in from; its machines read the change on their next read. A service that was only using the member's first key by default keeps it when another key is turned on. Once a member has turned a key on or off, the service uses exactly the keys that are on: turning the last one off, or deleting it, leaves the service with none of the member's keys until one is turned on again. Fails for a service the member may not use, a key that is not the member's, or turning on an expired key. Returns keyIds, the keys the service uses now.",
   kind: "mutation",
   input: z.object({
     service: z.string().trim().min(1).max(32),
@@ -550,12 +673,18 @@ export const setSshServiceKey = defineAction({
       // the keys this change is decided on, whatever another tab is doing.
       await lockKeys(tx, actor.userId)
       const mine = await tx
-        .select({ id: sshKeys.id, fingerprint: sshKeys.fingerprint })
+        .select({
+          id: sshKeys.id,
+          fingerprint: sshKeys.fingerprint,
+          expiresAt: sshKeys.expiresAt,
+        })
         .from(sshKeys)
         .where(eq(sshKeys.userId, actor.userId))
         .orderBy(...oldestFirst)
       const key = mine.find((one) => one.id === id)
       if (!key) throw new Refusal("找不到這把金鑰")
+      if (used && expired(key))
+        throw new Refusal("這把金鑰過期了，延長後重新貼上 PGP 公鑰")
       const [service] = await tx
         .select({
           id: sshServices.id,
@@ -640,7 +769,9 @@ export const setSshServiceKey = defineAction({
       }
       return {
         service: slug,
-        keyIds: mine.filter((one) => picked.has(one.id)).map((one) => one.id),
+        keyIds: mine
+          .filter((one) => picked.has(one.id) && !expired(one))
+          .map((one) => one.id),
       }
     }),
 })
@@ -931,8 +1062,15 @@ export async function readServiceKeys(
     `${service.id}\n${username?.toLowerCase() ?? ""}`,
     () => listServiceKeys(service, username)
   )
+  // A list that stands in for a fresh one may hold a key that has run out
+  // since it was read.
+  const now = new Date()
+  const ended = (key: string) => (list.expiring?.get(key) ?? Infinity) <= now
   return {
     ...list,
+    members: list.members
+      .map((one) => ({ ...one, keys: one.keys.filter((key) => !ended(key)) }))
+      .filter((one) => one.keys.length > 0),
     authorities: await memberCaLines(service.id, list.admitted),
   }
 }
@@ -943,6 +1081,8 @@ type ServiceList = {
   agents: string[]
   /** The accounts behind certified. */
   admitted: { sub: string; name: string }[]
+  /** The lines of keys that run out, and when. */
+  expiring?: Map<string, Date>
 }
 
 /** How long a list read once stands in while Keycloak gives no answer:
@@ -1004,6 +1144,7 @@ async function listServiceKeys(
         sub: account.accountId,
         type: sshKeys.type,
         blob: sshKeys.blob,
+        expiresAt: sshKeys.expiresAt,
         pickedAt: sshKeyServices.createdAt,
         chosenAt: sshServiceChoices.createdAt,
         granted: sshServiceGrants.userId,
@@ -1102,8 +1243,9 @@ async function listServiceKeys(
   // exactly those keys; one who has none on is left out.
   const members = new Map<
     string,
-    { first: string; chose: boolean; picked: string[] }
+    { first: string | null; chose: boolean; picked: string[] }
   >()
+  const expiring = new Map<string, Date>()
   for (const row of rows) {
     const name = usernames.get(row.sub)
     if (!name || (wanted && name !== wanted)) continue
@@ -1113,11 +1255,14 @@ async function listServiceKeys(
       : !!row.granted
     if (!allowed) continue
     const member = members.get(name) ?? {
-      first: line(row, name),
+      first: expired(row) ? null : line(row, name),
       chose: !!row.chosenAt,
       picked: [],
     }
-    if (row.pickedAt) member.picked.push(line(row, name))
+    // An expired key that is on still means the member chose.
+    if (row.pickedAt) member.chose = true
+    if (row.pickedAt && !expired(row)) member.picked.push(line(row, name))
+    if (row.expiresAt) expiring.set(line(row, name), row.expiresAt)
     members.set(name, member)
   }
   return {
@@ -1125,12 +1270,13 @@ async function listServiceKeys(
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([username, { first, chose, picked }]) => ({
         username,
-        keys: chose || picked.length > 0 ? picked : [first],
+        keys: chose ? picked : first ? [first] : [],
       }))
       .filter((member) => member.keys.length > 0),
     certified,
     agents: agentNames,
     admitted,
+    expiring,
   }
 }
 

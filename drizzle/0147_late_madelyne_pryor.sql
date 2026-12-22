@@ -1,0 +1,1 @@
+ALTER TABLE "ssh_keys" ADD COLUMN "expires_at" timestamp with time zone;

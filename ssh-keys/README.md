@@ -2,6 +2,23 @@
 
 Members keep their SSH public keys on `/keys`. A service reads the keys a member turned on for it there, one for each machine they log in from, or their first key until they turn a key on or off for that service. After that it reads exactly the keys that are on, so a member who deletes the last one is read none. A service is somewhere members log in: a jump host, a platform. Portal admins make services on `/keys/services`; each has a read key its machines fetch the keys with.
 
+## What members can add
+
+The page, `add_ssh_key` and `preview_ssh_keys` read the same forms (`lib/ssh-key-formats.ts`) and keep only the key type and its blob:
+
+| Form | Made with |
+|------|-----------|
+| OpenSSH lines, several at once | `ssh-keygen` |
+| An armored OpenPGP key: its valid authentication subkey, as `gpg --export-ssh-key` picks it | `gpg --armor --export` |
+| PEM, `BEGIN PUBLIC KEY` and `BEGIN RSA PUBLIC KEY` | `openssl pkey -pubout` |
+| The SSH2 file, RFC 4716 | PuTTYgen, Save public key |
+
+Private keys, SSH certificates, lines with `authorized_keys` options, DSA and RSA under 2048 bits are refused with the reason. OpenPGP signatures, revocations and expiry are checked by [openpgp.js](https://openpgpjs.org), loaded on the server only: a mistake in a parser of our own there would let a revoked key log in.
+
+A key from OpenPGP keeps the earlier expiry of the PGP key and its subkey. After it, the lists below leave the key out. A machine that copied the key earlier does not learn of it: `portal-keys` can serve its copy for a day while the portal is down, and a machine that reads the keys only once keeps them. Adding a newer copy of the same PGP key moves the expiry. Revoking a PGP key tells the portal nothing: the member deletes it on `/keys`.
+
+`lib/ssh-key-fixtures.json` holds test keys beside what `gpg` and `ssh-keygen` print for them; `scripts/ssh-key-fixtures.sh` makes it.
+
 ## Read a service's keys
 
 ```sh

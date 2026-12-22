@@ -18304,10 +18304,10 @@
   {
     "name": "list_member_ssh_keys",
     "title": "成員的 SSH 公鑰",
-    "description": "Every SSH public key one lab member keeps on the portal, by their account username. keys is one authorized_keys line each (type, key, username); details says for each, in the same order, its label, the machine that holds the private key, what the member says it is for, and its fingerprint. Use it to let a member into a machine you run, picking the key by machine and purpose. Fails when no member has that username.",
+    "description": "Every SSH public key one lab member keeps on the portal, by their account username. keys is one authorized_keys line each (type, key, username); details says for each, in the same order, its label, the machine that holds the private key, what the member says it is for, its fingerprint and expiresAt, the day a key from OpenPGP runs out (else null). An expired key is left out. Use it to let a member into a machine you run, picking the key by machine and purpose. Fails when no member has that username.",
     "kind": "query",
     "app": "keys",
-    "hash": "67d94811e44ef695",
+    "hash": "9befce8aaf28197c",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -18339,6 +18339,17 @@
                   }
                 ]
               },
+              "expiresAt": {
+                "anyOf": [
+                  {
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "fingerprint": {
                 "type": "string"
               },
@@ -18360,7 +18371,8 @@
               "label",
               "machine",
               "description",
-              "fingerprint"
+              "fingerprint",
+              "expiresAt"
             ],
             "type": "object"
           },
@@ -20505,10 +20517,10 @@
   {
     "name": "list_my_ssh_keys",
     "title": "我的 SSH 金鑰",
-    "description": "The signed-in member's SSH public keys (id, label, the machine that holds the private key, what the key is for, type, fingerprint, the public key line, where it came from, when it was added, and the slugs of the services that use it), the member's name and account username, and the services the member may use (slug, name, keyIds, the ids of the keys that service uses, and keyId, the first of them). A service uses the keys the member turned on with set_ssh_service_key. Until the member turns a key on or off for a service it uses their first key; after that it uses exactly the keys that are on, so keyIds can be empty and keyId null.",
+    "description": "The signed-in member's SSH public keys (id, label, the machine that holds the private key, what the key is for, type, fingerprint, the public key line, where it came from, when it was added, expiresAt (the day a key from OpenPGP runs out, else null; an expired key is given to no service), and the slugs of the services that use it), the member's name and account username, and the services the member may use (slug, name, keyIds, the ids of the keys that service uses, and keyId, the first of them). A service uses the keys the member turned on with set_ssh_service_key. Until the member turns a key on or off for a service it uses their first key; after that it uses exactly the keys that are on, so keyIds can be empty and keyId null.",
     "kind": "query",
     "app": "keys",
-    "hash": "f096b0bfe29b40a8",
+    "hash": "f1a9ad8c329fca68",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {},
@@ -20532,6 +20544,20 @@
                   },
                   {
                     "type": "string"
+                  }
+                ]
+              },
+              "expired": {
+                "type": "boolean"
+              },
+              "expiresAt": {
+                "anyOf": [
+                  {
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
                   }
                 ]
               },
@@ -20580,6 +20606,8 @@
               "publicKey",
               "source",
               "createdAt",
+              "expiresAt",
+              "expired",
               "services"
             ],
             "type": "object"
@@ -22493,7 +22521,7 @@
   {
     "name": "list_ssh_key_members",
     "title": "有 SSH 公鑰的成員",
-    "description": "Every lab member who keeps SSH public keys on the portal, by name, each with their keys oldest first: line is one authorized_keys line (type, key, username), beside its label, the machine that holds the private key, what the member says it is for, and its fingerprint. Use it to find whose key to put on a machine you open for them; list_member_ssh_keys reads one member by username.",
+    "description": "Every lab member who keeps SSH public keys on the portal, by name, each with their keys oldest first: line is one authorized_keys line (type, key, username), beside its label, the machine that holds the private key, what the member says it is for, and its fingerprint. An expired key is left out. Use it to find whose key to put on a machine you open for them; list_member_ssh_keys reads one member by username.",
     "kind": "query",
     "app": "keys",
     "hash": "a9d9b0cfc0b1fe18",

@@ -11,6 +11,7 @@ import {
   deleteSshService,
   grantSshService,
   importSshKeys,
+  previewSshKeys,
   revokeSshServiceGrant,
   rotateSshServiceKey,
   setSshServiceKey,
@@ -38,12 +39,29 @@ async function run<Input extends z.ZodObject, Output>(
 
 export async function addSshKeyAction(input: {
   public_key: string
+  fingerprints: string[]
   label: string
   machine: string
   description: string
 }) {
-  const { error } = await run(addSshKey, input)
-  return { error }
+  const outcome = await run(addSshKey, input)
+  return outcome.error === undefined
+    ? {
+        added: outcome.result.keys.length,
+        renewed: outcome.result.renewed.length,
+      }
+    : { error: outcome.error }
+}
+
+/** The keys in pasted text, to check before adding. Changes nothing, so it
+ * refreshes nothing. */
+export async function previewSshKeysAction(public_key: string) {
+  const actor = await requireActor("/keys")
+  try {
+    return await runAction(previewSshKeys, actor, { public_key })
+  } catch (error) {
+    return { error: errorMessage(error) }
+  }
 }
 
 export async function updateSshKeyAction(input: {
@@ -62,7 +80,11 @@ export async function importSshKeysAction(input: {
 }) {
   const outcome = await run(importSshKeys, input)
   return outcome.error === undefined
-    ? { added: outcome.result.added, skipped: outcome.result.skipped }
+    ? {
+        added: outcome.result.added,
+        skipped: outcome.result.skipped,
+        refused: outcome.result.refused,
+      }
     : { error: outcome.error }
 }
 
