@@ -47,7 +47,9 @@ export async function MyCas({ actor }: { actor: Actor }) {
                 )}
               </span>
               {ca.description && (
-                <span className="max-w-prose text-muted-foreground">{ca.description}</span>
+                <span className="max-w-prose text-muted-foreground">
+                  {ca.description}
+                </span>
               )}
               <dl className="mt-3 flex flex-col gap-1">
                 <KeyField label="Principal" wrap>
