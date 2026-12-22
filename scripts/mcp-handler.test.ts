@@ -1,18 +1,33 @@
 import { describe, expect, mock, test } from "bun:test"
 
+import { AjvJsonSchemaValidator } from "@modelcontextprotocol/server/validators/ajv"
+
 import type { AdminApp } from "@/lib/apps"
 
 // Tool calls reach runAction; record them instead of touching the database.
 // Every call answers like whoami, the tool the test calls, except the one
-// action that answers nothing.
+// action that answers nothing and the list of lunch orders.
 const calls: string[] = []
 const VOID_ACTION = "set_application_notifiee"
+const ORDER = {
+  id: "order-1",
+  date: "2026-12-22",
+  status: "open",
+  batch: null,
+  closesAt: null,
+  restaurantId: "restaurant-1",
+  restaurant: "便當店",
+  people: 1,
+  dishes: 1,
+  total: 100,
+}
 const define = await import("@/lib/actions/define")
 mock.module("@/lib/actions/define", () => ({
   ...define,
   runAction: async (action: { name: string }) => {
     calls.push(action.name)
     if (action.name === VOID_ACTION) return undefined
+    if (action.name === "list_bento_orders") return { orders: [ORDER] }
     return { id: "member-1", name: "王小明", email: "a@b.c", username: "a" }
   },
 }))
@@ -167,6 +182,59 @@ describe("mcpHandler", () => {
     expect(served).toContain(routing)
     expect(routing).toContain("tools/list shows every tool unless you name")
     expect(served).toContain("Toolsets: ")
+  })
+})
+
+describe("a client that connected before a deploy", () => {
+  type Schema = {
+    properties: Record<string, Schema>
+    required: string[]
+    items: Schema
+  }
+  type Tool = { name: string; outputSchema: Schema }
+  const everyApp: AdminApp[] = [
+    "portal",
+    "bento",
+    "meetings",
+    "receipts",
+    "reimburse",
+    "trip",
+    "door",
+    "assets",
+  ]
+  const tools = async () =>
+    (await rpc("tools/list", {}, { adminApps: everyApp })).result
+      ?.tools as Tool[]
+
+  test("can still call a tool whose output gained a field", async () => {
+    // The schema as served before closesAt was added.
+    const schema = (await tools()).find(
+      (t) => t.name === "list_bento_orders"
+    )!.outputSchema
+    const order = schema.properties.orders!.items
+    expect(order.required).toContain("closesAt")
+    delete order.properties.closesAt
+    order.required = order.required.filter((key) => key !== "closesAt")
+
+    const reply = await rpc("tools/call", {
+      name: "list_bento_orders",
+      arguments: {},
+    })
+    expect(reply.result?.structuredContent).toEqual({ orders: [ORDER] })
+    // The check an MCP client runs on every result.
+    const check = new AjvJsonSchemaValidator().getValidator(schema as never)
+    expect(check(reply.result!.structuredContent).errorMessage).toBeUndefined()
+    // A field it knows must still have the promised type.
+    expect(check({ orders: [{ ...ORDER, total: "100" }] }).valid).toBe(false)
+  })
+
+  test("no tool's output schema refuses extra fields", async () => {
+    const strict = (await tools())
+      .filter((t) =>
+        JSON.stringify(t.outputSchema).includes('"additionalProperties":false')
+      )
+      .map((t) => t.name)
+    expect(strict).toEqual([])
   })
 })
 
