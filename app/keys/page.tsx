@@ -84,6 +84,14 @@ export default async function KeysPage() {
                       </KeyField>
                     )}
                     <KeyField label="建立">{day(key.createdAt)}</KeyField>
+                    {key.expiresAt && (
+                      <KeyField label="到期">
+                        <span className={key.expired ? "text-destructive" : ""}>
+                          {day(key.expiresAt)}
+                          {key.expired && "，已過期"}
+                        </span>
+                      </KeyField>
+                    )}
                   </dl>
                 </div>
                 <div className="flex gap-4">
@@ -117,10 +125,9 @@ export default async function KeysPage() {
                   <span className="truncate">{service.name}</span>
                   <ServiceKeys
                     service={service}
-                    keys={keys.map((key) => ({
-                      value: key.id,
-                      label: key.label,
-                    }))}
+                    keys={keys
+                      .filter((key) => !key.expired)
+                      .map((key) => ({ value: key.id, label: key.label }))}
                     value={service.keyIds}
                   />
                 </li>

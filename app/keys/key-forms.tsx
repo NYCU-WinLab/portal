@@ -1,6 +1,12 @@
 "use client"
 
-import { CheckIcon, CopyIcon, PencilIcon, Trash2Icon } from "lucide-react"
+import {
+  CheckIcon,
+  CopyIcon,
+  PencilIcon,
+  Trash2Icon,
+  UploadIcon,
+} from "lucide-react"
 import * as React from "react"
 import { toast } from "sonner"
 
@@ -18,14 +24,18 @@ import {
 import { Textarea } from "@/components/ui/textarea"
 import { Toggle } from "@/components/ui/toggle"
 import { report } from "@/lib/report"
+import { MAX_KEY_TEXT, refuseKeyText, TOO_LONG } from "@/lib/ssh-key-text"
+import { cn } from "@/lib/utils"
 
 import {
   addSshKeyAction,
   deleteSshKeyAction,
   importSshKeysAction,
+  previewSshKeysAction,
   setSshServiceKeyAction,
   updateSshKeyAction,
 } from "./actions"
+import { day } from "./nav"
 
 type KeyNotes = { label: string; machine: string; description: string }
 
@@ -39,21 +49,26 @@ const notes = (data: FormData): KeyNotes => ({
 function NoteFields({
   value,
   required,
+  named = true,
 }: {
   value?: KeyNotes
   required?: boolean
+  /** False for several keys at once: each is named by its own comment. */
+  named?: boolean
 }) {
   return (
     <>
-      <FormField label="名稱" required={required}>
-        <Input
-          name="label"
-          maxLength={60}
-          required={required}
-          defaultValue={value?.label}
-          placeholder="loki"
-        />
-      </FormField>
+      {named && (
+        <FormField label="名稱" required={required}>
+          <Input
+            name="label"
+            maxLength={60}
+            required={required}
+            defaultValue={value?.label}
+            placeholder="loki"
+          />
+        </FormField>
+      )}
       <FormField label="機器">
         <Input
           name="machine"
@@ -76,32 +91,195 @@ function NoteFields({
 }
 
 export function AddKey() {
+  async function submit(data: FormData) {
+    const public_key = String(data.get("public_key") ?? "")
+    // A private key stays in this browser.
+    const fail = (message: string): never => {
+      toast.error(message)
+      throw new Error("key refused")
+    }
+    const refused = refuseKeyText(public_key)
+    if (refused) return fail(refused)
+    const outcome = await addSshKeyAction({
+      public_key,
+      fingerprints: data.getAll("fingerprint").map(String),
+      ...notes(data),
+    })
+    if (outcome.error !== undefined) return fail(outcome.error)
+    toast.success(
+      outcome.added
+        ? outcome.added > 1
+          ? `已新增 ${outcome.added} 把`
+          : "已新增"
+        : "已更新到期日"
+    )
+  }
+
   return (
     <FormDialog
       trigger={<Button>新增金鑰</Button>}
       title="新增金鑰"
       submitLabel="新增"
-      onSubmit={(data) =>
-        report(
-          addSshKeyAction({
-            public_key: String(data.get("public_key") ?? ""),
-            ...notes(data),
-          }),
-          "已新增"
-        )
-      }
+      onSubmit={submit}
     >
+      <KeyFields />
+    </FormDialog>
+  )
+}
+
+type Preview = Awaited<ReturnType<typeof previewSshKeysAction>>
+
+const keyState = { new: null, held: "已加過", renew: "更新到期日" }
+
+/** The key text, pasted, dropped or read from a file, and below it the keys
+ * found in it, by fingerprint, before anything is saved. */
+function KeyFields() {
+  const [text, setText] = React.useState("")
+  const [preview, setPreview] = React.useState<Preview | null>(null)
+  const [chosen, setChosen] = React.useState("")
+  const [dragging, setDragging] = React.useState(false)
+  const fileRef = React.useRef<HTMLInputElement>(null)
+  const timer = React.useRef<ReturnType<typeof setTimeout>>(undefined)
+  const latest = React.useRef(0)
+  React.useEffect(() => () => clearTimeout(timer.current), [])
+
+  function read(next: string) {
+    setText(next)
+    clearTimeout(timer.current)
+    const turn = ++latest.current
+    const refused = refuseKeyText(next)
+    if (refused || !next.trim()) {
+      setPreview(refused ? { error: refused } : null)
+      return
+    }
+    timer.current = setTimeout(async () => {
+      const found = await previewSshKeysAction(next).catch(() => ({
+        error: "檢查失敗，請再試一次",
+      }))
+      if (turn !== latest.current) return
+      setPreview(found)
+      if ("keys" in found) setChosen(found.keys[0].fingerprint)
+    }, 250)
+  }
+
+  async function readFile(file?: File) {
+    if (!file) return
+    if (file.size > MAX_KEY_TEXT) {
+      latest.current++
+      setPreview({ error: TOO_LONG })
+      return
+    }
+    const content = await file.text()
+    const refused = refuseKeyText(content)
+    // What the file holds is not shown when it is not a public key.
+    if (refused) {
+      read("")
+      setPreview({ error: refused })
+    } else read(content)
+  }
+
+  const found = preview && "keys" in preview ? preview : null
+  const several = !!found && !found.choose && found.keys.length > 1
+
+  return (
+    <>
       <FormField label="公鑰" required>
         <Textarea
           name="public_key"
           rows={4}
-          maxLength={8192}
+          value={text}
+          onChange={(event) => read(event.target.value)}
+          onDragOver={(event) => {
+            if (!event.dataTransfer.types.includes("Files")) return
+            event.preventDefault()
+            setDragging(true)
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={(event) => {
+            setDragging(false)
+            if (event.dataTransfer.files.length === 0) return
+            event.preventDefault()
+            void readFile(event.dataTransfer.files[0])
+          }}
+          aria-invalid={!!preview && "error" in preview}
           placeholder="ssh-ed25519 AAAA…"
-          className="font-mono break-all"
+          className={cn(
+            "max-h-32 font-mono break-all",
+            dragging && "border-ring bg-muted"
+          )}
         />
       </FormField>
-      <NoteFields />
-    </FormDialog>
+      <div>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => fileRef.current?.click()}
+        >
+          <UploadIcon />
+          選擇檔案
+        </Button>
+        <input
+          ref={fileRef}
+          type="file"
+          hidden
+          tabIndex={-1}
+          aria-label="公鑰檔案"
+          onChange={(event) => {
+            void readFile(event.target.files?.[0])
+            event.target.value = ""
+          }}
+        />
+      </div>
+      {preview && "error" in preview && (
+        <p role="alert" className="break-words text-destructive">
+          {preview.error}
+        </p>
+      )}
+      {found && (
+        <ul
+          aria-label={found.choose ? "選 1 把金鑰" : "會新增的金鑰"}
+          role={found.choose ? "radiogroup" : undefined}
+          className="flex flex-col"
+        >
+          {found.keys.map((key) => (
+            <li key={key.fingerprint} role="presentation">
+              <label className="flex min-h-14 items-center gap-3 border-b border-border py-3">
+                {found.choose ? (
+                  <input
+                    type="radio"
+                    name="fingerprint"
+                    value={key.fingerprint}
+                    checked={chosen === key.fingerprint}
+                    onChange={() => setChosen(key.fingerprint)}
+                    className="size-4 shrink-0 accent-primary"
+                  />
+                ) : (
+                  <input
+                    type="hidden"
+                    name="fingerprint"
+                    value={key.fingerprint}
+                  />
+                )}
+                <span className="flex min-w-0 flex-col">
+                  <span className="font-mono break-all">{key.fingerprint}</span>
+                  <span className="text-muted-foreground">
+                    {[
+                      key.type,
+                      key.comment,
+                      key.expiresAt && `${day(key.expiresAt)} 到期`,
+                      keyState[key.state],
+                    ]
+                      .filter(Boolean)
+                      .join("，")}
+                  </span>
+                </span>
+              </label>
+            </li>
+          ))}
+        </ul>
+      )}
+      <NoteFields named={!several} />
+    </>
   )
 }
 
@@ -138,8 +316,12 @@ export function ImportKeys({
       toast.error(outcome.error)
       throw new Error(outcome.error)
     }
+    const left = outcome.refused
+      ? `，${outcome.refused} 把太弱或不支援，沒有匯入`
+      : ""
     toast.success(
-      outcome.added ? `已匯入 ${outcome.added} 把` : "這些金鑰都已經有了"
+      (outcome.added ? `已匯入 ${outcome.added} 把` : "可用的金鑰都已經有了") +
+        left
     )
   }
 

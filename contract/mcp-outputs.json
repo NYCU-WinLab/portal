@@ -539,11 +539,51 @@
       },
       "id": {
         "type": "string"
+      },
+      "keys": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "fingerprint": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "fingerprint"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "renewed": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "fingerprint": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "fingerprint"
+          ],
+          "type": "object"
+        },
+        "type": "array"
       }
     },
     "required": [
       "id",
-      "fingerprint"
+      "fingerprint",
+      "keys",
+      "renewed"
     ],
     "type": "object"
   },
@@ -9213,13 +9253,17 @@
       "added": {
         "type": "number"
       },
+      "refused": {
+        "type": "number"
+      },
       "skipped": {
         "type": "number"
       }
     },
     "required": [
       "added",
-      "skipped"
+      "skipped",
+      "refused"
     ],
     "type": "object"
   },
@@ -15406,6 +15450,17 @@
                 }
               ]
             },
+            "expiresAt": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "fingerprint": {
               "type": "string"
             },
@@ -15427,7 +15482,8 @@
             "label",
             "machine",
             "description",
-            "fingerprint"
+            "fingerprint",
+            "expiresAt"
           ],
           "type": "object"
         },
@@ -17488,6 +17544,20 @@
                 }
               ]
             },
+            "expired": {
+              "type": "boolean"
+            },
+            "expiresAt": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "fingerprint": {
               "type": "string"
             },
@@ -17533,6 +17603,8 @@
             "publicKey",
             "source",
             "createdAt",
+            "expiresAt",
+            "expired",
             "services"
           ],
           "type": "object"
@@ -20819,6 +20891,67 @@
     },
     "required": [
       "duplicate"
+    ],
+    "type": "object"
+  },
+  "preview_ssh_keys": {
+    "additionalProperties": false,
+    "properties": {
+      "choose": {
+        "type": "boolean"
+      },
+      "keys": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "comment": {
+              "type": "string"
+            },
+            "expiresAt": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "fingerprint": {
+              "type": "string"
+            },
+            "publicKey": {
+              "type": "string"
+            },
+            "state": {
+              "enum": [
+                "held",
+                "new",
+                "renew"
+              ],
+              "type": "string"
+            },
+            "type": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "fingerprint",
+            "publicKey",
+            "comment",
+            "expiresAt",
+            "state"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "choose",
+      "keys"
     ],
     "type": "object"
   },

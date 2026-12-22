@@ -1030,6 +1030,13 @@
       "when": 1797916700530,
       "tag": "0146_jazzy_ego",
       "breakpoints": true
+    },
+    {
+      "idx": 147,
+      "version": "7",
+      "when": 1797918477607,
+      "tag": "0147_late_madelyne_pryor",
+      "breakpoints": true
     }
   ]
 }
