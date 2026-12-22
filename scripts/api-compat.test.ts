@@ -49,6 +49,17 @@ describe("breaking", () => {
     ).toEqual([])
   })
 
+  test("a new required key in a list's items is fine", () => {
+    expect(
+      checkOutput("list_bento_orders", (o) => {
+        const { orders } = o.properties as Record<string, Schema>
+        const item = orders!.items as Schema
+        ;(item.properties as Record<string, Schema>).extra = { type: "string" }
+        ;(item.required as string[]).push("extra")
+      })
+    ).toEqual([])
+  })
+
   test("a top-level output key removed", () => {
     expect(
       checkOutput("get_next_lab_meeting", (o) => {

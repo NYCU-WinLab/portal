@@ -26,6 +26,20 @@ function rooted(schema: Json): Json {
   return schema
 }
 
+/** The schema without additionalProperties: false. A client keeps the schema
+ * it read when it connected and refuses a result that breaks it, so a strict
+ * one would fail every call once a deploy adds an output field (issue 832).
+ * The contract lists the fields of today; it does not promise no more. */
+function open(schema: unknown): unknown {
+  if (Array.isArray(schema)) return schema.map(open)
+  if (!schema || typeof schema !== "object") return schema
+  return Object.fromEntries(
+    Object.entries(schema)
+      .filter(([key, v]) => !(key === "additionalProperties" && v === false))
+      .map(([key, v]) => [key, open(v)])
+  )
+}
+
 /** Whether a schema is an object, or a union of objects, at the root. */
 export const rootIsObject = (schema: Json) =>
   schema.type === "object" ||
@@ -57,7 +71,9 @@ export function servedOutput(
           ],
         }
       : own
-  const json = rooted(raw)
+  // Clients get the open schema; the server still checks its own answer
+  // against the strict one.
+  const json = open(rooted(raw)) as Json
   const zod: ZodType = fromJSONSchema(raw as never)
   const std = zod["~standard"]
   return {
