@@ -82,10 +82,13 @@ const COPYRIGHT_YEAR = new Date().getFullYear()
 //              scroll (its panes do) and the bottom corners give way to the
 //              app's own bar. It ends at the window's edge: what is at the
 //              bottom of a pane brings its own space (pb-edge)
-// A dock is a bar that floats over the bottom of the page in any layout, such
-// as a music player (player-bar). It takes the bottom corners' place, every
-// layout ends above it, and pb-edge grows by its height (--dock in the base),
-// so a composer or the end of a pane is never under it.
+// A dock is a bar that stays at the bottom in any layout, such as a music
+// player (player-bar): floating over the page on a phone, and from md up a
+// footer over the full width of the window. It takes the bottom corners'
+// place, every layout ends above it, and pb-edge grows by its height (--dock
+// in the base), so a composer or the end of a pane is never under it. From
+// md up the panes of fill end at the footer itself, so there pb-edge is the
+// plain space again.
 function AppShell({
   breadcrumb = [],
   nav = [],
@@ -125,8 +128,8 @@ function AppShell({
   /** The build running, read on the server at run time (see BuildVersion).
    * Without it the corner falls back to NEXT_PUBLIC_BUILD_*. */
   build?: Build
-  /** A floating bar at the bottom of the page: one row of 40px or 48px
-   * controls, such as player-bar. */
+  /** A bar at the bottom of the page: one row of 48px, such as player-bar.
+   * Leave it out while it has nothing to show; its room goes too. */
   dock?: React.ReactNode
   children: React.ReactNode
 }) {
@@ -246,14 +249,17 @@ function AppShell({
       {dock && (
         <div
           data-slot="app-shell-dock"
-          className="pointer-events-none fixed inset-x-0 bottom-0 z-50 mx-auto w-full max-w-4xl px-4 pb-edge *:pointer-events-auto md:px-6"
+          className="pointer-events-none fixed inset-x-0 bottom-0 z-50 px-4 pb-edge *:pointer-events-auto md:bg-background md:px-0 md:pb-safe"
         >
           {dock}
         </div>
       )}
 
       {fill ? (
-        <main className="flex h-svh w-full flex-col px-4 pt-16">
+        <main
+          data-slot="app-shell-fill"
+          className="flex h-svh w-full flex-col px-4 pt-16 md:pb-(--dock,0px)"
+        >
           {children}
         </main>
       ) : layout === "spotlight" ? (

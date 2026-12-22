@@ -18,15 +18,19 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 
-// A music player as one floating row, for app-shell's dock: what plays, the
-// few controls used all the time, and a last button that opens the rest in a
-// panel growing out of the bar. How far the song is runs along the bar's
-// bottom edge. The app passes the controls, so the bar knows no player.
+// A music player for app-shell's dock: what plays, the few controls used all
+// the time, and a last button that opens the rest in a panel growing out of
+// the bar. On a phone it is one floating row, with the progress along its
+// bottom edge. From md up it is the footer of the window: the song on the
+// left, the controls exactly in the middle, `end` on the right, and the
+// progress on the line above it. The app passes the controls, so the bar
+// knows no player.
 function PlayerBar({
   cover,
   title,
   detail,
   progress,
+  end,
   panel,
   className,
   children,
@@ -39,17 +43,22 @@ function PlayerBar({
   detail?: React.ReactNode
   /** 0 to 100. */
   progress: number
+  /** Right of the window from md up, before the last button: a like, the
+   * volume. A phone has them in the panel. */
+  end?: React.ReactNode
   /** Everything else: lyrics, then PlayerBarRow rows. */
   panel: React.ReactNode
-  /** Icon buttons, the main one filled; keep to 2 on a phone. */
+  /** Icon buttons, the main one filled, in the middle from md up; keep to 2
+   * on a phone. */
   children: React.ReactNode
 }) {
   const [open, setOpen] = React.useState(false)
   const label = open ? "收起" : "展開"
   return (
     <Toolbar
+      dock
       aria-label="播放器"
-      className={cn("relative w-full pr-2", className)}
+      className={cn("relative w-full max-md:pr-2 md:gap-4", className)}
       {...props}
     >
       <div className="flex min-w-0 flex-1 items-center gap-3">
@@ -61,27 +70,36 @@ function PlayerBar({
           </span>
         </div>
       </div>
-      {children}
-      <ToolbarPanel open={open} onOpenChange={setOpen}>
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <ToolbarPanelTrigger
-                render={
-                  <Button variant="ghost" size="icon" aria-label={label} />
-                }
-              />
-            }
+      <div className="flex shrink-0 items-center gap-1 md:gap-2">
+        {children}
+      </div>
+      <div className="flex shrink-0 items-center gap-1 md:min-w-0 md:flex-1 md:justify-end">
+        {end && <div className="hidden items-center gap-1 md:flex">{end}</div>}
+        <ToolbarPanel open={open} onOpenChange={setOpen}>
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <ToolbarPanelTrigger
+                  render={
+                    <Button variant="ghost" size="icon" aria-label={label} />
+                  }
+                />
+              }
+            >
+              {open ? <ChevronDownIcon /> : <ChevronUpIcon />}
+            </TooltipTrigger>
+            <TooltipContent>{label}</TooltipContent>
+          </Tooltip>
+          <ToolbarPanelContent
+            align="end"
+            aria-label="播放器的其他控制"
+            className="md:max-w-2xl"
           >
-            {open ? <ChevronDownIcon /> : <ChevronUpIcon />}
-          </TooltipTrigger>
-          <TooltipContent>{label}</TooltipContent>
-        </Tooltip>
-        <ToolbarPanelContent aria-label="播放器的其他控制">
-          {panel}
-        </ToolbarPanelContent>
-      </ToolbarPanel>
-      <div className="pointer-events-none absolute inset-x-5 bottom-0">
+            {panel}
+          </ToolbarPanelContent>
+        </ToolbarPanel>
+      </div>
+      <div className="pointer-events-none absolute inset-x-5 bottom-0 md:inset-x-0 md:-top-px md:bottom-auto">
         <Progress
           aria-label="播放進度"
           value={progress}

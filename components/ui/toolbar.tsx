@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover"
-import { floatingClassName } from "@/lib/floating"
+import { dockClassName, floatingClassName } from "@/lib/floating"
 import { cn } from "@/lib/utils"
 
 const ToolbarContext =
@@ -12,7 +12,13 @@ const ToolbarContext =
 // screen. Its panels (ToolbarPanel) open out of the bar itself: the same
 // width, the same radius and surface, a small gap away, so the bar seems to
 // grow instead of a separate menu appearing beside a button.
-function Toolbar({ className, ...props }: React.ComponentProps<"div">) {
+// With dock it is the bar of app-shell's dock: floating on a phone, the
+// footer of the window from md up.
+function Toolbar({
+  dock = false,
+  className,
+  ...props
+}: React.ComponentProps<"div"> & { dock?: boolean }) {
   const ref = React.useRef<HTMLDivElement>(null)
   return (
     <ToolbarContext.Provider value={ref}>
@@ -20,7 +26,11 @@ function Toolbar({ className, ...props }: React.ComponentProps<"div">) {
         ref={ref}
         role="toolbar"
         data-slot="toolbar"
-        className={cn(floatingClassName, "flex items-center gap-1", className)}
+        className={cn(
+          dock ? dockClassName : floatingClassName,
+          "flex items-center gap-1",
+          className
+        )}
         {...props}
       />
     </ToolbarContext.Provider>
@@ -43,16 +53,17 @@ function ToolbarPanelTrigger({ ...props }: PopoverPrimitive.Trigger.Props) {
 function ToolbarPanelContent({
   className,
   side = "top",
+  align = "center",
   ...props
 }: PopoverPrimitive.Popup.Props &
-  Pick<PopoverPrimitive.Positioner.Props, "side">) {
+  Pick<PopoverPrimitive.Positioner.Props, "side" | "align">) {
   const bar = React.useContext(ToolbarContext)
   return (
     <PopoverPrimitive.Portal>
       <PopoverPrimitive.Positioner
         anchor={bar ?? undefined}
         side={side}
-        align="center"
+        align={align}
         sideOffset={8}
         collisionPadding={16}
         className="isolate z-50"
