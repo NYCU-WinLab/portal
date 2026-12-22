@@ -1,0 +1,1 @@
+ALTER TABLE "bento_orders" ADD COLUMN "closes_at" timestamp with time zone;
