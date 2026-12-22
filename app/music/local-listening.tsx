@@ -108,9 +108,9 @@ const SILENCE =
   "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA="
 
 // Listening is kept here, not in a component, so it goes on while the member
-// moves between pages that show the player bar. It stops shortly after the
-// last bar is gone (a page without one): a page change mounts the next bar
-// well within that.
+// moves between pages with the engine. It stops shortly after the last engine
+// is gone (a page without one): a page change mounts the next one well within
+// that.
 type Listening = { on: boolean; blocked: boolean }
 let listening: Listening = { on: false, blocked: false }
 const listeners = new Set<() => void>()
@@ -151,7 +151,7 @@ function stop() {
   wantFiles([])
 }
 
-/** Plays along on the bar, which is always there; no interface. */
+/** Plays along wherever the player bar may show; no interface. */
 export function ListeningEngine({
   playing,
   upcoming,

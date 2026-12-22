@@ -99,17 +99,30 @@
   html {
     @apply font-sans;
   }
-  /* A dock at the bottom (app-shell) adds its height, 58px and 8px of air, to
-     pb-edge everywhere on the page. Not to its own space, and not to an
-     overlay, which covers it. */
+  /* A dock at the bottom (app-shell) adds its height to pb-edge everywhere on
+     the page: 58px and 8px of air while it floats, 65px and the safe area as
+     a footer from md up. Not to its own space, not to an overlay, which
+     covers it, and not inside the panes that end at the footer. */
   :root:has([data-slot="app-shell-dock"]) {
     --dock: 4.125rem;
+  }
+  @media (width >= 48rem) {
+    :root:has([data-slot="app-shell-dock"]) {
+      --dock: calc(4.0625rem + env(safe-area-inset-bottom));
+    }
+    [data-slot="app-shell-fill"] > * {
+      --dock: 0px;
+    }
   }
   [data-slot="app-shell-dock"],
   [role="dialog"],
   [role="alertdialog"] {
     --dock: 0px;
   }
+}
+
+@utility pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
 }
 
 @utility w-menu {

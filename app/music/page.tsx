@@ -5,6 +5,7 @@ import {
   listLikedSongs,
   listPlayed,
   listQueue,
+  nowPlaying,
 } from "@/lib/actions/music"
 import { musicHome } from "@/lib/actions/music-home"
 import { listPlaylists } from "@/lib/actions/music-playlists"
@@ -14,6 +15,7 @@ import { Activity } from "./activity"
 import { AddSongs } from "./add-songs"
 import { musicPage, sections } from "./nav"
 import { PlayedList } from "./played"
+import { Autoplay } from "./player-dock"
 import { Queue } from "./queue"
 import { Shelves } from "./shelves"
 
@@ -28,11 +30,12 @@ export default async function MusicPage({
   searchParams: Promise<{ open?: string | string[] }>
 }) {
   const actor = await requireActor("/music")
-  const [{ open }, home, queue, liked, lists, played, activity] =
+  const [{ open }, home, queue, playing, liked, lists, played, activity] =
     await Promise.all([
       searchParams,
       runAction(musicHome, actor, {}),
       runAction(listQueue, actor, {}),
+      runAction(nowPlaying, actor, {}),
       runAction(listLikedSongs, actor, { limit: 500 }),
       runAction(listPlaylists, actor, {}),
       runAction(listPlayed, actor, { limit: 50 }),
@@ -44,9 +47,14 @@ export default async function MusicPage({
       <div className="flex flex-col gap-12 lg:pr-104">
         <AddSongs />
         {/* From lg on, a column at the window's right edge, under the top
-            corners and the dock like the page itself. */}
-        <aside className="lg:fixed lg:inset-y-0 lg:right-0 lg:w-96 lg:overflow-y-auto lg:overscroll-contain lg:px-4 lg:pt-24 lg:pb-edge">
+            corners and ending at the player like the page itself. */}
+        <aside className="lg:fixed lg:top-0 lg:right-0 lg:bottom-(--dock,0px) lg:w-96 lg:overflow-y-auto lg:overscroll-contain lg:px-4 lg:pt-24 lg:pb-4">
           <Queue items={queue.items} opened={opened === "queue"} />
+          {!playing.current && (
+            <div className="-mr-2 -ml-3">
+              <Autoplay on={playing.autoplay} />
+            </div>
+          )}
         </aside>
         <Shelves
           home={home}

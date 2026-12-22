@@ -10,6 +10,7 @@ import { adminAppsOf, type Gated, visibleTo } from "@/lib/actions/authz"
 import { type Actor, runAction } from "@/lib/actions/define"
 import { listQueue, nowPlaying } from "@/lib/actions/music"
 import { getMusicSettings } from "@/lib/actions/music-settings"
+import { ListeningEngine } from "@/app/music/local-listening"
 import { MusicDock } from "@/app/music/player-dock"
 import { getSession } from "@/lib/auth/session"
 
@@ -23,8 +24,9 @@ export const runningBuild = () => {
 }
 
 // The lab's player bar: on every music page, and on every other page for a
-// member who turned that on. A player that cannot be read leaves no bar.
-async function musicDock(actor: Actor, page?: Crumb) {
+// member who turned that on. No bar while nothing plays, or when the player
+// cannot be read. Listening on this device waits for the next song without it.
+async function musicPlayer(actor: Actor, page?: Crumb) {
   const music = page?.href === "/music"
   if (!music) {
     // A failed read hides the bar; it must not break every page.
@@ -39,13 +41,18 @@ async function musicDock(actor: Actor, page?: Crumb) {
     music ? runAction(getMusicSettings, actor, {}) : { showEverywhere: true },
   ]).catch(() => [null, null, null] as const)
   if (!playing || !queue || !settings) return null
-  return (
-    <MusicDock
-      playing={playing}
-      upcoming={queue.items.slice(0, 2)}
-      everywhere={settings.showEverywhere}
-    />
-  )
+  return {
+    listening: (
+      <ListeningEngine playing={playing} upcoming={queue.items.slice(0, 2)} />
+    ),
+    dock: playing.current && (
+      <MusicDock
+        playing={playing}
+        current={playing.current}
+        everywhere={settings.showEverywhere}
+      />
+    ),
+  }
 }
 
 // The portal's corners: the lab in the breadcrumb, the app's pages in the
@@ -92,8 +99,8 @@ export async function PortalShell({
       : nav
   // The unread chat count beside the name, on every page (in chat too).
   const unread = session ? await readUnread() : null
-  const dock = session
-    ? await musicDock({ userId: session.user.id, via: "web" }, page)
+  const player = session
+    ? await musicPlayer({ userId: session.user.id, via: "web" }, page)
     : null
   return (
     <LiveShell
@@ -102,7 +109,7 @@ export async function PortalShell({
       layout={layout}
       build={runningBuild()}
       footer={footer}
-      dock={dock}
+      dock={player?.dock}
       breadcrumb={[
         { label: "WinLab", href: "/", tip: "所有服務" },
         ...(page ? [page] : []),
@@ -133,6 +140,7 @@ export async function PortalShell({
       {session && <OfflineSync userId={session.user.id} />}
       {session && <ServiceWorker userId={session.user.id} />}
       {session && <InstallHint />}
+      {player?.listening}
       {children}
     </LiveShell>
   )
