@@ -8,7 +8,7 @@ import { ServiceWorker } from "@/components/service-worker"
 import { readUnread } from "@/components/unread-action"
 import { adminAppsOf, type Gated, visibleTo } from "@/lib/actions/authz"
 import { type Actor, runAction } from "@/lib/actions/define"
-import { listQueue, nowPlaying } from "@/lib/actions/music"
+import { listPlayed, listQueue, nowPlaying } from "@/lib/actions/music"
 import { getMusicSettings } from "@/lib/actions/music-settings"
 import { ListeningEngine } from "@/app/music/local-listening"
 import { MusicDock } from "@/app/music/player-dock"
@@ -23,6 +23,11 @@ export const runningBuild = () => {
     : undefined
 }
 
+/** Songs each way the bar knows, so skipping and going back show the right
+ * one before the server answers. */
+const UPCOMING = 10
+const PLAYED = 10
+
 // The lab's player bar: on every music page, and on every other page for a
 // member who turned that on. No bar while nothing plays, or when the player
 // cannot be read. Listening on this device waits for the next song without it.
@@ -35,22 +40,22 @@ async function musicPlayer(actor: Actor, page?: Crumb) {
     )
     if (!settings?.showEverywhere) return null
   }
-  const [playing, queue, settings] = await Promise.all([
+  const [playing, queue, played, settings] = await Promise.all([
     runAction(nowPlaying, actor, {}),
     runAction(listQueue, actor, {}),
+    runAction(listPlayed, actor, { limit: PLAYED }),
     music ? runAction(getMusicSettings, actor, {}) : { showEverywhere: true },
-  ]).catch(() => [null, null, null] as const)
-  if (!playing || !queue || !settings) return null
+  ]).catch(() => [null, null, null, null] as const)
+  if (!playing || !queue || !played || !settings) return null
+  const snapshot = {
+    playing,
+    upcoming: queue.items.slice(0, UPCOMING),
+    played: played.items,
+  }
   return {
-    listening: (
-      <ListeningEngine playing={playing} upcoming={queue.items.slice(0, 2)} />
-    ),
+    listening: <ListeningEngine snapshot={snapshot} />,
     dock: playing.current && (
-      <MusicDock
-        playing={playing}
-        current={playing.current}
-        everywhere={settings.showEverywhere}
-      />
+      <MusicDock snapshot={snapshot} everywhere={settings.showEverywhere} />
     ),
   }
 }

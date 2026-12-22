@@ -1,8 +1,6 @@
 "use client"
 
 import { HeartIcon } from "lucide-react"
-import * as React from "react"
-
 import { Button } from "@/components/ui/button"
 import {
   Tooltip,
@@ -10,8 +8,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 
-import { like, unlike } from "./actions"
-import { ok } from "./ok"
+import { useLike } from "./controls"
 
 /** The member's heart on a song: filled when they liked it, tap to flip. It
  * flips at once and falls back if the action fails. */
@@ -22,8 +19,7 @@ export function LikeButton({
   videoId: string
   liked: boolean
 }) {
-  const [shown, setShown] = React.useOptimistic(liked)
-  const [, start] = React.useTransition()
+  const [shown, flip] = useLike(videoId, liked)
   const label = shown ? "取消愛心" : "按愛心"
   return (
     <Tooltip>
@@ -34,12 +30,7 @@ export function LikeButton({
             size="icon"
             aria-label={label}
             aria-pressed={shown}
-            onClick={() =>
-              start(async () => {
-                setShown(!shown)
-                ok(await (shown ? unlike : like)({ videoId }))
-              })
-            }
+            onClick={flip}
           />
         }
       >

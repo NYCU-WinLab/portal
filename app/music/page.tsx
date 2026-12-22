@@ -15,7 +15,7 @@ import { Activity } from "./activity"
 import { AddSongs } from "./add-songs"
 import { musicPage, sections } from "./nav"
 import { PlayedList } from "./played"
-import { Autoplay } from "./player-dock"
+import { AutoplayAlone } from "./player-dock"
 import { Queue } from "./queue"
 import { Shelves } from "./shelves"
 
@@ -52,7 +52,9 @@ export default async function MusicPage({
           <Queue items={queue.items} opened={opened === "queue"} />
           {!playing.current && (
             <div className="-mr-2 -ml-3">
-              <Autoplay on={playing.autoplay} />
+              <AutoplayAlone
+                snapshot={{ playing, upcoming: queue.items, played: [] }}
+              />
             </div>
           )}
         </aside>

@@ -1,11 +1,18 @@
 "use client"
 
 import * as React from "react"
-import { ChevronDownIcon, ChevronUpIcon } from "lucide-react"
+import {
+  ChevronDownIcon,
+  ChevronUpIcon,
+  Volume1Icon,
+  Volume2Icon,
+  VolumeXIcon,
+} from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
+import { Slider } from "@/components/ui/slider"
 import {
   Toolbar,
   ToolbarPanel,
@@ -129,4 +136,84 @@ function PlayerBarRow({
   )
 }
 
-export { PlayerBar, PlayerBarRow }
+/** The volume: a speaker that mutes, and a slider without a number. The app
+ * remembers the level to come back to, and sends the changes at its own
+ * pace (onChange runs on every step of a drag). */
+function PlayerBarVolume({
+  level,
+  onChange,
+  onMute,
+  className,
+}: {
+  /** 0 to 100; 0 is muted. */
+  level: number
+  onChange: (level: number) => void
+  /** Mutes, or brings back the level from before. */
+  onMute: () => void
+  className?: string
+}) {
+  const label = level ? "靜音" : "取消靜音"
+  return (
+    <div
+      data-slot="player-bar-volume"
+      className={cn("flex items-center gap-1", className)}
+    >
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={label}
+              onClick={onMute}
+            />
+          }
+        >
+          <VolumeIcon level={level} />
+        </TooltipTrigger>
+        <TooltipContent>{label}</TooltipContent>
+      </Tooltip>
+      <Slider
+        aria-label="音量"
+        value={level}
+        onValueChange={onChange}
+        keyStep={5}
+        wheel
+        valueText={(now) => `${now}%`}
+      />
+    </div>
+  )
+}
+
+function VolumeIcon({ level }: { level: number }) {
+  if (!level) return <VolumeXIcon />
+  return level < 50 ? <Volume1Icon /> : <Volume2Icon />
+}
+
+/** The same volume for a phone's bar: the speaker opens it over the whole
+ * bar, where a thumb has room to drag. */
+function PlayerBarVolumePanel(
+  props: Omit<React.ComponentProps<typeof PlayerBarVolume>, "className">
+) {
+  return (
+    <ToolbarPanel>
+      <ToolbarPanelTrigger
+        render={
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="音量"
+            className="md:hidden"
+          />
+        }
+      >
+        <VolumeIcon level={props.level} />
+      </ToolbarPanelTrigger>
+      <ToolbarPanelContent aria-label="音量">
+        <PlayerBarVolume {...props} className="pr-4" />
+      </ToolbarPanelContent>
+    </ToolbarPanel>
+  )
+}
+
+export { PlayerBar, PlayerBarRow, PlayerBarVolume, PlayerBarVolumePanel }
