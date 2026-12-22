@@ -71,7 +71,7 @@ const scope = (ca: Ca, services: string[]) =>
 export const listMySshCas = defineAction({
   name: "list_my_ssh_cas",
   title: "我的 SSH CA",
-  description: `The signed-in member's own SSH CAs: id, label, description, type, fingerprint, the public key line, the principals and source addresses its certificates are limited to, the slugs of the services it is in, status, when it was registered and expires_at. status is active; waiting (an agent registered or changed it and the member has not confirmed it on https://portal.winlab.tw/keys/certificates; machines do not accept it); or expired (the member did not use the portal in a browser for ${CA_DAYS} days; they restore it on the same page). While active, expires_at moves to ${CA_DAYS} days ahead whenever the member uses the portal in a browser; a call through MCP or an API does not count. The portal never sees the certificates a CA signs.`,
+  description: `The signed-in member's own SSH CAs: id, label, description, type, fingerprint, the public key line, the principals and source addresses its certificates are limited to, the slugs of the services it works in, status, when it was registered and expires_at. status is active; waiting (an agent registered or changed it and the member has not confirmed it on https://portal.winlab.tw/keys/certificates; machines do not accept it); or expired (the member did not use the portal in a browser for ${CA_DAYS} days; they restore it on the same page). While active, expires_at moves to ${CA_DAYS} days ahead whenever the member uses the portal in a browser; a call through MCP or an API does not count. The portal never sees the certificates a CA signs: only the machine's log has them.`,
   kind: "query",
   input: z.object({}),
   run: async (actor) => {
@@ -90,7 +90,9 @@ export const listMySshCas = defineAction({
         .orderBy(asc(sshServices.slug)),
       listMySshKeys.run(actor, {}),
     ])
-    const may = new Set(mine.services.map((service) => service.slug))
+    const may = new Set(
+      mine.services.filter((one) => one.takesCa).map((one) => one.slug)
+    )
     return {
       cas: cas.map((ca) => ({
         id: ca.id,
@@ -119,7 +121,7 @@ export const listMySshCas = defineAction({
 export const registerSshCa = defineAction({
   name: "register_ssh_ca",
   title: "登記自己的 SSH CA",
-  description: `Registers the signed-in member's own SSH CA, or changes one: the same public key again replaces its principals, addresses, services, label and description. Machines of the services then accept certificates that CA signs, but only with one of the principals and only from the source addresses. public_key is the CA's .pub line. principals: 1 to ${MAX_PRINCIPALS} names of letters, digits and . _ @ -, not another member's account. source_addresses: 1 to ${MAX_SOURCES} addresses or networks (203.0.113.7, 203.0.113.0/24), no wider than /16 or, for IPv6, /48; a machine behind a jump host sees the jump host's address. services: slugs from list_my_ssh_keys' services, at least 1. Through MCP it only waits: nothing changes on any machine until the member confirms it on https://portal.winlab.tw/keys/certificates, so tell them to. Never send a private key.`,
+  description: `Registers the signed-in member's own SSH CA, or changes one: the same public key again replaces its principals, addresses, services, label and description. Machines of the services then accept certificates that CA signs, but only with one of the principals and only from the source addresses. public_key is the CA's .pub line. principals: 1 to ${MAX_PRINCIPALS} names of letters, digits and . _ @ -, not another member's account. source_addresses: 1 to ${MAX_SOURCES} addresses or networks (203.0.113.7, 203.0.113.0/24), no wider than /16 or, for IPv6, /48; a machine behind a jump host sees the jump host's address. services: slugs of list_my_ssh_keys' services with takesCa true, at least 1; the others never read a CA. Through MCP it only waits: nothing changes on any machine until the member confirms it on https://portal.winlab.tw/keys/certificates, so tell them to. Never send a private key.`,
   kind: "mutation",
   input: z.object({
     public_key: z
@@ -235,7 +237,14 @@ export const confirmSshCa = defineAction({
         .innerJoin(sshServices, eq(sshServices.id, sshCaServices.serviceId))
         .where(eq(sshCaServices.caId, id))
         .orderBy(asc(sshServices.slug))
-      const services = rows.map((row) => row.slug)
+      // One that does not take CAs holds the others up in nothing.
+      const mine = await listMySshKeys.run(actor, {})
+      const without = new Set(
+        mine.services.filter((one) => !one.takesCa).map((one) => one.slug)
+      )
+      const services = rows
+        .map((row) => row.slug)
+        .filter((slug) => !without.has(slug))
       if (services.length === 0)
         throw new Refusal("這個 CA 沒有服務，請修改後選至少 1 個")
       await check(tx, actor, ca, services, usernames)
@@ -249,7 +258,7 @@ export const deleteSshCa = defineAction({
   name: "delete_ssh_ca",
   title: "拿掉 SSH CA",
   description:
-    "Removes one of the signed-in member's own SSH CAs by id (from list_my_ssh_cas), or a change to it that waits. The portal stops listing it at once and a machine refuses its certificates after its next read of the list; a connection already open stays open. Fails when it is not the member's.",
+    "Removes one of the signed-in member's own SSH CAs by id (from list_my_ssh_cas), or a change to it that waits. The portal stops listing it at once and a machine refuses its certificates after its next read of the list, usually within a minute; one that cannot reach the portal goes on with its last list, with no limit on some machines; a connection already open stays open. Fails when it is not the member's.",
   kind: "mutation",
   confirm: true,
   idempotent: true,
@@ -299,10 +308,13 @@ async function check(
   )
   if (taken) throw new Refusal(`principal「${taken}」像是別人的帳號`)
   const mine = await listMySshKeys.run(actor, {})
-  const may = new Set(mine.services.map((service) => service.slug))
+  const may = new Map(mine.services.map((one) => [one.slug, one]))
   const not = services.find((slug) => !may.has(slug))
   // The same answer for one that does not exist.
   if (not) throw new Refusal(`你不能用「${not}」這個服務`)
+  const without = services.map((slug) => may.get(slug)!).find((s) => !s.takesCa)
+  if (without)
+    throw new Refusal(`「${without.name}」不收成員的 CA，請改選別的服務`)
   const [login] = await tx
     .select({ id: sshKeys.id })
     .from(sshKeys)

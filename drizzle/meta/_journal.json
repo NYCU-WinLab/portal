@@ -1037,6 +1037,13 @@
       "when": 1797918477607,
       "tag": "0147_late_madelyne_pryor",
       "breakpoints": true
+    },
+    {
+      "idx": 148,
+      "version": "7",
+      "when": 1797919177075,
+      "tag": "0148_pale_pestilence",
+      "breakpoints": true
     }
   ]
 }

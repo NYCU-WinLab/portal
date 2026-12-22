@@ -56,6 +56,9 @@ export const sshServices = pgTable(
     createdBy: uuid().references(() => user.id, { onDelete: "set null" }),
     createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
     lastReadAt: timestamp({ withTimezone: true }),
+    /** When a machine last read the text list of every member, the only one
+     * with the members' CA lines. */
+    listReadAt: timestamp({ withTimezone: true }),
   },
   (table) => [
     check(

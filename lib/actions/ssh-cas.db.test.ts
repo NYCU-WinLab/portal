@@ -121,9 +121,9 @@ beforeAll(async () => {
   for (const service of Object.values(services)) {
     service.token = `wkk_${randomBytes(32).toString("base64url")}`
     const { rows } = await db.execute<{ id: string }>(sql`
-      insert into ssh_services (slug, name, open, token_hash, prefix)
+      insert into ssh_services (slug, name, open, token_hash, prefix, list_read_at)
       values (${service.slug}, 'CA test', ${service.isOpen},
-        ${createHash("sha256").update(service.token).digest("hex")}, 'wkk_')
+        ${createHash("sha256").update(service.token).digest("hex")}, 'wkk_', now())
       returning id`)
     service.id = rows[0].id
   }
@@ -279,6 +279,55 @@ test.skipIf(!url)("refuses what it must, and keeps nothing", async () => {
     principals: [people.alice.username],
   })
 })
+
+test.skipIf(!url)(
+  "only a service that reads the list of every member takes a CA",
+  async () => {
+    const readAt = (at: string | null) =>
+      db.execute(sql`
+        update ssh_services set list_read_at = now() - ${at}::interval
+        where id = ${services.open.id}`)
+    const takes = async () =>
+      (await runAction(keys.listMySshKeys, web("alice"), {})).services.find(
+        (one) => one.slug === services.open.slug
+      )?.takesCa
+    const key = newKey()
+    const { id } = await register(web("alice"), key)
+    try {
+      await readAt(null)
+      // JSON and the list of one member carry no CA.
+      await read(services.open, { format: "json" })
+      await read(services.open, { username: people.alice.username })
+      expect(await takes()).toBe(false)
+      for (const actor of [web("alice"), agent("alice")])
+        await expect(register(actor, newKey())).rejects.toThrow("不收")
+      expect((await mine("alice")).map((ca) => ca.services)).toEqual([[]])
+
+      // The line is there for whoever reads it, and then the service counts.
+      expect(await listed(key)).toHaveLength(1)
+      expect(await takes()).toBe(true)
+      expect((await mine("alice"))[0].services).toEqual([services.open.slug])
+      // One in an older registration does not hold up confirming the rest.
+      await db.execute(sql`
+        insert into ssh_service_grants (service_id, user_id)
+        values (${services.closed.id}, ${people.alice.id})`)
+      const both = await register(agent("alice"), newKey(), {
+        services: [services.open.slug, services.closed.slug],
+      })
+      await readAt("31 days")
+      expect(await takes()).toBe(false)
+      await runAction(cas.confirmSshCa, web("alice"), { id: both.id })
+      expect(
+        (await mine("alice")).find((ca) => ca.id === both.id)
+      ).toMatchObject({ status: "active", services: [services.closed.slug] })
+      await runAction(cas.deleteSshCa, web("alice"), { id })
+    } finally {
+      await readAt("0 days")
+      await db.execute(sql`
+        delete from ssh_service_grants where service_id = ${services.closed.id}`)
+    }
+  }
+)
 
 test.skipIf(!url)("ends with the member's access", async () => {
   const key = newKey()

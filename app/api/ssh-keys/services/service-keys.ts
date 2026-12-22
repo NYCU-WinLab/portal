@@ -2,7 +2,7 @@ import { readServiceKeys } from "@/lib/actions/keys"
 import { emitErrorLog } from "@/lib/otel"
 import { certificateLines } from "@/lib/ssh-certificate-lines"
 
-import { bearer, keysResponse, refuse } from "../respond"
+import { bearer, keysResponse, refuse, wantsText } from "../respond"
 
 /** A service's keys for the machine holding its read key: every member's,
  * or one member's when username is given. */
@@ -15,7 +15,7 @@ export async function serviceKeys(
   if (!token) return refuse(401, "missing bearer key", service)
   let result: Awaited<ReturnType<typeof readServiceKeys>>
   try {
-    result = await readServiceKeys(token, service, username)
+    result = await readServiceKeys(token, service, username, wantsText(request))
   } catch (error) {
     // Keycloak could not say who is a member: the machine keeps the list
     // it read last instead of an empty one.

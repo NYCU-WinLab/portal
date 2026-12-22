@@ -17646,13 +17646,17 @@
             },
             "slug": {
               "type": "string"
+            },
+            "takesCa": {
+              "type": "boolean"
             }
           },
           "required": [
             "keyId",
             "keyIds",
             "slug",
-            "name"
+            "name",
+            "takesCa"
           ],
           "type": "object"
         },
