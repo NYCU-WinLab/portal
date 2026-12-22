@@ -272,6 +272,12 @@ test.skipIf(!url)(
         items: [{ menuItemId: dish!.id }],
       })
       expect(await settle()).toEqual([ALICE()])
+      // Until when to order is on the widget too.
+      await db
+        .update(schema.bentoOrders)
+        .set({ closesAt: new Date(Date.now() + 3600_000) })
+        .where(eq(schema.bentoOrders.id, orderId))
+      expect(await settle()).toEqual([ALICE(), BOB()].sort())
       await db
         .update(schema.bentoOrders)
         .set({ status: "closed" })

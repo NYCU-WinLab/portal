@@ -111,6 +111,7 @@ export async function widgetStates(userIds: string[]) {
       .select({
         id: bentoOrders.id,
         status: bentoOrders.status,
+        closesAt: bentoOrders.closesAt,
         restaurant: bentoRestaurants.name,
       })
       .from(bentoOrders)
