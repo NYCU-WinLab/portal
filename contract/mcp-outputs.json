@@ -2399,6 +2399,113 @@
     ],
     "type": "object"
   },
+  "get_agent_ssh": {
+    "additionalProperties": false,
+    "properties": {
+      "agent_id": {
+        "type": "string"
+      },
+      "certificates": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "at": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            },
+            "reason": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "services": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "source_addresses": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "status": {
+              "type": "string"
+            },
+            "valid_before": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "at",
+            "status",
+            "reason",
+            "services",
+            "source_addresses",
+            "valid_before"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "enabled": {
+        "type": "boolean"
+      },
+      "services": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "on": {
+              "type": "boolean"
+            },
+            "slug": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "slug",
+            "name",
+            "on"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "source_addresses": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "agent_id",
+      "enabled",
+      "services",
+      "source_addresses",
+      "certificates"
+    ],
+    "type": "object"
+  },
   "get_announcement": {
     "additionalProperties": false,
     "properties": {
@@ -9109,6 +9216,40 @@
     },
     "required": [
       "invited"
+    ],
+    "type": "object"
+  },
+  "issue_ssh_certificate": {
+    "additionalProperties": false,
+    "properties": {
+      "certificate": {
+        "type": "string"
+      },
+      "key_id": {
+        "type": "string"
+      },
+      "principals": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "source_addresses": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "valid_before": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "certificate",
+      "key_id",
+      "principals",
+      "source_addresses",
+      "valid_before"
     ],
     "type": "object"
   },
@@ -22749,6 +22890,22 @@
       "tasks",
       "mentions",
       "direct_messages"
+    ],
+    "type": "object"
+  },
+  "set_agent_ssh": {
+    "additionalProperties": false,
+    "properties": {
+      "agent_id": {
+        "type": "string"
+      },
+      "enabled": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "agent_id",
+      "enabled"
     ],
     "type": "object"
   },

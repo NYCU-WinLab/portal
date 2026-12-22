@@ -1,7 +1,7 @@
 import { Refusal } from "./define"
 import { createHash, randomBytes } from "node:crypto"
 
-import { and, asc, count, desc, eq, inArray, sql } from "drizzle-orm"
+import { and, asc, count, desc, eq, inArray, isNull, sql } from "drizzle-orm"
 import { alias } from "drizzle-orm/pg-core"
 import { z } from "zod"
 
@@ -9,6 +9,9 @@ import { type Actor, defineAction } from "@/lib/actions/define"
 import { db } from "@/lib/db"
 import {
   account,
+  agents,
+  agentSsh,
+  agentSshServices,
   sshKeyChanges,
   sshKeys,
   sshKeyServices,
@@ -25,6 +28,7 @@ import {
   realmAccounts,
 } from "@/lib/keycloak"
 import { setSpanAttributes } from "@/lib/otel"
+import { agentPrincipal } from "@/lib/ssh-certificate-lines"
 import {
   hostedKeys,
   hostUsername,
@@ -851,16 +855,15 @@ export const listSshKeyChanges = defineAction({
  * certified names every member allowed in, keys or not, for the lab CA line
  * of the every-member list: a certificate carries the member's username, so
  * a member taken out of the service is refused at the next login even with
- * a certificate signed before.
+ * a certificate signed before. agents names the agents (agent:<handle>)
+ * whose owner turned the service on for them and is a current member the
+ * service lets in: a disabled agent is out the same way.
  */
 export async function readServiceKeys(
   token: string,
   slug: string,
   username?: string
-): Promise<
-  | { refused: 401 | 403 }
-  | { members: { username: string; keys: string[] }[]; certified: string[] }
-> {
+): Promise<{ refused: 401 | 403 } | ServiceList> {
   if (!SERVICE_TOKEN.test(token)) return { refused: 401 }
   const [service] = await db
     .update(sshServices)
@@ -881,6 +884,7 @@ export async function readServiceKeys(
 type ServiceList = {
   members: { username: string; keys: string[] }[]
   certified: string[]
+  agents: string[]
 }
 
 /** How long a list read once stands in while Keycloak gives no answer:
@@ -1019,9 +1023,18 @@ async function listServiceKeys(
         !!status && status !== "alumni" && labStatusOf([status]) !== undefined
       )
     })
-    return !service.open || current ? candidate.username.toLowerCase() : null
+    return !service.open || current
+      ? { sub: candidate.id, name: candidate.username.toLowerCase(), current }
+      : null
   })
-  const certified = confirmed.filter((name) => name !== null).sort()
+  const admitted = confirmed.filter((one) => one !== null)
+  const certified = admitted.map((one) => one.name).sort()
+  const agentNames = username
+    ? []
+    : await agentPrincipals(
+        service.id,
+        admitted.filter((one) => one.current).map((one) => one.sub)
+      )
   const usernames = new Map(
     accounts.map(({ id, username }) => [id, username.toLowerCase()])
   )
@@ -1058,7 +1071,35 @@ async function listServiceKeys(
       }))
       .filter((member) => member.keys.length > 0),
     certified,
+    agents: agentNames,
   }
+}
+
+/** The agents of these owners that are on for the service. */
+async function agentPrincipals(serviceId: string, owners: string[]) {
+  if (owners.length === 0) return []
+  const rows = await db
+    .select({ handle: agents.handle })
+    .from(agentSshServices)
+    .innerJoin(agentSsh, eq(agentSsh.agentId, agentSshServices.agentId))
+    .innerJoin(agents, eq(agents.id, agentSshServices.agentId))
+    .innerJoin(
+      account,
+      and(
+        eq(account.userId, agents.ownerId),
+        eq(account.providerId, "keycloak")
+      )
+    )
+    .where(
+      and(
+        eq(agentSshServices.serviceId, serviceId),
+        eq(agentSsh.enabled, true),
+        isNull(agents.disabledAt),
+        inArray(account.accountId, owners)
+      )
+    )
+    .orderBy(asc(agents.handle))
+  return rows.map((row) => agentPrincipal(row.handle))
 }
 
 /** A username that can stand in an authorized_keys principals="" list. */
@@ -1128,40 +1169,19 @@ export async function readCertificatePrincipals(
   if (matches.length !== 1) return { member: false }
   const [{ id: sub, username }] = matches
   // Read live, never from the cache: this answer may sign a certificate.
-  // The account first, so a deleted one is a plain no, not a 503.
-  const live = await findKeycloakUser(sub)
+  const live = await livePerson(sub)
   if (
-    live?.enabled !== true ||
-    live.email?.toLowerCase() !== wanted ||
-    live.username.toLowerCase() !== username.toLowerCase()
+    !live ||
+    live.email !== wanted ||
+    live.username !== username.toLowerCase()
   )
     return { member: false }
-  const paths = await getKeycloakUserGroupPaths(sub)
-  if (paths.some((path) => path === "/system" || path.startsWith("/system/")))
-    return { member: false }
-  // The same status labDirectory gives: alumni wins over a current group.
-  const status = labStatusOf(
-    paths.flatMap((path) => LAB_STATUS_GROUP.exec(path)?.[1] ?? [])
-  )
-  const current = !!status && status !== "alumni"
-
+  const { current, paths } = live
   const [member] = await db
     .select({ userId: account.userId })
     .from(account)
     .where(and(eq(account.accountId, sub), eq(account.providerId, "keycloak")))
-  const granted = sql`${sshServiceGrants.userId} is not null`
-  const services = await db
-    .select({ slug: sshServices.slug })
-    .from(sshServices)
-    .leftJoin(
-      sshServiceGrants,
-      and(
-        eq(sshServiceGrants.serviceId, sshServices.id),
-        eq(sshServiceGrants.userId, member?.userId ?? sql`null`)
-      )
-    )
-    .where(current ? sql`${sshServices.open} or ${granted}` : granted)
-    .orderBy(asc(sshServices.slug))
+  const services = await servicesOf(member?.userId ?? null, current)
   if (!current && services.length === 0) return { member: false }
   // Carrel project tenants: a current member of /winlab-projects/<name> may
   // log in to that project's machines; only the CA learns them. Names
@@ -1176,10 +1196,63 @@ export async function readCertificatePrincipals(
   return {
     member: true,
     subject: createHash("sha256").update(sub).digest("hex"),
-    username: username.toLowerCase(),
-    services: services.map((s) => s.slug),
+    username: live.username,
+    services,
     projects: [...new Set(projects)].sort(),
   }
+}
+
+/** An enabled person's account as Keycloak has it now, never from a cache;
+ * null when it is disabled, gone or a /system account. */
+async function livePerson(sub: string) {
+  // The account first, so a deleted one is a plain no, not a 503.
+  const live = await findKeycloakUser(sub)
+  if (live?.enabled !== true) return null
+  const paths = await getKeycloakUserGroupPaths(sub)
+  if (paths.some((path) => path === "/system" || path.startsWith("/system/")))
+    return null
+  // The same status labDirectory gives: alumni wins over a current group.
+  const status = labStatusOf(
+    paths.flatMap((path) => LAB_STATUS_GROUP.exec(path)?.[1] ?? [])
+  )
+  return {
+    username: live.username.toLowerCase(),
+    email: live.email?.toLowerCase(),
+    current: !!status && status !== "alumni",
+    paths,
+  }
+}
+
+/** The slugs of the services a member may use now: the open ones for a
+ * current member, and the ones they were granted. */
+async function servicesOf(userId: string | null, current: boolean) {
+  const granted = sql`${sshServiceGrants.userId} is not null`
+  const rows = await db
+    .select({ slug: sshServices.slug })
+    .from(sshServices)
+    .leftJoin(
+      sshServiceGrants,
+      and(
+        eq(sshServiceGrants.serviceId, sshServices.id),
+        eq(sshServiceGrants.userId, userId ?? sql`null`)
+      )
+    )
+    .where(current ? sql`${sshServices.open} or ${granted}` : granted)
+    .orderBy(asc(sshServices.slug))
+  return rows.map((row) => row.slug)
+}
+
+/** For an agent's certificate (lib/actions/agent-ssh.ts): its owner's
+ * username and services, read live; null unless the owner is a current lab
+ * member now. Keycloak being unreachable throws. */
+export async function currentOwner(userId: string) {
+  const [link] = await db
+    .select({ sub: account.accountId })
+    .from(account)
+    .where(and(eq(account.userId, userId), eq(account.providerId, "keycloak")))
+  const live = link ? await livePerson(link.sub) : null
+  if (!live?.current || !CERTIFIED_NAME.test(live.username)) return null
+  return { username: live.username, services: await servicesOf(userId, true) }
 }
 
 const PROJECT_GROUP = /^\/winlab-projects\/([a-z0-9][a-z0-9-]{0,62})$/
