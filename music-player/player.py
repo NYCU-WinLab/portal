@@ -39,6 +39,8 @@ from pathlib import Path
 import aiohttp
 import pyatv
 import pyatv.protocols.raop as raop
+import pyatv.protocols.raop.protocols as raop_protocols
+import pyatv.protocols.raop.stream_client as raop_stream
 from aiohttp import web
 from pyatv.const import DeviceState
 from pyatv.interface import DeviceListener, MediaMetadata
@@ -56,8 +58,14 @@ YT_DLP = os.environ.get("YT_DLP", "yt-dlp")
 ANNOUNCE_LISTEN = os.environ.get("ANNOUNCE_LISTEN", "127.0.0.1:8791")
 KNOB_HOLD_S = 2.0  # after a knob turn, the server's volume waits this long (it catches up)
 
-# The HomePod starts sound about this long after we start sending.
-BUFFER_S = 2.0
+# How far ahead of its time each packet goes out: what the HomePod holds, and so
+# how long a new song or a new position takes to be heard. pyatv's own 1.5 s is
+# the old AirPlay default; a HomePod mini plays cleanly well below 0.5 s, which
+# leaves room to send a lost packet again.
+LATENCY_S = float(os.environ.get("LATENCY_S", "0.5"))
+# When the room hears what we hand out now: the latency and a little for the
+# HomePod itself, inside the silence before a door clip (ANNOUNCE_GAP_S).
+BUFFER_S = LATENCY_S + 0.15
 REPORT_EVERY_S = 10
 TAKEN_AFTER_S = 90
 DOWNLOAD_TIMEOUT_S = 120
@@ -108,6 +116,7 @@ class Api:
         self.headers = {"authorization": f"Bearer {PLAYER_TOKEN}"}
         # The server followed now: the portal, or FALLBACK_URL while it is down.
         self.base = MUSIC_URL
+        self.reports = asyncio.Queue()
 
     async def states(self, base):
         """Each player state the server sends, the current one first."""
@@ -128,7 +137,16 @@ class Api:
                     yield json.loads("\n".join(data))
                     data = []
 
-    async def report(self, item_id, event, position=None, error=None):
+    def report(self, item_id, event, position=None, error=None):
+        """Tells the server followed now what happened. It returns at once, so the
+        sound never waits for the portal; reports arrive in the order made."""
+        self.reports.put_nowait((self.base, item_id, event, position, error))
+
+    async def send_reports(self):
+        while True:
+            await self._report(*await self.reports.get())
+
+    async def _report(self, base, item_id, event, position, error):
         body = {"itemId": item_id, "event": event}
         if position is not None:
             body["positionS"] = round(max(0.0, position), 1)
@@ -136,7 +154,7 @@ class Api:
             body["error"] = error[:1000]
         try:
             async with self.session.post(
-                f"{self.base}/api/music/player",
+                f"{base}/api/music/player",
                 json=body,
                 headers=self.headers,
                 timeout=aiohttp.ClientTimeout(total=10),
@@ -555,6 +573,30 @@ async def open_source(source, sample_rate, channels, sample_size):
 raop.open_source = open_source
 
 
+_reset = raop_protocols.StreamContext.reset
+
+
+def reset(context):
+    # pyatv sets its latency here, right before each stream.
+    _reset(context)
+    context.latency = int(LATENCY_S * context.sample_rate)
+
+
+raop_protocols.StreamContext.reset = reset
+
+_retransmit = raop_stream.ControlClient._retransmit_lost_packets
+lost_packets = 0  # packets the HomePod asked for again, since the start
+
+
+def retransmit(client, request, addr):
+    global lost_packets
+    lost_packets += request.lost_packets
+    _retransmit(client, request, addr)
+
+
+raop_stream.ControlClient._retransmit_lost_packets = retransmit
+
+
 class Forget(DeviceListener):
     """Forgets a connection once pyatv reports it lost or closed."""
 
@@ -727,7 +769,9 @@ class Player:
     async def heartbeat(self):
         while True:
             await asyncio.sleep(REPORT_EVERY_S)
-            await self.api.report(self.playing, self.state, self.position())
+            # With the portal slow, one report on its way is enough.
+            if self.api.reports.empty():
+                self.api.report(self.playing, self.state, self.position())
 
     async def prefetch(self, video_ids):
         for video_id in video_ids:
@@ -746,6 +790,7 @@ class Player:
         self.task = None
 
     async def run(self):
+        asyncio.create_task(self.api.send_reports())
         asyncio.create_task(self.follow())
         asyncio.create_task(self.heartbeat())
         prefetching = None
@@ -763,7 +808,7 @@ class Player:
                 self.state = "idle"
                 # Only a song this player played has a position to keep; a fresh start knows none.
                 mine = current and self.playing == current["itemId"]
-                await self.api.report(current and current["itemId"], "idle", self.offset if mine else None)
+                self.api.report(current and current["itemId"], "idle", self.offset if mine else None)
                 self.playing = None
                 continue
             # The knob sets the HomePod at once and tells the server after; a state sent
@@ -814,7 +859,7 @@ class Player:
         # A song has a length; a live stream (a radio channel) has none.
         live = not item.get("durationS")
         self.state, self.offset = "loading", offset
-        await self.api.report(item_id, "loading", offset)
+        self.api.report(item_id, "loading", offset)
         path = None
         while True:
             try:
@@ -826,16 +871,16 @@ class Player:
             except Exception as e:  # noqa: BLE001
                 log.warning("fetch %s: %s", item["videoId"], e)
                 self.state = "idle"
-                await self.api.report(item_id, "failed", offset, str(e) or type(e).__name__)
+                self.api.report(item_id, "failed", offset, str(e) or type(e).__name__)
                 return
             ended, offset = await self.stream(item, source, offset, volume)
             if ended:
                 self.state = "idle"
-                await self.api.report(item_id, "ended", offset)
+                self.api.report(item_id, "ended", offset)
                 return
             # Someone else took the HomePod: wait for it to go quiet.
             self.state, self.offset = "waiting", offset
-            await self.api.report(item_id, "waiting", offset)
+            self.api.report(item_id, "waiting", offset)
             since = time.monotonic()
             quiet = 0
             while quiet < 2:
@@ -848,7 +893,7 @@ class Player:
                     quiet = 0
                 if time.monotonic() - since > TAKEN_AFTER_S:
                     self.state = "idle"
-                    await self.api.report(item_id, "taken", offset)
+                    self.api.report(item_id, "taken", offset)
                     return
             offset = max(0.0, offset - 1)
             log.info("resuming %s at %.0f s", item["videoId"], offset)
@@ -858,6 +903,7 @@ class Player:
         when it ran out, (False, position) when another sender cut us off."""
         async with self.airplay:
             mixer = Mixer(self.homepod, source, volume)
+            lost = lost_packets
             self.mixer, self.offset = mixer, offset
             try:
                 atv = await self.homepod.connect()
@@ -866,7 +912,7 @@ class Player:
                 except Exception as e:  # noqa: BLE001
                     log.warning("volume: %s", e)
                 self.state = "playing"
-                await self.api.report(item["itemId"], "playing", offset)
+                self.api.report(item["itemId"], "playing", offset)
                 metadata = MediaMetadata(title=item["title"], artist=item["artist"])
                 try:
                     await atv.stream.stream_file(mixer, metadata=metadata)
@@ -886,6 +932,8 @@ class Player:
                 return True, position
             finally:
                 self.offset = self.position()
+                # The measure of a network too slow for LATENCY_S.
+                log.info("played %.0f s, %d packets sent again", mixer.song_frames / RATE, lost_packets - lost)
                 self.mixer = None
                 await mixer.close()
 
