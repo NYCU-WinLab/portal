@@ -7,6 +7,7 @@ const list = (name: string) => ({
   members: [{ username: name, keys: [`ssh-ed25519 AAAA ${name}`] }],
   certified: [name],
   agents: [],
+  admitted: [],
 })
 const never = () => new Promise<never>(() => {})
 const down = async () => {

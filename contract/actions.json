@@ -20394,6 +20394,115 @@
     }
   },
   {
+    "name": "list_my_ssh_cas",
+    "title": "我的 SSH CA",
+    "description": "The signed-in member's own SSH CAs: id, label, description, type, fingerprint, the public key line, the principals and source addresses its certificates are limited to, the slugs of the services it is in, status, when it was registered and expires_at. status is active; waiting (an agent registered or changed it and the member has not confirmed it on https://portal.winlab.tw/keys/certificates; machines do not accept it); or expired (the member did not use the portal in a browser for 90 days; they restore it on the same page). While active, expires_at moves to 90 days ahead whenever the member uses the portal in a browser; a call through MCP or an API does not count. The portal never sees the certificates a CA signs.",
+    "kind": "query",
+    "app": "keys",
+    "hash": "ab2cfd8a676047d3",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {},
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "cas": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "created_at": {
+                "type": "string"
+              },
+              "description": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "expires_at": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "fingerprint": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              },
+              "principals": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "public_key": {
+                "type": "string"
+              },
+              "services": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "source_addresses": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "status": {
+                "enum": [
+                  "active",
+                  "expired",
+                  "waiting"
+                ],
+                "type": "string"
+              },
+              "type": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "label",
+              "description",
+              "type",
+              "fingerprint",
+              "public_key",
+              "principals",
+              "source_addresses",
+              "services",
+              "status",
+              "created_at",
+              "expires_at"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "cas"
+      ],
+      "type": "object"
+    }
+  },
+  {
     "name": "list_my_ssh_keys",
     "title": "我的 SSH 金鑰",
     "description": "The signed-in member's SSH public keys (id, label, the machine that holds the private key, what the key is for, type, fingerprint, the public key line, where it came from, when it was added, and the slugs of the services that use it), the member's name and account username, and the services the member may use (slug, name, keyIds, the ids of the keys that service uses, and keyId, the first of them). A service uses the keys the member turned on with set_ssh_service_key. Until the member turns a key on or off for a service it uses their first key; after that it uses exactly the keys that are on, so keyIds can be empty and keyId null.",

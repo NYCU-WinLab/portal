@@ -17,6 +17,13 @@ The text list of every member starts with `cert-authority,principals="<usernames
 
 A member can also let their own agent in, on the agent settings page. The list then has separate lines like `cert-authority,principals="agent:<handle>"`. That agent logs in only with a short certificate of its own, whose key id names the agent and its owner, so the machine's log shows who it was. Turning the agent or the service off takes the name off the list. A script that reads this list must keep these lines too.
 
+A member can also register their own SSH CA for a service, on the certificates page. The list then has one line for each: `cert-authority,principals="<names>",from="<addresses>" <key> member-ca:<username>`. Only certificates that CA signed, with one of those principals and from one of those addresses, get in. The portal never sees the certificates: the machine's log shows the CA's fingerprint and the key id its owner wrote in. Keep the line whole: without `from=` the CA works from anywhere.
+
+- The line is only in the text list of every member. JSON, the one-member list and the lists of members' keys never carry it, so a reader of plain keys cannot take a CA for a login key. A script that reads the text list itself must skip or keep lines that start with `cert-authority`, never cut the key out of them.
+- It is gone at the next read once its member removes it, loses the service or leaves, or has not used the portal in a browser for 90 days. There is no revocation list, so a machine refuses its certificates after its next read of the list; one that cannot reach the portal goes on with its last copy: up to `MAX_AGE` (one day) with `portal-keys`, and for as long as it is cut off with a sync of your own that keeps the old file. A connection already open stays open.
+- An agent may ask for a CA or a change to one through MCP, but it waits until the member confirms it on the page.
+- Principals take letters, digits and `. _ @ -`, at most 5; addresses are at most 10, no wider than a /16, or a /48 for IPv6: one campus or one site. A wider one would let a stolen CA be used from networks its owner has nothing to do with.
+
 | Status | Meaning |
 |--------|---------|
 | `401` | No read key, or one the portal does not know (replaced or its service deleted) |

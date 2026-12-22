@@ -48,6 +48,9 @@ export async function register() {
     await startWidgetSender()
     const { startInboxDigest } = await import("@/lib/actions/inbox-mail")
     startInboxDigest()
+    // A member's own SSH CA about to expire, once by mail.
+    const { startSshCaReminder } = await import("@/lib/actions/ssh-cas")
+    startSshCaReminder()
     const { startMemberSweep } = await import("@/lib/auth/member")
     startMemberSweep()
     // Every Keycloak project group gets a chat channel that follows it.

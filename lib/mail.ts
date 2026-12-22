@@ -39,6 +39,7 @@ export const OUTBOX_MAIL_KINDS = [
   "invitation",
   "inbox_item",
   "inbox_digest",
+  "ssh_ca_expiry",
   "cloud_space",
   "cloud_volume",
   "cloud_recording",

@@ -6,6 +6,7 @@ import { requireActor } from "@/lib/auth/session"
 
 import { CopyKey } from "../key-forms"
 import { keysNav, keysPage } from "../nav"
+import { MyCas } from "./my-cas"
 
 export const dynamic = "force-dynamic"
 
@@ -46,7 +47,7 @@ const machines = [
 ]
 
 export default async function KeyCertificatesPage() {
-  await requireActor("/keys/certificates")
+  const actor = await requireActor("/keys/certificates")
   return (
     <PortalShell page={keysPage} nav={keysNav}>
       <div className="flex flex-col gap-12">
@@ -105,6 +106,7 @@ export default async function KeyCertificatesPage() {
             ))}
           </ul>
         </section>
+        <MyCas actor={actor} />
       </div>
     </PortalShell>
   )

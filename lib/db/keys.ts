@@ -127,12 +127,14 @@ export const sshKeyChanges = pgTable(
     userId: uuid().references(() => user.id, { onDelete: "set null" }),
     service: text(),
     fingerprint: text(),
+    /** What a CA was let in with: its principals, addresses and services. */
+    detail: text(),
   },
   (table) => [
     index().on(table.at),
     check(
       "ssh_key_changes_action",
-      sql`${table.action} in ('add_key', 'delete_key', 'use_key', 'unuse_key', 'create_service', 'delete_service', 'rotate_service', 'grant', 'revoke')`
+      sql`${table.action} in ('add_key', 'delete_key', 'use_key', 'unuse_key', 'create_service', 'delete_service', 'rotate_service', 'grant', 'revoke', 'request_ca', 'add_ca', 'change_ca', 'restore_ca', 'delete_ca')`
     ),
   ]
 )
