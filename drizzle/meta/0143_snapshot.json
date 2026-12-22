@@ -1,5 +1,5 @@
 {
-  "id": "805290e4-19e4-4478-b101-08e21ad4045c",
+  "id": "387e03bc-f568-40ac-b6d0-6d387d6f2fb8",
   "prevId": "57e3a8a5-d1d7-4ad2-9b5c-a4972429c7c7",
   "version": "7",
   "dialect": "postgresql",
@@ -2879,6 +2879,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'open'"
+        },
+        "closes_at": {
+          "name": "closes_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         },
         "closed_at": {
           "name": "closed_at",
@@ -18462,24 +18468,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "widget_token": {
-          "name": "widget_token",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "widget_state": {
-          "name": "widget_state",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "widget_pushed_at": {
-          "name": "widget_pushed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
         "server": {
           "name": "server",
           "type": "text",
@@ -18559,13 +18547,6 @@
           "columns": [
             "voip_token"
           ]
-        },
-        "apns_devices_widgetToken_unique": {
-          "name": "apns_devices_widgetToken_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "widget_token"
-          ]
         }
       },
       "policies": {},
@@ -18575,45 +18556,6 @@
           "value": "\"apns_devices\".\"server\" in ('sandbox', 'production')"
         }
       },
-      "isRLSEnabled": false
-    },
-    "public.apns_widget_queue": {
-      "name": "apns_widget_queue",
-      "schema": "",
-      "columns": {
-        "user_id": {
-          "name": "user_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "due_at": {
-          "name": "due_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "apns_widget_queue_user_id_users_id_fk": {
-          "name": "apns_widget_queue_user_id_users_id_fk",
-          "tableFrom": "apns_widget_queue",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.push_queue": {
