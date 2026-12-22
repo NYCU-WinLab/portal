@@ -5,6 +5,7 @@ import { XIcon } from "lucide-react"
 
 import { AdminMenu } from "@/components/admin-menu"
 import { ConfirmDialog } from "@/components/confirm-dialog"
+import { FormDialog } from "@/components/form-dialog"
 import { Button } from "@/components/ui/button"
 import { PROFESSOR_ID } from "@/lib/bento"
 import { report } from "@/lib/report"
@@ -15,7 +16,9 @@ import {
   deleteOrder,
   removeLine,
   reopenOrder,
+  setCloseTime,
 } from "../../actions"
+import { CloseTimeFields, closeTimeFrom } from "../../close-time"
 
 // 偷學: order exactly what someone else ordered, replacing your own lines.
 // Copying from 曾建超老師 asks a different question first.
@@ -73,15 +76,32 @@ export function RemoveLineButton({
 export function OrderAdmin({
   orderId,
   status,
+  closesAt,
 }: {
   orderId: string
   status: string
+  closesAt: string | null
 }) {
   const router = useRouter()
   const open = status === "open"
   return (
     <AdminMenu
       items={[
+        open && {
+          label: "截止時間",
+          dialog: (control) => (
+            <FormDialog
+              {...control}
+              title="截止時間"
+              submitLabel="儲存"
+              onSubmit={(data) =>
+                report(setCloseTime(orderId, closeTimeFrom(data)), "已儲存")
+              }
+            >
+              <CloseTimeFields closesAt={closesAt} />
+            </FormDialog>
+          ),
+        },
         {
           label: open ? "關單" : "重開",
           dialog: (control) => (

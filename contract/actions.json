@@ -2425,14 +2425,19 @@
   {
     "name": "create_bento_order",
     "title": "開單",
-    "description": "Opens a lunch order to one active restaurant (bento admins only). date defaults to today in Taipei; a day may have several orders.",
+    "description": "Opens a lunch order to one active restaurant (bento admins only). date defaults to today in Taipei; a day may have several orders. closesAt (with its time zone, such as 2026-12-27T18:00:00+08:00) tells members until when to order; it is only shown and never closes the order, which close_bento_order does.",
     "kind": "mutation",
     "app": "bento",
     "admin": "bento",
-    "hash": "a198dc7ebde96435",
+    "hash": "aa417696631f97c7",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
+        "closesAt": {
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+          "type": "string"
+        },
         "date": {
           "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
           "type": "string"
@@ -2451,6 +2456,17 @@
     "output": {
       "additionalProperties": false,
       "properties": {
+        "closesAt": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "date": {
           "type": "string"
         },
@@ -2460,7 +2476,8 @@
       },
       "required": [
         "id",
-        "date"
+        "date",
+        "closesAt"
       ],
       "type": "object"
     }
@@ -5513,10 +5530,10 @@
   {
     "name": "get_bento_order",
     "title": "訂單內容",
-    "description": "One lunch order in full: the order (date, batch, status), its restaurant with the menu (with each dish's average stars) and option groups to order from, every line (id, member, menuItemId, dish, picked options, price), the signed-in member's own stars per menuItemId, toRate (on an open order: the dishes of the member's last bento, from their latest closed order in the past 14 days, that they must rate with rate_bento_dish before ordering again; empty when none), totals per member, and a tally per dish and option combination as the restaurant would take it.",
+    "description": "One lunch order in full: the order (date, batch, status, closesAt (until when members are asked to order, or null; it is only shown, so an order past it still takes lines while its status is open)), its restaurant with the menu (with each dish's average stars) and option groups to order from, every line (id, member, menuItemId, dish, picked options, price), the signed-in member's own stars per menuItemId, toRate (on an open order: the dishes of the member's last bento, from their latest closed order in the past 14 days, that they must rate with rate_bento_dish before ordering again; empty when none), totals per member, and a tally per dish and option combination as the restaurant would take it.",
     "kind": "query",
     "app": "bento",
-    "hash": "93f75e6909371680",
+    "hash": "d7a04a3278a693af",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -5771,6 +5788,17 @@
                 }
               ]
             },
+            "closesAt": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "createdAt": {
               "format": "date-time",
               "type": "string"
@@ -5793,6 +5821,7 @@
             "id",
             "date",
             "status",
+            "closesAt",
             "closedAt",
             "createdAt",
             "restaurantId"
@@ -13731,10 +13760,10 @@
   {
     "name": "list_bento_orders",
     "title": "訂單",
-    "description": "Lunch orders, newest first: id, date, batch (the nth order of that day, when a day has several), restaurant, status (open takes orders, closed has been sent), how many people and dishes, and the total in NT$. Every member sees every order. Filter by status; limit defaults to 30.",
+    "description": "Lunch orders, newest first: id, date, batch (the nth order of that day, when a day has several), restaurant, status (open takes orders, closed has been sent), closesAt (until when members are asked to order, or null; it is only shown, so an order past it still takes lines while its status is open), how many people and dishes, and the total in NT$. Every member sees every order. Filter by status; limit defaults to 30.",
     "kind": "query",
     "app": "bento",
-    "hash": "0f6c95bc5e889291",
+    "hash": "2308e61a41e18aa6",
     "input": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -13771,6 +13800,17 @@
                   }
                 ]
               },
+              "closesAt": {
+                "anyOf": [
+                  {
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "date": {
                 "type": "string"
               },
@@ -13804,6 +13844,7 @@
               "id",
               "date",
               "status",
+              "closesAt",
               "restaurantId",
               "restaurant"
             ],
@@ -30564,6 +30605,66 @@
       },
       "required": [
         "id"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "update_bento_order",
+    "title": "修改截止時間",
+    "description": "Sets until when members are asked to order on an open order (bento admins only): closesAt with its time zone, such as 2026-12-27T18:00:00+08:00, or null for none. It is only shown and never closes the order, which close_bento_order does.",
+    "kind": "mutation",
+    "app": "bento",
+    "admin": "bento",
+    "hash": "2713a5570689d5fb",
+    "input": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "closesAt": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "orderId": {
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "orderId",
+        "closesAt"
+      ],
+      "type": "object"
+    },
+    "output": {
+      "additionalProperties": false,
+      "properties": {
+        "closesAt": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "closesAt"
       ],
       "type": "object"
     }

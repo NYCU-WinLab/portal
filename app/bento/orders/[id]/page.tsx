@@ -17,7 +17,7 @@ import { isAdmin } from "@/lib/actions/authz"
 import { getBentoOrder } from "@/lib/actions/bento"
 import { runAction } from "@/lib/actions/define"
 import { requireActor } from "@/lib/auth/session"
-import { dishLabel, overBudget } from "@/lib/bento"
+import { dishLabel, overBudget, untilLabel } from "@/lib/bento"
 import { ntd } from "@/lib/money"
 import { dateLabel } from "@/lib/leave-dates"
 import { cn } from "@/lib/utils"
@@ -78,7 +78,13 @@ export default async function OrderPage({
                 />
               )}
               <SendToChat card={{ kind: "bento", id: order.id }} />
-              {admin && <OrderAdmin orderId={order.id} status={order.status} />}
+              {admin && (
+                <OrderAdmin
+                  orderId={order.id}
+                  status={order.status}
+                  closesAt={order.closesAt?.toISOString() ?? null}
+                />
+              )}
             </>
           }
         />
@@ -86,7 +92,7 @@ export default async function OrderPage({
           <FocusLabel>
             {dateLabel(order.date)}
             {order.batch && ` 第 ${order.batch} 批`}，
-            {open ? "開放點餐" : "已關單"}
+            {open ? `開放點餐${untilLabel(order.closesAt)}` : "已關單"}
           </FocusLabel>
           <FocusTitle>
             {mine ? (

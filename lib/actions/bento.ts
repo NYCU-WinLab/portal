@@ -34,6 +34,14 @@ const isoDate = z
   .string()
   .trim()
   .regex(/^\d{4}-\d{2}-\d{2}$/, "日期格式是 YYYY-MM-DD")
+const closeTime = z.iso.datetime({ offset: true, error: "截止時間不對" })
+
+/** The closing time to store; one that has passed tells nobody anything. */
+function comingTime(at: string) {
+  const time = new Date(at)
+  if (time.getTime() <= Date.now()) throw new Refusal("截止時間已經過了")
+  return time
+}
 
 /** Which batch of its day an order is: 1 unless the day has several. */
 const batch =
@@ -143,7 +151,7 @@ export const listBentoOrders = defineAction({
   name: "list_bento_orders",
   title: "訂單",
   description:
-    "Lunch orders, newest first: id, date, batch (the nth order of that day, when a day has several), restaurant, status (open takes orders, closed has been sent), how many people and dishes, and the total in NT$. Every member sees every order. Filter by status; limit defaults to 30.",
+    "Lunch orders, newest first: id, date, batch (the nth order of that day, when a day has several), restaurant, status (open takes orders, closed has been sent), closesAt (until when members are asked to order, or null; it is only shown, so an order past it still takes lines while its status is open), how many people and dishes, and the total in NT$. Every member sees every order. Filter by status; limit defaults to 30.",
   kind: "query",
   input: z.object({
     status: z.enum(["open", "closed"]).optional(),
@@ -155,6 +163,7 @@ export const listBentoOrders = defineAction({
         id: bentoOrders.id,
         date: bentoOrders.date,
         status: bentoOrders.status,
+        closesAt: bentoOrders.closesAt,
         createdAt: bentoOrders.createdAt,
         restaurantId: bentoOrders.restaurantId,
         batch: batch.as("batch"),
@@ -181,6 +190,7 @@ export const listBentoOrders = defineAction({
         id: ordered.id,
         date: ordered.date,
         status: ordered.status,
+        closesAt: ordered.closesAt,
         batch: ordered.batch,
         batches: ordered.batches,
         restaurantId: ordered.restaurantId,
@@ -218,7 +228,7 @@ export const getBentoOrder = defineAction({
   name: "get_bento_order",
   title: "訂單內容",
   description:
-    "One lunch order in full: the order (date, batch, status), its restaurant with the menu (with each dish's average stars) and option groups to order from, every line (id, member, menuItemId, dish, picked options, price), the signed-in member's own stars per menuItemId, toRate (on an open order: the dishes of the member's last bento, from their latest closed order in the past 14 days, that they must rate with rate_bento_dish before ordering again; empty when none), totals per member, and a tally per dish and option combination as the restaurant would take it.",
+    "One lunch order in full: the order (date, batch, status, closesAt (until when members are asked to order, or null; it is only shown, so an order past it still takes lines while its status is open)), its restaurant with the menu (with each dish's average stars) and option groups to order from, every line (id, member, menuItemId, dish, picked options, price), the signed-in member's own stars per menuItemId, toRate (on an open order: the dishes of the member's last bento, from their latest closed order in the past 14 days, that they must rate with rate_bento_dish before ordering again; empty when none), totals per member, and a tally per dish and option combination as the restaurant would take it.",
   kind: "query",
   input: z.object({ orderId: id }),
   run: async (actor, { orderId }) => {
@@ -227,6 +237,7 @@ export const getBentoOrder = defineAction({
         id: bentoOrders.id,
         date: bentoOrders.date,
         status: bentoOrders.status,
+        closesAt: bentoOrders.closesAt,
         closedAt: bentoOrders.closedAt,
         createdAt: bentoOrders.createdAt,
         restaurantId: bentoOrders.restaurantId,
@@ -589,11 +600,16 @@ export const createBentoOrder = defineAction({
   admin: "bento",
   title: "開單",
   description:
-    "Opens a lunch order to one active restaurant (bento admins only). date defaults to today in Taipei; a day may have several orders.",
+    "Opens a lunch order to one active restaurant (bento admins only). date defaults to today in Taipei; a day may have several orders. closesAt (with its time zone, such as 2026-12-27T18:00:00+08:00) tells members until when to order; it is only shown and never closes the order, which close_bento_order does.",
   kind: "mutation",
   additive: true,
-  input: z.object({ restaurantId: id, date: isoDate.optional() }),
-  run: async (actor, { restaurantId, date }) => {
+  input: z.object({
+    restaurantId: id,
+    date: isoDate.optional(),
+    closesAt: closeTime.optional(),
+  }),
+  run: async (actor, { restaurantId, date, closesAt }) => {
+    const until = closesAt ? comingTime(closesAt) : null
     const [restaurant] = await db
       .select({ active: bentoRestaurants.active })
       .from(bentoRestaurants)
@@ -605,10 +621,37 @@ export const createBentoOrder = defineAction({
       .values({
         restaurantId,
         date: date ?? taipeiToday(),
+        closesAt: until,
         createdBy: actor.userId,
       })
-      .returning({ id: bentoOrders.id, date: bentoOrders.date })
+      .returning({
+        id: bentoOrders.id,
+        date: bentoOrders.date,
+        closesAt: bentoOrders.closesAt,
+      })
     return created
+  },
+})
+
+export const updateBentoOrder = defineAction({
+  name: "update_bento_order",
+  admin: "bento",
+  title: "修改截止時間",
+  description:
+    "Sets until when members are asked to order on an open order (bento admins only): closesAt with its time zone, such as 2026-12-27T18:00:00+08:00, or null for none. It is only shown and never closes the order, which close_bento_order does.",
+  kind: "mutation",
+  idempotent: true,
+  input: z.object({ orderId: id, closesAt: closeTime.nullable() }),
+  run: async (_actor, { orderId, closesAt }) => {
+    const until = closesAt ? comingTime(closesAt) : null
+    return db.transaction(async (tx) => {
+      await lockOrder(tx, orderId)
+      await tx
+        .update(bentoOrders)
+        .set({ closesAt: until })
+        .where(eq(bentoOrders.id, orderId))
+      return { id: orderId, closesAt: until }
+    })
   },
 })
 
