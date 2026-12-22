@@ -106,6 +106,9 @@ export const bentoOrders = pgTable(
       .references(() => bentoRestaurants.id, { onDelete: "restrict" }),
     date: date({ mode: "string" }).notNull(),
     status: text().default("open").notNull(),
+    /** Until when members are asked to order. Only shown: the order stays
+     * open until an admin closes it, once it is sent to the restaurant. */
+    closesAt: timestamp({ withTimezone: true }),
     closedAt: timestamp({ withTimezone: true }),
     createdBy: uuid().references(() => user.id, { onDelete: "set null" }),
     createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),

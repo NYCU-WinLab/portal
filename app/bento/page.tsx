@@ -18,7 +18,7 @@ import { getBentoRecap } from "@/lib/actions/bento-recap"
 import { listBentoRestaurants } from "@/lib/actions/bento-restaurants"
 import { runAction } from "@/lib/actions/define"
 import { requireActor } from "@/lib/auth/session"
-import { dishLabel } from "@/lib/bento"
+import { dishLabel, openLabel } from "@/lib/bento"
 import { recapYear } from "@/lib/bento-recap"
 import { ntd } from "@/lib/money"
 import { dateLabel, taipeiToday } from "@/lib/leave-dates"
@@ -47,7 +47,14 @@ function OrderRow({ order }: { order: Listed }) {
         <span className="w-24 shrink-0 text-muted-foreground tabular-nums">
           {when(order)}
         </span>
-        <span className="min-w-0 flex-1 truncate">{order.restaurant}</span>
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="truncate">{order.restaurant}</span>
+          {order.status === "open" && order.closesAt && (
+            <span className="text-muted-foreground tabular-nums">
+              {openLabel(order.closesAt)}
+            </span>
+          )}
+        </span>
         <span className="shrink-0 text-muted-foreground tabular-nums">
           {order.people} 人，{ntd(order.total)}
         </span>
@@ -110,7 +117,9 @@ export default async function BentoPage() {
                 and the links and button inside sit above that cover. */}
             <div className="group/focus relative flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
               <div className="flex min-w-0 flex-col gap-3">
-                <FocusLabel>{when(focus.order)}，開放點餐</FocusLabel>
+                <FocusLabel>
+                  {when(focus.order)}，{openLabel(focus.order.closesAt)}
+                </FocusLabel>
                 <FocusTitle>
                   <Link
                     href={`/bento/orders/${focus.order.id}`}
