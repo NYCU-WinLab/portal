@@ -43,6 +43,9 @@ export async function register() {
     // Pushes to members' devices, only when the VAPID key is set.
     const { startPushSender } = await import("@/lib/actions/push")
     await startPushSender()
+    // The iOS app's widgets hear when what they show changed.
+    const { startWidgetSender } = await import("@/lib/actions/widget-push")
+    await startWidgetSender()
     const { startInboxDigest } = await import("@/lib/actions/inbox-mail")
     startInboxDigest()
     const { startMemberSweep } = await import("@/lib/auth/member")

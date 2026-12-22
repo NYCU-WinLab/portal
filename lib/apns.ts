@@ -7,7 +7,7 @@ import { importPKCS8, SignJWT } from "jose"
 // APNS_KEY is the .p8 file in base64; APNS_KEY_ID and APNS_TEAM_ID name it;
 // APNS_TOPIC is the app's bundle id. A device says which server it belongs
 // to (sandbox for builds from Xcode, production for TestFlight and the App
-// Store), and a VoIP push goes to the topic with ".voip" appended.
+// Store); a VoIP or widget push goes to the topic with its own suffix.
 
 const env = () => ({
   key: process.env.APNS_KEY ?? "",
@@ -59,14 +59,37 @@ function session(server: ApnsServer) {
 export type ApnsPush = {
   token: string
   server: ApnsServer
-  /** alert: a notification shown to the member; voip: an incoming call. */
-  type: "alert" | "voip"
+  /** alert: a notification shown to the member; voip: an incoming call;
+   * widgets: WidgetKit reloads the app's widgets (issue 827). */
+  type: "alert" | "voip" | "widgets"
   payload: Record<string, unknown>
   /** Notifications with one id replace each other (apns-collapse-id). */
   collapseId?: string
   /** 10 sends at once (the default); 5 lets the phone pick its time, which
    * Apple asks for a push that needs no action, such as a badge. */
   priority?: 5 | 10
+}
+
+const topicSuffix = {
+  alert: "",
+  voip: ".voip",
+  widgets: ".push-type.widgets",
+} as const
+
+/** The apns-* headers of one push. */
+export function apnsHeaders(push: ApnsPush, now = Date.now()) {
+  const headers: Record<string, string> = {
+    "apns-topic": env().topic + topicSuffix[push.type],
+    "apns-push-type": push.type,
+    "apns-priority": String(push.priority ?? 10),
+    // A call nobody answers within a minute is over; a message keeps a day.
+    "apns-expiration": String(
+      Math.floor(now / 1000) + (push.type === "voip" ? 60 : 86_400)
+    ),
+  }
+  if (push.collapseId)
+    headers["apns-collapse-id"] = push.collapseId.slice(0, 64)
+  return headers
 }
 
 /** Sends one push. gone: Apple dropped the token (410, BadDeviceToken, or a
@@ -76,21 +99,12 @@ export async function sendApns(
   push: ApnsPush
 ): Promise<"sent" | "gone" | { failed: string }> {
   if (!/^[0-9a-f]{64,200}$/.test(push.token)) return "gone"
-  const { topic } = env()
   const headers: Record<string, string> = {
     [constants.HTTP2_HEADER_METHOD]: "POST",
     [constants.HTTP2_HEADER_PATH]: `/3/device/${push.token}`,
     authorization: `bearer ${await providerToken()}`,
-    "apns-topic": push.type === "voip" ? `${topic}.voip` : topic,
-    "apns-push-type": push.type,
-    "apns-priority": String(push.priority ?? 10),
-    // A call nobody answers within a minute is over; a message keeps a day.
-    "apns-expiration": String(
-      Math.floor(Date.now() / 1000) + (push.type === "voip" ? 60 : 86_400)
-    ),
+    ...apnsHeaders(push),
   }
-  if (push.collapseId)
-    headers["apns-collapse-id"] = push.collapseId.slice(0, 64)
   try {
     const { status, body } = await new Promise<{
       status: number

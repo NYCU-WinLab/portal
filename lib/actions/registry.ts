@@ -479,6 +479,7 @@ import {
   listPushDevices,
   removePushDevice,
 } from "@/lib/actions/push"
+import { setWidgetToken } from "@/lib/actions/widget-push"
 import {
   addMemberAlias,
   listMemberAliases,
@@ -633,6 +634,7 @@ export const actionGroups: { app: ApiApp | null; actions: Action[] }[] = [
       addPushDevice,
       addAppDevice,
       removePushDevice,
+      setWidgetToken,
     ],
   },
   {
