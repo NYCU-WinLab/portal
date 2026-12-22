@@ -75,7 +75,7 @@ export default async function KeyCertificatesPage() {
         </ol>
         <section className="flex flex-col gap-2">
           <h2 className="text-muted-foreground">加密信件</h2>
-          <div className="flex flex-col gap-2 border-b border-border py-4">
+          <div className="flex flex-col gap-2 py-4">
             <span className="max-w-prose text-muted-foreground">
               {mail.text}
             </span>
