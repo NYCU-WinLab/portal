@@ -60,6 +60,8 @@ function ChannelItem({
   alert = false,
   current = false,
   end,
+  time,
+  onNavigate,
   prefetch = true,
   className,
 }: {
@@ -81,12 +83,26 @@ function ChannelItem({
   current?: boolean
   /** After the label, before the number: a status badge, a join button. */
   end?: React.ReactNode
+  /** When the last message came, at the end of the first line; the number
+   * then sits under it. For a list by time. */
+  time?: React.ReactNode
+  /** Runs instead of or before going there: preventDefault keeps the page. */
+  onNavigate?: React.ComponentProps<typeof Link>["onNavigate"]
   className?: string
 }) {
+  const number = typeof unread === "number" && unread > 0 && (
+    <CountBadge
+      count={unread}
+      quiet={!alert}
+      role="img"
+      aria-label={`${unread} 則未讀訊息`}
+    />
+  )
   return (
     <li>
       <Link
         href={href}
+        onNavigate={onNavigate}
         prefetch={prefetch}
         aria-current={current ? "page" : undefined}
         className={cn(
@@ -109,13 +125,13 @@ function ChannelItem({
           )}
         </span>
         {end}
-        {typeof unread === "number" && unread > 0 && (
-          <CountBadge
-            count={unread}
-            quiet={!alert}
-            role="img"
-            aria-label={`${unread} 則未讀訊息`}
-          />
+        {time ? (
+          <span className="flex shrink-0 flex-col items-end self-stretch font-normal text-muted-foreground tabular-nums">
+            {time}
+            {number}
+          </span>
+        ) : (
+          number
         )}
       </Link>
     </li>

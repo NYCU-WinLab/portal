@@ -9,7 +9,6 @@ import {
   LockIcon,
   MusicIcon,
 } from "lucide-react"
-import { useRouter } from "next/navigation"
 import * as React from "react"
 import { toast } from "sonner"
 
@@ -23,6 +22,7 @@ import { Toggle } from "@/components/ui/toggle"
 import { type CardView, meetingWhen } from "@/lib/chat/cards"
 import { type CardKind, nameOf, type ShownCard } from "@/lib/chat/refs"
 import { reactionEmoji } from "@/lib/gallery/reactions"
+import { useChatPlace } from "@/components/chat-place"
 import { cn } from "@/lib/utils"
 
 const FirstPage = dynamic(
@@ -125,7 +125,7 @@ function Words({
 
 // Up to 4 of the set in a square, the last one counting the rest.
 function PhotoCard({ id, href, title, detail, ...card }: Look<"photo">) {
-  const router = useRouter()
+  const place = useChatPlace()
   const [liked, setLiked] = React.useOptimistic(card.liked)
   const [, startTransition] = React.useTransition()
   const likes = card.likes - Number(card.liked) + Number(liked)
@@ -185,7 +185,7 @@ function PhotoCard({ id, href, title, detail, ...card }: Look<"photo">) {
                 reaction: on ? "like" : null,
               }).catch(() => ({ error: "沒有送出" }))
               if (error) toast.error(error)
-              else router.refresh()
+              else place.refresh()
             })
           }
         >

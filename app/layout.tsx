@@ -7,6 +7,7 @@ import {
 } from "next/font/google"
 
 import "./globals.css"
+import { ChatBubble } from "@/components/chat-bubble"
 import { NewVersion } from "@/components/new-version"
 import { ThemeProvider } from "@/components/theme-provider"
 import { Toaster } from "@/components/ui/sonner"
@@ -75,6 +76,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body>
         <ThemeProvider>
           {children}
+          <ChatBubble />
           {version && <NewVersion version={version} />}
           <Toaster />
         </ThemeProvider>

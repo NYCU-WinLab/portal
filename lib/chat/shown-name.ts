@@ -12,3 +12,6 @@ export const shownName = (n: ChatNames) => ({
   original: n.nickname ? n.name : null,
   agent: n.owner === null ? undefined : { owner: n.owner },
 })
+
+/** How a member's dm with themselves is named beside their name. */
+export const SELF_NOTE = "自己"

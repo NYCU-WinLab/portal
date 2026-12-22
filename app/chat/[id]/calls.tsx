@@ -2,11 +2,11 @@
 
 import { PhoneIcon } from "lucide-react"
 import Link from "next/link"
-import { useRouter } from "next/navigation"
 import * as React from "react"
 import { toast } from "sonner"
 
 import { wantCall } from "@/components/call-wanted"
+import { useChatPlace } from "@/components/chat-place"
 import { AvatarStack } from "@/components/avatar-stack"
 import { Button } from "@/components/ui/button"
 import type { ShownCall } from "@/lib/actions/call-cards"
@@ -20,7 +20,7 @@ const openCall = (channelId: string, callId: string) =>
 /** The phone in a conversation's header: starts a call, or joins the one
  * going on. */
 export function CallButton({ channelId }: { channelId: string }) {
-  const router = useRouter()
+  const { go } = useChatPlace()
   const [pending, start] = React.useTransition()
   return (
     <Button
@@ -37,7 +37,7 @@ export function CallButton({ channelId }: { channelId: string }) {
             return
           }
           wantCall(result.call_id)
-          router.push(openCall(channelId, result.call_id), { scroll: false })
+          go(openCall(channelId, result.call_id))
         })
       }
     >
@@ -69,7 +69,7 @@ export function CallCard({
   /** The reader started it. */
   mine: boolean
 }) {
-  const router = useRouter()
+  const { go } = useChatPlace()
   const open = call.state === "ringing" || call.state === "active"
   return (
     <div className="mt-1 flex min-h-12 w-fit max-w-full items-center gap-4 rounded-menu bg-muted p-1 px-4 has-[>[data-slot=button]]:pr-1">
@@ -92,7 +92,7 @@ export function CallCard({
           variant="outline"
           onClick={() => {
             wantCall(call.id)
-            router.push(openCall(call.channel_id, call.id), { scroll: false })
+            go(openCall(call.channel_id, call.id))
           }}
         >
           加入

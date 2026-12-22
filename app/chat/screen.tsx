@@ -1,11 +1,4 @@
-import {
-  HashIcon,
-  ListTodoIcon,
-  LockIcon,
-  MegaphoneIcon,
-  UserIcon,
-} from "lucide-react"
-import { cache } from "react"
+import { HashIcon, ListTodoIcon } from "lucide-react"
 
 import {
   ChannelItem,
@@ -16,25 +9,25 @@ import { ChatLayout, type ChatView } from "@/components/chat-layout"
 import { NameLine } from "@/components/name-line"
 import { PortalShell } from "@/components/portal-shell"
 import { Badge } from "@/components/ui/badge"
-import { listMembers } from "@/lib/actions/admins"
-import { listAgents } from "@/lib/actions/agents"
 import { listCalls } from "@/lib/actions/calls"
-import { listChannels, SELF_NOTE } from "@/lib/actions/chat"
+import { listChannels } from "@/lib/actions/chat"
 import { type Actor, runAction } from "@/lib/actions/define"
 import { listMyInbox } from "@/lib/actions/inbox"
 import { type TaskStatus, taskStatusLabel } from "@/lib/inbox-labels"
 import { avatarSrc } from "@/lib/avatar-src"
-import { type PickerMember } from "@/components/member-picker"
+import { SELF_NOTE } from "@/lib/chat/shown-name"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 
 import { iosAppChatUrl, iosAppInstallUrl } from "@/lib/ios-app"
 import { listPushDevices } from "@/lib/actions/push"
 import { pushPublicKey } from "@/lib/web-push"
 
+import { ChannelRow } from "./channel-row"
 import { ChannelFilter, NewChannel, NewDm } from "./forms"
 import { ChatLive } from "./live"
 import { chatNav, chatPage } from "./nav"
 import { AppAsk } from "./app-ask"
+import { people } from "./people"
 import { PushAsk } from "./push-ask"
 
 export const taskBadge: Record<
@@ -47,34 +40,6 @@ export const taskBadge: Record<
   done: "success",
   cancelled: "muted",
 }
-
-/** Members and agents in one list, for the pickers: people by name, agents
- * as @handle (what open_dm and create_channel take). Only people who can be
- * written to: the server refuses the rest. Once per request: the page and
- * the screen around it share it. */
-export const people = cache(async (actor: Actor) => {
-  const [members, { agents }] = await Promise.all([
-    runAction(listMembers, actor, {}),
-    runAction(listAgents, actor, {}),
-  ])
-  const list: PickerMember[] = [
-    ...members
-      .filter((m) => m.active && m.id !== actor.userId)
-      .map((m) => ({
-        id: m.id,
-        name: m.name,
-        email: m.email,
-        image: avatarSrc(m.id, m.avatar),
-      })),
-    ...agents.map((a) => ({
-      id: `@${a.handle}`,
-      name: a.name,
-      image: avatarSrc(a.id, a.avatar, "agent"),
-      agent: { owner: a.owner.name },
-    })),
-  ]
-  return list
-})
 
 // Every chat page: the channel pane on the left (or the whole screen on a
 // phone at /chat), the page's own panes beside it. show=tasks turns the list
@@ -127,11 +92,6 @@ export async function ChatScreen({
       </span>
     )
   }
-  // The numbers of all rows add up to the header's (get_unread): a channel
-  // set to no notifications counts in neither. An announcement not opened
-  // yet keeps the name bold after its message was scrolled past.
-  const unread = (c: (typeof channels)[number]) =>
-    (c.notify === "none" ? 0 : c.unread) || c.announcements > 0
   // WinLab, where the lab's announcements are, comes first.
   const rooms = channels
     .filter((c) => c.kind !== "dm")
@@ -193,21 +153,9 @@ export async function ChatScreen({
                   action={<NewChannel members={picks} />}
                 >
                   {rooms.map((c) => (
-                    <ChannelItem
+                    <ChannelRow
                       key={c.id}
-                      href={`/chat/${c.id}`}
-                      icon={
-                        c.winlab ? (
-                          <MegaphoneIcon />
-                        ) : c.kind === "private" ? (
-                          <LockIcon />
-                        ) : (
-                          <HashIcon />
-                        )
-                      }
-                      label={c.name}
-                      unread={unread(c)}
-                      alert={c.mentions + c.announcements > 0}
+                      channel={c}
                       current={c.id === current}
                       end={callMark(c.id)}
                     />
@@ -229,44 +177,9 @@ export async function ChatScreen({
                   }
                 >
                   {dms.map((c) => (
-                    <ChannelItem
+                    <ChannelRow
                       key={c.id}
-                      href={`/chat/${c.id}`}
-                      icon={
-                        c.peer ? (
-                          <Avatar aria-hidden className="-my-1">
-                            {c.peer.avatar && (
-                              <AvatarImage
-                                src={avatarSrc(
-                                  c.peer.id,
-                                  c.peer.avatar,
-                                  c.peer.kind
-                                )!}
-                                alt=""
-                              />
-                            )}
-                            <AvatarFallback>
-                              {Array.from(c.name.trim())[0] ?? "?"}
-                            </AvatarFallback>
-                          </Avatar>
-                        ) : (
-                          <UserIcon />
-                        )
-                      }
-                      label={
-                        c.peer ? (
-                          <NameLine
-                            name={c.peer.display_name}
-                            original={c.peer.nickname && c.peer.name}
-                            owner={c.peer.owner}
-                            note={c.peer.self ? SELF_NOTE : null}
-                          />
-                        ) : (
-                          c.name
-                        )
-                      }
-                      unread={unread(c)}
-                      alert
+                      channel={c}
                       current={c.id === current}
                       end={callMark(c.id)}
                     />

@@ -15,11 +15,11 @@ import {
   Trash2Icon,
 } from "lucide-react"
 import Link from "next/link"
-import { useRouter } from "next/navigation"
 import * as React from "react"
 import { toast } from "sonner"
 
 import { Announcement } from "@/components/announcement"
+import { useChatPlace } from "@/components/chat-place"
 import { Composer, type Mentionable } from "@/components/composer"
 import { ConfirmDialog } from "@/components/confirm-dialog"
 import { DatePicker } from "@/components/date-picker"
@@ -189,7 +189,7 @@ export function Messages({
   /** A conversation of two: a task here needs no choice of assignee. */
   dm?: boolean
 }) {
-  const router = useRouter()
+  const place = useChatPlace()
   const [firstRead] = React.useState(readSeq)
   // Seeing an announcement marks it read and the page refreshes live; keep
   // the unread look until the member leaves, like the new-messages line.
@@ -205,16 +205,15 @@ export function Messages({
   const saveAnnouncement = { create: announce, update: changeAnnouncement }
   // Who read it opens beside the messages, like the members.
   const showReaders = (id: string) =>
-    router.push(
-      `/chat/${channelId}?readers=${id}${filtered ? "&f=announcements" : ""}`,
-      { scroll: false }
+    place.go(
+      `/chat/${channelId}?readers=${id}${filtered ? "&f=announcements" : ""}`
     )
   const [tasking, setTasking] = React.useState(false)
   const [polling, setPolling] = React.useState(false)
   const [ending, setEnding] = React.useState<string | null>(null)
   usePollClosing(
     items.flatMap((m) => (m.poll ? [m.poll] : [])),
-    router.refresh
+    place.refresh
   )
   const [renaming, setRenaming] = React.useState<Renamed | null>(null)
   const firstNew = items.find(
@@ -243,8 +242,7 @@ export function Messages({
   // A quote goes to its message: in place when it is on the page, else the
   // page around it.
   const goTo = (seq: number) => {
-    if (!show(seq))
-      router.push(`/chat/${channelId}?m=${seq}`, { scroll: false })
+    if (!show(seq)) place.go(`/chat/${channelId}?m=${seq}`)
   }
   // A reply to a reply answers the message that one answers (send_chat_message),
   // so that is what the composer and the quote show.
@@ -274,7 +272,7 @@ export function Messages({
   // Files picked from the composer's + menu, pasted or dropped
   // upload at once and go with the next message.
   const uploads = useUploads(channelId, `${me.id}:${channelId}`)
-  const dropping = useDroppedFiles(canSend, uploads.add)
+  const dropping = useDroppedFiles(canSend && place.page, uploads.add)
   const picker = React.useRef<HTMLInputElement>(null)
   const [picking, setPicking] = React.useState(false)
   const [fromAlbum, setFromAlbum] = React.useState(false)
@@ -320,8 +318,8 @@ export function Messages({
     toast.dismiss("chat-send")
     if (files.length) uploads.clear()
     setReplying(null)
-    if (older) router.push(`/chat/${channelId}`, { scroll: false })
-    else if (!answer.unsent) router.refresh()
+    if (older) place.go(`/chat/${channelId}`)
+    else if (!answer.unsent) place.refresh()
     return true
   }
 
@@ -344,6 +342,7 @@ export function Messages({
       const { error } = await react(id, emoji, on).catch(() => ({
         error: "沒有送出",
       }))
+      await place.settled()
       if (error) toast.error(error)
     })
 
@@ -356,6 +355,7 @@ export function Messages({
       const { error } = await vote(id, chosen).catch(() => ({
         error: "沒有送出",
       }))
+      await place.settled()
       if (error) toast.error(error)
     })
 
@@ -567,11 +567,7 @@ export function Messages({
                     question={<Body text={m.body} called={called} inline />}
                     poll={m.poll}
                     onVote={canSend ? onVote(m.id) : undefined}
-                    onVoters={() =>
-                      router.push(`/chat/${channelId}?poll=${m.id}`, {
-                        scroll: false,
-                      })
-                    }
+                    onVoters={() => place.go(`/chat/${channelId}?poll=${m.id}`)}
                   />
                 ) : (
                   m.body && <Body text={m.body} called={called} />
@@ -610,7 +606,17 @@ export function Messages({
         <Button
           variant="outline"
           className="mb-2 self-center"
-          render={<Link href={`/chat/${channelId}`} scroll={false} />}
+          render={
+            <Link
+              href={`/chat/${channelId}`}
+              scroll={false}
+              onNavigate={(event) => {
+                if (place.page) return
+                event.preventDefault()
+                place.go(`/chat/${channelId}`)
+              }}
+            />
+          }
           nativeButton={false}
         >
           看最新訊息
@@ -739,9 +745,7 @@ export function Messages({
         onOpenChange={setPolling}
         channelId={channelId}
         onDone={() =>
-          older
-            ? router.push(`/chat/${channelId}`, { scroll: false })
-            : router.refresh()
+          older ? place.go(`/chat/${channelId}`) : place.refresh()
         }
       />
       <ConfirmDialog
@@ -757,7 +761,7 @@ export function Messages({
         channelId={channelId}
         members={assignable}
         to={dm ? assignable[0]?.name : undefined}
-        onDone={() => router.refresh()}
+        onDone={() => place.refresh()}
       />
       <FormDialog
         open={!!editing && !editing.announcement}

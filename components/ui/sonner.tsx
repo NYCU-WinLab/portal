@@ -18,8 +18,12 @@ const Toaster = ({ ...props }: ToasterProps) => {
   return (
     <Sonner
       className="toaster group"
-      // Above a dock (app-shell) when the page has one.
-      offset={{ bottom: "calc(1.5rem + var(--dock, 0px))" }}
+      // Above a dock (app-shell) and clear of the chat bubble when the page
+      // has them.
+      offset={{
+        bottom: "var(--toast-bottom, calc(1.5rem + var(--dock, 0px)))",
+        right: "var(--toast-right, 1.5rem)",
+      }}
       mobileOffset={{ bottom: "calc(1rem + var(--dock, 0px))" }}
       icons={{
         success: <CircleCheckIcon className="size-4 text-success" />,

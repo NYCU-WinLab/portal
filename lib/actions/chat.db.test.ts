@@ -654,3 +654,39 @@ test.skipIf(!url)(
     )
   }
 )
+
+test.skipIf(!url)(
+  "list_channels gives each channel's last message (issue 848)",
+  async () => {
+    type Last = { author: string | null; mine: boolean; text: string } | null
+    const lastOf = async (actor: Actor, id: string) =>
+      (
+        await run<{ channels: { id: string; last: Last }[] }>(
+          ch.listChannels,
+          actor,
+          {}
+        )
+      ).channels.find((c) => c.id === id)?.last
+    const { id } = await run<{ id: string }>(ch.createChannel, web.alice, {
+      kind: "public",
+      name: `${TAG}last`,
+    })
+    await run(ch.joinChannel, web.bob, { channel_id: id })
+    expect(await lastOf(web.alice, id)).toBeNull()
+    await run(ch.sendChatMessage, web.alice, { channel_id: id, body: "first" })
+    const second = await run<{ message_id: string }>(
+      ch.sendChatMessage,
+      web.bob,
+      { channel_id: id, body: `two\nlines ${"x".repeat(200)}` }
+    )
+    const seen = await lastOf(web.alice, id)
+    expect(seen?.author).toBe(`${TAG}bob`)
+    expect(seen?.mine).toBe(false)
+    expect(seen?.text.startsWith("two lines x")).toBe(true)
+    expect(seen?.text.length).toBe(120)
+    expect((await lastOf(web.bob, id))?.mine).toBe(true)
+    // A deleted message is no last message.
+    await run(ch.deleteChatMessage, web.bob, { message_id: second.message_id })
+    expect((await lastOf(web.alice, id))?.text).toBe("first")
+  }
+)

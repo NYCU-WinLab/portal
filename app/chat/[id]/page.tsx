@@ -5,32 +5,31 @@ import { ZodError } from "zod"
 
 import { ChatPane } from "@/components/chat-layout"
 import { MemberList } from "@/components/member-list"
-import { NameLine } from "@/components/name-line"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { getAnnouncement, isRecentAnnouncement } from "@/lib/actions/bulletin"
+import { getAnnouncement } from "@/lib/actions/bulletin"
 import { listAgents } from "@/lib/actions/agents"
-import { isAdmin } from "@/lib/actions/authz"
 import { RING_SECONDS } from "@/lib/actions/call-cards"
 import { getCallRecordings } from "@/lib/actions/call-extras"
 import { listCalls } from "@/lib/actions/calls"
-import { readCards, withoutCards } from "@/lib/actions/cards"
-import { getChannel, listMessages, SELF_NOTE } from "@/lib/actions/chat"
+import { listMessages } from "@/lib/actions/chat"
 import { Refusal, runAction } from "@/lib/actions/define"
 import { requireActor } from "@/lib/auth/session"
 import { avatarSrc } from "@/lib/avatar-src"
 import { removable } from "@/lib/chat/removable"
 import { shownName } from "@/lib/chat/shown-name"
-import { filesConfigured } from "@/lib/files"
 
-import { JoinButton } from "../forms"
 import { CallSlot } from "../call-panel"
-import { MarkRead } from "../live"
-import { ChatScreen, people } from "../screen"
+import { readConversation } from "../conversation"
+import { ChatScreen } from "../screen"
 import { CallButton } from "./calls"
 import { AddMembers, ChannelSettings } from "./channel-settings"
+import {
+  Conversation,
+  conversationFooter,
+  ConversationTitle,
+} from "./conversation"
 import { MemberActions } from "./member-actions"
-import { Messages } from "./messages"
 import { Readers } from "./readers"
 import { Recordings } from "./recordings"
 
@@ -98,58 +97,32 @@ export default async function ChannelPage({
     }).catch(refuse)
     redirect(`/chat/${id}?m=${hit ?? messages[0]?.seq ?? ""}`)
   }
-  const [channel, newest, admin, calls, post, recorded, picks] =
-    await Promise.all([
-      runAction(getChannel, actor, { channel_id: id }).catch(refuse),
-      runAction(listMessages, actor, {
-        channel_id: id,
-        limit: 100,
-        announcements_only: onlyAnnouncements,
-      }).catch(refuse),
-      isAdmin(actor, "portal"),
-      // ?call=<id>: the call open in the side pane.
-      call
-        ? runAction(listCalls, actor, { channel_id: id }).catch(() => null)
-        : null,
-      // ?readers=<id>: who has read that announcement, for those who may see.
-      readersId
-        ? runAction(getAnnouncement, actor, { id: readersId }).catch(() => null)
-        : null,
-      // ?recording=<id>: a recorded call's video and summary.
-      recording
-        ? runAction(getCallRecordings, actor, { call_id: recording }).catch(
-            (error) => (error instanceof Refusal ? null : "failed")
-          )
-        : null,
-      people(actor),
-    ])
-  const reachable = new Set(picks.map((p) => p.id))
+  const [
+    { channel, main, admin, picks, canRename, shown },
+    calls,
+    post,
+    recorded,
+  ] = await Promise.all([
+    readConversation(actor, id, { hit, onlyAnnouncements }).catch(refuse),
+    // ?call=<id>: the call open in the side pane.
+    call
+      ? runAction(listCalls, actor, { channel_id: id }).catch(() => null)
+      : null,
+    // ?readers=<id>: who has read that announcement, for those who may see.
+    readersId
+      ? runAction(getAnnouncement, actor, { id: readersId }).catch(() => null)
+      : null,
+    // ?recording=<id>: a recorded call's video and summary.
+    recording
+      ? runAction(getCallRecordings, actor, { call_id: recording }).catch(
+          (error) => (error instanceof Refusal ? null : "failed")
+        )
+      : null,
+  ])
   const owner = channel.role === "owner" || admin
   const open = calls?.calls.find(
     (c) => c.id === call && (c.state === "ringing" || c.state === "active")
   )
-  // A hit older than the newest page: the page around it instead,
-  // with a way back to the newest.
-  const older = hit !== undefined && hit < (newest.messages[0]?.seq ?? 0)
-  const main = older
-    ? await Promise.all([
-        runAction(listMessages, actor, {
-          channel_id: id,
-          before_seq: hit + 1,
-          limit: 50,
-          announcements_only: onlyAnnouncements,
-        }),
-        runAction(listMessages, actor, {
-          channel_id: id,
-          after_seq: hit,
-          limit: 50,
-          announcements_only: onlyAnnouncements,
-        }),
-      ]).then(([before, after]) => ({
-        ...newest,
-        messages: [...before.messages, ...after.messages],
-      }))
-    : newest
   // ?poll=<message>: who voted for what, also when newer messages have pushed
   // the poll off this page.
   const polled = pollId
@@ -164,54 +137,6 @@ export default async function ChannelPage({
         () => undefined
       )))
     : undefined
-  // Each card as this member may see it. Their own messages keep the text as
-  // written, to edit; in the others a link gives way to its card.
-  const cards = await readCards(
-    actor,
-    main.messages.flatMap((m) => m.refs)
-  )
-  const items = main.messages.map((m) => ({
-    ...m,
-    // A poll's body is its question, shown whole.
-    body: m.poll ? m.body : withoutCards(m.body, m.refs),
-    ...(m.refs.length > 0 &&
-      m.author?.kind === "member" &&
-      m.author.id === actor.userId && { written: m.body }),
-  }))
-  // The newest recent announcement the member has not read stays on top.
-  const pinned = channel.winlab
-    ? main.messages.findLast(
-        (m) => m.announcement?.unread && isRecentAnnouncement(m.at)
-      )
-    : undefined
-  const title = channel.kind === "dm" ? channel.name : `# ${channel.name}`
-  // Who a dm is with, by name and note, as its list row shows them.
-  const peer = channel.peer && shownName(channel.peer)
-  const lastSeq = main.messages.at(-1)?.seq ?? 0
-  const opened = main.messages.find((m) => m.seq === hit)
-  const meRow = channel.members.find(
-    (m) => m.kind === "member" && m.id === actor.userId
-  )
-  const me = {
-    id: actor.userId,
-    username: meRow?.handle ?? null,
-    name: meRow?.display_name ?? "",
-    avatar: meRow?.avatar ?? null,
-  }
-  const mentions = channel.members
-    .filter((m) => m.id !== actor.userId && m.handle)
-    .map((m) => ({
-      handle: m.handle!,
-      ...shownName(m),
-      image: avatarSrc(m.id, m.avatar, m.kind),
-    }))
-  const called = Object.fromEntries(
-    channel.members.flatMap((m) =>
-      m.handle ? [[m.handle.toLowerCase(), m.display_name]] : []
-    )
-  )
-  // Anyone in the channel may rename anyone in it.
-  const canRename = channel.joined && !channel.archived
   const row = (m: (typeof channel.members)[number]) => ({
     id: m.id,
     ...shownName(m),
@@ -257,8 +182,6 @@ export default async function ChannelPage({
     ...p,
     ...names.get(p.id),
   })
-  const canSend =
-    !channel.archived && (channel.joined || channel.kind === "public")
   const here = `/chat/${id}`
   // Members in person call; agents never do, so a direct message with only
   // an agent has no call.
@@ -364,22 +287,13 @@ export default async function ChannelPage({
       actor={actor}
       current={id}
       view={aside ? "aside" : "conversation"}
-      trail={[{ label: title, href: here, tip: channel.topic ?? title }]}
+      trail={[
+        { label: shown.title, href: here, tip: shown.topic ?? shown.title },
+      ]}
       aside={aside}
     >
       <ChatPane
-        title={
-          peer ? (
-            <NameLine
-              name={peer.name}
-              original={peer.original}
-              owner={peer.agent?.owner}
-              note={channel.peer?.self ? SELF_NOTE : null}
-            />
-          ) : (
-            title
-          )
-        }
+        title={<ConversationTitle shown={shown} />}
         detail={channel.topic ?? undefined}
         actions={
           <>
@@ -397,73 +311,9 @@ export default async function ChannelPage({
               icon(`${here}?settings=1`, "設定", <SettingsIcon />)}
           </>
         }
-        footer={
-          channel.archived ? (
-            <p className="text-muted-foreground">頻道已封存</p>
-          ) : (
-            !channel.joined &&
-            channel.kind === "public" && <JoinButton channelId={id} />
-          )
-        }
+        footer={conversationFooter(shown)}
       >
-        {pinned && !onlyAnnouncements && (
-          <Link
-            href={`${here}?f=announcements`}
-            prefetch
-            scroll={false}
-            className="flex min-h-10 items-center gap-2 rounded-control bg-muted px-3 font-semibold"
-          >
-            <MegaphoneIcon aria-hidden className="size-4 shrink-0" />
-            <span className="min-w-0 truncate">{pinned.thread_title}</span>
-            <span className="ml-auto font-normal text-muted-foreground">
-              未讀
-            </span>
-          </Link>
-        )}
-        <Messages
-          channelId={id}
-          items={items}
-          cards={cards}
-          me={me}
-          announcer={channel.winlab && admin}
-          filtered={onlyAnnouncements}
-          readSeq={channel.last_read_seq}
-          mentions={mentions}
-          placeholder={
-            channel.peer?.self
-              ? "傳訊息給自己"
-              : channel.kind === "dm"
-                ? `傳訊息給 ${channel.name}`
-                : `傳訊息到 # ${channel.name}`
-          }
-          canSend={canSend}
-          cloud={filesConfigured()}
-          called={called}
-          renamable={canRename ? channel.members.map((m) => m.id) : []}
-          older={older}
-          keep={older || onlyAnnouncements ? undefined : title}
-          highlight={hit}
-          dm={channel.kind === "dm"}
-          assignable={channel.members.flatMap((m) =>
-            m.kind === "member" && reachable.has(m.id)
-              ? [{ id: m.id, ...shownName(m) }]
-              : []
-          )}
-        />
-        {channel.joined &&
-          (older ? (
-            // Away from the newest, only the message opened and its replies
-            // are read: the ones in between were not on screen.
-            opened && (
-              <MarkRead
-                channelId={id}
-                seq={lastSeq}
-                threadRootId={opened.thread_root_id ?? opened.id}
-              />
-            )
-          ) : (
-            <MarkRead channelId={id} seq={lastSeq} />
-          ))}
+        <Conversation shown={shown} />
       </ChatPane>
     </ChatScreen>
   )
