@@ -438,9 +438,9 @@ async function syncTeamsTopic(meeting: ScheduledMeeting) {
         // Read again under the lock every schedule change takes: the
         // snapshot may predate a change whose own sync already ran, and
         // writing it would rename the meeting back.
-        const fresh = (
-          await readSchedule({ fromDate: addDays(meeting.date, -1) })
-        ).find((m) => m.id === meeting.id)
+        const fresh = (await readSchedule({ fromDate: meeting.date })).find(
+          (m) => m.id === meeting.id
+        )
         if (!fresh) throw new AlreadySent()
         const next = topicOf(fresh)
         return tx
@@ -535,7 +535,7 @@ export async function runMeetingMail(now = new Date()) {
         : null
   if (!kind) return
   const monday = weekday === 1 ? today : addDays(today, (8 - weekday) % 7)
-  const schedule = await readSchedule({ fromDate: addDays(monday, -1) })
+  const schedule = await readSchedule({ fromDate: monday })
   const meeting = schedule.find((m) => m.date === monday)
   if (!meeting) return
   if (weekday === 1 && minutes >= (minutesOf(meeting.startsAt) ?? 0)) return

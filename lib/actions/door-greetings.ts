@@ -7,7 +7,7 @@ import { type PanelRule, panelPhrases } from "@/lib/actions/door-phrases"
 import { panelVoice } from "@/lib/actions/door-voice"
 import { panelSoundRules } from "@/lib/actions/door-sound-rules"
 import { panelPlaylists } from "@/lib/actions/door-sounds"
-import { readSchedule } from "@/lib/actions/meetings-shared"
+import { nextMeeting } from "@/lib/actions/meetings-shared"
 import { db } from "@/lib/db"
 import {
   doorCards,
@@ -24,7 +24,6 @@ import {
   soundLink,
   suffixProblem,
 } from "@/lib/door-greeting"
-import { taipeiToday } from "@/lib/leave-dates"
 import { availableVoices, LAB_VOICE, resolveVoice } from "@/lib/tts"
 
 async function upsert(
@@ -281,10 +280,7 @@ const kindLabel: Record<string, string> = {
 
 /** The next lab meeting, for the panel's countdown, or null. */
 export async function panelMeeting() {
-  const today = taipeiToday()
-  const next = (await readSchedule()).find(
-    (row) => row.date >= today && row.kind !== "holiday"
-  )
+  const next = await nextMeeting()
   if (!next) return null
   const away = await db
     .select({ name: user.name })

@@ -4,7 +4,7 @@ import { z } from "zod"
 
 import { isAdmin, requireAdmin } from "@/lib/actions/authz"
 import { type Actor, defineAction } from "@/lib/actions/define"
-import { readSchedule } from "@/lib/actions/meetings-shared"
+import { nextMeeting } from "@/lib/actions/meetings-shared"
 import { db } from "@/lib/db"
 import { doorPhrases } from "@/lib/db/schema"
 import {
@@ -14,7 +14,6 @@ import {
   taipeiWeekMinute,
   weekRanges,
 } from "@/lib/door-greeting"
-import { taipeiToday } from "@/lib/leave-dates"
 import { availableVoices, LAB_VOICE } from "@/lib/tts"
 
 // The door's spoken greeting by the time of day: each member's own phrases,
@@ -313,10 +312,7 @@ export async function panelPhrases() {
 /** The reminder the door says before the next lab meeting (not a
  * holiday), or null when none is scheduled. */
 export async function meetingReminder() {
-  const today = taipeiToday()
-  const next = (await readSchedule({ fromDate: today })).find(
-    (row) => row.date >= today && row.kind !== "holiday"
-  )
+  const next = await nextMeeting()
   if (!next) return null
   return reminderText(
     next.presenter ? panelName(next.presenter.name) : null,
