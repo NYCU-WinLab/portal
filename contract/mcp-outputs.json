@@ -1285,6 +1285,17 @@
   "create_bento_order": {
     "additionalProperties": false,
     "properties": {
+      "closesAt": {
+        "anyOf": [
+          {
+            "format": "date-time",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
       "date": {
         "type": "string"
       },
@@ -1294,7 +1305,8 @@
     },
     "required": [
       "id",
-      "date"
+      "date",
+      "closesAt"
     ],
     "type": "object"
   },
@@ -3197,6 +3209,17 @@
               }
             ]
           },
+          "closesAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -3219,6 +3242,7 @@
           "id",
           "date",
           "status",
+          "closesAt",
           "closedAt",
           "createdAt",
           "restaurantId"
@@ -10306,6 +10330,17 @@
                 }
               ]
             },
+            "closesAt": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "date": {
               "type": "string"
             },
@@ -10339,6 +10374,7 @@
             "id",
             "date",
             "status",
+            "closesAt",
             "restaurantId",
             "restaurant"
           ],
@@ -24106,6 +24142,30 @@
     },
     "required": [
       "id"
+    ],
+    "type": "object"
+  },
+  "update_bento_order": {
+    "additionalProperties": false,
+    "properties": {
+      "closesAt": {
+        "anyOf": [
+          {
+            "format": "date-time",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "id",
+      "closesAt"
     ],
     "type": "object"
   },

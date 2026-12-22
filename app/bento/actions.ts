@@ -11,6 +11,7 @@ import {
   rateBentoDish,
   removeBentoOrderItem,
   reopenBentoOrder,
+  updateBentoOrder,
 } from "@/lib/actions/bento"
 import {
   createBentoRestaurant,
@@ -50,6 +51,8 @@ export const copyOrder = async (orderId: string, fromUserId: string) =>
   call<{ lines: number }>(copyBentoOrder, { orderId, fromUserId })
 export const openOrder = async (input: unknown) =>
   call<{ id: string }>(createBentoOrder, input)
+export const setCloseTime = async (orderId: string, closesAt: string | null) =>
+  call(updateBentoOrder, { orderId, closesAt })
 export const closeOrder = async (orderId: string) =>
   call(closeBentoOrder, { orderId })
 export const reopenOrder = async (orderId: string) =>

@@ -16,8 +16,10 @@ import {
 } from "@/components/ui/select"
 
 import { openOrder } from "./actions"
+import { CloseTimeFields, closeTimeFrom } from "./close-time"
 
-// 開單: one restaurant, one day (today unless changed). Goes to the new order.
+// Opens an order: one restaurant, one day (today unless changed), and
+// until when to order if the admin sets it. Goes to the new order.
 export function CreateOrder({
   restaurants,
   today,
@@ -31,6 +33,7 @@ export function CreateOrder({
     const { error, result } = await openOrder({
       restaurantId: String(data.get("restaurantId") ?? ""),
       date: String(data.get("date") ?? ""),
+      closesAt: closeTimeFrom(data) ?? undefined,
     })
     if (error || !result) {
       toast.error(error ?? "開單失敗")
@@ -73,6 +76,7 @@ export function CreateOrder({
               <FormField label="日期" required>
                 <Input name="date" type="date" defaultValue={today} />
               </FormField>
+              <CloseTimeFields />
             </FormDialog>
           ),
         },
