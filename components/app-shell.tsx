@@ -81,7 +81,9 @@ const COPYRIGHT_YEAR = new Date().getFullYear()
 //              the full height under the top corners; the page does not
 //              scroll (its panes do) and the bottom corners give way to the
 //              app's own bar. It ends at the window's edge: what is at the
-//              bottom of a pane brings its own space (pb-edge)
+//              bottom of a pane brings its own space (pb-edge). A line under
+//              the top corners, edge to edge, is where the lines between
+//              its panes start
 // A dock is a bar that stays at the bottom in any layout, such as a music
 // player (player-bar): floating over the page on a phone, and from md up a
 // footer over the full width of the window. It takes the bottom corners'
@@ -169,7 +171,16 @@ function AppShell({
         them black. */}
       <div
         aria-hidden
-        className="pointer-events-none fixed inset-x-0 top-0 z-40 h-16 bg-background mask-b-from-80% backdrop-blur-md"
+        data-slot="app-shell-top"
+        className={cn(
+          "pointer-events-none fixed inset-x-0 top-0 z-40 bg-background",
+          // Nothing scrolls under the corners of fill, so its band is plain
+          // and ends in a line, as far below the corners' text as the
+          // window's edge is above it.
+          fill
+            ? "h-14 border-b border-border"
+            : "h-16 mask-b-from-80% backdrop-blur-md"
+        )}
       />
       {!bottomOff && (
         <div
@@ -258,7 +269,7 @@ function AppShell({
       {fill ? (
         <main
           data-slot="app-shell-fill"
-          className="flex h-svh w-full flex-col px-4 pt-16 md:pb-(--dock,0px)"
+          className="flex h-svh w-full flex-col px-4 pt-14 md:pb-(--dock,0px)"
         >
           {children}
         </main>

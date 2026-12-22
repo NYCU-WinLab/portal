@@ -34,8 +34,13 @@ function ChannelSection({
 }) {
   const id = React.useId()
   return (
-    <section aria-labelledby={id} className={cn("flex flex-col", className)}>
-      <div className="flex h-10 items-center justify-between gap-2 pl-3">
+    <section
+      aria-labelledby={id}
+      className={cn("group/section flex flex-col", className)}
+    >
+      {/* First in the list, the title is on the middle line of the heads of
+        the panes beside it (chat-layout). */}
+      <div className="flex h-10 items-center justify-between gap-2 pl-3 group-first/section:h-12">
         <h3 id={id} className="font-medium text-muted-foreground">
           {title}
         </h3>
