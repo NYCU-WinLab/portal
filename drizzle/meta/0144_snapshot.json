@@ -1,5 +1,5 @@
 {
-  "id": "bb31988f-b297-411c-817b-67adfa0d47e8",
+  "id": "fe50a089-a488-432d-81bb-35e4195d4cc6",
   "prevId": "387e03bc-f568-40ac-b6d0-6d387d6f2fb8",
   "version": "7",
   "dialect": "postgresql",
@@ -18468,6 +18468,24 @@
           "primaryKey": false,
           "notNull": false
         },
+        "widget_token": {
+          "name": "widget_token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "widget_state": {
+          "name": "widget_state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "widget_pushed_at": {
+          "name": "widget_pushed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "server": {
           "name": "server",
           "type": "text",
@@ -18547,6 +18565,13 @@
           "columns": [
             "voip_token"
           ]
+        },
+        "apns_devices_widgetToken_unique": {
+          "name": "apns_devices_widgetToken_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "widget_token"
+          ]
         }
       },
       "policies": {},
@@ -18556,6 +18581,45 @@
           "value": "\"apns_devices\".\"server\" in ('sandbox', 'production')"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.apns_widget_queue": {
+      "name": "apns_widget_queue",
+      "schema": "",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "due_at": {
+          "name": "due_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "apns_widget_queue_user_id_users_id_fk": {
+          "name": "apns_widget_queue_user_id_users_id_fk",
+          "tableFrom": "apns_widget_queue",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.push_queue": {
@@ -18747,275 +18811,6 @@
           "value": "\"push_subscriptions\".\"endpoint\" like 'https://%'"
         }
       },
-      "isRLSEnabled": false
-    },
-    "public.agent_ssh": {
-      "name": "agent_ssh",
-      "schema": "",
-      "columns": {
-        "agent_id": {
-          "name": "agent_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "enabled": {
-          "name": "enabled",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "source_addresses": {
-          "name": "source_addresses",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "agent_ssh_agent_id_agents_id_fk": {
-          "name": "agent_ssh_agent_id_agents_id_fk",
-          "tableFrom": "agent_ssh",
-          "tableTo": "agents",
-          "columnsFrom": [
-            "agent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.agent_ssh_certificates": {
-      "name": "agent_ssh_certificates",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "agent_id": {
-          "name": "agent_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "key_id": {
-          "name": "key_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "at": {
-          "name": "at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "reason": {
-          "name": "reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "owner": {
-          "name": "owner",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "services": {
-          "name": "services",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "source_addresses": {
-          "name": "source_addresses",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "public_key_hash": {
-          "name": "public_key_hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "valid_after": {
-          "name": "valid_after",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "valid_before": {
-          "name": "valid_before",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "agent_ssh_certificates_agent_id_at_index": {
-          "name": "agent_ssh_certificates_agent_id_at_index",
-          "columns": [
-            {
-              "expression": "agent_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "agent_ssh_certificates_agent_id_agents_id_fk": {
-          "name": "agent_ssh_certificates_agent_id_agents_id_fk",
-          "tableFrom": "agent_ssh_certificates",
-          "tableTo": "agents",
-          "columnsFrom": [
-            "agent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "agent_ssh_certificates_key_id_agent_keys_id_fk": {
-          "name": "agent_ssh_certificates_key_id_agent_keys_id_fk",
-          "tableFrom": "agent_ssh_certificates",
-          "tableTo": "agent_keys",
-          "columnsFrom": [
-            "key_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "agent_ssh_certificates_status": {
-          "name": "agent_ssh_certificates_status",
-          "value": "\"agent_ssh_certificates\".\"status\" in ('pending', 'authorized', 'issued', 'refused')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.agent_ssh_services": {
-      "name": "agent_ssh_services",
-      "schema": "",
-      "columns": {
-        "agent_id": {
-          "name": "agent_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "service_id": {
-          "name": "service_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "agent_ssh_services_service_id_index": {
-          "name": "agent_ssh_services_service_id_index",
-          "columns": [
-            {
-              "expression": "service_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "agent_ssh_services_agent_id_agents_id_fk": {
-          "name": "agent_ssh_services_agent_id_agents_id_fk",
-          "tableFrom": "agent_ssh_services",
-          "tableTo": "agents",
-          "columnsFrom": [
-            "agent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "agent_ssh_services_service_id_ssh_services_id_fk": {
-          "name": "agent_ssh_services_service_id_ssh_services_id_fk",
-          "tableFrom": "agent_ssh_services",
-          "tableTo": "ssh_services",
-          "columnsFrom": [
-            "service_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "agent_ssh_services_agent_id_service_id_pk": {
-          "name": "agent_ssh_services_agent_id_service_id_pk",
-          "columns": [
-            "agent_id",
-            "service_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
       "isRLSEnabled": false
     }
   },
